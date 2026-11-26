@@ -24,7 +24,7 @@ const css = `${tokens}
 :host{display:block;min-height:100dvh;background:var(--hm-bg)}
 .content{padding:0;margin:0}
 /* 0.13: Controls is a panel beside the plan; its design takes the whole stage. */
-.content.controls-open{display:grid;grid-template-columns:minmax(0,1fr) min(440px,100%);height:100dvh}
+.content.controls-open{display:grid;grid-template-columns:minmax(0,1fr) min(420px,100%);height:100dvh}
 .content.controls-open .card-host{min-width:0;overflow:hidden}
 .content.controls-open .rf-host{min-width:0;height:100dvh;overflow:hidden;border-left:1px solid var(--hm-line);background:var(--hm-surface);box-shadow:-8px 0 24px rgba(0,0,0,.06)}
 .content.controls-open:has(homemanager-rf[data-stage]){grid-template-columns:0 minmax(0,1fr)}
@@ -154,6 +154,8 @@ export class HomeManagerApp extends HTMLElement {
     this.root.querySelector<HTMLElement>('.messages')!.hidden = rfTab;
     this.root.querySelector<HTMLElement>('.card-host')!.hidden = this.creating;
     this.root.querySelector<HTMLElement>('.content')!.classList.toggle('controls-open', rfTab);
+    // 0.15: Controls takes the right panel; Now steps aside until it closes (mockup v18).
+    if (this.card) this.card.toggleAttribute('data-side-open', rfTab);
     const host = this.root.querySelector<HTMLElement>('.rf-host')!;
     host.hidden = !rfTab;
     if (!rfTab) this.rfElement?.stopIrCapture();
