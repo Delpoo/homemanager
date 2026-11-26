@@ -6,6 +6,7 @@ import {
   type IndicatorDraft,
 } from '../ui/indicators-editor.js';
 import { symbolSheetStyles } from '../ui/symbol-sheet-styles.js';
+import { CONTROL_STYLES } from '../model/control-layout.js';
 import { PALETTE_NAMES, changeMyPalette, paletteColors, paletteName, setPaletteName } from '../ui/palettes.js';
 import { NowPanelEditor } from '../ui/now-panel-editor.js';
 import { PlanViewsEditor } from '../ui/plan-views-editor.js';
@@ -603,7 +604,7 @@ export class HomeManagerEditor extends HTMLElement {
     const names = PALETTE_NAMES.map(([id, label]) => option(id, t(label), name)).join('');
     const mine =
       name === 'mine' ? this.ib('palette-remove', t('Quitar este color de Mi paleta'), 'mdi:minus-circle-outline') : '';
-    return `<div class="look-row top" title="${esc(t('Color'))}"><ha-icon icon="mdi:palette-outline" aria-hidden="true"></ha-icon><div class="colors"><div class="swatches" role="group" aria-label="${esc(t('Paleta'))}">${swatches}<label class="sw custom" title="${esc(t('Otro color'))}"><input type="color" data-color value="${esc(current || paletteColors(name)[0])}" aria-label="${esc(t('Color libre'))}"></label>${this.ib('color-auto', t('Automático'), 'mdi:palette-swatch-variant', `aria-pressed="${!current}"`)}</div><div class="palsel"><select data-palette aria-label="${esc(t('Paleta'))}">${names}</select>${this.ib('palette-add', t('Agregar este color a Mi paleta'), 'mdi:plus-circle-outline')}${mine}</div></div><input type="hidden" name="color" value="${esc(current)}"></div>`;
+    return `<div class="look-row top" title="${esc(t('Color'))}"><ha-icon icon="mdi:palette-outline" aria-hidden="true"></ha-icon><details class="colpick"${this.openSections.has('colpick') ? ' open' : ''}><summary class="colbtn" title="${esc(t('Abrir los colores'))}"><span class="cdot${current ? '' : ' auto'}" style="${current ? `background:${esc(current)}` : ''}"></span><span>${esc(current || t('Automático'))}</span><ha-icon icon="mdi:chevron-down" aria-hidden="true"></ha-icon></summary><div class="subpanel"><div class="palsel"><select data-palette aria-label="${esc(t('Paleta'))}">${names}</select>${this.ib('palette-add', t('Agregar este color a Mi paleta'), 'mdi:plus-circle-outline')}${mine}</div><div class="swatches" role="group" aria-label="${esc(t('Paleta'))}">${swatches}<label class="sw custom" title="${esc(t('Otro color'))}"><input type="color" data-color value="${esc(current || paletteColors(name)[0])}" aria-label="${esc(t('Otro color'))}"></label>${this.ib('color-auto', t('Automático'), 'mdi:auto-fix', `aria-pressed="${!current}"`)}</div></div></details><input type="hidden" name="color" value="${esc(current)}"></div>`;
   }
   /** Free size, transparency and shape (#93). Written only when touched: old plans stay the same.
    * 0.13: a slider and its % side by side; shapes as drawings. */
@@ -662,6 +663,36 @@ export class HomeManagerEditor extends HTMLElement {
       .join('');
     return `<div class="look-fields">${row('scale', 'mdi:resize', t('Tamaño'), 0.5, 2.5, 0.05, scale, true, device?.display.scale !== undefined)}${room}${row('opacity', 'mdi:circle-opacity', t('Opacidad del fondo'), 0, 100, 5, opacity, false, device?.display.opacity !== undefined)}<div class="look-row"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon><div class="seg" role="radiogroup" aria-label="${esc(t('Forma'))}">${shapeButtons}</div><input type="hidden" name="shape" value="${esc(shape)}"></div></div>`;
   }
+  /** F1 (mockup v18): Look as a module: size, size per space, opacity, shape, style and colour. */
+  private lookModule(device?: Device): string {
+    const scale = device?.display.scale ?? ({ s: 0.8, m: 1, l: 1.25 } as const)[device?.display.size ?? 'm'];
+    const shapes: Record<string, string> = {
+      '': t('Según el tipo'),
+      circle: t('Círculo'),
+      pill: t('Píldora'),
+      dot: t('Punto chico'),
+      icon: t('Sólo el icono'),
+    };
+    const style = device?.display.style;
+    const summary = `${Math.round(scale * 100)} % · ${shapes[device?.display.shape ?? '']} · ${t(STYLE_NAMES[style ?? globalControlStyle()])}${style ? '' : ` (${t('general')})`}`;
+    const title = `<ha-icon class="module-icon" icon="mdi:palette-outline" aria-hidden="true"></ha-icon><span class="module-text"><span class="module-name">${esc(t('Aspecto'))}</span><span class="module-sum">${esc(summary)}</span></span>`;
+    return `<div class="module-card look-card">${this.section('module-look', title, this.lookFields(device) + this.styleField(device) + this.colorFields(device))}</div>`;
+  }
+  private styleField(device?: Device): string {
+    const value = device?.display.style ?? '';
+    const swatch = (style: string) =>
+      `<span class="stp-sw st-${style}"><i></i><i></i></span>`;
+    const choices = ['', ...CONTROL_STYLES]
+      .map(style => {
+        const name = style ? t(STYLE_NAMES[style as keyof typeof STYLE_NAMES]) : t('Como el general');
+        return `<button type="button" class="stp2${style ? '' : ' inh'}" data-command="style-pick" data-style-value="${style}" role="radio" aria-checked="${style === value}" aria-label="${esc(name)}" title="${esc(name)}">${swatch(style || globalControlStyle())}${style ? '' : '<i class="inh-mark"><ha-icon icon="mdi:link-variant" aria-hidden="true"></ha-icon></i>'}</button>`;
+      })
+      .join('');
+    const name = value
+      ? t(STYLE_NAMES[value as keyof typeof STYLE_NAMES])
+      : `${t('Como el general')} · ${t(STYLE_NAMES[globalControlStyle()])}`;
+    return `<div class="look-row" title="${esc(t('Estilo'))}"><ha-icon icon="mdi:format-paint" aria-hidden="true"></ha-icon><div class="stpick2" role="radiogroup" aria-label="${esc(t('Estilo'))}">${choices}<span class="stp2-n">${esc(name)}</span></div><input type="hidden" name="symStyle" value="${esc(value)}"></div>`;
+  }
   private lookChange(data: FormData, previous?: Device): Partial<Device['display']> {
     const touched = (name: string) =>
       !!this.root.querySelector(`#device-form [name=${name}][data-touched]`) ||
@@ -677,6 +708,8 @@ export class HomeManagerEditor extends HTMLElement {
     const shape = value(data, 'shape');
     if (['circle', 'pill', 'dot', 'icon'].includes(shape))
       look.shape = shape as NonNullable<Device['display']['shape']>;
+    const symStyle = value(data, 'symStyle');
+    if ((CONTROL_STYLES as string[]).includes(symStyle)) look.style = symStyle as NonNullable<Device['display']['style']>;
     return look;
   }
   /** Settings › Screens › Size and initial view (#94). */
@@ -1478,7 +1511,7 @@ export class HomeManagerEditor extends HTMLElement {
     const handle = this._embedded
       ? `<button class="sheet-handle" type="button" data-command="sheet-expand" aria-label="${esc(this.expanded ? t('Reducir ficha') : t('Ampliar ficha'))}" aria-expanded="${this.expanded}"><span aria-hidden="true"></span></button>`
       : '';
-    const device = `${handle}<div class="sheet-body">${this.deviceForm(selected)}</div><div class="sheet-tools">${this.adding ? `<button type="button" data-command="cancel-new">${esc(t('Cancelar'))}</button><span class="spacer"></span><button type="submit" form="device-form" class="primary">${esc(t('Crear'))}</button>` : `${selected ? `${iconButton('delete', t('Eliminar dispositivo'), 'trash', 'data-danger="true"')}${iconButton('move', t('Mover en el plano'), 'move')}${iconButton('revert-device', t('Deshacer cambios de este dispositivo'), 'undo')}` : ''}<span class="spacer"></span>${submitIconButton('device-form', this._embedded ? t('Listo') : t('Guardar dispositivo'), 'check')}`}</div>`;
+    const device = `${handle}<div class="sheet-body">${this.deviceForm(selected)}</div>${this.adding ? `<div class="sheet-tools"><button type="button" data-command="cancel-new">${esc(t('Cancelar'))}</button><span class="spacer"></span><button type="submit" form="device-form" class="primary">${esc(t('Crear'))}</button></div>` : ''}`;
     const add = `${handle}${header(t('Agregar dispositivo'))}<div class="sheet-body"><div class="add-menu"><button type="button" data-command="from-entity">${esc(t('Desde Home Assistant'))}</button><button type="button" data-command="add">${esc(t('Dispositivo vacío'))}</button></div>${this.fromEntity ? quick : ''}</div>`;
     const settings =
       this.surface === 'settings'
@@ -1728,11 +1761,11 @@ export class HomeManagerEditor extends HTMLElement {
     // Unticking an automatic infrastructure symbol needs an explicit other layer.
     const otherLayer =
       presented?.archetype === 'meter' ? 'energy' : presented?.archetype === 'sensor' ? 'sensors' : 'controls';
-    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div>${iconButton('close', t('Cerrar'), 'close')}</div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
+    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Borrar aparato'), 'trash') : ''}${iconButton('close', t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
       <label class="switch-row" title="${esc(t('Se oculta con el filtro de infraestructura'))}"><ha-icon icon="mdi:lan" aria-hidden="true"></ha-icon><span>${esc(t('Infraestructura'))}</span><input type="checkbox" role="switch" data-infra${infra ? ' checked' : ''} aria-label="${esc(t('Infraestructura'))}"><input type="hidden" name="layer" value="${esc(device?.display.layer ?? '')}" data-other-layer="${otherLayer}"></label>
-      <div class="lbl">${esc(t('Aspecto'))}<span class="grow"></span></div>${this.lookFields(device)}${this.colorFields(device)}</div>
+</div>${this.lookModule(device)}<div class="sec">${esc(t('Módulos'))}</div>
       ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', this.symbolRules(device), device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
-      ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleBlock('pinned', this.shortcutsList(device), device)}${this.moduleBlock('native', `<div class="field"><label>${esc(t('Panel avanzado'))}<select form="device-form" name="panelId" aria-label="${esc(t('Panel avanzado'))}">${option('', t('Sin panel'), panelId)}${panelId && !panels.includes(panelId) ? option(panelId, panelId, panelId) : ''}${panels.map(key => option(key, key, panelId)).join('')}</select></label>${panelId && panels.includes(panelId) ? `<button type="button" class="hm-icon-button small" data-command="panel-to-designer" aria-label="${esc(t('Pasar al diseñador'))}" title="${esc(t('Pasar el panel al diseño del control'))}"><ha-icon icon="mdi:pencil-ruler" aria-hidden="true"></ha-icon></button>` : ''}</div>`, device)}${this.moduleMenu(device)}
+      ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleMenu(device)}
       <details class="advanced" id="device-options"${this.openSections.has('device-options') ? ' open' : ''}><summary>${esc(t('Más opciones'))}</summary><div class="grid">${advanced}</div>${fixed ? `<button type="button" data-command="correct-fixed">${esc(t('Corregir ubicación fija'))}</button>` : ''}${device ? this.section('state-section', t('Fuente de estado'), this.stateForm(device)) : ''}${iconButton('reset', t('Restablecer valores sugeridos'), 'reset')}</details>`;
   }
   /** The category the sheet starts with: stored, else suggested by the device and its entity. */
@@ -1857,29 +1890,67 @@ export class HomeManagerEditor extends HTMLElement {
   private alertDraft?: AlertSettingsDraft;
   /** Sheet model of the device being edited (controls, tap, pins, size). */
   private sheet?: SheetModel;
+  /** F4 (mockup v18): what a tap and a hold do, as groups of icons: Open · Go to · Other · Use a
+   * control. No advanced panel. The hidden select keeps the one path that applies a choice. */
   private gesturesForm(): string {
     const value = (binding: GestureBinding | undefined) =>
       typeof binding === 'object' && binding
         ? '@' + binding.action + (binding.controlId ? ':' + binding.controlId : '')
         : (binding ?? '');
-    const select = (gesture: 'tap' | 'hold', label: string, binding: GestureBinding | undefined) =>
-      `<label class="field">${esc(t(label))}<select data-gesture="${gesture}" aria-label="${esc(t(label))}">${option('', this.automaticGesture(gesture), value(binding))}${[
-        ['@screen', 'Abrir su pantalla'],
-        ['@native', 'Abrir panel avanzado'],
-        ['@more-info', 'Abrir la ficha de Home Assistant'],
-        ['@navigate', 'Abrir una página de Home Assistant'],
-        ['@url', 'Abrir un enlace o una app'],
-        ['@choose', 'Elegir entre varias opciones'],
-        ['@none', 'Nada'],
-      ]
-        .map(([id, title]) => option(id, t(title), value(binding)))
+    const groups: [string, [string, string, string][]][] = [
+      [
+        t('Abrir'),
+        [
+          ['', 'mdi:auto-fix', t('Automático')],
+          ['@screen', 'mdi:monitor-dashboard', t('Su pantalla')],
+          ['@more-info', 'mdi:information-outline', t('Ficha de HA')],
+        ],
+      ],
+      [
+        t('Ir a'),
+        [
+          ['@navigate', 'mdi:file-document-outline', t('Página de HA')],
+          ['@url', 'mdi:web', t('Enlace o app')],
+        ],
+      ],
+      [
+        t('Otros'),
+        [
+          ['@choose', 'mdi:menu', t('Menú de opciones')],
+          ['@none', 'mdi:cancel', t('Nada')],
+        ],
+      ],
+      [
+        t('Usar un control'),
+        [
+          ['@panel', 'mdi:remote', t('Control completo')],
+          ...this.sheet!.controls.map(c => [c.id, 'mdi:gesture-tap-button', c.label] as [string, string, string]),
+        ],
+      ],
+    ];
+    const block = (gesture: 'tap' | 'hold', label: string, icon: string, binding: GestureBinding | undefined) => {
+      const current = value(binding).replace('@control:', '');
+      const all = groups.flatMap(([, options]) => options);
+      const chosen = all.find(([id]) => id === current) ?? all[0];
+      const name = chosen[0] === '' ? this.automaticGesture(gesture) : chosen[2];
+      return `<div class="gsub"><div class="gsub-h"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><b>${esc(t(label))}</b><span class="sub">${esc(name)}</span></div>${groups
+        .filter(([, options]) => options.length)
+        .map(
+          ([group, options]) =>
+            `<div class="gsub-g"><span class="mini">${esc(group)}</span><div class="tiles" role="radiogroup" aria-label="${esc(group)}">${options
+              .map(
+                ([id, ic, text]) =>
+                  `<button type="button" class="tl" role="radio" data-command="gesture-pick" data-gesture-key="${gesture}" data-gesture-value="${esc(id)}" aria-checked="${id === current}" aria-label="${esc(text)}" title="${esc(text)}"><ha-icon icon="${esc(ic)}" aria-hidden="true"></ha-icon></button>`,
+              )
+              .join('')}</div></div>`,
+        )
         .join(
           '',
-        )}${this.sheet!.controls.map(c => option(c.id, c.label, value(binding).replace('@control:', ''))).join('')}</select></label><div class="gesture-extra">${gestureExtra(gesture, binding)}</div>`;
+        )}<select data-gesture="${gesture}" hidden aria-hidden="true" tabindex="-1">${all.map(([id]) => option(id.startsWith('@') || id === '' ? id : id, id, current)).join('')}</select><div class="gesture-extra">${gestureExtra(gesture, binding)}</div></div>`;
+    };
     return (
-      select('tap', 'Al tocar', this.sheet?.tapAction ?? this.sheet?.tap) +
-      select('hold', 'Al mantener', this.sheet?.hold) +
-      `<p class="note">${esc(t('El clic derecho siempre abre el control completo.'))}</p>`
+      block('tap', 'Al tocar', 'mdi:gesture-tap', this.sheet?.tapAction ?? this.sheet?.tap) +
+      block('hold', 'Al mantener', 'mdi:gesture-tap-hold', this.sheet?.hold)
     );
   }
   /** 0.13 (was Advanced › Logical actions): the actions this symbol's controls send,
@@ -2790,8 +2861,9 @@ export class HomeManagerEditor extends HTMLElement {
           const device = this.device();
           if (!device) break;
           void confirmDialog(this.root, {
-            title: t('¿Eliminar «{name}»?', { name: device.display.label }),
-            message: t('Se quita del plano. La entidad de Home Assistant no se borra.'),
+            title: t('¿Borrar «{name}» del plano?', { name: device.display.label }),
+            message: t('Se pierden su aspecto, sus indicadores, sus alertas y sus controles en el plano.'),
+            confirm: t('Borrar'),
             trigger: button,
           }).then(confirmed => {
             if (!confirmed || !this.configuration.catalog.devices.some(item => item.id === device.id)) return;
@@ -2876,6 +2948,30 @@ export class HomeManagerEditor extends HTMLElement {
           this.root
             .querySelectorAll<HTMLElement>('[data-command=color-palette],[data-command=color-auto]')
             .forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+          hidden?.dispatchEvent(new Event('input', { bubbles: true }));
+          break;
+        }
+        case 'gesture-pick': {
+          const select = this.root.querySelector<HTMLSelectElement>(
+            `select[data-gesture="${button.dataset.gestureKey}"]`,
+          );
+          if (select) {
+            select.value = button.dataset.gestureValue ?? '';
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          break;
+        }
+        case 'style-pick': {
+          const hidden = this.root.querySelector<HTMLInputElement>('#device-form [name=symStyle]');
+          if (hidden) hidden.value = button.dataset.styleValue ?? '';
+          this.root
+            .querySelectorAll<HTMLElement>('[data-command=style-pick]')
+            .forEach(item => item.setAttribute('aria-checked', String(item === button)));
+          const name = this.root.querySelector('.stp2-n');
+          if (name)
+            name.textContent = button.dataset.styleValue
+              ? t(STYLE_NAMES[button.dataset.styleValue as keyof typeof STYLE_NAMES])
+              : `${t('Como el general')} · ${t(STYLE_NAMES[globalControlStyle()])}`;
           hidden?.dispatchEvent(new Event('input', { bubbles: true }));
           break;
         }
@@ -3195,10 +3291,10 @@ export class HomeManagerEditor extends HTMLElement {
     }
     if (target.dataset.gesture && this.sheet) {
       const selected = target.value;
-      const binding: GestureBinding = selected.startsWith('@') ? newGestureAction(selected.slice(1)) : selected || null;
-      const extra = target.closest('label')?.nextElementSibling;
-      if (extra?.classList.contains('gesture-extra'))
-        extra.innerHTML = gestureExtra(target.dataset.gesture as 'tap' | 'hold', binding);
+      // «Automatic» leaves the gesture unset: a tap opens the screen, a hold the control (P9, P10).
+      const binding = (
+        selected.startsWith('@') ? newGestureAction(selected.slice(1)) : selected || undefined
+      ) as GestureBinding;
       if (target.dataset.gesture === 'hold') this.sheet.hold = binding;
       else if (typeof binding === 'object' && binding) {
         this.sheet.tapAction = binding;
@@ -3207,6 +3303,8 @@ export class HomeManagerEditor extends HTMLElement {
         delete this.sheet.tapAction;
         this.sheet.tap = binding;
       }
+      const host = this.root.querySelector<HTMLElement>('.gestures-host');
+      if (host) host.innerHTML = this.gesturesForm();
       return;
     }
     if (target.hasAttribute('data-room-icon')) {

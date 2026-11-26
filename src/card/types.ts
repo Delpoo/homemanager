@@ -47,6 +47,8 @@ export interface Device {
     valuePlace?: 'inside' | 'beside' | 'below';
     /** 0.13: ring, border, icon colour, LED and number driven by readings. */
     indicators?: import('../model/indicator.js').Indicator[];
+    /** 0.15: the symbol's own style for its pieces on the plan; absent follows the global one. */
+    style?: import('../model/control-layout.js').ControlStyle;
     /** Plan 0.12 (#93, #94): free size, size in the per-space view, background opacity (%) and shape. */
     scale?: number;
     roomScale?: number;

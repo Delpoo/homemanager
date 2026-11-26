@@ -2,6 +2,7 @@ import { t, getLanguage } from '../i18n/index.js';
 import '../ui/control-style.js';
 import '../shell/layer-choice.js';
 import '../ui/theme-choice.js';
+import '../ui/appearance-field.js';
 import { showLink } from '../shell/show-link.js';
 import { escapeHTML as esc, type Configuration } from '../card/types.js';
 import { uiButton, uiIcon, uiStatus } from '../ui/components.js';
@@ -179,8 +180,10 @@ export function appearanceBody(grid?: number): string {
   )
     .map(([value, label]) => `<option value="${value}"${value === link ? ' selected' : ''}>${esc(label)}</option>`)
     .join('')}</select></label>`;
-  // 0.13: the hover-help switch lives in Help.
-  return `<homemanager-theme-choice></homemanager-theme-choice><homemanager-style-choice></homemanager-style-choice><homemanager-layer-choice></homemanager-layer-choice>${linkField}${gridField}`;
+  // 0.15 (mockup v18, A5): one row of icons per choice, in its own element.
+  void linkField;
+  void gridField;
+  return `<homemanager-appearance${grid === undefined ? '' : ' grid'}></homemanager-appearance>`;
 }
 
 /** A space's place in the plan, for its row: on the plan, drawn here, a kept copy, or nothing. */
@@ -437,11 +440,12 @@ export const settingsPageStyles = `
 .settings-chev{display:none}.settings-list{display:none}.section-purpose{margin:-8px 0 0;color:var(--hm-muted);font-size:13px;line-height:1.5}
 .settings-badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--hm-surface-2,var(--hm-line));color:var(--hm-muted)}.settings-badge.warn{background:color-mix(in srgb,var(--hm-warn) 18%,transparent);color:var(--hm-warn)}
 .settings-content{flex:1;min-height:0;overflow:auto;padding:14px 16px 24px;display:grid;align-content:start;gap:14px}
-.nb-menu{display:grid;gap:4px;padding:4px 0 16px}
-.nb-group{display:grid}
-.nb-heading{padding:14px 18px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--hm-muted)}
-.nb-row{display:flex;align-items:center;gap:14px;width:100%;min-height:48px;padding:8px 14px 8px 18px;border:0;border-radius:0;background:transparent;color:var(--hm-ink);text-align:left;font:inherit;font-size:14.5px;cursor:pointer}
-.nb-row:hover{background:var(--hm-surface-2)}.nb-row>ha-icon:first-child{--mdc-icon-size:22px;color:var(--hm-brand);flex:none}
+.nb-menu{display:grid;gap:4px;padding:6px 16px 20px}
+.nb-group{display:grid;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;margin-top:28px;position:relative}
+.nb-heading{position:absolute;top:-24px;left:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
+.nb-row{display:flex;align-items:center;gap:14px;width:100%;min-height:46px;padding:6px 12px 6px 16px;border:0;border-top:1px solid var(--hm-line);border-radius:0;background:transparent;color:var(--hm-ink);text-align:left;font:inherit;font-size:14px;cursor:pointer}
+.nb-heading+.nb-row{border-top:0}
+.nb-row:hover{background:var(--hm-surface-2)}.nb-row>ha-icon:first-child{--mdc-icon-size:19px;color:var(--hm-ink);flex:none}
 .nb-name{flex:1;min-width:0}.nb-chev{display:grid;color:var(--hm-muted)}.nb-chev ha-icon{--mdc-icon-size:20px}
 .settings-page.nb-fwd{animation:hm-nb-in-right .26s cubic-bezier(.2,.7,.2,1) both}
 .settings-page.nb-back{animation:hm-nb-in-left .26s cubic-bezier(.2,.7,.2,1) both}
