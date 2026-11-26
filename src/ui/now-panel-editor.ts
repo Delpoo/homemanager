@@ -1,260 +1,256 @@
 import { t } from '../i18n/index.js';
 import { clone, escapeHTML as e, type Configuration, type Hass } from '../card/types.js';
-import { automaticBlocks, BLOCK_NAMES, configuredNow, type NowBlock, type NowBlockType } from '../model/now-panel.js';
+import { automaticBlocks, BLOCK_NAMES, type NowBlock, type NowBlockType } from '../model/now-panel.js';
 import { nowSections } from '../model/now.js';
-import { checkList, checkListStyles } from './check-list.js';
 import { controlsOf } from '../card/device-controls.js';
 import { personName } from '../model/names.js';
+import { nowBlockBodies } from '../panels/now-blocks.js';
+import { BLOCK_ICONS, blockName, nowCardStyles } from './now-cards.js';
+import { tokens } from './theme.js';
+
+/** Settings › Now panel (mockup v18, A3): the same cards as everyday use, each with ˄ ˅, its
+ * settings and ✕; «Add block» offers the eight types and «Back to the automatic panel» undoes it all.
+ * What changes shows at once in everyday use. */
 export class NowPanelEditor extends HTMLElement {
   private root = this.attachShadow({ mode: 'open' });
   private config!: Configuration;
   private hass?: Hass;
   private change!: (c: Configuration) => void;
-  // The old wall list (nowPanels.wall) is kept in the document but no longer edited (#61).
-  private mode: 'home' = 'home';
-  private selected = '';
-  private gallery = false;
+  private open = '';
+  private adding = false;
+  private ask = '';
   configure(config: Configuration, hass: Hass | undefined, change: (c: Configuration) => void) {
     this.config = config;
     this.hass = hass;
     this.change = change;
     this.render();
   }
-  private blocks(): NowBlock[] {
-    return this.config.nowPanels?.[this.mode] ?? this.config.nowPanels?.home ?? [];
-  }
   /** The list to edit: once customized, its own; before that, what Now shows today (#62). */
   private editable(): NowBlock[] {
-    return this.config.nowPanels?.home !== undefined ? this.blocks() : automaticBlocks();
+    return this.config.nowPanels?.home ?? automaticBlocks();
   }
   private write(blocks: NowBlock[]) {
     const config = clone(this.config);
     config.nowPanels ??= {};
-    config.nowPanels[this.mode] = blocks;
+    config.nowPanels.home = blocks;
     this.change(config);
   }
-  /** The real Now with this draft, block by block: rows and values, not just titles (#62). */
-  private previews(): Map<string, string> {
-    const sections = nowSections(
-      this.config.catalog.devices,
-      this.config.rooms,
-      this.hass,
-      Date.now(),
-      null,
-      {},
-      {},
-      this.config.baseRules,
-    );
-    const custom = configuredNow({ ...this.config, nowPanels: { home: this.editable() } }, this.hass, sections) ?? [];
-    return new Map(
-      custom.map(section => [
-        section.block.id,
-        section.rows.length
-          ? `<ul>${section.rows
-              .slice(0, 6)
-              .map(
-                row =>
-                  `<li><span>${e(personName(row.name) || row.name)}</span>${row.value ? `<b>${e(row.value)}</b>` : ''}</li>`,
-              )
-              .join('')}</ul>`
-          : `<p class="muted">${e(t('Sin filas ahora'))}</p>`,
-      ]),
-    );
+  private update(id: string, patch: (block: NowBlock) => void) {
+    const next = clone(this.editable());
+    const block = next.find(item => item.id === id);
+    if (!block) return;
+    patch(block);
+    this.write(next);
+  }
+  private settings(block: NowBlock): string {
+    const field = (icon: string, label: string, body: string, top = false) =>
+      `<div class="v-field${top ? ' vtop' : ''}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${e(label)}</span>${body}</div>`;
+    const seg = (key: string, value: string, options: [string, string][]) =>
+      `<div class="seg small" role="radiogroup">${options.map(([v, l]) => `<button type="button" class="sg${v === value ? ' on' : ''}" role="radio" aria-checked="${v === value}" data-set="${key}" data-value="${e(v)}">${e(l)}</button>`).join('')}</div>`;
+    const chips = (key: string, items: { id: string; name: string; icon?: string }[], on: (id: string) => boolean) =>
+      `<div class="chipwrap">${items.map(item => `<button type="button" class="chip" aria-pressed="${on(item.id)}" data-chip="${key}" data-value="${e(item.id)}">${item.icon ? `<ha-icon icon="${e(item.icon)}" aria-hidden="true"></ha-icon>` : ''}${e(item.name)}</button>`).join('')}</div>`;
+    const states = Object.entries(this.hass?.states ?? {});
+    const readings = states
+      .filter(([id]) => /^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id))
+      .map(([id, state]) => ({ id, name: personName(state.attributes.friendly_name) || id.split('.')[1].replaceAll('_', ' ') }));
+    const automations = states
+      .filter(([id]) => id.startsWith('automation.'))
+      .map(([id, state]) => ({ id, name: personName(state.attributes.friendly_name) || id.slice(11), icon: 'mdi:star-outline' }));
+    const devices = this.config.catalog.devices.map(d => ({ id: d.id, name: d.display.label }));
+    const options = (list: { id: string; name: string }[], value?: string) =>
+      list.map(item => `<option value="${e(item.id)}"${item.id === value ? ' selected' : ''}>${e(item.name)}</option>`).join('');
+    let extra = '';
+    if (block.type === 'climate')
+      extra = field(
+        'mdi:floor-plan',
+        t('Espacios'),
+        chips(
+          'rooms',
+          this.config.rooms.map(room => ({ id: room.id, name: room.label })),
+          id => !block.rooms || block.rooms.includes(id),
+        ),
+        true,
+      );
+    if (block.type === 'energy')
+      extra =
+        field('mdi:flash-outline', t('Aparatos'), seg('top', String(block.top ?? 3), [['3', '3'], ['5', '5'], ['all', t('Todos')]])) +
+        field('mdi:chart-line', t('Gráfico'), seg('period', block.period ?? '24h', [['24h', '24 h'], ['7d', t('7 días')]]));
+    if (block.type === 'shortcut')
+      extra = automations.length
+        ? field('mdi:star-outline', t('Accesos'), chips('automations', automations, id => (block.automations ?? []).includes(id)), true)
+        : `<p class="nempty">${e(t('Todavía no hay automatizaciones en Home Assistant.'))}</p>`;
+    if (block.type === 'reading')
+      extra = field('mdi:gauge', t('Lectura'), `<select data-field="reading" aria-label="${e(t('Lectura'))}"><option value="">${e(t('Elegí una lectura'))}</option>${options(readings, block.readings?.[0])}</select>`);
+    if (block.type === 'readings')
+      extra = field('mdi:chart-line', t('Lecturas'), chips('readings', readings.slice(0, 60), id => (block.readings ?? []).includes(id)), true);
+    if (block.type === 'control') {
+      const device = this.config.catalog.devices.find(d => d.id === block.deviceId);
+      extra =
+        field('mdi:remote', t('Aparato'), `<select data-field="deviceId" aria-label="${e(t('Aparato'))}"><option value="">${e(t('Elegí un aparato'))}</option>${options(devices, block.deviceId)}</select>`) +
+        (device
+          ? field('mdi:tune-variant', t('Control'), `<select data-field="controlId" aria-label="${e(t('Control'))}"><option value="">${e(t('Elegí un control'))}</option>${options(controlsOf(device).map(c => ({ id: c.id, name: c.label })), block.controlId)}</select>`)
+          : '');
+    }
+    return `<div class="nset">${field('mdi:format-text', t('Nombre'), `<input data-field="title" value="${e(block.title ?? '')}" placeholder="${e(blockName(block.type))}" aria-label="${e(t('Nombre del bloque'))}">`)}${extra}</div>`;
   }
   private render() {
     if (!this.config) return;
     const blocks = this.editable();
-    const selected = blocks.find(b => b.id === this.selected);
-    const options = (entries: { id: string; name: string }[], ids: string[] = []) =>
-      entries
-        .map(v => `<option value="${e(v.id)}"${ids.includes(v.id) ? ' selected' : ''}>${e(v.name)}</option>`)
-        .join('');
-    const devices = this.config.catalog.devices.map(d => ({ id: d.id, name: d.display.label }));
-    const readings = Object.entries(this.hass?.states ?? {})
-      .filter(([id]) => /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/.test(id) && !id.endsWith('.all'))
-      .map(([id, state]) => ({
-        id,
-        name: personName(state.attributes.friendly_name) || id.split('.')[1].replaceAll('_', ' '),
-      }));
-    // 0.13: each block is a card with its live content and icon tools; a gallery adds more.
-    const previews = this.previews();
+    const sections = nowSections(this.config.catalog.devices, this.config.rooms, this.hass, Date.now(), null, {}, {}, this.config.baseRules);
+    const bodies = new Map(nowBlockBodies(this.hass, this.config, sections, [], false, blocks).map(item => [item.block.id, item.body]));
     const tool = (label: string, icon: string, attributes: string) =>
-      `<button type="button" class="ib" aria-label="${e(label)}" title="${e(label)}" ${attributes}><ha-icon icon="${icon}" aria-hidden="true"></ha-icon></button>`;
-    const form = selected
-      ? `<fieldset class="wset"><legend class="sr">${e(t('Editar bloque'))}</legend><label>${e(t('Título'))}<input data-field="title" value="${e(selected.title ?? '')}"></label>${['reading', 'readings'].includes(selected.type) ? `<label>${e(t('Lecturas'))}${selected.type === 'readings' ? `</label>${checkList('readings', t('Lecturas'), readings, selected.readings ?? [])}<label hidden>` : `<select data-field="readings" aria-label="${e(t('Lecturas'))}">${options(readings, selected.readings)}</select>`}</label>` : ''}${['alerts', 'active', 'energy'].includes(selected.type) ? `<label>${e(t('Dispositivos del bloque'))}</label>${checkList('devices', t('Dispositivos del bloque'), devices, selected.devices ?? [])}<label hidden></label><small>${e(t('Sin selección se incluyen todos los dispositivos.'))}</small>` : ''}${['control', 'shortcut'].includes(selected.type) ? `<label>${e(t('Dispositivo'))}<select data-field="deviceId"><option value="">${e(t('Sin dispositivo'))}</option>${options(devices, selected.deviceId ? [selected.deviceId] : [])}</select></label>` : ''}${
-          selected.type === 'control'
-            ? `<label>${e(t('Control'))}<select data-field="controlId"><option value="">${e(t('Elegí un control'))}</option>${options(
-                controlsOf(
-                  this.config.catalog.devices.find(d => d.id === selected.deviceId) ?? ({ bindings: {} } as never),
-                ).map(c => ({ id: c.id, name: c.label })),
-                selected.controlId ? [selected.controlId] : [],
-              )}</select></label>`
-            : ''
-        }${
-          selected.type === 'shortcut'
-            ? `<label>${e(t('Espacio'))}<select data-field="roomId"><option value="">${e(t('Sin espacio'))}</option>${options(
-                this.config.rooms.map(r => ({ id: r.id, name: r.label })),
-                selected.roomId ? [selected.roomId] : [],
-              )}</select></label>`
-            : ''
-        }</fieldset>`
-      : '';
+      `<button type="button" class="ib sm" aria-label="${e(label)}" title="${e(label)}" ${attributes}><ha-icon icon="${icon}" aria-hidden="true"></ha-icon></button>`;
+    const name = (block: NowBlock) => block.title?.trim() || blockName(block.type);
+    const confirm = (text: string, yes: string, attr: string) =>
+      `<div class="confirm"><span>${e(text)}</span><button type="button" class="cbtn" data-cancel>${e(t('Cancelar'))}</button><button type="button" class="cbtn danger" ${attr}>${e(yes)}</button></div>`;
     const cards = blocks
       .map(
-        (b, index) =>
-          `<section class="w${b.id === this.selected ? ' sel' : ''}" data-block="${e(b.id)}" draggable="true"><header><span class="grip" title="${e(t('Arrastrar para mover'))}"><ha-icon icon="mdi:drag-vertical" aria-hidden="true"></ha-icon></span><ha-icon icon="${BLOCK_ICONS[b.type]}" aria-hidden="true"></ha-icon><b>${e(b.title || t(BLOCK_NAMES[b.type]))}</b><span class="tools">${tool(t('Subir'), 'mdi:arrow-up', `data-move="${e(b.id)}" data-offset="-1"${index === 0 ? ' disabled' : ''}`)}${tool(t('Bajar'), 'mdi:arrow-down', `data-move="${e(b.id)}" data-offset="1"${index === blocks.length - 1 ? ' disabled' : ''}`)}${tool(t('Editar'), 'mdi:cog-outline', `data-edit="${e(b.id)}" aria-pressed="${b.id === this.selected}"`)}${tool(t('Quitar'), 'mdi:close', `data-remove="${e(b.id)}"`)}</span></header><div class="preview">${previews.get(b.id) ?? `<p class="muted">${e(t('Sin filas ahora'))}</p>`}</div>${b.id === this.selected ? form : ''}</section>`,
+        (block, index) =>
+          `<section class="ncard${this.open === block.id ? ' open' : ''}" data-block="${e(block.id)}"><div class="ncard-h"><ha-icon icon="${BLOCK_ICONS[block.type]}" aria-hidden="true"></ha-icon><span class="ell">${e(name(block))}</span><span class="grow"></span>${tool(`${t('Subir')} ${name(block)}`, 'mdi:chevron-up', `data-move="${e(block.id)}" data-offset="-1"${index === 0 ? ' disabled' : ''}`)}${tool(`${t('Bajar')} ${name(block)}`, 'mdi:chevron-down', `data-move="${e(block.id)}" data-offset="1"${index === blocks.length - 1 ? ' disabled' : ''}`)}${tool(`${t('Ajustar')} ${name(block)}`, 'mdi:tune-variant', `data-edit="${e(block.id)}" aria-expanded="${this.open === block.id}"`)}${tool(`${t('Quitar')} ${name(block)}`, 'mdi:close', `data-ask="${e(block.id)}"`)}</div>${this.ask === block.id ? confirm(t('¿Quitar «{name}»?', { name: name(block) }), t('Quitar'), `data-remove="${e(block.id)}"`) : ''}${this.open === block.id ? this.settings(block) : ''}<div class="nprev" aria-hidden="true">${bodies.get(block.id) ?? `<span class="nempty">${e(t('Sin filas ahora'))}</span>`}</div></section>`,
       )
       .join('');
-    const gallery = this.gallery
-      ? `<div class="gallery" role="group" aria-label="${e(t('Agregar bloque'))}">${(
-          Object.keys(BLOCK_NAMES) as NowBlockType[]
-        )
-          .map(
-            type =>
-              `<button type="button" class="gcard" data-add-type="${type}"><ha-icon icon="${BLOCK_ICONS[type]}" aria-hidden="true"></ha-icon><span>${e(t(BLOCK_NAMES[type]))}</span></button>`,
-          )
-          .join('')}</div>`
-      : '';
-    this.root.innerHTML = `<style>${checkListStyles}${nowEditorStyles}</style><div class="nowh">${tool(t('Agregar bloque'), 'mdi:plus', `data-gallery aria-expanded="${this.gallery}"`)}${tool(t('Usar panel automático'), 'mdi:restore', 'data-reset')}</div>${gallery}<div class="widgets">${cards || `<p class="muted">${e(t('Nada por mostrar en este espacio'))}</p>`}</div>`;
-    this.root.querySelector<HTMLButtonElement>('[data-gallery]')!.onclick = () => {
-      this.gallery = !this.gallery;
-      this.render();
-    };
-    this.root.querySelectorAll<HTMLButtonElement>('[data-add-type]').forEach(
-      button =>
-        (button.onclick = () => {
-          this.selected = 'block-' + crypto.randomUUID().slice(0, 8);
-          this.gallery = false;
-          this.write([...blocks, { id: this.selected, type: button.dataset.addType as NowBlockType }]);
-        }),
-    );
-    // Drag a card onto another to put it there.
-    this.root.querySelectorAll<HTMLElement>('section.w').forEach(card => {
-      card.ondragstart = event => event.dataTransfer?.setData('text/plain', card.dataset.block!);
-      card.ondragover = event => event.preventDefault();
-      card.ondrop = event => {
-        event.preventDefault();
-        const from = event.dataTransfer?.getData('text/plain');
-        if (!from || from === card.dataset.block) return;
-        const next = clone(blocks);
-        const moved = next.splice(
-          next.findIndex(v => v.id === from),
-          1,
-        )[0];
-        next.splice(
-          next.findIndex(v => v.id === card.dataset.block),
-          0,
-          moved,
-        );
+    const add = this.adding
+      ? `<div class="v-step"><div class="v-sec">${e(t('Agregar bloque'))}<span class="grow"></span>${tool(t('Cancelar'), 'mdi:close', 'data-adding')}</div><div class="v-tiles">${(Object.keys(BLOCK_NAMES) as NowBlockType[])
+          .map(type => `<button type="button" class="v-tile" data-add-type="${type}"><ha-icon icon="${BLOCK_ICONS[type]}" aria-hidden="true"></ha-icon><span>${e(blockName(type))}</span></button>`)
+          .join('')}</div></div>`
+      : `<button type="button" class="v-btn" data-adding><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Agregar bloque'))}</button>`;
+    const reset =
+      this.ask === '@reset'
+        ? confirm(t('¿Volver al panel automático? Se pierden los bloques que armaste.'), t('Volver'), 'data-reset')
+        : this.config.nowPanels?.home
+          ? `<button type="button" class="lnk" data-ask="@reset"><ha-icon icon="mdi:restore" aria-hidden="true"></ha-icon>${e(t('Volver al panel automático'))}</button>`
+          : '';
+    this.root.innerHTML = `<style>${tokens}${nowCardStyles}${nowEditorStyles}</style><div class="nowp">${cards || `<span class="nempty">${e(t('El panel Ahora está vacío.'))}</span>`}</div>${add}${reset}`;
+  }
+  private bound = false;
+  connectedCallback() {
+    if (this.bound) return;
+    this.bound = true;
+    this.root.addEventListener('click', event => this.onTap(event));
+    this.root.addEventListener('change', event => this.onField(event));
+  }
+  private onTap(event: Event) {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!button) return;
+    const blocks = this.editable();
+    const d = button.dataset;
+    if (d.move) {
+      const next = clone(blocks),
+        i = next.findIndex(v => v.id === d.move),
+        j = i + Number(d.offset);
+      if (j >= 0 && j < next.length) {
+        [next[i], next[j]] = [next[j], next[i]];
         this.write(next);
-      };
-    });
-    this.root.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => {
+      }
+      return;
+    }
+    if (d.edit !== undefined) {
+      this.open = this.open === d.edit ? '' : d.edit;
+      this.render();
+      return;
+    }
+    if (d.ask !== undefined) {
+      this.ask = d.ask;
+      this.render();
+      return;
+    }
+    if (button.hasAttribute('data-cancel')) {
+      this.ask = '';
+      this.render();
+      return;
+    }
+    if (d.remove) {
+      this.ask = '';
+      this.write(blocks.filter(v => v.id !== d.remove));
+      return;
+    }
+    if (button.hasAttribute('data-reset')) {
+      this.ask = '';
+      this.open = '';
       const config = clone(this.config);
       if (config.nowPanels) {
-        delete config.nowPanels[this.mode];
+        delete config.nowPanels.home;
         if (!Object.keys(config.nowPanels).length) delete config.nowPanels;
       }
       this.change(config);
-    };
-    this.root.querySelectorAll<HTMLButtonElement>('[data-edit]').forEach(
-      b =>
-        (b.onclick = () => {
-          this.selected = this.selected === b.dataset.edit ? '' : b.dataset.edit!;
-          this.render();
-        }),
-    );
-    this.root
-      .querySelectorAll<HTMLButtonElement>('[data-remove]')
-      .forEach(b => (b.onclick = () => this.write(blocks.filter(v => v.id !== b.dataset.remove))));
-    this.root.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(
-      b =>
-        (b.onclick = () => {
-          const next = clone(blocks),
-            i = next.findIndex(v => v.id === b.dataset.move),
-            j = i + Number(b.dataset.offset);
-          if (j >= 0 && j < next.length) {
-            [next[i], next[j]] = [next[j], next[i]];
-            this.write(next);
-          }
-        }),
-    );
-    // Check lists (#62): ticking a box updates the block at once.
-    this.root.querySelectorAll<HTMLInputElement>('input[data-check-field]').forEach(
-      box =>
-        (box.onchange = () => {
-          const next = clone(blocks),
-            block = next.find(b => b.id === this.selected)!;
-          const key = box.dataset.checkField as 'readings' | 'devices';
-          const values = [
-            ...this.root.querySelectorAll<HTMLInputElement>(`input[data-check-field="${key}"]:checked`),
-          ].map(item => item.value);
-          if (key === 'devices' && !values.length) delete block.devices;
-          else block[key] = values;
-          this.write(next);
-        }),
-    );
-    this.root.querySelectorAll<HTMLInputElement>('input[data-check-search]').forEach(
-      search =>
-        (search.oninput = () => {
-          const query = search.value.trim().toLowerCase();
-          search
-            .closest('.check-list')
-            ?.querySelectorAll<HTMLElement>('label[data-name]')
-            .forEach(row => (row.hidden = !!query && !row.dataset.name!.includes(query)));
-        }),
-    );
-    this.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-field]').forEach(
-      field =>
-        (field.onchange = () => {
-          const next = clone(blocks),
-            block = next.find(b => b.id === this.selected)!;
-          const key = field.dataset.field!;
-          if (key === 'readings' || key === 'devices') {
-            const values = [...(field as HTMLSelectElement).selectedOptions].map(o => o.value);
-            if (block.type === 'readings' && key === 'readings') return;
-            if (key === 'devices' && !values.length) delete block.devices;
-            else block[key] = values;
-          } else if (['deviceId', 'controlId', 'roomId', 'title'].includes(key)) {
-            if (field.value) (block as unknown as Record<string, string>)[key] = field.value;
-            else delete (block as unknown as Record<string, string>)[key];
-            if (block.type === 'shortcut' && field.value) {
-              if (key === 'deviceId') delete block.roomId;
-              if (key === 'roomId') delete block.deviceId;
-            }
-          }
-          this.write(next);
-        }),
-    );
+      return;
+    }
+    if (button.hasAttribute('data-adding')) {
+      this.adding = !this.adding;
+      this.render();
+      return;
+    }
+    if (d.addType) {
+      const id = 'block-' + crypto.randomUUID().slice(0, 8);
+      this.adding = false;
+      this.open = id;
+      this.write([...blocks, { id, type: d.addType as NowBlockType }]);
+      return;
+    }
+    const id = button.closest<HTMLElement>('[data-block]')?.dataset.block;
+    if (!id) return;
+    if (d.set)
+      this.update(id, block => {
+        if (d.set === 'top') block.top = d.value === 'all' ? 'all' : Number(d.value);
+        if (d.set === 'period') block.period = d.value === '7d' ? '7d' : '24h';
+      });
+    if (d.chip)
+      this.update(id, block => {
+        const value = d.value!;
+        if (d.chip === 'rooms') {
+          const all = this.config.rooms.map(room => room.id);
+          const now = block.rooms ?? all;
+          const next = now.includes(value) ? now.filter(item => item !== value) : [...now, value];
+          if (next.length === all.length) delete block.rooms;
+          else block.rooms = next;
+        }
+        if (d.chip === 'automations' || d.chip === 'readings') {
+          const key = d.chip;
+          const now = block[key] ?? [];
+          block[key] = now.includes(value) ? now.filter(item => item !== value) : [...now, value];
+        }
+      });
+  }
+  private onField(event: Event) {
+    const field = event.target as HTMLInputElement | HTMLSelectElement;
+    const key = field.dataset.field;
+    const id = field.closest<HTMLElement>('[data-block]')?.dataset.block;
+    if (!key || !id) return;
+    this.update(id, block => {
+      if (key === 'reading') {
+        if (field.value) block.readings = [field.value];
+        else delete block.readings;
+        return;
+      }
+      const record = block as unknown as Record<string, string>;
+      if (field.value) record[key] = field.value;
+      else delete record[key];
+      if (key === 'deviceId') delete block.controlId;
+    });
   }
 }
-const BLOCK_ICONS: Record<NowBlockType, string> = {
-  alerts: 'mdi:bell-outline',
-  climate: 'mdi:thermometer',
-  reading: 'mdi:gauge',
-  readings: 'mdi:format-list-bulleted',
-  active: 'mdi:power',
-  energy: 'mdi:lightning-bolt-outline',
-  control: 'mdi:tune-variant',
-  shortcut: 'mdi:star-outline',
-};
-const nowEditorStyles = `:host{display:block;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}*{box-sizing:border-box}
-button,input,select{font:inherit;min-height:40px;max-width:100%;padding:6px 8px;border:1px solid color-mix(in srgb,var(--hm-ink) 24%,transparent);border-radius:10px;background:var(--hm-surface);color:var(--hm-ink)}
-label{display:grid;gap:6px;margin:8px 0}fieldset{min-width:0;border:0;padding:0;margin:8px 0 0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.ib{display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:10px;background:transparent}.ib:hover:not(:disabled){background:var(--hm-surface-2)}.ib:disabled{opacity:.35}
-.ib[aria-pressed=true],.ib[aria-expanded=true]{background:color-mix(in srgb,var(--hm-brand) 14%,transparent);color:var(--hm-brand)}.ib ha-icon{--mdc-icon-size:20px}
-.nowh{display:flex;justify-content:flex-end;gap:2px;margin-bottom:8px}
-.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:12px;padding:10px;border-radius:14px;background:var(--hm-surface-2)}
-.gcard{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;padding:10px 6px;border-radius:12px;font-size:12.5px;text-align:center}
-.gcard ha-icon{--mdc-icon-size:26px;color:var(--hm-brand)}.gcard:hover{border-color:var(--hm-brand)}
-.widgets{display:grid;gap:10px}
-.w{border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface);padding:8px 10px 10px}.w.sel{border-color:var(--hm-brand);box-shadow:0 0 0 1px var(--hm-brand)}
-.w header{display:flex;align-items:center;gap:6px}.w header>ha-icon{--mdc-icon-size:18px;color:var(--hm-brand)}.w header b{flex:1;min-width:0;font-weight:500}
-.grip{display:grid;place-items:center;color:var(--hm-muted);cursor:grab}.grip ha-icon{--mdc-icon-size:18px}
-.tools{display:flex}
-.preview{font-size:13px}.preview ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
-.preview li{display:flex;justify-content:space-between;gap:8px}.preview li b{font-weight:500;font-variant-numeric:tabular-nums}
-.muted{color:var(--hm-muted);margin:6px 0 0}
+const nowEditorStyles = `:host{display:block;min-width:0;max-width:100%;font:14px var(--hm-font);color:var(--hm-ink)}
+.ncard-h .grow,.v-sec .grow{flex:1}
+.ib.sm{width:28px;height:28px;min-height:28px;border-radius:8px}.ib.sm ha-icon{--mdc-icon-size:16px}.ib:disabled{opacity:.35}.ib[aria-expanded=true]{background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface));color:var(--hm-brand)}
+.ncard.open{border-color:color-mix(in srgb,var(--hm-brand) 30%,var(--hm-line));box-shadow:0 1px 4px rgba(31,42,36,.06)}
+.nset{border-top:1px solid var(--hm-line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.v-field{display:grid;grid-template-columns:20px 90px minmax(0,1fr);align-items:center;gap:8px;min-height:38px;font-size:13px}.v-field.vtop{align-items:start}.v-field.vtop>ha-icon,.v-field.vtop>span{margin-top:7px}
+.v-field ha-icon{--mdc-icon-size:16px;color:var(--hm-muted)}
+.v-field input,.v-field select{min-width:0;height:34px;min-height:34px;border:1px solid var(--hm-line);border-radius:8px;padding:0 8px;background:var(--hm-surface);font:inherit;font-size:13px;color:var(--hm-ink)}
+.seg{display:inline-grid;grid-auto-flow:column;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--hm-ink) 6%,transparent);justify-self:start}
+.sg{min-height:28px;height:28px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12px;color:color-mix(in srgb,var(--hm-ink) 70%,var(--hm-muted));padding:0 10px;cursor:pointer}.sg.on{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.chipwrap{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:28px;min-height:28px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font:inherit;font-size:12px;color:var(--hm-ink);cursor:pointer}.chip ha-icon{--mdc-icon-size:14px}
+.chip[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));border-color:var(--hm-brand);color:var(--hm-brand)}
+.nprev{pointer-events:none;display:grid;gap:6px}
+.confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--hm-alert) 9%,var(--hm-surface));font-size:13px}.confirm span{flex:1;min-width:120px}
+.cbtn{height:30px;min-height:30px;padding:0 12px;border:1px solid var(--hm-line);border-radius:8px;background:var(--hm-surface);font:inherit;font-size:12.5px;cursor:pointer}.cbtn.danger{background:var(--hm-alert);border-color:var(--hm-alert);color:#fff}
+.v-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.v-btn ha-icon{--mdc-icon-size:16px}
+.v-step{margin-top:10px;padding:10px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
+.v-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.v-tile{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:8px 4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:11.5px;text-align:center;color:var(--hm-ink);cursor:pointer}.v-tile ha-icon{--mdc-icon-size:20px;color:var(--hm-brand)}.v-tile:hover{border-color:var(--hm-brand)}
+.lnk{display:inline-flex;align-items:center;gap:6px;margin-top:12px;border:0;background:transparent;color:var(--hm-brand);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;min-height:0}.lnk ha-icon{--mdc-icon-size:15px}
+@media(max-width:650px){.v-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.v-field{grid-template-columns:20px 74px minmax(0,1fr)}}
 `;
 if (!customElements.get('homemanager-now-panel-editor'))
   customElements.define('homemanager-now-panel-editor', NowPanelEditor);

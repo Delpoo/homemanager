@@ -19,6 +19,12 @@ export interface NowBlock {
   roomId?: string;
   /** Energy: how many of the biggest consumers are listed (3 unless chosen). */
   top?: number | 'all';
+  /** Energy: the line under the total, the last 24 hours or 7 days. */
+  period?: '24h' | '7d';
+  /** Climate: only these spaces (all when absent). */
+  rooms?: string[];
+  /** Shortcuts: these Home Assistant automations (the ★ ones when absent). */
+  automations?: string[];
 }
 export interface NowPanels {
   home?: NowBlock[];
@@ -86,7 +92,8 @@ export function configuredNow(
     if (block.type === 'shortcut') {
       const device = config.catalog.devices.find(d => d.id === block.deviceId);
       const room = config.rooms.find(r => r.id === block.roomId);
-      missing = !device && !room;
+      // A shortcut to automations names neither a device nor a space.
+      missing = !!(block.deviceId || block.roomId) && !device && !room;
       rows = [
         {
           id: device?.id ?? '',
