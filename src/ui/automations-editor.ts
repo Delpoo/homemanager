@@ -218,16 +218,23 @@ export class AutomationsEditor extends HTMLElement {
     this.bind();
   }
 
+  /** A8 (mockup v18): each automation as a card: what starts it and how many actions, ★ and on/off;
+   * «New automation» below. */
   private list(): string {
-    const head = `<div class="lbl"><span class="grow"></span>${ib(t('Nueva automatización'), 'mdi:plus', 'data-new')}</div>`;
+    const head = '';
     if (!this.entries) return `${head}<p class="empty" role="status">${e(t('Cargando…'))}</p>`;
     const rows = this.entries.map(entry => {
       const automation = entry.automation;
       const pinned = this.pinned(automation.id);
       const chips = triggerChips(automation, pinned, this.nameOf);
-      return `<div class="li"><span class="ico-tile">${glyph(automation.icon)}</span><button type="button" class="t" data-open="${e(automation.id)}"><b>${e(automation.name)}</b><span class="chips">${chips.map(chip => `<span class="chip">${glyph(chip.icon)}<span>${e(t(chip.text))}</span></span>`).join('')}</span></button>${ib(pinned ? t('Está en la pantalla principal') : t('Poner en la pantalla principal'), pinned ? 'mdi:star' : 'mdi:star-outline', `data-pin="${e(automation.id)}" aria-pressed="${pinned}"`, pinned ? 'on' : '')}<input type="checkbox" role="switch" aria-label="${e(automation.name)}" data-toggle="${e(automation.id)}"${entry.enabled ? ' checked' : ''}${entry.entityId ? '' : ' disabled'}></div>`;
+      const actions = automation.steps.length;
+      const summary = [
+        ...chips.map(chip => t(chip.text)),
+        actions === 1 ? t('1 acción') : t('{count} acciones', { count: actions }),
+      ].join(' · ');
+      return `<div class="li acard"><span class="ico-tile">${glyph(automation.icon)}</span><button type="button" class="t" data-open="${e(automation.id)}"><b>${e(automation.name)}</b><span class="sum">${e(summary)}</span></button>${ib(pinned ? t('Está en la pantalla principal') : t('Poner en la pantalla principal'), pinned ? 'mdi:star' : 'mdi:star-outline', `data-pin="${e(automation.id)}" aria-pressed="${pinned}"`, pinned ? 'on' : '')}<input type="checkbox" role="switch" aria-label="${e(automation.name)}" data-toggle="${e(automation.id)}"${entry.enabled ? ' checked' : ''}${entry.entityId ? '' : ' disabled'}></div>`;
     });
-    return `${head}<div class="list">${rows.join('') || `<p class="empty">—</p>`}</div><p class="error" role="alert">${e(this.error)}</p>`;
+    return `${head}<div class="list acards">${rows.join('')}</div><button type="button" class="newbtn" data-new>${glyph('mdi:plus')}${e(t('Automatización nueva'))}</button><p class="error" role="alert">${e(this.error)}</p>`;
   }
 
   private step(color: string, icon: string, title: string, id: string, lines: string, add: string, more = ''): string {
@@ -781,4 +788,8 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 .runs{display:grid;gap:4px}.run{display:flex;align-items:center;gap:8px;font-size:13px}.run.ok ha-icon{color:var(--hm-ok,#2e7d4f)}.run.bad ha-icon{color:var(--hm-alert)}.run small{color:var(--hm-muted)}
 .error{margin:6px 0 0;color:var(--hm-alert);font-size:13px}.error:empty{display:none}
 .dfoot{display:flex;align-items:center;gap:6px;padding-top:10px;border-top:1px solid var(--hm-line)}
+.acards{display:grid;gap:10px;border:0;background:none}
+.acard{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
+.acard .t{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left}.acard .t b{font-weight:500}.acard .sum{font-size:12px;color:var(--hm-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn ha-icon{--mdc-icon-size:16px}
 `;

@@ -331,13 +331,66 @@ export class RulesEditor extends HTMLElement {
     this.paintGuide();
   }
 
+  /** A7 (mockup v18): the alerts for the whole home with their limits, then every device's alerts,
+   * grouped by device; a row opens the same editor as before. */
   private list(): string {
+    const config = this.configuration!;
     const rows = this.rows();
+    const limits = config.baseRules ?? {};
+    const active = new Set(
+      evaluateVisualRules(config.rules ?? [], config.catalog.devices, this.hass, Date.now(), {}).results.map(
+        result => result.rule.id,
+      ),
+    );
+    const stepper = (kind: 'unavailable' | 'battery', value: number, unit: string, step: number, min: number, max: number) =>
+      `<div class="lim"><input type="number" data-base-limit="${kind}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${e(t('Límite'))}"><span class="spin">${ib(t('Más'), 'mdi:chevron-up', `data-base-step="${kind}" data-delta="${step}"`)}${ib(t('Menos'), 'mdi:chevron-down', `data-base-step="${kind}" data-delta="${-step}"`)}</span><span class="unit">${e(unit)}</span></div>`;
+    const whole = [
+      {
+        kind: 'unavailable' as const,
+        icon: 'mdi:wifi-off',
+        name: t('Un aparato deja de responder'),
+        on: limits.unavailable?.enabled !== false,
+        sub: t('Más de {n} min', { n: limits.unavailable?.minutes ?? 10 }),
+        limit: stepper('unavailable', limits.unavailable?.minutes ?? 10, 'min', 1, 1, 1440),
+      },
+      {
+        kind: 'battery' as const,
+        icon: 'mdi:battery-low',
+        name: t('Batería baja'),
+        on: limits.battery?.enabled !== false,
+        sub: t('Menos de {n} %', { n: limits.battery?.below ?? 15 }),
+        limit: stepper('battery', limits.battery?.below ?? 15, '%', 5, 5, 95),
+      },
+      {
+        kind: 'safety' as const,
+        icon: 'mdi:water-alert-outline',
+        name: t('Fuga, humo o gas'),
+        on: limits.safety?.enabled !== false,
+        sub: t('Siempre crítica'),
+        limit: '',
+      },
+    ]
+      .map(
+        item =>
+          `<div class="wrow"><span class="wtile"><ha-icon icon="${item.icon}" aria-hidden="true"></ha-icon></span><span class="wtx"><b>${e(item.name)}</b><span>${e(item.sub)}</span></span><button type="button" class="tog" role="switch" aria-checked="${item.on}" data-base-toggle="${item.kind}" aria-label="${e(item.name)}"><i></i></button></div>${item.on && item.limit ? `<div class="wlim">${item.limit}</div>` : ''}`,
+      )
+      .join('');
     const mine = rows.filter(row => !row.base);
-    const base = rows.filter(row => row.base);
-    const row = (item: Row) =>
-      `<div class="li" data-level="${e(item.rule.level)}"><span class="dot" aria-hidden="true"></span><button type="button" class="t" data-open="${e(item.key)}"><b>${e(item.rule.name)}</b><span>${e(this.summary(item))}</span></button>${item.base ? ib(t('Cambiar límite'), 'mdi:pencil-outline', `data-open="${e(item.key)}"`) : ''}<input type="checkbox" role="switch" aria-label="${e(item.rule.name)}" data-toggle="${e(item.key)}"${item.rule.enabled ? ' checked' : ''}></div>`;
-    return `<div class="lbl"><span>${e(t('Mis alertas'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}${ib(t('Guía paso a paso'), 'mdi:school-outline', 'data-guide')}${ib(t('Nueva alerta'), 'mdi:plus', 'data-new')}</div><div class="list">${mine.map(row).join('') || `<p class="empty">—</p>`}</div>${base.length ? `<div class="lbl"><span>${e(t('Incluidas'))}</span></div><div class="list">${base.map(row).join('')}</div>` : ''}`;
+    const groups = new Map<string, Row[]>();
+    for (const row of mine) {
+      const key = row.rule.symbols[0] ?? '';
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    const rowHtml = (item: Row) =>
+      `<div class="arow" data-level="${e(item.rule.level)}"><span class="dot" aria-hidden="true"></span><button type="button" class="t" data-open="${e(item.key)}"><b>${e(item.rule.name)}${active.has(item.rule.id) ? `<em class="act">${e(t('Activa'))}</em>` : ''}</b><span>${e(this.summary(item))}</span></button><button type="button" class="tog" role="switch" aria-checked="${item.rule.enabled}" data-toggle="${e(item.key)}" aria-label="${e(item.rule.name)}"><i></i></button></div>`;
+    const deviceGroups = [...groups.entries()]
+      .map(([id, list]) => {
+        const device = config.catalog.devices.find(d => d.id === id);
+        const room = config.rooms.find(r => r.id === device?.roomId)?.label ?? '';
+        return `<div class="dgroup"><div class="dhead"><ha-icon icon="${e(device?.display.icon ?? 'mdi:bell-outline')}" aria-hidden="true"></ha-icon><span class="wtx"><b>${e(device?.display.label ?? t('Sin aparato'))}</b>${room ? `<span>${e(room)}</span>` : ''}</span><span class="cnt">${list.length}</span></div>${list.map(rowHtml).join('')}</div>`;
+      })
+      .join('');
+    return `<div class="lbl"><span>${e(t('Para toda la casa'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}</div><div class="wcard">${whole}</div><div class="lbl"><span>${e(t('Por aparato · {count}', { count: mine.length }))}</span></div>${deviceGroups || `<p class="empty">${e(t('Todavía no hay alertas de aparatos.'))}</p>`}<button type="button" class="newbtn" data-new><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Alerta nueva'))}</button>`;
   }
 
   private editor(rule: VisualRule): string {
@@ -553,10 +606,16 @@ export class RulesEditor extends HTMLElement {
 
   private bind(): void {
     const root = this.root;
-    const on = (selector: string, work: (element: HTMLElement) => void, type = 'click') =>
+    const on = (
+      selector: string,
+      work: (element: HTMLElement) => void,
+      type: string | ((element: HTMLElement) => string) = 'click',
+    ) =>
       root
         .querySelectorAll<HTMLElement>(selector)
-        .forEach(element => element.addEventListener(type, () => work(element)));
+        .forEach(element =>
+          element.addEventListener(typeof type === 'string' ? type : type(element), () => work(element)),
+        );
     const rows = this.rows();
     on('[data-new]', () => {
       this.creatingFor = undefined;
@@ -566,7 +625,48 @@ export class RulesEditor extends HTMLElement {
       const row = rows.find(item => item.key === element.dataset.open);
       if (row) this.open(row);
     });
-    on('[data-toggle]', element => this.toggle(rows.find(row => row.key === element.dataset.toggle)!), 'change');
+    on(
+      '[data-toggle]',
+      element => {
+        const row = rows.find(item => item.key === element.dataset.toggle);
+        if (row) this.toggle(row);
+      },
+      element => (element.tagName === 'INPUT' ? 'change' : 'click'),
+    );
+    // The alerts for the whole home: on or off, and their limit (A7).
+    const base = (change: (rules: NonNullable<Configuration['baseRules']>) => void) => {
+      const next = structuredClone(this.configuration!);
+      next.baseRules ??= {};
+      change(next.baseRules);
+      this.commit(next);
+      this.render();
+    };
+    on('[data-base-toggle]', element => {
+      const kind = element.dataset.baseToggle as 'unavailable' | 'battery' | 'safety';
+      base(rules => {
+        const now = rules[kind]?.enabled !== false;
+        rules[kind] = { ...(rules[kind] ?? {}), enabled: !now };
+      });
+    });
+    const setLimit = (kind: 'unavailable' | 'battery', value: number) =>
+      base(rules => {
+        if (kind === 'unavailable')
+          rules.unavailable = { ...(rules.unavailable ?? {}), minutes: Math.max(1, Math.min(1440, Math.round(value))) };
+        else rules.battery = { ...(rules.battery ?? {}), below: Math.max(5, Math.min(95, Math.round(value))) };
+      });
+    on(
+      '[data-base-limit]',
+      element => {
+        const value = Number((element as HTMLInputElement).value);
+        if (Number.isFinite(value)) setLimit(element.dataset.baseLimit as 'unavailable' | 'battery', value);
+      },
+      'change',
+    );
+    on('[data-base-step]', element => {
+      const kind = element.dataset.baseStep as 'unavailable' | 'battery';
+      const input = this.root.querySelector<HTMLInputElement>(`[data-base-limit="${kind}"]`);
+      setLimit(kind, Number(input?.value ?? 0) + Number(element.dataset.delta));
+    });
     on('[data-undo]', () => {
       if (!this.undo) return;
       const next = this.undo;
@@ -775,4 +875,20 @@ button.pill{cursor:pointer}.pill ha-icon{--mdc-icon-size:17px;color:var(--hm-bra
 .guide footer{display:flex;align-items:center;gap:8px;font-size:12px}
 .guide button{min-height:32px;padding:0 12px;border:0;border-radius:9px;cursor:pointer}
 .guide .primary{background:var(--hm-brand);color:var(--hm-on-accent)}.guide .ghost{background:transparent;color:inherit;opacity:.85}
+.wcard{border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;margin-bottom:6px}
+.wrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border-top:1px solid var(--hm-line)}.wcard>.wrow:first-child{border-top:0}
+.wtile{width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface));display:grid;place-items:center}.wtile ha-icon{--mdc-icon-size:17px}
+.wtx{display:flex;flex-direction:column;gap:1px;min-width:0}.wtx b{font-weight:500;font-size:14px}.wtx span{font-size:12px;color:var(--hm-muted)}
+.wlim{padding:6px 12px 10px 56px;border-top:1px solid color-mix(in srgb,var(--hm-line) 60%,transparent)}
+.lim{display:flex;align-items:center;gap:6px}.lim input{width:64px;height:34px;min-height:34px;text-align:right}.lim .spin{display:flex;flex-direction:column}.lim .spin .ib{width:24px;height:17px;min-height:17px;border:1px solid var(--hm-line);border-radius:5px}.lim .spin ha-icon{--mdc-icon-size:14px}.lim .unit{font-size:13px;color:var(--hm-muted)}
+.tog{width:38px;height:22px;min-height:22px;border:0;border-radius:11px;background:color-mix(in srgb,var(--hm-ink) 22%,transparent);position:relative;cursor:pointer;padding:0;flex:none}
+.tog i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.tog[aria-checked=true]{background:var(--hm-brand)}.tog[aria-checked=true] i{left:19px}
+.dgroup{border:1px solid var(--hm-line);border-radius:12px;overflow:hidden;margin-bottom:10px;background:var(--hm-surface)}
+.dhead{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface))}.dhead ha-icon{--mdc-icon-size:17px}.dhead .cnt{font-size:12px;color:var(--hm-muted)}
+.arow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:4px 12px;border-top:1px solid var(--hm-line)}
+.arow .dot{width:9px;height:9px;border-radius:50%;background:var(--hm-warn)}.arow[data-level=alert] .dot{background:var(--hm-alert)}.arow[data-level=indicator] .dot{background:var(--hm-cool)}
+.arow .t{display:flex;flex-direction:column;gap:1px;min-width:0;border:0;background:transparent;text-align:left;padding:4px 0;min-height:0;font:inherit;color:var(--hm-ink);cursor:pointer}.arow .t b{font-weight:500;font-size:14px;display:flex;align-items:center;gap:6px}.arow .t span{font-size:12px;color:var(--hm-muted)}
+.act{font-style:normal;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#FBEBD3;color:#8A520B}
+.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn ha-icon{--mdc-icon-size:16px}
 `;

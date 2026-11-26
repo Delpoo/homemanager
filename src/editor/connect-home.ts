@@ -25,7 +25,7 @@ export function connectBody(page: ConnectPage): string {
       const chosen = page.choices[room.id];
       const option = (value: string, text: string) =>
         `<option value="${esc(value)}"${chosen === value ? ' selected' : ''}>${esc(text)}</option>`;
-      return `<label class="connect-row"><span>${esc(room.label)}</span><select data-connect-room="${esc(room.id)}" aria-label="${esc(t('Área de {room}', { room: room.label }))}">${option(CREATE_AREA, t('Crear área «{room}»', { room: room.label }))}${option(NO_AREA, t('Sin área'))}${names.map(([id, name]) => option(id, name)).join('')}</select></label>`;
+      return `<label class="connect-row"><ha-icon icon="${room.areaId ? 'mdi:link-variant' : 'mdi:alert-outline'}" class="${room.areaId ? 'ok' : 'warn'}" aria-hidden="true"></ha-icon><span>${esc(room.label)}</span><select data-connect-room="${esc(room.id)}" aria-label="${esc(t('Área de {room}', { room: room.label }))}">${option(CREATE_AREA, t('Crear área «{room}»', { room: room.label }))}${option(NO_AREA, t('Sin área'))}${names.map(([id, name]) => option(id, name)).join('')}</select></label>`;
     })
     .join('');
   const creating = page.rooms.filter(room => page.choices[room.id] === CREATE_AREA);
@@ -56,15 +56,17 @@ export function connectBody(page: ConnectPage): string {
     : linked
       ? `<p class="note">${esc(t('No hay dispositivos sin ubicar en las áreas vinculadas. Si un área es nueva, asignale sus dispositivos en Home Assistant y aparecen acá.'))}</p>`
       : '';
-  return `<div class="connect"><p>${esc(t('Vinculá cada espacio con un área de Home Assistant. Así HomeManager te propone los dispositivos de cada lugar.'))}</p>${rows}${warning}<button type="button" class="primary" data-command="connect-apply"${page.busy || unchanged ? ' disabled' : ''}>${esc(apply)}</button>${proposals}</div>`;
+  return `<div class="connect"><div class="connect-rows">${rows}</div>${warning}<button type="button" class="primary" data-command="connect-apply"${page.busy || unchanged ? ' disabled' : ''}>${esc(apply)}</button>${proposals}</div>`;
 }
 
 export const connectStyles = `
 .connect{display:grid;gap:10px}
 .connect h3,.connect h4,.connect p{margin:0}
 .connect h3{margin-top:6px}
-.connect-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:10px}
-.connect-row select{min-height:40px;min-width:0}
+.connect-rows{border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden}
+.connect-row{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:10px;min-height:48px;padding:4px 10px 4px 12px;border-top:1px solid var(--hm-line)}.connect-row:first-child{border-top:0}
+.connect-row ha-icon{--mdc-icon-size:16px}.connect-row ha-icon.ok{color:var(--hm-brand)}.connect-row ha-icon.warn{color:var(--hm-warn)}
+.connect-row select{min-height:36px;height:36px;min-width:0;font-size:13.5px}
 .connect-device{display:flex;align-items:center;gap:8px;min-height:36px}
 .connect>button{justify-self:start}
 `;
