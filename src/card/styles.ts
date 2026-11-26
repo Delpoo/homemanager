@@ -176,4 +176,26 @@ ${editorDockStyles}
 .addbtn{width:40px;height:40px;min-height:40px;border:0;border-radius:12px;background:var(--hm-surface);box-shadow:0 1px 6px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;color:var(--hm-ink);padding:0}
 .addbtn:hover{background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface))}.addbtn ha-icon{--mdc-icon-size:20px}
 @media(max-width:650px){.editband{padding:4px 6px;gap:2px}.editband button{padding:4px 7px}.editband .edit-title{display:none}.tooltop{left:8px;top:8px}}
+/* F3 (mockup v18): an active alert on a symbol: colour by severity, border, halo / shake / blink, and its mark. */
+.marker{--al-crit:#C0392B;--al-warn:#D98B1F;--al-info:#3F7FBF}
+.marker[data-alert=critical]{--al:var(--al-crit)}.marker[data-alert=warning]{--al:var(--al-warn)}.marker[data-alert=indicator]{--al:var(--al-info)}
+.marker[data-alert-border=on]:is([data-alert=critical],[data-alert=warning],[data-alert=indicator]) .primary{box-shadow:0 0 0 3px var(--al),var(--hm-shadow)}
+.marker[data-alert-border=off] .primary{box-shadow:var(--hm-shadow)!important}
+.marker[data-alert=critical] .primary,.marker[data-alert=critical] .primary ha-icon{color:var(--al)}
+.marker .symbol-badge{background:var(--al,var(--hm-alert))}
+.marker[data-alert-mark=none] .symbol-badge{display:none}
+.marker[data-alert-mark=icon] .symbol-badge{font-size:0;min-width:18px}.marker[data-alert-mark=icon] .symbol-badge::after{content:'!';font-size:11px}
+.marker[data-alert-place=nw] .symbol-badge{left:-6px;right:auto}.marker[data-alert-place=n] .symbol-badge{left:50%;right:auto;transform:translateX(-50%)}
+.marker[data-alert-place=w] .symbol-badge{top:50%;left:-10px;right:auto;transform:translateY(-50%)}.marker[data-alert-place=e] .symbol-badge{top:50%;right:-10px;transform:translateY(-50%)}
+.marker[data-alert-place=sw] .symbol-badge{top:auto;bottom:-6px;left:-6px;right:auto}.marker[data-alert-place=s] .symbol-badge{top:auto;bottom:-8px;left:50%;right:auto;transform:translateX(-50%)}.marker[data-alert-place=se] .symbol-badge{top:auto;bottom:-6px}
+.marker[data-sim]:not([data-alert-mark=none]) .primary::after{content:'1';position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:10px;background:var(--al);color:#fff;border:2px solid var(--hm-surface);font-size:10px;line-height:14px;font-weight:700;box-sizing:border-box}
+.marker[data-sim][data-alert-mark=icon] .primary::after{content:'!'}
+@media (prefers-reduced-motion:no-preference){
+.marker[data-alert-anim=halo]:is([data-alert=critical],[data-alert=warning],[data-alert=indicator]) .primary::before{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--al);animation:hm-halo 1.6s ease-out infinite;pointer-events:none}
+.marker[data-alert-anim=shake]:is([data-alert=critical],[data-alert=warning],[data-alert=indicator]) .primary{animation:hm-shake 1.2s ease-in-out infinite}
+.marker[data-alert-anim=blink]:is([data-alert=critical],[data-alert=warning],[data-alert=indicator]) .primary{animation:hm-blink 1.1s ease-in-out infinite}
+}
+@keyframes hm-halo{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.5);opacity:0}}
+@keyframes hm-shake{0%,60%,100%{transform:none}10%,30%{transform:rotate(-8deg)}20%,40%{transform:rotate(8deg)}}
+@keyframes hm-blink{50%{opacity:.35}}
 `;

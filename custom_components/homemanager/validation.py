@@ -158,6 +158,24 @@ def _symbol_look(display: dict) -> None:
         _fail()
     if "standalone" in display and display["standalone"] is not True:
         _fail()
+    # 0.15: the symbol's own style, and how an active alert looks on it.
+    if "style" in display and display["style"] not in ("normal", "digital", "retro", "color", "glass"):
+        _fail()
+    if "alertLook" in display:
+        look = display["alertLook"]
+        _fields(look, set(), {"anim", "border", "mark", "place", "colors"})
+        if "anim" in look and look["anim"] not in ("halo", "shake", "blink", "none"):
+            _fail()
+        if "border" in look and not isinstance(look["border"], bool):
+            _fail()
+        if "mark" in look and look["mark"] not in ("none", "number", "icon"):
+            _fail()
+        if "place" in look and look["place"] not in ("nw", "n", "ne", "w", "e", "sw", "s", "se"):
+            _fail()
+        if "colors" in look:
+            _fields(look["colors"], set(), {"info", "warn", "crit"})
+            for color in look["colors"].values():
+                hex_color(color)
 
 
 # Plan 0.12 (#97): links that may open, and Home Assistant pages. Never javascript:, data: or file:.
@@ -534,7 +552,7 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
         for value in device["position"].values():
             _number(value, 0, 1)
         display = device["display"]
-        _fields(display, {"label", "icon"}, {"size", "pinned", "attached", "archetype", "show", "category", "alerts", "highlight", "modules", "layer", "disabledBaseRules", "color", "values", "valuePlace", "scale", "roomScale", "opacity", "shape", "standalone", "indicators"})
+        _fields(display, {"label", "icon"}, {"size", "pinned", "attached", "archetype", "show", "category", "alerts", "highlight", "modules", "layer", "disabledBaseRules", "color", "values", "valuePlace", "scale", "roomScale", "opacity", "shape", "standalone", "indicators", "style", "alertLook"})
         _symbol_look(display)
         _text(display["label"])
         _text(display["icon"])
@@ -697,13 +715,28 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
                 _fail()
             ids = set()
             for block in blocks:
-                _fields(block, {"id", "type"}, {"title", "devices", "readings", "deviceId", "controlId", "roomId"})
+                _fields(block, {"id", "type"}, {"title", "devices", "readings", "deviceId", "controlId", "roomId", "top", "period", "rooms", "automations"})
                 _id(block["id"])
                 if block["id"] in ids or block["type"] not in ("alerts", "climate", "reading", "readings", "active", "energy", "control", "shortcut"):
                     _fail()
                 ids.add(block["id"])
                 if "title" in block:
                     _text(block["title"])
+                # 0.15: how many consumers, the chart's period, which spaces and which automations.
+                if "top" in block and block["top"] != "all" and (isinstance(block["top"], bool) or not isinstance(block["top"], int) or not 1 <= block["top"] <= 20):
+                    _fail()
+                if "period" in block and block["period"] not in ("24h", "7d"):
+                    _fail()
+                if "rooms" in block:
+                    rooms = block["rooms"]
+                    if not isinstance(rooms, list) or len(rooms) > 64 or len(set(map(str, rooms))) != len(rooms):
+                        _fail()
+                    for room in rooms:
+                        _id(room)
+                if "automations" in block:
+                    autos = block["automations"]
+                    if not isinstance(autos, list) or len(autos) > 24 or any(not isinstance(a, str) or not re.fullmatch(r"automation\.[a-z0-9_]{1,200}", a) for a in autos) or len(set(autos)) != len(autos):
+                        _fail()
                 for key in ("deviceId", "controlId", "roomId"):
                     if key in block:
                         _id(block[key])
