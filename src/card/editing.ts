@@ -495,8 +495,8 @@ export function updateControls(this: HomeManagerCard) {
   if (save) {
     save.dataset.dirty = String(this.dirty);
     save.disabled = !this.dirty || this.loading || this.saving || this._hass?.user?.is_admin !== true;
-    save.setAttribute('aria-label', this.saving ? t('Guardando…') : t('Guardar cambios'));
-    save.title = save.getAttribute('aria-label')!;
+    save.textContent = this.saving ? t('Guardando…') : t('Guardar');
+    save.title = t('Guardar cambios');
   }
   const undo = this.root.querySelector<HTMLButtonElement>('[data-command=undo]');
   if (undo) undo.disabled = !this.history.length || this.saving;

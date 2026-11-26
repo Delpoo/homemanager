@@ -41,6 +41,7 @@ import * as linkedPlan from './linked-plan.js';
 import * as zoneEditor from './zone-editor.js';
 import { showActivity, showAlerts } from '../shell/activity-view.js';
 import { defaultLayers, planToolStyles, renderPlanNav, renderPlanTools } from '../shell/plan-tools.js';
+import { animationStyles, applyAnimations } from '../ui/animations-choice.js';
 import { bindTopBar, renderTopBar, type AppShellContext } from '../shell/top-bar.js';
 import { layer, same, type Adapter } from './card-helpers.js';
 import * as commands from './commands.js';
@@ -284,6 +285,7 @@ export class HomeManagerCard extends HTMLElement {
   // Reconnected: the revision subscription was dropped, so re-read once (not while editing).
   private fullscreenChanged = () => syncFullscreen(this);
   private showLinkChanged = () => applyShowLink(this.root.querySelector('.shell'));
+  private animationsChanged = () => applyAnimations(this.root.querySelector('.shell'));
   private planThemeChanged = () => {
     void renderPlanChoice(this);
   };
@@ -294,6 +296,7 @@ export class HomeManagerCard extends HTMLElement {
     document.addEventListener('homemanager-theme-change', this.planThemeChanged);
     document.addEventListener('homemanager-layers-change', this.syncLayerChoice);
     document.addEventListener('homemanager-show-link', this.showLinkChanged);
+    document.addEventListener('homemanager-animations-change', this.animationsChanged);
     this.layerNamesCleanup?.();
     this.layerNamesCleanup = layerView.bindLayerNames(this.root);
     this.activityUnsubscribe ??= this.activity.subscribe(() => this.updateShell());
@@ -327,6 +330,7 @@ export class HomeManagerCard extends HTMLElement {
     document.removeEventListener('homemanager-theme-change', this.planThemeChanged);
     document.removeEventListener('homemanager-layers-change', this.syncLayerChoice);
     document.removeEventListener('homemanager-show-link', this.showLinkChanged);
+    document.removeEventListener('homemanager-animations-change', this.animationsChanged);
     this.layerNamesCleanup?.();
     clearInterval(this.activityTimer);
     this.activityTimer = undefined;
@@ -365,9 +369,9 @@ export class HomeManagerCard extends HTMLElement {
     this.observer?.disconnect();
     this.panel?.close();
     this.shellUnsubscribe?.();
-    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
-      <div class="editor-wrap" hidden><div class="editbar"><span class="edit-title sr" role="status"><b>${e(t('Editando el plano'))}</b><span class="edit-count"></span></span>${iconButton('undo', t('Deshacer'), 'undo')}${iconButton('redo', t('Rehacer'), 'redo')}<span class="space"></span>${iconButton('discard', t('Descartar cambios'), 'discard')}${iconButton('save', t('Guardar cambios'), 'save', 'data-dirty="false"')}${iconButton('exit', t('Salir de edición'), 'close')}</div></div>
-      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><div class="room-labels"></div>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add" hidden>${fab('add-device', t('Agregar dispositivo'))}</div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
+    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}${animationStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
+      <div class="editor-wrap" hidden><div class="editband"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon><span class="edit-title" role="status">${e(t('Editando el plano'))}<span class="edit-count sr"></span></span><span class="grow"></span><button type="button" data-command="undo">${e(t('Deshacer'))}</button><button type="button" data-command="redo">${e(t('Rehacer'))}</button><button type="button" data-command="discard">${e(t('Descartar cambios'))}</button><button type="button" class="save" data-command="save" data-dirty="false">${e(t('Guardar'))}</button></div></div>
+      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><div class="room-labels"></div>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar aparato'))}" title="${e(t('Agregar aparato'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
     this.insights = this.root.querySelector<DeviceScreenView>('homemanager-insights') ?? undefined;
     this.insights?.update(this);
     this.shellUnsubscribe = bindTopBar(this.root);
@@ -399,6 +403,7 @@ export class HomeManagerCard extends HTMLElement {
     this.fit(null, false);
     this.pendingInitialView = true;
     applyShowLink(this.root.querySelector('.shell'));
+    applyAnimations(this.root.querySelector('.shell'));
     this.updateControls();
   }
   get viewport() {

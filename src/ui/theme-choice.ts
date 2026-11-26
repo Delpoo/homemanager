@@ -18,6 +18,7 @@ function apply(): void {
   }
   document.dispatchEvent(new CustomEvent('homemanager-theme-change', { detail: choice }));
 }
+export const themeChoice = (): ThemeChoice => choice;
 export function setThemeChoice(value: ThemeChoice): void {
   choice = valid(value);
   try {

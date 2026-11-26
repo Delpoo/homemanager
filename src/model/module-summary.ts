@@ -73,7 +73,7 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
     case 'gestures':
       return [
         { key: 'Tocar:' },
-        gestureName(b.tap, context, b.primaryAction ? 'acción principal' : 'control completo'),
+        gestureName(b.tap, context, 'pantalla'),
         { key: '· Mantener:' },
         gestureName(b.hold, context, 'control completo'),
       ];

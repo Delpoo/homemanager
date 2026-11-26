@@ -112,7 +112,8 @@ export interface ControlPiece {
 export type RemoteTheme = 'grafito' | 'claro' | 'arena' | 'vidrio';
 /** 0.14 · the six button styles. */
 export type ControlStyle = 'normal' | 'digital' | 'retro' | 'color' | 'glass' | 'futurista';
-export const CONTROL_STYLES: ControlStyle[] = ['normal', 'digital', 'retro', 'color', 'glass', 'futurista'];
+/** 0.15 (A4): five styles; «futurista» stays readable as Normal. */
+export const CONTROL_STYLES: ControlStyle[] = ['normal', 'digital', 'retro', 'color', 'glass'];
 /** A control saved with a theme and no style keeps looking the same. */
 export const THEME_STYLE: Record<RemoteTheme, ControlStyle> = {
   grafito: 'normal',

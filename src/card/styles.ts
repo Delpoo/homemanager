@@ -90,11 +90,11 @@ dt{font-weight:600}dd{margin:0}
 @media (prefers-reduced-motion:no-preference){.marker .primary{transition:background .2s,border-color .2s,transform .1s}}
 .workspace > .editor{position:absolute;z-index:6;left:16px;top:16px;width:340px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;border-radius:18px;overscroll-behavior:contain}
 .editbar{display:flex;align-items:center;gap:8px;padding:8px 12px}.editbar .space{flex:1}.editbar [data-command=save][data-dirty=true]{color:var(--hm-on-accent);background:var(--hm-accent)}
-.is-editing .header [data-command=edit]{display:none}
+
 .is-editing .editor-wrap{border-top:0;background:var(--hm-edit-soft)}.is-editing .editbar{background:var(--hm-edit-soft);border-bottom:1px solid color-mix(in srgb,var(--hm-edit) 45%,var(--hm-line))}
 .edit-title.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .editbar [data-command=save]{position:relative}.editbar [data-command=save][data-count]::after{content:attr(data-count);position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--hm-edit);color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center}
-.is-editing .viewport{box-shadow:inset 0 0 0 2px var(--hm-edit)}
+
 
 @media(max-width:650px){.workspace > .editor{top:auto!important;left:0!important;bottom:0;width:100%;max-width:100%;max-height:76%;border-radius:18px 18px 0 0}.workspace > .editor homemanager-editor{width:100%;border-radius:18px 18px 0 0}.editbar{padding:6px;gap:2px}.editbar .hm-icon-button{width:48px;flex-basis:48px}.editbar .space{min-width:0}}
 
@@ -164,4 +164,16 @@ ${editorDockStyles}
 /* 0.15 (mockup v18): no column of spaces; moving around lives on the plan (P4). */
 .shell{grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "edit" "workspace" "selection" "status"}
 .shell>.rooms{display:none}
+/* 0.15 (mockup v18, E1): editing is a thin amber band with words; no frame around the plan (E2). */
+.editband{display:flex;align-items:center;gap:6px;padding:5px 10px;background:var(--hm-edit-soft);border-bottom:1px solid color-mix(in srgb,var(--hm-edit) 35%,var(--hm-line));color:var(--hm-edit-ink);font-size:13px;font-weight:500}
+.editband>ha-icon{--mdc-icon-size:16px}.editband .grow{flex:1}.editband .edit-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.editband button{min-height:30px;height:30px;border:0;background:transparent;color:var(--hm-edit-ink);border-radius:8px;padding:4px 10px;font-size:12.5px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.editband button:hover:not(:disabled){background:color-mix(in srgb,var(--hm-edit) 14%,transparent)}
+.editband button.save{background:var(--hm-edit);color:#fff}.editband button.save:disabled{opacity:.55}
+.editband .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.is-editing .editor-wrap{border-top:0;background:none}
+.tooltop{position:absolute;left:16px;top:16px;z-index:4;display:flex;gap:8px;align-items:center}
+.addbtn{width:40px;height:40px;min-height:40px;border:0;border-radius:12px;background:var(--hm-surface);box-shadow:0 1px 6px rgba(0,0,0,.16);display:grid;place-items:center;cursor:pointer;color:var(--hm-ink);padding:0}
+.addbtn:hover{background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface))}.addbtn ha-icon{--mdc-icon-size:20px}
+@media(max-width:650px){.editband{padding:4px 6px;gap:2px}.editband button{padding:4px 7px}.editband .edit-title{display:none}.tooltop{left:8px;top:8px}}
 `;

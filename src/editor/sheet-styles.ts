@@ -2,10 +2,10 @@
 export const sheetStyles = `
 .sheet-group{margin:14px 0 6px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--hm-muted)}
 .module-card>.section{margin-top:8px;padding:0;border-radius:14px;background:var(--hm-surface);overflow:hidden}
-.module-card>.section>summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:56px;line-height:1.3;padding:8px 12px;font-weight:400}
+.module-card>.section>summary{list-style:none;display:grid;grid-template-columns:32px minmax(0,1fr) 18px;align-items:center;gap:10px;min-height:54px;line-height:1.3;padding:8px 12px;font-weight:400}
 .module-card>.section>summary::-webkit-details-marker{display:none}
-.module-card>.section>summary::after{content:'›';margin-left:auto;font-size:20px;color:var(--hm-muted);transition:transform .15s}
-.module-card>.section[open]>summary::after{transform:rotate(90deg)}
+.module-card>.section>summary::after{content:"";width:8px;height:8px;margin:0 4px 4px;border-right:2px solid var(--hm-muted);border-bottom:2px solid var(--hm-muted);transform:rotate(45deg);justify-self:center;transition:transform .15s}
+.module-card>.section[open]>summary::after{transform:rotate(-135deg);margin:4px 4px 0}
 .module-card>.section>.section-body{padding:0 12px 12px}
 .module-icon{flex:none;--mdc-icon-size:22px;color:var(--hm-accent)}
 .module-text{display:grid;gap:2px;min-width:0;text-align:left}.module-name{font-weight:600;color:var(--hm-ink)}.module-sum{font-size:12px;color:var(--hm-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
