@@ -11,6 +11,7 @@ import { PALETTE_NAMES, changeMyPalette, paletteColors, paletteName, setPaletteN
 import { NowPanelEditor } from '../ui/now-panel-editor.js';
 import { PlanViewsEditor } from '../ui/plan-views-editor.js';
 import { sectionHead } from './settings-page.js';
+import { alertLookChange, symbolAlertChange, symbolAlertsBody, symbolAlertStyles, type AlertLook } from './symbol-alerts.js';
 import { t, getLanguage, setLanguage, languageFromHass } from '../i18n/index.js';
 import { validateConfiguration } from '../card/configuration.js';
 import { migrateConfiguration } from '../ha/migration.mjs';
@@ -104,7 +105,7 @@ import type { ControlHost } from '../ui/control-view.js';
 import { RulesEditor } from '../ui/rules-editor.js';
 import { AutomationsEditor } from '../ui/automations-editor.js';
 import { automationActionIds } from '../model/automations.js';
-import { rulesForSymbol } from '../model/visual-rules.js';
+import { evaluateVisualRules, rulesForSymbol } from '../model/visual-rules.js';
 import type { Category } from '../model/types.js';
 import { domainOf, suggestPresentation } from '../panels/controls.js';
 import { tokens } from '../ui/theme.js';
@@ -198,6 +199,7 @@ const css =
   cssBase +
   controlPickerStyles +
   symbolSheetStyles +
+  symbolAlertStyles +
   indicatorsEditorStyles +
   editorSheetStyles +
   fieldErrorStyles +
@@ -384,6 +386,10 @@ export class HomeManagerEditor extends HTMLElement {
       // 0.14 · N: «Learned remote» for the chosen way of sending.
       if (target.dataset.controlRemote)
         this.setControlField(target.dataset.controlRemote === 'ir' ? 'irRemoteId' : 'remoteId', target.value);
+    });
+    this.root.addEventListener('change', event => {
+      const target = event.target as HTMLElement;
+      if (target.dataset.saField || target.dataset.saColor) this.alertsEvent(target);
     });
     this.root.addEventListener('change', this.onChange);
     this.root.addEventListener('submit', this.onSubmit);
@@ -1779,7 +1785,7 @@ export class HomeManagerEditor extends HTMLElement {
     return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Borrar aparato'), 'trash') : ''}${iconButton('close', t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
       <label class="switch-row" title="${esc(t('Se oculta con el filtro de infraestructura'))}"><ha-icon icon="mdi:lan" aria-hidden="true"></ha-icon><span>${esc(t('Infraestructura'))}</span><input type="checkbox" role="switch" data-infra${infra ? ' checked' : ''} aria-label="${esc(t('Infraestructura'))}"><input type="hidden" name="layer" value="${esc(device?.display.layer ?? '')}" data-other-layer="${otherLayer}"></label>
 </div>${this.lookModule(device)}<div class="sec">${esc(t('Módulos'))}</div>
-      ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', this.symbolRules(device), device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
+      ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
       ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleMenu(device)}
       <details class="advanced" id="device-options"${this.openSections.has('device-options') ? ' open' : ''}><summary>${esc(t('Más opciones'))}</summary><div class="grid">${advanced}</div>${fixed ? `<button type="button" data-command="correct-fixed">${esc(t('Corregir ubicación fija'))}</button>` : ''}${device ? this.section('state-section', t('Fuente de estado'), this.stateForm(device)) : ''}${iconButton('reset', t('Restablecer valores sugeridos'), 'reset')}</details>`;
   }
@@ -1808,6 +1814,70 @@ export class HomeManagerEditor extends HTMLElement {
         if (field) field.checked = true;
       }
     }
+  }
+  /** F3: which of this symbol's alerts are open, the one asking before removal, and the simulation. */
+  private saOpen = new Set<string>();
+  private saAsk = '';
+  private saSimulating = '';
+  private alertsBody(device?: Device): string {
+    if (!device) return '';
+    const active = new Set(
+      evaluateVisualRules(this.configuration.rules ?? [], this.configuration.catalog.devices, this._hass, Date.now(), {}).results.map(
+        result => result.rule.id,
+      ),
+    );
+    return symbolAlertsBody(this.configuration, device, this._hass, this.saOpen, active, this.saSimulating === device.id, this.saAsk);
+  }
+  private repaintAlerts(): void {
+    const host = this.root.querySelector<HTMLElement>('.sa-host');
+    const device = this.device();
+    if (host && device) {
+      const look = this.root.querySelector<HTMLInputElement>('#device-form [name=alertLook]');
+      const shown = look ? { ...device, display: { ...device.display, alertLook: JSON.parse(look.value || '{}') } } : device;
+      host.innerHTML = this.alertsBody(shown as Device);
+    }
+  }
+  /** Clicks and changes of the alerts part (F3). True when handled. */
+  private alertsEvent(target: HTMLElement): boolean {
+    const device = this.device();
+    if (!device || !target.closest('.sa-host')) return false;
+    if (target.hasAttribute('data-sa-open')) {
+      const id = target.closest<HTMLElement>('[data-sa-rule]')!.dataset.saRule!;
+      if (this.saOpen.has(id)) this.saOpen.delete(id);
+      else this.saOpen.add(id);
+      this.saAsk = '';
+      this.repaintAlerts();
+      return true;
+    }
+    if (target.hasAttribute('data-sa-ask') || target.hasAttribute('data-sa-cancel')) {
+      this.saAsk = target.hasAttribute('data-sa-ask') ? (target.closest<HTMLElement>('[data-sa-rule]')?.dataset.saRule ?? '') : '';
+      this.repaintAlerts();
+      return true;
+    }
+    if (target.dataset.saLook || target.dataset.saColor) {
+      const input = this.root.querySelector<HTMLInputElement>('#device-form [name=alertLook]');
+      if (!input) return true;
+      input.value = JSON.stringify(alertLookChange(JSON.parse(input.value || '{}') as AlertLook, target));
+      this.repaintAlerts();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+    if (target.hasAttribute('data-sa-simulate')) {
+      this.saSimulating = this.saSimulating === device.id ? '' : device.id;
+      this.dispatchEvent(
+        new CustomEvent('homemanager-simulate', { bubbles: true, composed: true, detail: { deviceId: this.saSimulating } }),
+      );
+      this.repaintAlerts();
+      return true;
+    }
+    const next = symbolAlertChange(this.configuration, device, this._hass, target);
+    if (!next) return true;
+    if (target.hasAttribute('data-sa-new')) this.saOpen.add(next.rules![next.rules!.length - 1].id);
+    if (target.hasAttribute('data-sa-remove')) this.saAsk = '';
+    if (!this.flushDevice()) return true;
+    this.openSections.add('device-alerts');
+    this.emit(next);
+    return true;
   }
   private moduleDraft?: ModuleId[];
   private moduleUndo?: ModuleId[];
@@ -2632,6 +2702,10 @@ export class HomeManagerEditor extends HTMLElement {
   }
 
   private onClick = (event: Event): void => {
+    const saButton = (event.target as Element).closest<HTMLElement>(
+      '.sa-host button, .sa-host [data-sa-color]',
+    );
+    if (saButton && saButton.tagName === 'BUTTON' && this.alertsEvent(saButton)) return;
     const fxButton = (event.target as Element).closest<HTMLElement>('.fx-host button');
     if (fxButton && this.fxEvent(fxButton)) return;
     const valueButton = (event.target as Element).closest<HTMLElement>(
@@ -3462,6 +3536,14 @@ export class HomeManagerEditor extends HTMLElement {
         ...(value(data, 'color') ? { color: value(data, 'color') } : {}),
         ...(value(data, 'layer') ? { layer: value(data, 'layer') as NonNullable<Device['display']['layer']> } : {}),
         ...this.lookChange(data, previous),
+        ...((() => {
+          try {
+            const look = JSON.parse(value(data, 'alertLook') || '{}') as AlertLook;
+            return Object.keys(look).length ? { alertLook: look } : {};
+          } catch {
+            return {};
+          }
+        })() as object),
         ...(value(data, 'standalone') ? { standalone: true as const } : {}),
         ...(this.alertDraft?.rules.some(rule => rule.enabled) || previous?.display.alerts !== undefined
           ? { alerts: previous?.display.alerts ? structuredClone(previous.display.alerts) : alertDisplay.alerts }

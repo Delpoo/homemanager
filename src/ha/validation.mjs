@@ -221,6 +221,22 @@ function symbolLook(display, path) {
   // #95: a drawing or a shortcut that needs no device link.
   if (Object.hasOwn(display, 'standalone') && display.standalone !== true)
     invalid(`${path}.standalone`, 'true or absent');
+  // 0.15: the symbol's own style, and how an active alert looks on it.
+  if (Object.hasOwn(display, 'style'))
+    one(display.style, ['normal', 'digital', 'retro', 'color', 'glass'], `${path}.style`);
+  if (Object.hasOwn(display, 'alertLook')) {
+    const look = display.alertLook;
+    fields(look, [], ['anim', 'border', 'mark', 'place', 'colors'], `${path}.alertLook`);
+    if (Object.hasOwn(look, 'anim')) one(look.anim, ['halo', 'shake', 'blink', 'none'], `${path}.alertLook.anim`);
+    if (Object.hasOwn(look, 'border') && typeof look.border !== 'boolean') invalid(`${path}.alertLook.border`, 'boolean');
+    if (Object.hasOwn(look, 'mark')) one(look.mark, ['none', 'number', 'icon'], `${path}.alertLook.mark`);
+    if (Object.hasOwn(look, 'place'))
+      one(look.place, ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'], `${path}.alertLook.place`);
+    if (Object.hasOwn(look, 'colors')) {
+      fields(look.colors, [], ['info', 'warn', 'crit'], `${path}.alertLook.colors`);
+      for (const color of Object.values(look.colors)) hex(color, `${path}.alertLook.colors`);
+    }
+  }
 }
 /** Plan 0.12 (#97): links that may open, and Home Assistant pages. Never javascript:, data: or file:. */
 const BLOCKED_SCHEMES = /^(?:javascript|data|file|vbscript|about|blob|chrome|ms-[a-z-]+):/i;
@@ -567,6 +583,8 @@ function shape(configuration) {
         'opacity',
         'shape',
         'standalone',
+        'style',
+        'alertLook',
       ],
       `${path}.display`,
     );
@@ -767,7 +785,7 @@ function shape(configuration) {
         fields(
           block,
           ['id', 'type'],
-          ['title', 'devices', 'readings', 'deviceId', 'controlId', 'roomId'],
+          ['title', 'devices', 'readings', 'deviceId', 'controlId', 'roomId', 'top', 'period', 'rooms', 'automations'],
           'nowPanels.block',
         );
         id(block.id, 'nowPanels.id');
@@ -778,6 +796,27 @@ function shape(configuration) {
           invalid('nowPanels', 'invalid block');
         ids.add(block.id);
         if (block.title !== undefined) text(block.title, 'nowPanels.title');
+        // 0.15: how many consumers, the chart's period, which spaces and which automations.
+        if (
+          block.top !== undefined &&
+          block.top !== 'all' &&
+          !(Number.isInteger(block.top) && block.top >= 1 && block.top <= 20)
+        )
+          invalid('nowPanels.top', '1 to 20 or all');
+        if (block.period !== undefined) one(block.period, ['24h', '7d'], 'nowPanels.period');
+        if (block.rooms !== undefined) {
+          if (!Array.isArray(block.rooms) || block.rooms.length > 64 || new Set(block.rooms).size !== block.rooms.length)
+            invalid('nowPanels.rooms', 'unique spaces');
+          for (const room of block.rooms) id(room, 'nowPanels.rooms');
+        }
+        if (block.automations !== undefined) {
+          const list = block.automations;
+          if (!Array.isArray(list) || list.length > 24 || new Set(list).size !== list.length)
+            invalid('nowPanels.automations', 'unique automations');
+          for (const value of list)
+            if (typeof value !== 'string' || !/^automation\.[a-z0-9_]{1,200}$/.test(value))
+              invalid('nowPanels.automations', 'automation entity');
+        }
         for (const key of ['deviceId', 'controlId', 'roomId'])
           if (block[key] !== undefined) id(block[key], 'nowPanels.' + key);
         for (const key of ['devices', 'readings'])

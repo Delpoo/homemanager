@@ -365,6 +365,24 @@ export function refreshState(this: HomeManagerCard) {
     if (visualColor && /^#[0-9a-fA-F]{6}$/.test(visualColor)) m.style.setProperty('--hm-brand', visualColor);
     else m.style.removeProperty('--hm-brand');
     m.dataset.alert = spec.badge?.level ?? '';
+    // F3 (mockup v18): how an active alert looks on this symbol, and «Simulate an alert».
+    const look = d.display.alertLook ?? {};
+    const simulated = this.simulating === d.id;
+    if (simulated && !m.dataset.alert) m.dataset.alert = 'warning';
+    m.toggleAttribute('data-sim', simulated);
+    m.dataset.alertAnim = look.anim ?? 'halo';
+    m.dataset.alertBorder = look.border === false ? 'off' : 'on';
+    m.dataset.alertMark = look.mark ?? 'number';
+    m.dataset.alertPlace = look.place ?? 'ne';
+    for (const [key, name] of [
+      ['crit', '--al-crit'],
+      ['warn', '--al-warn'],
+      ['info', '--al-info'],
+    ] as const) {
+      const color = look.colors?.[key];
+      if (color && /^#[0-9a-fA-F]{6}$/.test(color)) m.style.setProperty(name, color);
+      else m.style.removeProperty(name);
+    }
     const main = m.querySelector('button.primary')!;
     const tap = spec.tap === 'control' ? tapControl(d) : null;
     const next = tap ? this.tapStep(d, tap) : -1;

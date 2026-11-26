@@ -223,10 +223,18 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "icon"],
+        "required": [
+          "id",
+          "icon"
+        ],
         "properties": {
-          "id": { "type": "string", "pattern": "^homemanager_[a-z0-9_]{1,52}$" },
-          "icon": { "$ref": "catalog.schema.json#/$defs/mdiIcon" }
+          "id": {
+            "type": "string",
+            "pattern": "^homemanager_[a-z0-9_]{1,52}$"
+          },
+          "icon": {
+            "$ref": "catalog.schema.json#/$defs/mdiIcon"
+          }
         }
       }
     },
@@ -469,6 +477,43 @@
                 "type": "string",
                 "maxLength": 240,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "top": {
+                "oneOf": [
+                  {
+                    "const": "all"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                ]
+              },
+              "period": {
+                "enum": [
+                  "24h",
+                  "7d"
+                ]
+              },
+              "rooms": {
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                }
+              },
+              "automations": {
+                "type": "array",
+                "maxItems": 24,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^automation\\.[a-z0-9_]{1,200}$"
+                }
               }
             }
           }
@@ -541,6 +586,43 @@
                 "type": "string",
                 "maxLength": 240,
                 "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "top": {
+                "oneOf": [
+                  {
+                    "const": "all"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  }
+                ]
+              },
+              "period": {
+                "enum": [
+                  "24h",
+                  "7d"
+                ]
+              },
+              "rooms": {
+                "type": "array",
+                "maxItems": 64,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "maxLength": 240,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                }
+              },
+              "automations": {
+                "type": "array",
+                "maxItems": 24,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^automation\\.[a-z0-9_]{1,200}$"
+                }
               }
             }
           }

@@ -167,6 +167,8 @@ export class HomeManagerCard extends HTMLElement {
   generation = 0;
   panel?: ReturnType<typeof openPanel>;
   verifiedFeedbackEntities = new Set<string>();
+  /** F3: the symbol whose alert is being simulated from its sheet. */
+  simulating = '';
   /** Device waiting for a tap on the plan to receive its position (edit mode). */
   placing: string | null = null;
   groupsKey = '';

@@ -281,6 +281,10 @@ export function mountEditor(this: HomeManagerCard) {
     }
   });
   this.editor.addEventListener('homemanager-save', () => void this.save());
+  this.editor.addEventListener('homemanager-simulate', (event: Event) => {
+    this.simulating = (event as CustomEvent<{ deviceId: string }>).detail.deviceId;
+    this.refreshState();
+  });
   this.editor.addEventListener('homemanager-task-change', () => this.positionEditor());
   this.editor.addEventListener('config-changed', (event: Event) => {
     event.stopPropagation();

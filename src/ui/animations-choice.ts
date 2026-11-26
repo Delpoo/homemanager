@@ -25,5 +25,5 @@ export function applyAnimations(shell: Element | null): void {
 }
 export const animationStyles = `
 .shell[data-anim=none] *,.shell[data-anim=none] *::before,.shell[data-anim=none] *::after{animation:none!important}
-.shell[data-anim=alerts] .marker:not([data-alert]) *,.shell[data-anim=alerts] .attached *{animation:none!important}
+.shell[data-anim=alerts] .marker[data-alert=''] *,.shell[data-anim=alerts] .attached *{animation:none!important}
 `;

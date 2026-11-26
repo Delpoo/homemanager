@@ -129,6 +129,9 @@ export function upsertDevice(
       ...(input.display.opacity !== undefined ? { opacity: input.display.opacity } : {}),
       ...(input.display.shape ? { shape: input.display.shape } : {}),
       ...(input.display.standalone ? { standalone: true as const } : {}),
+      // 0.15: the symbol's own style and how an active alert looks on it.
+      ...(input.display.style ? { style: input.display.style } : {}),
+      ...(input.display.alertLook ? { alertLook: structuredClone(input.display.alertLook) } : {}),
     },
     bindings: {
       entityId: input.bindings.entityId,

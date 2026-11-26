@@ -29,11 +29,12 @@ test('all eight legacy categories derive modules without changing presentation o
     assert.equal(d.display.archetype, 'equipment');
   }
 });
-test('module dependencies explain missing controls; chosen layers override suggestions independently', () => {
+test('0.15: no «Beside the symbol» or «Advanced panel» modules (P12, F6); chosen layers override suggestions', () => {
   const d = device('meter');
-  assert.equal(moduleChoices(d).find(m => m.id === 'pinned').reason, 'Necesita un control');
-  d.bindings.controls = [{ id: 'button', type: 'button' }];
-  assert.equal(moduleChoices(d).find(m => m.id === 'pinned').reason, null);
+  assert.equal(moduleChoices(d).some(m => m.id === 'pinned' || m.id === 'native'), false);
+  d.display.pinned = [{ id: 'old' }];
+  d.bindings.advancedPopupId = 'panel';
+  assert.equal(modulesOf(d).includes('pinned') || modulesOf(d).includes('native'), false);
   d.display.layer = 'controls';
   assert.equal(presentationOf(d).layer, 'controls');
 });

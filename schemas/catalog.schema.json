@@ -771,6 +771,71 @@
                   }
                 }
               }
+            },
+            "style": {
+              "enum": [
+                "normal",
+                "digital",
+                "retro",
+                "color",
+                "glass"
+              ],
+              "$comment": "0.15: the symbol's own style."
+            },
+            "alertLook": {
+              "type": "object",
+              "additionalProperties": false,
+              "$comment": "0.15 (F3): how an active alert looks on the symbol.",
+              "properties": {
+                "anim": {
+                  "enum": [
+                    "halo",
+                    "shake",
+                    "blink",
+                    "none"
+                  ]
+                },
+                "border": {
+                  "type": "boolean"
+                },
+                "mark": {
+                  "enum": [
+                    "none",
+                    "number",
+                    "icon"
+                  ]
+                },
+                "place": {
+                  "enum": [
+                    "nw",
+                    "n",
+                    "ne",
+                    "w",
+                    "e",
+                    "sw",
+                    "s",
+                    "se"
+                  ]
+                },
+                "colors": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "info": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    "warn": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    "crit": {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -1280,15 +1345,48 @@
                     "type": "object",
                     "additionalProperties": false,
                     "properties": {
-                      "reading": { "type": "string", "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$" },
-                      "attribute": { "type": "string", "pattern": "^[a-zA-Z0-9_]{1,80}$" },
-                      "scale": { "enum": ["auto", "fixed", "log"] },
-                      "min": { "type": "number" },
-                      "max": { "type": "number" },
-                      "style": { "enum": ["area", "line"] },
-                      "precision": { "enum": ["decimals", "significant"] },
-                      "digits": { "type": "integer", "minimum": 0, "maximum": 6 },
-                      "unit": { "type": "string", "maxLength": 16 }
+                      "reading": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"
+                      },
+                      "attribute": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_]{1,80}$"
+                      },
+                      "scale": {
+                        "enum": [
+                          "auto",
+                          "fixed",
+                          "log"
+                        ]
+                      },
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      },
+                      "style": {
+                        "enum": [
+                          "area",
+                          "line"
+                        ]
+                      },
+                      "precision": {
+                        "enum": [
+                          "decimals",
+                          "significant"
+                        ]
+                      },
+                      "digits": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 6
+                      },
+                      "unit": {
+                        "type": "string",
+                        "maxLength": 16
+                      }
                     }
                   },
                   "theme": {
