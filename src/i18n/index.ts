@@ -3,6 +3,7 @@ import { enRf } from './en-rf.js';
 import { enControls } from './en-controls.js';
 import { enShell } from './en-shell.js';
 import { enPlan012 } from './en-plan012.js';
+import { enApp } from './en-app015.js';
 
 /** Gettext-style translations: the key is the Spanish source text, so code reads
  * naturally and a missing translation degrades to readable Spanish, never to a
@@ -28,7 +29,7 @@ export function t(source: string, vars?: Record<string, string | number>): strin
   const template =
     getLanguage() === 'es'
       ? source
-      : (en[source] ?? enRf[source] ?? enControls[source] ?? enShell[source] ?? enPlan012[source] ?? source);
+      : (enApp[source] ?? en[source] ?? enRf[source] ?? enControls[source] ?? enShell[source] ?? enPlan012[source] ?? source);
   return vars
     ? template.replace(/\{(\w+)\}/g, (match: string, name: string) => (name in vars ? String(vars[name]) : match))
     : template;
@@ -38,7 +39,7 @@ export function t(source: string, vars?: Record<string, string | number>): strin
  * «context|source» wins when it exists, otherwise the plain word. Spanish shows the word as it is. */
 export function tc(context: string, source: string, vars?: Record<string, string | number>): string {
   const key = `${context}|${source}`;
-  if (getLanguage() !== 'es' && (key in en || key in enRf || key in enControls || key in enShell || key in enPlan012))
+  if (getLanguage() !== 'es' && (key in enApp || key in en || key in enRf || key in enControls || key in enShell || key in enPlan012))
     return t(key, vars);
   return t(source, vars);
 }

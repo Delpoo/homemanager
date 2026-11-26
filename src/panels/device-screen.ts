@@ -1,5 +1,25 @@
-import { configuredNow } from '../model/now-panel.js';
-import { t } from '../i18n/index.js';
+import { automaticBlocks, configuredNow, panelBlocks, type NowBlock } from '../model/now-panel.js';
+import { historySeries } from '../integration/history.js';
+import { designRemote, renderDesignPiece } from '../ui/control-design-adapter.js';
+import { irRemoteSource, rfRemoteSource } from '../card/commands.js';
+import type { HomeManagerRfRemote } from '../rf/remote-view.js';
+import '../rf/remote-view.js';
+import {
+  alertRow,
+  bigReading,
+  climateTiles,
+  deviceExtras,
+  deviceHead,
+  deviceTabs,
+  nowCard,
+  nowCardStyles,
+  nowEmpty,
+  nowHead,
+  nowRow,
+  shortcutButtons,
+  sparkPath,
+} from '../ui/now-cards.js';
+import { getLanguage, t } from '../i18n/index.js';
 import { deviceScreen, type DeviceScreen } from '../model/device-screen.js';
 import { alertText, alertComponentStyles } from '../ui/alert-components.js';
 import { nowSections } from '../model/now.js';
@@ -10,15 +30,7 @@ import type { HomeManagerCard } from '../card/home-manager-card.js';
 import { reasonText } from './native-panel.js';
 import { automationEntity, runAutomation } from '../integration/automations.js';
 import { useComponents, uiGroup, uiRow, uiFold, uiNotice, uiEmpty, uiEscape as e, uiIcon } from '../ui/components.js';
-import {
-  uiDeviceHeader,
-  uiValues,
-  uiChannels,
-  uiEntityControl,
-  uiNowRow,
-  uiInsightsFrame,
-  deviceComponentStyles,
-} from '../ui/device-components.js';
+import { uiValues, uiChannels, uiEntityControl, deviceComponentStyles } from '../ui/device-components.js';
 import { ControlView, controlViewStyles } from '../ui/control-view.js';
 
 /** Renderer for §8 and Ahora. All decisions come from model/, every visual piece from ui/. */
@@ -36,7 +48,7 @@ export class DeviceScreenView extends HTMLElement {
     super();
     useComponents(this.root);
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(deviceComponentStyles + controlViewStyles + alertComponentStyles);
+    sheet.replaceSync(deviceComponentStyles + controlViewStyles + alertComponentStyles + nowCardStyles);
     this.root.adoptedStyleSheets = [...this.root.adoptedStyleSheets, sheet];
     this.root.addEventListener('click', event => void this.onClick(event));
     this.root.addEventListener('focusout', () =>
@@ -110,12 +122,19 @@ export class DeviceScreenView extends HTMLElement {
         )
       : undefined;
     const title = this.screen?.name ?? t('Ahora');
-    const html = uiInsightsFrame(
-      title,
-      this.screen ? this.deviceContent(this.screen) : this.nowContent(),
-      this.dataset.expanded === 'true',
-      this.screen ? this.deviceFooter(this.screen) : '',
-    );
+    const admin = card._hass?.user?.is_admin === true;
+    const full = device ? this.hasFullControl(device) : false;
+    if (!full) this.tab = 'screen';
+    const room = card.draft.rooms.find(item => item.id === card.currentRoom)?.label ?? t('Casa entera');
+    const head = this.screen
+      ? deviceHead(this.screen.id, this.screen.name, this.screen.room, this.screen.icon, admin)
+      : nowHead(room, admin);
+    const body =
+      this.screen && this.tab === 'control'
+        ? `<div class="panel-body"><div class="full-control" data-device="${e(this.screen.id)}"></div></div>`
+        : `<div class="panel-body">${this.screen ? this.deviceContent(this.screen) : this.nowContent()}</div>`;
+    const expanded = this.dataset.expanded === 'true';
+    const html = `<button class="insights-handle" type="button" data-action="expand" aria-label="${e(t('Mostrar Ahora'))}" aria-expanded="${expanded}"><span></span>${e(title)}${uiIcon(expanded ? 'mdi:chevron-down' : 'mdi:chevron-up')}</button><section class="insights-surface" aria-label="${e(title)}">${head}${this.screen && full ? deviceTabs(this.tab) : ''}<div class="insights-scroll">${body}</div><div class="insights-feedback" role="status" aria-live="polite"></div></section>`;
     const editingInput = (this.root.activeElement as HTMLElement | null)?.matches('input,select,textarea');
     if (html !== this.html && !editingInput) {
       const open = [...this.root.querySelectorAll<HTMLDetailsElement>('details[open]')].map(
@@ -129,6 +148,8 @@ export class DeviceScreenView extends HTMLElement {
       this.root.innerHTML = html;
       this.installNowViews();
       this.html = html;
+      if (device && this.tab === 'control') this.mountFullControl(device);
+      this.drawSparks();
       for (const fold of this.root.querySelectorAll<HTMLDetailsElement>('details'))
         if (open.includes(fold.querySelector('summary')?.textContent)) fold.open = true;
       this.root.querySelector('.insights-scroll')!.scrollTop = scroll;
@@ -144,7 +165,11 @@ export class DeviceScreenView extends HTMLElement {
     this.updateAge();
     this.refreshAvailability();
   }
-  openDevice(id: string, trigger: HTMLElement): void {
+  /** 0.15: which tab of a device's screen is open; holding a symbol opens Control (P10). */
+  private tab: 'screen' | 'control' = 'screen';
+  openDevice(id: string, trigger: HTMLElement, tab: 'screen' | 'control' = 'screen'): void {
+    if (this.tab !== tab || this.deviceId !== id) this.html = '';
+    this.tab = tab;
     if (this.deviceId !== id)
       this.root.querySelectorAll<HTMLDetailsElement>('details[open]').forEach(fold => {
         fold.open = false;
@@ -168,6 +193,115 @@ export class DeviceScreenView extends HTMLElement {
       }
     }
     this.root.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
+  }
+  /** P13: the alert pill shows Now over the whole home, at its alerts. */
+  showNow(alerts = false): void {
+    this.deviceId = null;
+    if (this.card) {
+      this.card.selected = null;
+      this.card.renderMarkers();
+    }
+    this.expanded(true);
+    if (alerts)
+      requestAnimationFrame(() =>
+        this.root.querySelector<HTMLElement>('.ncard[data-block$=alerts], .ncard')?.scrollIntoView({ block: 'start' }),
+      );
+  }
+  /** The device's full control, as designed: its own design, its RF or IR remote, or its controls. */
+  hasFullControl(device: import('../card/types.js').Device): boolean {
+    const card = this.card;
+    if (!card) return false;
+    const entity = device.bindings.entityId ? card._hass?.states[device.bindings.entityId] : undefined;
+    return !!(
+      device.bindings.layout?.length ||
+      card.remoteOf(device) ||
+      device.bindings.irRemoteId ||
+      typeof entity?.attributes?.homemanager_ir_remote === 'string' ||
+      controlsOf(device).length
+    );
+  }
+  private fullViews: ControlView[] = [];
+  private mountFullControl(device: import('../card/types.js').Device): void {
+    const card = this.card;
+    const host = this.root.querySelector<HTMLElement>('.full-control');
+    if (!card || !host) return;
+    const controls = controlsOf(device);
+    const source = card.controlHost(device);
+    const say = (message: string | null) => this.feedback(message ?? t('Enviado'));
+    const wrapped = {
+      ...source,
+      run: async (control: Parameters<typeof source.run>[0], index: number) => {
+        const message = await source.run(control, index);
+        say(message);
+        return message;
+      },
+      sendValue: async (...args: Parameters<typeof source.sendValue>) => {
+        const message = await source.sendValue(...args);
+        say(message);
+        return message;
+      },
+    };
+    this.fullViews = [];
+    if (device.bindings.layout?.length) {
+      const view = document.createElement('homemanager-rf-remote') as HomeManagerRfRemote;
+      view.estimated = false;
+      view.readValues = () => source.hass()?.states ?? {};
+      view.history = (entity, period, attribute) => historySeries(source.hass(), entity, period, attribute);
+      view.renderContent = piece => renderDesignPiece(piece, controls, wrapped, this.fullViews);
+      view.onPress = async actionId => {
+        const message = await wrapped.run(
+          { id: `design-${actionId}`, type: 'button', label: t('Control'), steps: [{ actionId }] },
+          0,
+        );
+        if (message) throw new Error(message);
+      };
+      view.remote = designRemote(device, source.configuration, controls);
+      host.append(view);
+      return;
+    }
+    const remotes = [rfRemoteSource.call(card, device), irRemoteSource.call(card, device)];
+    remotes.forEach((remote, index) => {
+      if (!remote) return;
+      void remote
+        .load()
+        .then(drawable => {
+          if (!drawable || !host.isConnected) return;
+          const view = document.createElement('homemanager-rf-remote') as HomeManagerRfRemote;
+          view.onPress = async buttonId => {
+            try {
+              await remote.press(buttonId);
+              this.feedback(t('Enviado'));
+            } catch (error) {
+              this.feedback(error instanceof Error ? error.message : t('No se pudo enviar'));
+              throw error;
+            }
+          };
+          if (index === 1) view.estimated = false;
+          view.readValues = () => card._hass?.states ?? {};
+          view.history = (entity, period, attribute) => historySeries(card._hass, entity, period, attribute);
+          view.remote = drawable;
+          host.append(view);
+        })
+        .catch(() => undefined);
+    });
+    if (!remotes.some(Boolean))
+      for (const control of controls) {
+        const view = new ControlView(control, wrapped, false);
+        this.fullViews.push(view);
+        host.append(view.element);
+      }
+  }
+  /** The last 24 hours under a big number, once the recorder answers. */
+  private drawSparks(): void {
+    const hass = this.card?._hass;
+    for (const svg of this.root.querySelectorAll<SVGSVGElement>('svg.nspark[data-entity]')) {
+      void historySeries(hass, svg.dataset.entity!, '24h')
+        .then(series => {
+          const values = series.samples.map(sample => sample.value).filter((v): v is number => v !== null);
+          if (svg.isConnected) svg.innerHTML = sparkPath(values);
+        })
+        .catch(() => svg.remove());
+    }
   }
   private expanded(value: boolean): void {
     if (!value) {
@@ -216,9 +350,23 @@ export class DeviceScreenView extends HTMLElement {
             ? 'No disponible'
             : 'Sin dato',
     );
+    void health;
+    const device = this.card?.draft?.catalog.devices.find(item => item.id === screen.id);
+    const linked =
+      !!device &&
+      (!!device.bindings.entityId ||
+        !!this.card?.remoteOf(device) ||
+        !!device.bindings.irRemoteId ||
+        controlsOf(device).length > 0 ||
+        !!device.bindings.layout?.length);
     return (
-      uiDeviceHeader(screen.name, screen.room, screen.icon, health, screen.health) +
       `<div class="device-content">` +
+      (linked
+        ? ''
+        : uiNotice(t('Este símbolo todavía no está conectado a un dispositivo.'), 'warning') +
+          (this.card?._hass?.user?.is_admin
+            ? `<button type="button" class="k-btn" data-action="link" data-key="${e(screen.id)}">${uiIcon('mdi:link-variant')}${e(t('Vincular'))}</button>`
+            : `<p class="nempty">${e(t('Pedile a quien administra que lo vincule.'))}</p>`)) +
       screen.issues
         .map(() => uiNotice(t('Revisá el vínculo: una lectura ya no está disponible en este dispositivo.'), 'alert'))
         .join('') +
@@ -253,26 +401,19 @@ export class DeviceScreenView extends HTMLElement {
               .join(''),
           )
         : '') +
-      uiFold(
-        t('Actividad'),
-        screen.activity.length
-          ? screen.activity
-              .map(entry =>
-                uiRow({
-                  name: [t(entry.message), entry.detail, entry.reason ? reasonText(entry.reason) : '']
-                    .filter(Boolean)
-                    .join(' · '),
-                  detail: new Date(entry.at).toLocaleTimeString(),
-                }),
-              )
-              .join('')
-          : uiEmpty(t('Sin actividad reciente')),
-      ) +
-      uiFold(
-        t('Diagnóstico'),
-        screen.diagnosis.length
-          ? screen.diagnosis.map(reading => uiRow(reading)).join('')
-          : uiEmpty(t('Sin lecturas de diagnóstico')),
+      deviceExtras(
+        screen.activity
+          .filter(entry => entry.at >= new Date().setHours(0, 0, 0, 0))
+          .map(entry => ({
+            time: new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            text: [t(entry.message), entry.detail, entry.reason ? reasonText(entry.reason) : '']
+              .filter(Boolean)
+              .join(' · '),
+          })),
+        screen.diagnosis,
+        this.card?._hass?.user?.is_admin && screen.registryId
+          ? `/config/devices/device/${encodeURIComponent(screen.registryId)}`
+          : null,
       ) +
       `</div>`
     );
@@ -298,60 +439,144 @@ export class DeviceScreenView extends HTMLElement {
   }
   private nowContent(): string {
     const card = this.card!;
+    const draft = card.draft!;
     const sections = nowSections(
-      card.draft!.catalog.devices,
-      card.draft!.rooms,
+      draft.catalog.devices,
+      draft.rooms,
       card._hass,
       Date.now(),
       card.currentRoom,
       card.runtime.states,
       card.feed.alertContext,
-      card.draft!.baseRules,
+      draft.baseRules,
     );
     const global = card.feed.ruleResults.filter(
       result =>
         result.rule.now !== false &&
         (!card.currentRoom ||
-          result.rule.symbols.some(
-            id => card.draft!.catalog.devices.find(d => d.id === id)?.roomId === card.currentRoom,
-          ) ||
+          result.rule.symbols.some(id => draft.catalog.devices.find(d => d.id === id)?.roomId === card.currentRoom) ||
           !result.rule.symbols.length),
     );
-    if (global.length) {
-      let alerts = sections.find(section => section.id === 'alerts');
-      if (!alerts) {
-        alerts = { id: 'alerts', title: 'Alertas', rows: [] };
-        sections.unshift(alerts);
+    const configured = panelBlocks(draft);
+    const blocks: NowBlock[] = configured ?? automaticBlocks();
+    const custom = configuredNow({ ...draft, nowPanels: { home: blocks } }, card._hass, sections) ?? [];
+    const number = (value: number, digits = 0) =>
+      new Intl.NumberFormat(getLanguage() === 'es' ? 'es' : 'en', {
+        maximumFractionDigits: digits,
+        minimumFractionDigits: digits,
+      }).format(value);
+    const cards = custom.flatMap(section => {
+      const block = section.block;
+      const rows = section.rows;
+      let body = '';
+      switch (block.type) {
+        case 'alerts': {
+          const list = rows.map(row => alertRow(row, row.alert ? alertText(row.alert) : (row.value ?? '')));
+          if (!block.devices)
+            list.push(
+              ...global.map(result =>
+                alertRow(
+                  {
+                    id: result.alert.deviceId,
+                    name: result.rule.name,
+                    icon: 'mdi:bell-outline',
+                    tone: result.rule.level === 'alert' ? 'alert' : 'warning',
+                  },
+                  result.value ?? alertText(result.alert),
+                ),
+              ),
+            );
+          body = list.length ? list.join('') : nowEmpty(t('Nada para revisar'));
+          break;
+        }
+        case 'climate':
+          body = rows.length ? climateTiles(rows) : nowEmpty(t('Sin sensores en este espacio'));
+          break;
+        case 'energy': {
+          const sorted = [...rows].sort((x, y) => (y.watts ?? -1) - (x.watts ?? -1));
+          const main = card.currentRoom ? undefined : sorted.find(row => row.roomless && row.watts !== null);
+          const rest = sorted.filter(row => row !== main);
+          const total = main?.watts ?? rest.reduce((sum, row) => sum + (row.watts ?? 0), 0);
+          const top = block.top === 'all' ? rest : rest.slice(0, typeof block.top === 'number' ? block.top : 3);
+          if (!rows.length) {
+            body = nowEmpty(t('Nada consume en este espacio'));
+            break;
+          }
+          const big =
+            total >= 1000 ? [number(total / 1000, 2), t('kW ahora')] : [number(Math.round(total)), t('W ahora')];
+          body =
+            (main || rest.some(row => row.watts !== null)
+              ? bigReading(main?.id ?? rest[0].id, big[0], big[1], main?.entityId)
+              : '') + top.map(row => nowRow(row, row.value ?? '')).join('');
+          break;
+        }
+        case 'active':
+          body = rows.length ? rows.map(row => nowRow(row)).join('') : nowEmpty(t('Todo apagado'));
+          break;
+        case 'shortcut': {
+          if (block.deviceId || block.roomId) {
+            const row = rows[0];
+            body = shortcutButtons([
+              {
+                attr: block.deviceId ? `data-action="device" data-key="${e(block.deviceId)}"` : `data-now-room="${e(block.roomId!)}"`,
+                name: row?.name ?? t('Referencia no disponible'),
+                icon: row?.icon ?? 'mdi:open-in-new',
+              },
+            ]);
+            break;
+          }
+          const items = (draft.pinnedAutomations ?? []).flatMap(pin => {
+            const entityId = automationEntity(card._hass, pin.id);
+            if (!entityId) return [];
+            return [
+              {
+                attr: `data-run-automation="${e(entityId)}"`,
+                name: personName(card._hass?.states[entityId]?.attributes?.friendly_name, pin.id),
+                icon: pin.icon,
+              },
+            ];
+          });
+          // The automatic panel leaves the shortcuts out until there is one (★ in Settings › Automations).
+          if (!items.length && !configured) return [];
+          body = items.length ? shortcutButtons(items) : nowEmpty(t('Elegí qué accesos mostrar'));
+          break;
+        }
+        case 'reading': {
+          const row = rows[0];
+          if (!row) {
+            body = nowEmpty(t('Elegí qué lecturas mostrar'));
+            break;
+          }
+          const [value, ...unit] = (row.value ?? '').split(' ');
+          body = bigReading(row.id, value, [unit.join(' '), row.name].filter(Boolean).join(' · '), block.readings?.[0]);
+          break;
+        }
+        case 'readings':
+          body = rows.length ? rows.map(row => nowRow(row)).join('') : nowEmpty(t('Elegí qué lecturas mostrar'));
+          break;
+        case 'control':
+          body = `<div class="now-control" data-device="${e(block.deviceId ?? '')}" data-control-id="${e(block.controlId ?? '')}"></div>`;
+          break;
       }
-      alerts.rows.push(
-        ...global.map(result => ({
-          id: result.alert.deviceId,
-          name: result.rule.name,
-          value: result.value,
-          icon: 'mdi:bell-outline',
-          tone: result.rule.level === 'alert' ? ('alert' as const) : ('warning' as const),
-          alert: result.alert,
-        })),
-      );
-    }
-    // 0.13: automations with ★ are buttons on top of Now.
-    const shortcuts = (card.draft!.pinnedAutomations ?? []).flatMap(pin => {
-      const entityId = automationEntity(card._hass, pin.id);
-      if (!entityId) return [];
-      const name = personName(card._hass?.states[entityId]?.attributes?.friendly_name, pin.id);
       return [
-        `<button type="button" class="scut" data-run-automation="${e(entityId)}" aria-label="${e(name)}" title="${e(name)}"><span class="c">${uiIcon(pin.icon)}</span><span class="n">${e(name)}</span></button>`,
+        nowCard(block, (section.missing ? uiNotice(t('Referencia no disponible'), 'warning') : '') + body),
       ];
     });
-    const top = shortcuts.length ? `<div class="now-shortcuts">${shortcuts.join('')}</div>` : '';
-    const custom = configuredNow(card.draft!, card._hass, sections);
-    if (custom)
-      return `<h2 class="now-head">${e(t('Ahora'))}</h2><div class="now-content">${top}${custom.length ? custom.map(section => uiGroup(t(section.title), (section.missing ? uiNotice(t('Referencia no disponible'), 'warning') : '') + (section.block.type === 'control' ? `<div class="now-control" data-device="${e(section.block.deviceId ?? '')}" data-control-id="${e(section.block.controlId ?? '')}"></div>` : section.block.type === 'shortcut' && !section.block.deviceId && section.block.roomId ? `<button type="button" class="k-btn" data-now-room="${e(section.block.roomId)}">${e(section.rows[0]?.name ?? t('Referencia no disponible'))}</button>` : section.rows.map(uiNowRow).join('')))).join('') : uiEmpty(t('Nada por mostrar en este espacio'))}</div>`;
-    return `<h2 class="now-head">${e(t('Ahora'))}</h2><div class="now-content">${top}${sections.length ? sections.map(section => uiGroup(t(section.title), section.rows.map(uiNowRow).join(''))).join('') : uiEmpty(t('Nada por mostrar en este espacio'))}</div>`;
+    return `<div class="nowp">${cards.join('') || nowEmpty(t('El panel Ahora está vacío.'))}</div>`;
   }
   private async onClick(event: Event): Promise<void> {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target) return;
+    if (target.dataset.tab === 'screen' || target.dataset.tab === 'control') {
+      this.tab = target.dataset.tab;
+      this.html = '';
+      if (this.card) this.update(this.card);
+      return;
+    }
+    if (target.dataset.action === 'now-edit' && this.card) {
+      void this.card.openSettingsMenu('now-section');
+      return;
+    }
     if (target.dataset.runAutomation && this.card?._hass) {
       try {
         await runAutomation(this.card._hass, target.dataset.runAutomation);
@@ -379,10 +604,14 @@ export class DeviceScreenView extends HTMLElement {
     }
     const id = target.dataset.key;
     if (!id || !this.card) return;
-    if (target.dataset.action === 'edit' && this.card._hass?.user?.is_admin) {
+    if ((target.dataset.action === 'edit' || target.dataset.action === 'link') && this.card._hass?.user?.is_admin) {
       const card = this.card;
+      const link = target.dataset.action === 'link';
       await card.toggleEdit();
-      if (card.editing && card.draft?.catalog.devices.some(device => device.id === id)) card.select(id);
+      if (card.editing && card.draft?.catalog.devices.some(device => device.id === id)) {
+        card.select(id);
+        if (link) requestAnimationFrame(() => card.editor?.openSection('device-binding'));
+      }
       return;
     }
     if (target.dataset.action === 'configured' && this.screen && !this.busy) {

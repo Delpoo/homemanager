@@ -4,7 +4,7 @@ import { closeNavMenu, toggleNavMenu } from '../shell/nav-menu.js';
 import type { SettingsSection } from '../editor/settings-page.js';
 import { applyInitialView } from './initial-view.js';
 import * as layerView from '../shell/layers.js';
-import { showActivity, showAlerts } from '../shell/activity-view.js';
+import { syncPlanTools, toggleLayerPop } from '../shell/plan-tools.js';
 import { t } from '../i18n/index.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 import type { RoomId } from './types.js';
@@ -14,6 +14,8 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
     closeNavMenu(this.root);
     return;
   }
+  // The layers list closes with a tap anywhere else (mockup v18).
+  if (!(event.target as Element).closest('.ulayers')) toggleLayerPop(this.root, false);
   const target = (event.target as Element).closest<HTMLElement>('button');
   if (!target) return;
   if (target.classList.contains('cluster')) {
@@ -44,7 +46,8 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
   }
   const room = target.dataset.room as RoomId | undefined;
   if (room) {
-    this.fit(room);
+    if (this.editing) this.fit(room);
+    else this.travel(room);
     if (this.editing) this.editor?.openRoom(room, this.roomViewFor(room));
     return;
   }
@@ -67,19 +70,23 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
     const id = command.slice(6);
     if (this.enabledLayers.has(id)) this.enabledLayers.delete(id);
     else this.enabledLayers.add(id);
-    target.setAttribute('aria-pressed', String(this.enabledLayers.has(id)));
+    syncPlanTools(this.root, this.enabledLayers);
     this.renderMarkers();
     return;
   }
   switch (command) {
-    case 'layers-collapse':
-      layerView.toggleLayers();
-      break;
-    case 'activity':
-      showActivity.call(this);
+    case 'layers-open':
+      toggleLayerPop(this.root);
       break;
     case 'alerts':
-      showAlerts.call(this);
+      // P13: the alert pill leads to the alerts, in Now over the whole home.
+      this.panel?.close();
+      this.insights?.showNow(true);
+      this.fit(null);
+      break;
+    case 'room-prev':
+    case 'room-next':
+      this.stepRoom(command === 'room-next' ? 1 : -1);
       break;
     case 'configuration':
       this.editorFocus = target;
@@ -113,7 +120,8 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
       void openConfiguration(this, target.dataset.section as SettingsSection);
       break;
     case 'all':
-      this.fit(null);
+      // ⌂ returns to the saved initial view, or the whole plan without one (#94).
+      if (this.currentRoom !== null || !applyInitialView(this)) this.fit(null);
       break;
     case 'home-view':
       // ⌂ returns to the saved initial view, or the whole plan without one (#94).

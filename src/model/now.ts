@@ -16,11 +16,25 @@ export interface NowRow {
   /** HA assumes the value (IR/RF): it is the last command, not a reading. */
   estimated?: boolean;
   alert?: DeviceAlert;
+  /** 0.15 (mockup v18): what the Now cards draw apart from the row's text. */
+  deviceName?: string;
+  temp?: string;
+  humidity?: string;
+  watts?: number | null;
+  entityId?: string;
+  roomless?: boolean;
 }
 export interface NowSection {
   id: 'alerts' | 'climate' | 'active' | 'energy';
   title: string;
   rows: NowRow[];
+}
+/** A power reading in watts, whatever unit Home Assistant gives (W or kW); null for energy totals. */
+function wattsOf(entity: { state: string; attributes?: Record<string, unknown> } | undefined, deviceClass: string) {
+  if (!entity || deviceClass !== 'power') return null;
+  const value = Number(entity.state);
+  if (!Number.isFinite(value)) return null;
+  return String(entity.attributes?.unit_of_measurement ?? 'W').toLowerCase() === 'kw' ? value * 1000 : value;
 }
 /** Only placed devices contribute. No invented rooms, duplicate totals, or implied physical confirmation. */
 export function nowSections(
@@ -52,6 +66,7 @@ export function nowSections(
         alert,
         tone: alert.level === 'critical' ? 'alert' : 'warning',
         detail: [screen.name, room].filter(Boolean).join(' · '),
+        deviceName: screen.name,
       });
     const temp = screen.values.concat(screen.readings).find(item => item.deviceClass === 'temperature');
     const humidity = screen.values.concat(screen.readings).find(item => item.deviceClass === 'humidity');
@@ -62,6 +77,8 @@ export function nowSections(
         name: room || screen.name,
         value: [temp.value, humidity?.value].filter(Boolean).join(' · '),
         icon: 'mdi:thermometer',
+        temp: temp.value,
+        ...(humidity ? { humidity: humidity.value } : {}),
       });
     const entity = entityOf(device, hass);
     const archetype = archetypeOf(device, hass);
@@ -88,7 +105,14 @@ export function nowSections(
       screen.values.concat(screen.readings).find(item => item.deviceClass === 'energy');
     if (power && !energy.has(meterKey)) {
       energy.add(meterKey);
-      sections[3].rows.push({ ...base, detail: room, value: power.value });
+      sections[3].rows.push({
+        ...base,
+        detail: room,
+        value: power.value,
+        watts: wattsOf(hass?.states[power.entityId], power.deviceClass),
+        entityId: power.entityId,
+        roomless: !device.roomId,
+      });
     }
   }
   sections[1].rows = [...climate.values()];

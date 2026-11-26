@@ -16,7 +16,7 @@ import {
 } from './geometry.js';
 import { boundsOf, clusterPoints, interpolateCamera, renderSymbol } from './markers.js';
 import { symbolSpec } from '../model/symbol-spec.js';
-import { updateRoomRail } from '../shell/room-rail.js';
+import { renderRoomLabels, syncPlanTools, updatePlanNav } from '../shell/plan-tools.js';
 import { escapeHTML as e, type RoomId } from './types.js';
 
 import type { HomeManagerCard } from './home-manager-card.js';
@@ -40,33 +40,43 @@ export function mountArchitecture(this: HomeManagerCard) {
   (this.root.querySelector('.empty') as HTMLElement).hidden = this.svg.children.length > 0;
 }
 
-/** The room rail. Day to day a space with nothing to show stays off it; editing shows them all, to fix them. */
+/** 0.15 (P4, P15): ⌂ ‹ › with the space's name and its alerts, and the names on the plan. */
 export function updateRail(this: HomeManagerCard) {
   if (!this.draft) return;
-  updateRoomRail(
-    this.root,
-    this.draft.rooms
-      .filter(
-        room =>
-          this.editing ||
-          !this.svg ||
-          hasSpaceGeometry(this.svg, room) ||
-          this.draft!.catalog.devices.some(device => device.roomId === room.id),
-      )
-      .map(room => ({
-        ...room,
-        alerts: this.feed.alerts.filter(alert => alert.roomId === room.id).length,
-        alertLevel: this.feed.alerts.some(alert => alert.roomId === room.id && alert.level === 'critical')
-          ? 'critical'
-          : 'warning',
-        active: this.draft!.catalog.devices.some(
-          device =>
-            device.roomId === room.id &&
-            !!symbolSpec(device, this._hass, Date.now(), this.runtime.states[device.id], this.feed.alertContext).ring,
-        ),
-      })),
-    this.currentRoom,
-    this.editing,
+  const room = this.draft.rooms.find(item => item.id === this.currentRoom);
+  const alerts = this.feed.alerts.filter(alert => !room || alert.roomId === room.id);
+  updatePlanNav(this.root, {
+    name: room ? room.label : t('Casa entera'),
+    alerts: room ? alerts.length : 0,
+    critical: alerts.some(alert => alert.level === 'critical'),
+    whole: !room,
+    rooms: this.navRooms().filter(item => !item.skip).length,
+  });
+  syncPlanTools(this.root, this.enabledLayers);
+  positionRoomLabels(this);
+}
+/** The space names follow the camera, at the top left inside each space. */
+export function positionRoomLabels(card: HomeManagerCard): void {
+  const layer = card.root.querySelector<HTMLElement>('.room-labels');
+  if (!layer || !card.draft) return;
+  const rooms = card.svg ? card.navRooms() : [];
+  renderRoomLabels(
+    layer,
+    rooms.flatMap(nav => {
+      const room = card.draft!.rooms.find(item => item.id === nav.id);
+      if (!room) return [];
+      const alerts = card.feed.alerts.filter(alert => alert.roomId === room.id);
+      return [
+        {
+          id: room.id,
+          label: room.label,
+          x: card.camera.x + nav.bounds.x * card.camera.scale + 8,
+          y: card.camera.y + nav.bounds.y * card.camera.scale + 8,
+          alerts: alerts.length,
+          critical: alerts.some(alert => alert.level === 'critical'),
+        },
+      ];
+    }),
   );
 }
 
@@ -96,10 +106,7 @@ export function fit(this: HomeManagerCard, room: RoomId | null, animate = true) 
   if (tools) target.x += 64;
   this.fitted = { camera: target, width: r.width };
   this.moveCamera(target, animate);
-  this.root
-    .querySelectorAll('[data-room]')
-    .forEach(b => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.room === room)));
-  this.root.querySelector('.rooms .all')?.setAttribute('aria-pressed', String(room === null));
+  this.updateRail();
 }
 
 /** A height-only resize (edit bar, status line) must not undo a camera the person moved. */
@@ -312,6 +319,7 @@ export function positionMarkers(this: HomeManagerCard) {
   }
   this.positionEditor();
   this.renderNav();
+  positionRoomLabels(this);
   this.renderZoneEdit();
 }
 

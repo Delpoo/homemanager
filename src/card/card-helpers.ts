@@ -30,9 +30,8 @@ export function currentDashboardPath(hass: Hass): string | undefined {
     ? segment
     : undefined;
 }
-/** 0.13: two filters only — infrastructure, and every other device. */
-export const layer = (d: Device, hass?: Hass) =>
-  presentationOf(d, hass).layer === 'infrastructure' ? 'infrastructure' : 'devices';
+/** 0.15 (mockup v18, P6): controls, sensors, energy and infrastructure. */
+export const layer = (d: Device, hass?: Hass): string => presentationOf(d, hass).layer;
 export interface Adapter {
   configure(c: Configuration): void;
   setHass(h: Hass | null): void;

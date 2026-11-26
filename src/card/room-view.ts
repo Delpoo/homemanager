@@ -110,6 +110,14 @@ export function toggleRoomView(this: HomeManagerCard): void {
   this.travel(nav.room.id);
 }
 /** Frames a space at 100 %; the camera eases there without reloading anything. */
+/** ‹ › (P4): the next or previous space, in the order of the list; from the whole home, the first or last. */
+export function stepRoom(this: HomeManagerCard, step: 1 | -1): void {
+  const rooms = this.navRooms().filter(room => !room.skip);
+  if (!rooms.length) return;
+  const index = rooms.findIndex(room => room.id === this.currentRoom);
+  const next = index < 0 ? (step > 0 ? 0 : rooms.length - 1) : (index + step + rooms.length) % rooms.length;
+  this.travel(rooms[next].id);
+}
 export function travel(this: HomeManagerCard, id: string): void {
   this.roomView = true;
   this.fit(id);
@@ -118,7 +126,7 @@ export function travel(this: HomeManagerCard, id: string): void {
   if (!seen.has(id)) {
     seen.add(id);
     const label = labelOf(this, id);
-    this.status(label);
+    // 0.15: the name shows in ⌂ ‹ › on the top left.
     const node = this.root.querySelector('.status');
     setTimeout(() => {
       if (node?.textContent === label) node.textContent = '';
@@ -134,7 +142,8 @@ export function renderNav(this: HomeManagerCard): void {
   if (modes) modes.hidden = !active;
   const layer = this.root.querySelector<HTMLElement>('.nav-layer');
   if (!layer || this.navDrag) return;
-  const nav = active && this.navModes.arrows ? this.currentNav() : null;
+  // 0.15: ‹ › on the top left replace the arrows at the edges of a space.
+  const nav = active && this.navModes.arrows && false ? this.currentNav() : null;
   if (!nav) {
     layer.replaceChildren();
     return;
