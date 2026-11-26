@@ -36,18 +36,18 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | E3 | Redo | done |
 | E4 | Trash next to ✕ in the sheet, asks first | done |
 | E5 | No bottom bar in the sheet | done |
-| E6 | + next to Edit/Use opens «Add device» (HA devices by space, search, or unlinked) | partly (button) |
+| E6 | + next to Edit/Use opens «Add device» (HA devices by space, search, or unlinked) | partly (button; panel pending) |
 | E7 | New space lives in Settings › Plan and spaces | check |
 | — | Edit · Use switch while editing | pending |
 | F1 | Look as a module: size, size per space, opacity, shape, style, colour button | done |
 | A4 | Five styles (no Futuristic) | done |
 | F2 | Indicators: «Data on the symbol» list | pending |
 | F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | pending |
-| F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | pending |
+| F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | done |
 | — | Animations module (on, while on, colour, value change, speed) | pending |
 | F5 | Controls: «Sends via» 3 icons, learned control, On the plan | check |
-| F6 | No Advanced panel module | pending |
-| P12 | No old «Beside the symbol» shortcuts | pending |
+| F6 | No Advanced panel module | done |
+| P12 | No old «Beside the symbol» shortcuts | done |
 | F7 | No explanation paragraphs; help behind «?» | check |
 | v17 | «Connection» part: what it reads/sends and how it is today | pending |
 
@@ -55,12 +55,12 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 
 | Item | What | State |
 |---|---|---|
-| A1 | Plan and spaces as the mockup | pending |
-| A3 | Now panel: blocks up, down, adjust, remove, add 8 types, automatic | pending |
-| A5 | Appearance with icons in rows and Animations: All / Alerts only / None | pending |
-| A6 | Initial view card with 4 icons | pending |
-| A7 | Alerts of the whole home | pending |
-| A8 | Automations in four steps | pending |
+| A1 | Plan and spaces as the mockup | done |
+| A3 | Now panel: blocks up, down, adjust, remove, add 8 types, automatic | done |
+| A5 | Appearance with icons in rows and Animations: All / Alerts only / None | done |
+| A6 | Initial view card with 4 icons | done |
+| A7 | Alerts of the whole home | done (no phone notice: not supported yet) |
+| A8 | Automations in four steps | done (list) |
 | P7 | No «Plan alternative» menu over the plan | check |
 | A2, A9–A13 | Stay as today, working | keep |
 
@@ -68,7 +68,7 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 
 | Item | What | State |
 |---|---|---|
-| C1 | A learned control's page with named buttons and learned buttons list | pending |
+| C1 | A learned control's page with named buttons and learned buttons list | done (RF; IR page pending) |
 | C2 | In Home Assistant (fan/light HA sees) | pending |
 | C3 | Emitter and settings | pending |
 | C4 | History per button | check |
