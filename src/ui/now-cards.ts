@@ -25,8 +25,8 @@ export const alertRow = (row: NowRow, text: string) =>
 export const climateTiles = (rows: readonly NowRow[]) =>
   `<div class="nclim">${rows.map(row => `<button type="button" data-action="device" data-key="${e(row.id)}"><small>${e(row.name)}</small><b>${e(row.temp ?? row.value ?? '')}</b>${row.humidity ? `<small>${uiIcon('mdi:water-outline')} ${e(row.humidity)}</small>` : ''}</button>`).join('')}</div>`;
 /** A number with its unit, big, and a line of the last 24 hours drawn when the recorder answers. */
-export const bigReading = (id: string, value: string, unit: string, entityId?: string) =>
-  `<button type="button" class="nbig" data-action="device" data-key="${e(id)}"><b>${e(value)}</b><span class="sub">${e(unit)}</span></button>${entityId ? `<svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(entityId)}"></svg>` : ''}`;
+export const bigReading = (id: string, value: string, unit: string, entityId?: string, period = '24h') =>
+  `<button type="button" class="nbig" data-action="device" data-key="${e(id)}"><b>${e(value)}</b><span class="sub">${e(unit)}</span></button>${entityId ? `<svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(entityId)}" data-period="${e(period)}"></svg>` : ''}`;
 export function sparkPath(values: readonly number[]): string {
   if (values.length < 2) return '';
   const lo = Math.min(...values),

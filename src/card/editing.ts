@@ -9,7 +9,7 @@ import { unsavedCount } from '../model/move-grid.js';
 import { TaskScreen } from '../ui/task-screen.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 import { closeConfiguration } from './settings-screen.js';
-import { currentView, saveLocalView } from './initial-view.js';
+import { currentView, localView, saveLocalView } from './initial-view.js';
 import { backupKey, browserStorage, clearBackup, readBackup, writeBackup } from '../model/draft-backup.js';
 import { STORAGE_WARNING } from '../editor/storage-section.js';
 
@@ -205,6 +205,7 @@ export function mountEditor(this: HomeManagerCard) {
   this.editor.appContext = this.shellContext;
   this.editor.visibleLayers = this.enabledLayers;
   if (this._hass) this.editor.hass = this._hass;
+  this.editor.localInitial = !!localView(this);
   this.editor.setConfig({ ...this.config!, configuration: this.draft! });
   this.editor.selectedDeviceId = this.selected;
   // "Add device" in the editor asks the card for a tap on the plan.
@@ -266,8 +267,10 @@ export function mountEditor(this: HomeManagerCard) {
   });
   this.editor.addEventListener('homemanager-view', (event: Event) => {
     const command = (event as CustomEvent<{ command: string }>).detail.command;
-    if (command === 'view-save-local') saveLocalView(this, currentView(this) ?? null);
-    else if (command === 'view-clear-local') saveLocalView(this, null);
+    if (command === 'view-save-local' || command === 'view-clear-local') {
+      saveLocalView(this, command === 'view-save-local' ? (currentView(this) ?? null) : null);
+      this.editor?.refreshView(!!localView(this));
+    }
     else {
       const next = clone(this.draft!);
       const view = command === 'view-save' ? currentView(this) : undefined;

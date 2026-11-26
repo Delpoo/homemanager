@@ -19,7 +19,8 @@ import {
   shortcutButtons,
   sparkPath,
 } from '../ui/now-cards.js';
-import { getLanguage, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
+import { nowBlockBodies } from './now-blocks.js';
 import { deviceScreen, type DeviceScreen } from '../model/device-screen.js';
 import { alertText, alertComponentStyles } from '../ui/alert-components.js';
 import { nowSections } from '../model/now.js';
@@ -295,7 +296,7 @@ export class DeviceScreenView extends HTMLElement {
   private drawSparks(): void {
     const hass = this.card?._hass;
     for (const svg of this.root.querySelectorAll<SVGSVGElement>('svg.nspark[data-entity]')) {
-      void historySeries(hass, svg.dataset.entity!, '24h')
+      void historySeries(hass, svg.dataset.entity!, svg.dataset.period === '7d' ? '7d' : '24h')
         .then(series => {
           const values = series.samples.map(sample => sample.value).filter((v): v is number => v !== null);
           if (svg.isConnected) svg.innerHTML = sparkPath(values);
@@ -457,111 +458,9 @@ export class DeviceScreenView extends HTMLElement {
           result.rule.symbols.some(id => draft.catalog.devices.find(d => d.id === id)?.roomId === card.currentRoom) ||
           !result.rule.symbols.length),
     );
-    const configured = panelBlocks(draft);
-    const blocks: NowBlock[] = configured ?? automaticBlocks();
-    const custom = configuredNow({ ...draft, nowPanels: { home: blocks } }, card._hass, sections) ?? [];
-    const number = (value: number, digits = 0) =>
-      new Intl.NumberFormat(getLanguage() === 'es' ? 'es' : 'en', {
-        maximumFractionDigits: digits,
-        minimumFractionDigits: digits,
-      }).format(value);
-    const cards = custom.flatMap(section => {
-      const block = section.block;
-      const rows = section.rows;
-      let body = '';
-      switch (block.type) {
-        case 'alerts': {
-          const list = rows.map(row => alertRow(row, row.alert ? alertText(row.alert) : (row.value ?? '')));
-          if (!block.devices)
-            list.push(
-              ...global.map(result =>
-                alertRow(
-                  {
-                    id: result.alert.deviceId,
-                    name: result.rule.name,
-                    icon: 'mdi:bell-outline',
-                    tone: result.rule.level === 'alert' ? 'alert' : 'warning',
-                  },
-                  result.value ?? alertText(result.alert),
-                ),
-              ),
-            );
-          body = list.length ? list.join('') : nowEmpty(t('Nada para revisar'));
-          break;
-        }
-        case 'climate':
-          body = rows.length ? climateTiles(rows) : nowEmpty(t('Sin sensores en este espacio'));
-          break;
-        case 'energy': {
-          const sorted = [...rows].sort((x, y) => (y.watts ?? -1) - (x.watts ?? -1));
-          const main = card.currentRoom ? undefined : sorted.find(row => row.roomless && row.watts !== null);
-          const rest = sorted.filter(row => row !== main);
-          const total = main?.watts ?? rest.reduce((sum, row) => sum + (row.watts ?? 0), 0);
-          const top = block.top === 'all' ? rest : rest.slice(0, typeof block.top === 'number' ? block.top : 3);
-          if (!rows.length) {
-            body = nowEmpty(t('Nada consume en este espacio'));
-            break;
-          }
-          const big =
-            total >= 1000 ? [number(total / 1000, 2), t('kW ahora')] : [number(Math.round(total)), t('W ahora')];
-          body =
-            (main || rest.some(row => row.watts !== null)
-              ? bigReading(main?.id ?? rest[0].id, big[0], big[1], main?.entityId)
-              : '') + top.map(row => nowRow(row, row.value ?? '')).join('');
-          break;
-        }
-        case 'active':
-          body = rows.length ? rows.map(row => nowRow(row)).join('') : nowEmpty(t('Todo apagado'));
-          break;
-        case 'shortcut': {
-          if (block.deviceId || block.roomId) {
-            const row = rows[0];
-            body = shortcutButtons([
-              {
-                attr: block.deviceId ? `data-action="device" data-key="${e(block.deviceId)}"` : `data-now-room="${e(block.roomId!)}"`,
-                name: row?.name ?? t('Referencia no disponible'),
-                icon: row?.icon ?? 'mdi:open-in-new',
-              },
-            ]);
-            break;
-          }
-          const items = (draft.pinnedAutomations ?? []).flatMap(pin => {
-            const entityId = automationEntity(card._hass, pin.id);
-            if (!entityId) return [];
-            return [
-              {
-                attr: `data-run-automation="${e(entityId)}"`,
-                name: personName(card._hass?.states[entityId]?.attributes?.friendly_name, pin.id),
-                icon: pin.icon,
-              },
-            ];
-          });
-          // The automatic panel leaves the shortcuts out until there is one (★ in Settings › Automations).
-          if (!items.length && !configured) return [];
-          body = items.length ? shortcutButtons(items) : nowEmpty(t('Elegí qué accesos mostrar'));
-          break;
-        }
-        case 'reading': {
-          const row = rows[0];
-          if (!row) {
-            body = nowEmpty(t('Elegí qué lecturas mostrar'));
-            break;
-          }
-          const [value, ...unit] = (row.value ?? '').split(' ');
-          body = bigReading(row.id, value, [unit.join(' '), row.name].filter(Boolean).join(' · '), block.readings?.[0]);
-          break;
-        }
-        case 'readings':
-          body = rows.length ? rows.map(row => nowRow(row)).join('') : nowEmpty(t('Elegí qué lecturas mostrar'));
-          break;
-        case 'control':
-          body = `<div class="now-control" data-device="${e(block.deviceId ?? '')}" data-control-id="${e(block.controlId ?? '')}"></div>`;
-          break;
-      }
-      return [
-        nowCard(block, (section.missing ? uiNotice(t('Referencia no disponible'), 'warning') : '') + body),
-      ];
-    });
+    const cards = nowBlockBodies(card._hass, draft, sections, global, !!card.currentRoom).map(({ block, body }) =>
+      nowCard(block, body),
+    );
     return `<div class="nowp">${cards.join('') || nowEmpty(t('El panel Ahora está vacío.'))}</div>`;
   }
   private async onClick(event: Event): Promise<void> {

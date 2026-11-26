@@ -716,15 +716,29 @@ export class HomeManagerEditor extends HTMLElement {
   /** Size and initial view (0.13): a switch, sliders with their value, the initial view
    * as icons; what each does is in its tooltip. */
   private viewBody(): string {
+    // A6 (mockup v18): sizes as named rows; the initial view as a card that says how the plan opens.
     const sizes = this.configuration.symbolSizes;
     const shown = sizes ?? DEFAULT_SIZES;
     const slider = (key: keyof typeof shown, label: string, icon: string) =>
-      `<div class="look-row" title="${esc(label)}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><input type="range" min="0.5" max="2.5" step="0.05" data-size-key="${key}" value="${shown[key]}" aria-label="${esc(label)}"${sizes ? '' : ' disabled'}><output>${Math.round(shown[key] * 100)} %</output></div>`;
+      `<div class="look-row size-row" title="${esc(label)}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="rl">${esc(label)}</span><input type="range" min="0.5" max="2.5" step="0.05" data-size-key="${key}" value="${shown[key]}" aria-label="${esc(label)}"${sizes ? '' : ' disabled'}><output>${Math.round(shown[key] * 100)} %</output></div>`;
     const initial = this.configuration.initialView;
-    const growth = `<label class="switch-row" title="${esc(t('Apagado, todos los símbolos tienen siempre el mismo tamaño, como hasta ahora. Cada símbolo puede tener sus propios valores en su ficha.'))}"><ha-icon icon="mdi:magnify-expand" aria-hidden="true"></ha-icon><span>${esc(t('Que los símbolos cambien de tamaño con el zoom'))}</span><input type="checkbox" role="switch" data-sizes-on${sizes ? ' checked' : ''}></label>`;
-    const view = `<div class="lbl">${esc(t('Vista inicial'))}<span class="grow"></span></div><div class="view-row"><span class="view-state" title="${esc(initial ? t('El plano abre en la vista guardada. ⌂ vuelve a ella.') : t('Todavía no hay una vista inicial: el plano abre entero.'))}"><ha-icon icon="${initial ? 'mdi:image-filter-center-focus' : 'mdi:fit-to-screen-outline'}" aria-hidden="true"></ha-icon></span>${this.ib('view-save', t('Guardar la vista actual como inicial'), 'mdi:content-save-outline')}${this.ib('view-save-local', t('Sólo en este equipo'), 'mdi:monitor-cellphone')}${initial ? this.ib('view-clear', t('Quitar vista inicial'), 'mdi:delete-outline') : ''}${this.ib('view-clear-local', t('Olvidar la de este equipo'), 'mdi:monitor-off')}</div>`;
-    return `${growth}<div class="look-fields">${slider('house', t('Casa entera'), 'mdi:home-outline')}${slider('room', t('Vista por espacio'), 'mdi:crop-free')}${slider('min', t('Mínimo'), 'mdi:arrow-collapse')}${slider('max', t('Máximo'), 'mdi:arrow-expand')}</div>${view}`;
+    const local = this.localInitial;
+    const growth = `<label class="switch-row" title="${esc(t('Apagado, todos los símbolos tienen siempre el mismo tamaño, como hasta ahora. Cada símbolo puede tener sus propios valores en su ficha.'))}"><ha-icon icon="mdi:magnify-plus-outline" aria-hidden="true"></ha-icon><span>${esc(t('Que los símbolos cambien de tamaño con el zoom'))}</span><input type="checkbox" role="switch" data-sizes-on${sizes ? ' checked' : ''}></label>`;
+    const help = (text: string) => helpTip(t('Ayuda'), text);
+    const state = initial ? t('El plano abre en la vista guardada') : t('El plano abre entero');
+    const device = local ? t('Este equipo usa su propia vista') : t('Este equipo usa la misma vista');
+    const tool = (command: string, label: string, icon: string, disabled = false) =>
+      `<button type="button" class="vbtn" data-command="${command}" aria-label="${esc(label)}" title="${esc(label)}"${disabled ? ' disabled' : ''}><ha-icon icon="${icon}" aria-hidden="true"></ha-icon></button>`;
+    const view = `<div class="sec">${esc(t('Vista inicial'))}<span class="grow"></span>${help(t('Guardá la vista que tenés ahora en el plano para que siempre abra así. «Sólo en este equipo» sirve para una tableta fija en la pared.'))}</div><div class="viewcard"><span class="vtile"><ha-icon icon="${initial || local ? 'mdi:image-filter-center-focus' : 'mdi:fit-to-screen-outline'}" aria-hidden="true"></ha-icon></span><span class="vtx"><b>${esc(state)}</b><span>${esc(device)}</span></span></div><div class="vtools">${tool('view-save', t('Guardar la vista actual como inicial'), 'mdi:content-save-outline')}${tool('view-save-local', t('Sólo en este equipo'), 'mdi:monitor')}${tool('view-clear', t('Quitar vista inicial'), 'mdi:delete-outline', !initial)}${tool('view-clear-local', t('Olvidar la de este equipo'), 'mdi:monitor-off', !local)}</div>`;
+    return `<div class="sec">${esc(t('Tamaño de los símbolos'))}<span class="grow"></span>${help(t('Cuánto crecen los símbolos al acercar el plano: en la casa entera, en la vista de un espacio, y sus límites.'))}</div>${growth}<div class="look-fields">${slider('house', t('Casa entera'), 'mdi:home-outline')}${slider('room', t('Vista por espacio'), 'mdi:crop-free')}${slider('min', t('Mínimo'), 'mdi:arrow-collapse')}${slider('max', t('Máximo'), 'mdi:arrow-expand')}</div>${view}`;
   }
+  /** Set by the card: this screen has its own initial view. */
+  localInitial = false;
+  refreshView(local: boolean): void {
+    this.localInitial = local;
+    this.render();
+  }
+
 
   /** Next to the symbol › what the device can do, one tap from a shortcut (#96). */
   private shortcutsBody(device?: Device): string {
