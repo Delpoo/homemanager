@@ -22,11 +22,11 @@ export interface TopBarOptions {
 const glyph = (name: string) => `<ha-icon icon="mdi:${name}" aria-hidden="true"></ha-icon>`;
 const tool = (command: string, label: string, icon: string, extra = '') =>
   `<button type="button" class="hm-tool" data-command="${command}" aria-label="${e(label)}" title="${e(label)}"${extra}>${glyph(icon)}</button>`;
-/** Three one-tap tools replace the old ⋮ menu (#70): edit, full screen and settings.
- * Everything else the menu held lives in the Settings page. */
+/** 0.15 (mockup v18): the top bar holds only editing and Settings. Light or dark is
+ * chosen in Settings › Appearance (P2) and there is no full-screen button (P3). */
 function tools(options: TopBarOptions): string {
   const { admin } = options;
-  return `<div class="hm-tools">${tool('theme', t('Claro u oscuro'), 'theme-light-dark')}${admin ? tool('edit', t('Editar plano'), 'pencil-outline', ' aria-pressed="false"') : ''}${tool('fullscreen', t('Pantalla completa'), 'fullscreen')}${tool('configuration', t('Configuración'), 'cog-outline')}</div>`;
+  return `<div class="hm-tools">${admin ? tool('edit', t('Editar el plano'), 'pencil-outline', ' aria-pressed="false"') : ''}${tool('configuration', t('Configuración'), 'cog-outline')}</div>`;
 }
 const menuKey = (options: TopBarOptions) =>
   JSON.stringify({
@@ -48,7 +48,7 @@ function titleBlock(options: TopBarOptions): string {
   const create = options.admin
     ? `<hr><button type="button" role="menuitem" data-app-command="new">${glyph('plus')}<span>${e(t('Nueva casa'))}</span></button>`
     : '';
-  return `<h1 class="home-title"><button type="button" class="home-pick" data-home-toggle aria-haspopup="menu" aria-expanded="false" title="${e(t('Cambiar o crear casa'))}"><span class="hm-title">${e(options.title)}</span>${glyph('chevron-down')}</button></h1><div class="home-menu" role="menu" aria-label="${e(t('Casas'))}" hidden>${items}${create}</div>`;
+  return `<h1 class="home-title"><button type="button" class="home-pick" data-home-toggle aria-haspopup="menu" aria-expanded="false" title="${e(t('Cambiar o crear casa'))}">${glyph('home-outline')}<span class="hm-title">${e(options.title)}</span>${glyph('chevron-down')}</button></h1><div class="home-menu" role="menu" aria-label="${e(t('Casas'))}" hidden>${items}${create}</div>`;
 }
 /** On a narrow Home Assistant sidebar, its own menu button comes first. */
 const haMenu = (options: TopBarOptions) =>
@@ -60,7 +60,7 @@ export function renderTopBar(options: TopBarOptions): string {
   const back = options.back
     ? `<button type="button" class="hm-tool hm-back" data-app-command="${e(options.back)}" aria-label="${e(t('Volver'))}" title="${e(t('Volver'))}">${glyph('arrow-left')}</button>`
     : '';
-  return `<header class="header" data-menu-key="${e(menuKey(options))}">${haMenu(options)}${back}<span class="logo">${logo}</span>${titleBlock(options)}<button type="button" class="activity" data-command="activity" data-tone="${e(options.activityTone ?? 'neutral')}" aria-label="${e(t('Historial de actividad'))}"><span>${e(options.activityText ?? t('Sin actividad reciente'))}</span></button><button type="button" class="alert-pill" data-command="alerts" data-active="${count > 0}"${count ? '' : ' hidden'} aria-label="${e(t('Alertas'))}" title="${e(t('Alertas'))}">${glyph('alert-outline')}<span>${count}</span></button><time class="clock">${clockText()}</time>${tools(options)}</header>`;
+  return `<header class="header" data-menu-key="${e(menuKey(options))}">${haMenu(options)}${back}${options.app ? '' : `<span class="logo">${logo}</span>`}${titleBlock(options)}<span class="grow"></span><button type="button" class="alert-pill" data-command="alerts" data-level="${e(options.alertLevel ?? 'warning')}" data-active="${count > 0}"${count ? '' : ' hidden'} aria-label="${e(t('{count} alertas', { count }))}" title="${e(t('Alertas'))}">${glyph('alert-outline')}<span>${count}</span></button><time class="clock">${clockText()}</time>${tools(options)}</header>`;
 }
 function clockText(): string {
   return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date());
@@ -71,16 +71,12 @@ export function updateTopBar(root: ParentNode, options: TopBarOptions): void {
   if (!header) return;
   const title = header.querySelector('.hm-title');
   if (title) title.textContent = options.title;
-  const activity = header.querySelector<HTMLElement>('.activity');
-  if (activity) {
-    activity.dataset.tone = options.activityTone ?? 'neutral';
-    activity.querySelector('span')!.textContent = options.activityText ?? t('Sin actividad reciente');
-  }
   const pill = header.querySelector<HTMLElement>('.alert-pill');
   if (pill) {
-    pill.dataset.level = options.alertLevel ?? 'critical';
-    // Hidden with nothing to say (vision §3, #76): the activity bar already says all is well.
+    pill.dataset.level = options.alertLevel ?? 'warning';
+    // Hidden with nothing to say (vision §3, #76).
     pill.hidden = (options.alertCount ?? 0) === 0;
+    pill.setAttribute('aria-label', t('{count} alertas', { count: options.alertCount ?? 0 }));
     pill.dataset.active = String((options.alertCount ?? 0) > 0);
     pill.querySelector('span')!.textContent = String(options.alertCount ?? 0);
   }
@@ -182,17 +178,18 @@ function syncThemeButton(header: HTMLElement): void {
   button.querySelector('ha-icon')?.setAttribute('icon', dark ? 'mdi:weather-sunny' : 'mdi:weather-night');
 }
 export const topBarStyles = `
-.header{grid-area:header;display:flex;align-items:center;gap:14px;padding:0 14px;height:56px;min-width:0;background:var(--hm-surface);border-bottom:1px solid var(--hm-line);position:relative;z-index:10}
+.header{grid-area:header;display:flex;align-items:center;gap:6px;padding:0 12px 0 16px;height:52px;min-width:0;background:var(--hm-surface);border-bottom:1px solid var(--hm-line);position:relative;z-index:10}
+.header .grow{flex:1;min-width:0}
 .header h1:not(.home-title){font-size:14px;line-height:1.3;font-weight:500;margin:0;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header .logo{display:flex;align-items:center;flex:none;color:var(--hm-brand)}.header .hm-logo{width:24px;height:24px}
-.header .activity{height:34px;min-height:34px;border:0;border-radius:17px;padding:0 12px;flex:1;min-width:0;display:flex;align-items:center;text-align:left;color:var(--hm-muted);background:color-mix(in srgb,var(--hm-ink) 4%,transparent);font-size:12px;overflow:hidden}
-.activity span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.activity[data-tone=ok]{color:var(--hm-ok)}.activity[data-tone=alert]{color:var(--hm-alert)}.activity[data-tone=warning]{color:var(--hm-warn)}
-.header .alert-pill{display:flex;align-items:center;gap:6px;height:30px;min-height:30px;border:0;border-radius:15px;padding:0 10px;background:var(--hm-surface-2);color:var(--hm-muted);font-size:12px;font-weight:600}.header .alert-pill[data-active=true]{background:var(--hm-alert);color:var(--hm-on-accent)}.alert-pill ha-icon{--mdc-icon-size:18px}.clock{font-size:12px;color:var(--hm-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.hm-tools{flex:none;display:flex;align-items:center;gap:4px}
-.home-title{margin:0;min-width:0}.home-pick{display:flex;align-items:center;gap:4px;max-width:240px;min-height:40px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;font-size:15px;font-weight:500;padding:0 8px;cursor:pointer}.home-pick:hover{background:var(--hm-surface-2)}.home-pick .hm-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home-pick ha-icon{--mdc-icon-size:18px;color:var(--hm-muted)}
-.home-menu{position:absolute;left:44px;top:52px;z-index:30;min-width:240px;display:grid;gap:2px;padding:6px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface);box-shadow:0 10px 40px rgba(0,0,0,.22)}.home-menu[hidden]{display:none}
+.header .alert-pill{display:inline-flex;align-items:center;gap:5px;height:30px;min-height:30px;border:0;border-radius:999px;padding:0 11px;margin-right:6px;background:#FBEBD3;color:#8A520B;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.header .alert-pill:hover{background:#F6DDB8}.header .alert-pill[data-level=critical]{background:#F8DEDA;color:#A3291E}.header .alert-pill[data-level=critical]:hover{background:#F2CBC5}.alert-pill ha-icon{--mdc-icon-size:16px}
+:host([data-theme=dark]) .header .alert-pill{background:color-mix(in srgb,var(--hm-warn) 22%,var(--hm-surface));color:var(--hm-warn)}:host([data-theme=dark]) .header .alert-pill[data-level=critical]{background:color-mix(in srgb,var(--hm-alert) 22%,var(--hm-surface));color:var(--hm-alert)}
+.clock{font-size:12px;color:var(--hm-muted);font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:4px}
+.hm-tools{flex:none;display:flex;align-items:center;gap:2px}
+.home-title{margin:0;min-width:0}.home-pick{display:flex;align-items:center;gap:8px;max-width:280px;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;font-size:15px;font-weight:500;padding:0 8px 0 4px;cursor:pointer}.home-pick:hover{background:var(--hm-surface-2)}.home-pick .hm-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home-pick ha-icon{--mdc-icon-size:18px;color:var(--hm-muted)}.home-pick ha-icon:first-child{--mdc-icon-size:21px;color:var(--hm-ink)}
+.home-menu{position:absolute;left:12px;top:48px;z-index:30;min-width:240px;display:grid;gap:2px;padding:6px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface);box-shadow:0 10px 40px rgba(0,0,0,.22)}.home-menu[hidden]{display:none}
 .home-menu button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;text-align:left;cursor:pointer}.home-menu button span{flex:1}.home-menu button:hover{background:var(--hm-surface-2)}.home-menu ha-icon{--mdc-icon-size:20px;color:var(--hm-muted)}.home-menu hr{border:0;border-top:1px solid var(--hm-line);margin:4px 0}
-.hm-tool{display:grid;place-items:center;flex:none;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--hm-muted);cursor:pointer}.hm-tool:hover{background:var(--hm-surface-2);color:var(--hm-ink)}.hm-tool ha-icon{--mdc-icon-size:22px}
-.hm-tool[aria-pressed=true]{background:var(--hm-edit,var(--hm-warn));color:var(--hm-on-accent)}
-@media(max-width:650px){.header{height:48px;gap:6px;padding:0 8px}.header h1,.header .clock{display:none}.header .hm-logo{width:22px;height:22px}.header .activity{height:30px;min-height:30px;padding:0 10px}.header .alert-pill{padding:0 8px}.hm-tool{width:36px;height:36px;min-height:36px}.hm-tools{gap:0}}
+.hm-tool{display:grid;place-items:center;flex:none;width:38px;height:38px;min-height:38px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);cursor:pointer}.hm-tool:hover{background:var(--hm-surface-2)}.hm-tool ha-icon{--mdc-icon-size:20px}
+.hm-tool[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-brand)}
+@media(max-width:650px){.header{height:48px;gap:4px;padding:0 8px}.header .clock{display:none}.header .hm-logo{width:22px;height:22px}.header .alert-pill{padding:0 9px;margin-right:2px}.hm-tool{width:36px;height:36px;min-height:36px}.hm-tools{gap:0}.home-pick{font-size:14px;max-width:180px}}
 `;

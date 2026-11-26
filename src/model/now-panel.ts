@@ -17,6 +17,8 @@ export interface NowBlock {
   deviceId?: string;
   controlId?: string;
   roomId?: string;
+  /** Energy: how many of the biggest consumers are listed (3 unless chosen). */
+  top?: number | 'all';
 }
 export interface NowPanels {
   home?: NowBlock[];
@@ -34,14 +36,15 @@ export const BLOCK_NAMES: Record<NowBlockType, string> = {
   climate: 'Clima',
   reading: 'Una lectura',
   readings: 'Grupo de lecturas',
-  active: 'Activos',
+  active: 'Encendido',
   energy: 'Energía',
   control: 'Un control',
-  shortcut: 'Acceso directo',
+  shortcut: 'Accesos directos',
 };
-/** What Now shows before anyone customizes it, as blocks: customizing starts from here (#62). */
+/** What Now shows before anyone customizes it, as blocks: customizing starts from here (#62).
+ * 0.15 (mockup v18): alerts, climate, energy, what is on, and the shortcuts. */
 export function automaticBlocks(): NowBlock[] {
-  return (['alerts', 'climate', 'active', 'energy'] as const).map(type => ({ id: `auto-${type}`, type }));
+  return (['alerts', 'climate', 'energy', 'active', 'shortcut'] as const).map(type => ({ id: `auto-${type}`, type }));
 }
 export function panelBlocks(config: Configuration, wall = false): NowBlock[] | undefined {
   return wall ? (config.nowPanels?.wall ?? config.nowPanels?.home) : config.nowPanels?.home;

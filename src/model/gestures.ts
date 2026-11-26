@@ -24,15 +24,13 @@ export type ResolvedGesture =
   | { action: 'choose'; options: { label: string; icon?: string; do: GestureAction }[] }
   | { action: 'control'; controlId: string }
   | { action: 'legacy'; actionId: string };
-/** Absent bindings retain the old behavior. Deleted controls are a safe screen fallback. */
+/** 0.15 (mockup v18, P9 and P10): a tap opens the device's screen and holding it opens its
+ * control. Deleted controls are a safe screen fallback. */
 export function resolveGesture(device: ModelDevice, gesture: 'tap' | 'hold', hass?: ModelHass): ResolvedGesture {
   const binding = device.bindings[gesture];
   if (binding === undefined) {
-    if (gesture === 'hold') return { action: 'panel' };
-    if (archetypeOf(device, hass) === 'remote') return { action: 'panel' };
-    return device.bindings.primaryAction
-      ? { action: 'legacy', actionId: device.bindings.primaryAction }
-      : { action: 'panel' };
+    void archetypeOf(device, hass);
+    return gesture === 'hold' ? { action: 'panel' } : { action: 'screen' };
   }
   if (binding === null) return { action: 'panel' };
   const choice: GestureAction = typeof binding === 'string' ? { action: 'control', controlId: binding } : binding;

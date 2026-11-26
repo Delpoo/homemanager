@@ -8,10 +8,10 @@ const d = () => ({
   display: { label: 'Sample', icon: 'mdi:lightbulb' },
   bindings: { entityId: 'light.sample', primaryAction: 'legacy', controls: [{ id: 'power', type: 'cycle' }] },
 });
-test('old primaryAction, null and absent hold keep their meaning without mutation', () => {
+test('0.15: an absent tap opens the screen (P9), an absent hold the control (P10), null keeps the panel', () => {
   const device = d(),
     before = structuredClone(device);
-  assert.deepEqual(resolveGesture(device, 'tap'), { action: 'legacy', actionId: 'legacy' });
+  assert.deepEqual(resolveGesture(device, 'tap'), { action: 'screen' });
   assert.deepEqual(resolveGesture(device, 'hold'), { action: 'panel' });
   assert.deepEqual(device, before);
   device.bindings.tap = null;

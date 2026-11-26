@@ -40,7 +40,7 @@ import * as attached from './attached.js';
 import * as linkedPlan from './linked-plan.js';
 import * as zoneEditor from './zone-editor.js';
 import { showActivity, showAlerts } from '../shell/activity-view.js';
-import { renderRoomRail } from '../shell/room-rail.js';
+import { defaultLayers, planToolStyles, renderPlanNav, renderPlanTools } from '../shell/plan-tools.js';
 import { bindTopBar, renderTopBar, type AppShellContext } from '../shell/top-bar.js';
 import { layer, same, type Adapter } from './card-helpers.js';
 import * as commands from './commands.js';
@@ -146,7 +146,7 @@ export class HomeManagerCard extends HTMLElement {
   linkedClosed?: string;
   linkedAt = 0;
   linkedBusy = false;
-  enabledLayers = new Set(['devices']);
+  enabledLayers = defaultLayers();
   private layerNamesCleanup?: () => void;
   private syncLayerChoice = () => layerView.syncLayers(this.root);
   pointers = new Map<number, { x: number; y: number }>();
@@ -365,13 +365,9 @@ export class HomeManagerCard extends HTMLElement {
     this.observer?.disconnect();
     this.panel?.close();
     this.shellUnsubscribe?.();
-    const layers = layerView
-      .layerItems()
-      .filter(({ id }) => this.draft!.catalog.devices.some(d => layer(d, this._hass) === id));
-    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
+    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
       <div class="editor-wrap" hidden><div class="editbar"><span class="edit-title sr" role="status"><b>${e(t('Editando el plano'))}</b><span class="edit-count"></span></span>${iconButton('undo', t('Deshacer'), 'undo')}${iconButton('redo', t('Rehacer'), 'redo')}<span class="space"></span>${iconButton('discard', t('Descartar cambios'), 'discard')}${iconButton('save', t('Guardar cambios'), 'save', 'data-dirty="false"')}${iconButton('exit', t('Salir de edición'), 'close')}</div></div>
-      ${renderRoomRail([])}
-      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div>${layerView.renderLayers(layers, this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div>${roomView.navModesMarkup(this.navModes)}<div class="zoom">${layerView.iconButtonMarkup('in', t('Acercar'), 'mdi:plus')}${layerView.iconButtonMarkup('out', t('Alejar'), 'mdi:minus')}${layerView.iconButtonMarkup('room-view', t('Vista por espacio'), 'mdi:crop-free')}${layerView.iconButtonMarkup('home-view', t('Vista inicial'), 'mdi:home-outline')}</div><div class="edit-add" hidden>${fab('add-device', t('Agregar dispositivo'))}</div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
+      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><div class="room-labels"></div>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add" hidden>${fab('add-device', t('Agregar dispositivo'))}</div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
     this.insights = this.root.querySelector<DeviceScreenView>('homemanager-insights') ?? undefined;
     this.insights?.update(this);
     this.shellUnsubscribe = bindTopBar(this.root);
@@ -426,6 +422,7 @@ export class HomeManagerCard extends HTMLElement {
   currentNav: OmitThisParameter<typeof roomView.currentNav> = roomView.currentNav.bind(this);
   toggleRoomView: OmitThisParameter<typeof roomView.toggleRoomView> = roomView.toggleRoomView.bind(this);
   travel: OmitThisParameter<typeof roomView.travel> = roomView.travel.bind(this);
+  stepRoom: OmitThisParameter<typeof roomView.stepRoom> = roomView.stepRoom.bind(this);
   renderNav: OmitThisParameter<typeof roomView.renderNav> = roomView.renderNav.bind(this);
   bindNav: OmitThisParameter<typeof roomView.bindNav> = roomView.bindNav.bind(this);
   setNavMode: OmitThisParameter<typeof roomView.setNavMode> = roomView.setNavMode.bind(this);

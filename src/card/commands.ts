@@ -247,26 +247,23 @@ export function runGesture(
   if ('missing' in choice && choice.missing) this.status(message);
   else if (choice.action === 'none') this.status(message);
   if (choice.action === 'none') return;
-  if (choice.action === 'screen' && this.insights) {
-    this.insights.openDevice(id, anchor);
-    return;
-  }
-  this.showDetails(id, anchor, device.bindings[gesture] !== undefined && device.bindings[gesture] !== null);
+  this.showDetails(id, anchor, choice.action !== 'screen');
 }
 
+/** 0.15 (P9, P10): the device's screen in the right panel; held, its Control tab. The old
+ * sheet with «Readings and more controls» is gone. */
 export function showDetails(this: HomeManagerCard, id: string, returnFocus: HTMLElement, held = false) {
   const d = this.draft?.catalog.devices.find(d => d.id === id);
   if (!d || !this.draft) return;
   this.selected = id;
   this.panel?.close();
-  if (
-    ['sensor', 'meter', 'equipment', 'infrastructure'].includes(archetypeOf(d, this._hass)) &&
-    this.insights &&
-    !held
-  ) {
-    this.insights.openDevice(id, returnFocus);
+  if (this.insights) {
+    const full = held && this.insights.hasFullControl(d);
+    if (held && !full) this.status(t('Este aparato no tiene control: muestra su pantalla.'));
+    this.insights.openDevice(id, returnFocus, full ? 'control' : 'screen');
     return;
   }
+  void archetypeOf;
   const panel = d.bindings.advancedPopupId ? this.draft.panels[d.bindings.advancedPopupId] : undefined;
   const entityId = d.bindings.entityId;
   const remoteId = this.remoteOf(d);

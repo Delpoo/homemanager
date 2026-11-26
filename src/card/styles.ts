@@ -160,4 +160,8 @@ ${editorDockStyles}
 .fx-led{position:absolute;top:-1px;left:-1px;width:11px;height:11px;border-radius:50%;background:var(--fc);box-shadow:0 0 0 2px var(--hm-surface),0 0 6px var(--fc);pointer-events:none}
 .fx-num{position:absolute;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--hm-ink);color:var(--hm-surface);font-size:10.5px;font-weight:700;line-height:18px;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 .fx-num[data-position=tr]{top:-8px;right:-10px}.fx-num[data-position=br]{bottom:-8px;right:-10px}.fx-num[data-position=b]{bottom:-20px;left:50%;transform:translateX(-50%)}
+
+/* 0.15 (mockup v18): no column of spaces; moving around lives on the plan (P4). */
+.shell{grid-template-columns:minmax(0,1fr);grid-template-areas:"header" "edit" "workspace" "selection" "status"}
+.shell>.rooms{display:none}
 `;
