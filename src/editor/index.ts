@@ -10,6 +10,7 @@ import { CONTROL_STYLES } from '../model/control-layout.js';
 import { PALETTE_NAMES, changeMyPalette, paletteColors, paletteName, setPaletteName } from '../ui/palettes.js';
 import { NowPanelEditor } from '../ui/now-panel-editor.js';
 import { PlanViewsEditor } from '../ui/plan-views-editor.js';
+import { sectionHead } from './settings-page.js';
 import { t, getLanguage, setLanguage, languageFromHass } from '../i18n/index.js';
 import { validateConfiguration } from '../card/configuration.js';
 import { migrateConfiguration } from '../ha/migration.mjs';
@@ -1453,7 +1454,7 @@ export class HomeManagerEditor extends HTMLElement {
         'rules-section': '<div class="rules-host"></div>',
         'automations-section': '<div class="automations-host"></div>',
         'now-section': '<div class=now-editor-host></div>',
-        'rooms-section': `${this.roomsForm()}<div class="lbl">${esc(t('Imágenes'))}<span class="grow"></span></div><div class=plan-views-host></div><div class="lbl">${esc(t('Home Assistant'))}<span class="grow"></span></div>${this.connectForm()}`,
+        'rooms-section': `${this.roomsForm()}${sectionHead(t('Imágenes'), t('Otras imágenes del mismo plano, por ejemplo una clara y una oscura, o con y sin muebles. El plano original guarda los símbolos y las zonas.'))}<div class=plan-views-host></div>${sectionHead(t('Home Assistant'), t('Une cada espacio con un área de Home Assistant para sumar sus dispositivos.'))}${this.connectForm()}`,
         'views-section': '',
         'connect-section': '',
         'homes-section': this.homesBody(),
@@ -1719,7 +1720,7 @@ export class HomeManagerEditor extends HTMLElement {
     } catch {
       /* No thumbnail for a plan that cannot be drawn. */
     }
-    return `${planCard(content, zones.length, rooms.length)}<div class="rooms-actions">${this.editZones ? `<button type="button" class="primary" data-command="zones-edit"><ha-icon icon="mdi:vector-square-edit" aria-hidden="true"></ha-icon>${esc(t('Editar zonas'))}</button>` : ''}${this.ib('review-spaces', t('Revisar espacios con el plano'), 'mdi:file-compare')}</div>${spacesList(this.configuration, zoneIds)}
+    return `${sectionHead(t('Plano de la casa'), t('El dibujo de tu casa. ⇄ lo reemplaza por otro; ✎ edita las zonas de los espacios; ⧉ revisa que los espacios coincidan con el plano.'))}${planCard(content, zones.length, rooms.length, !!this.editZones)}${sectionHead(t('Espacios · {count}', { count: rooms.length }), t('Arrastrá un espacio para cambiar el orden (el de ‹ › en el plano). ✎ abre su nombre, ícono y forma. «Sin zona»: todavía no tiene forma en el plano.'))}${spacesList(this.configuration, zoneIds)}
       ${candidates.length ? `<h4>${esc(t('Zonas detectadas en el plano'))}</h4><div class="toolbar">${candidates.map(zone => `<button type="button" data-command="room-add-zone" data-room="${esc(zone.id)}" data-label="${esc(zone.label ?? '')}">${esc(t('Agregar {room}', { room: zone.label ?? zone.id }))}</button>`).join('')}<button type="button" data-command="room-add-all">${esc(t('Agregar todas ({count})', { count: candidates.length }))}</button></div>` : ''}
       ${this.editZones ? '' : `<details class="section" id="room-add-section"${this.openSections.has('room-add-section') ? ' open' : ''}><summary>${esc(t('Agregar un espacio sin dibujarlo'))}</summary><div class="section-body"><form id="room-add-form"><div class="grid">${input('roomId', t('ID del nuevo espacio'), '', `placeholder="${esc(t('kebab-case, p. ej. estudio'))}" pattern="[a-z0-9]+(-[a-z0-9]+)*"`)}${input('roomLabel', t('Nombre del nuevo espacio'), '', 'maxlength="240"')}</div><div class="actions"><button type="submit">${esc(t('Agregar espacio'))}</button></div></form></div></details>`}`;
   }
@@ -2664,6 +2665,19 @@ export class HomeManagerEditor extends HTMLElement {
                 : `.ctl-host [data-command="${button.dataset.command}"]`,
             );
         (again ?? this.root.querySelector<HTMLElement>('.ctl-host .ctl:last-of-type input'))?.focus();
+      }
+      return;
+    }
+    // «?» in a Settings section head: its help opens under the head, and closes again.
+    if (button.classList.contains('shelp')) {
+      const head = button.closest('.shead');
+      const box = head?.nextElementSibling;
+      if (box?.classList.contains('shelpbox')) {
+        box.remove();
+        button.setAttribute('aria-expanded', 'false');
+      } else {
+        head?.insertAdjacentHTML('afterend', `<p class="shelpbox">${esc(button.dataset.helpText ?? '')}</p>`);
+        button.setAttribute('aria-expanded', 'true');
       }
       return;
     }

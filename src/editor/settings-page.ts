@@ -201,13 +201,21 @@ export function spacesList(configuration: Configuration, zoneIds: ReadonlySet<st
     .map(room => {
       const status = spaceStatus(room, zoneIds.has(room.id));
       const devices = count(room.id);
-      return `<div class="k-row room-item" role="listitem" data-room-item="${esc(room.id)}"><button type="button" class="room-grip" data-room-grip="${esc(room.id)}" aria-label="${esc(t('Mover {room}: flechas arriba y abajo', { room: room.label }))}">${uiIcon('mdi:drag-vertical')}</button><button type="button" class="room-open" data-command="room-open" data-room="${esc(room.id)}" aria-label="${esc(t('Editar {room}', { room: room.label }))}"><span class="ico${status.tone === 'warn' ? ' grey' : ''}">${uiIcon(room.icon ?? suggestRoomIcon(room.label))}</span><span class="txt"><b>${esc(room.label)}</b><span>${esc(devices ? t('{count} dispositivos', { count: devices }) : t('Sin dispositivos'))}</span></span>${uiStatus(status.text, status.tone)}<span class="chev">${uiIcon('mdi:chevron-right')}</span></button></div>`;
+      void devices;
+      return `<div class="k-row room-item" role="listitem" data-room-item="${esc(room.id)}" title="${esc(devices ? t('{count} dispositivos', { count: devices }) : t('Sin dispositivos'))}"><button type="button" class="room-grip" data-room-grip="${esc(room.id)}" aria-label="${esc(t('Mover {room}: flechas arriba y abajo', { room: room.label }))}">${uiIcon('mdi:drag-horizontal-variant')}</button><span class="room-name">${esc(room.label)}</span><span class="rtag ${status.tone}">${esc(status.text)}</span><button type="button" class="room-pen" data-command="room-open" data-room="${esc(room.id)}" aria-label="${esc(t('Editar {room}', { room: room.label }))}" title="${esc(t('Editar {room}', { room: room.label }))}">${uiIcon('mdi:pencil-outline')}</button></div>`;
     })
     .join('')}</div>`;
 }
 
-export function planCard(content: string, zones: number, rooms: number): string {
-  return `<div class="plan-card"><div class="plan-thumb" aria-hidden="true">${content}</div><div class="plan-info"><b>${esc(t('Plano de la casa'))}</b><span class="k-sub">${esc(t('{zones} zonas · {rooms} espacios', { zones, rooms }))}</span><div class="plan-actions">${uiButton(t('Reemplazar plano'), 'settings-import', 'secondary', 'mdi:upload')}</div></div></div>`;
+export function planCard(content: string, zones: number, rooms: number, editZones = true): string {
+  const tool = (command: string, label: string, icon: string, primary = false) =>
+    `<button type="button" class="ptool${primary ? ' pri' : ''}" data-command="${command}" aria-label="${esc(label)}" title="${esc(label)}">${uiIcon(icon)}</button>`;
+  void uiButton;
+  return `<div class="plan-card"><div class="plan-thumb" aria-hidden="true">${content}</div><div class="plan-info"><b>${esc(t('Plano de la casa'))}</b><span class="k-sub">${esc(t('{zones} zonas · {rooms} espacios', { zones, rooms }))}</span><div class="plan-actions">${tool('settings-import', t('Reemplazar plano'), 'mdi:swap-horizontal')}${editZones ? tool('zones-edit', t('Editar zonas'), 'mdi:vector-square-edit', true) : ''}${tool('review-spaces', t('Revisar espacios con el plano'), 'mdi:file-compare')}</div></div></div>`;
+}
+/** A section's head inside Settings: its name in capitals and «?» with what it is for. */
+export function sectionHead(title: string, help: string, extra = ''): string {
+  return `<div class="shead"><span>${esc(title)}</span><span class="grow"></span>${extra}<button type="button" class="shelp" aria-label="${esc(t('Ayuda'))}" title="${esc(help)}" data-help-text="${esc(help)}">${uiIcon('mdi:help-circle-outline')}</button></div>`;
 }
 
 /** What a row says about a problem, and what its button does. */
@@ -467,4 +475,16 @@ export const settingsPageStyles = `
 .settings-content{padding:12px 14px 20px}
 .plan-thumb{width:110px;height:80px}
 }
+.shead{display:flex;align-items:center;gap:6px;min-height:28px;margin-top:6px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}.shead .grow{flex:1}
+.shelp{width:26px;height:26px;min-height:26px;border:0;border-radius:50%;background:transparent;color:var(--hm-muted);display:grid;place-items:center;padding:0}.shelp ha-icon{--mdc-icon-size:17px}.shelp[aria-expanded=true]{color:var(--hm-brand)}
+.shelpbox{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--hm-brand) 9%,var(--hm-surface));font-size:12.5px;line-height:1.45;color:var(--hm-ink);white-space:pre-line}
+.plan-card{gap:14px;padding:12px;border-radius:12px}.plan-thumb{width:96px;height:72px;border-radius:8px;border:1px solid var(--hm-line)}
+.plan-actions{display:flex;gap:6px;margin-top:4px}
+.ptool{width:44px;height:36px;min-height:36px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);display:grid;place-items:center;padding:0;color:var(--hm-ink)}.ptool ha-icon{--mdc-icon-size:18px}
+.ptool.pri{background:var(--hm-brand);border-color:var(--hm-brand);color:var(--hm-on-accent)}
+.rooms-list{border-radius:12px}.rooms-list .room-item{display:grid;grid-template-columns:36px minmax(0,1fr) auto 36px;align-items:center;gap:6px;min-height:46px;padding:0 6px 0 0}
+.room-grip{width:36px;min-height:46px}.room-name{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtag{font-size:11.5px;font-weight:600;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface));color:var(--hm-brand);white-space:nowrap}.rtag.warn{background:#FBEBD3;color:#8A520B}
+.room-pen{width:34px;height:34px;min-height:34px;border:0;border-radius:9px;background:transparent;display:grid;place-items:center;padding:0;color:var(--hm-ink)}.room-pen ha-icon{--mdc-icon-size:17px}.room-pen:hover{background:var(--hm-surface-2)}
+#room-add-section{border:0;background:none;margin:0;padding:0}#room-add-section>summary{min-height:32px;padding:0;margin:0;color:var(--hm-brand);font-size:13.5px;font-weight:500}#room-add-section>summary::after{content:none}#room-add-section>summary::before{content:'+ '}
 `;
