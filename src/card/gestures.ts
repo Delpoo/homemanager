@@ -27,14 +27,14 @@ export function pointerDown(this: HomeManagerCard, event: PointerEvent) {
   )
     return;
   // Pinned controls keep their own gestures (a slider drags, not the plan).
-  if (!this.editing && target.closest('.pins')) return;
+  if (!this.editingPlan && target.closest('.pins')) return;
   const p = this.point(event);
   this.pointers.set(event.pointerId, p);
   const marker = target.closest<HTMLElement>('.marker');
   // A new press: the click of an earlier long press can no longer arrive.
   this.suppressClick = null;
   if (marker) {
-    if (!this.editing) {
+    if (!this.editingPlan) {
       this.pointers.delete(event.pointerId);
       const id = marker.dataset.id!;
       clearTimeout(this.longPress?.timer);
@@ -216,7 +216,7 @@ export function pointerUp(this: HomeManagerCard, event: PointerEvent) {
 
 export function contextMenu(this: HomeManagerCard, event: MouseEvent) {
   const marker = (event.target as Element).closest<HTMLElement>('.marker');
-  if (!marker || this.editing) return;
+  if (!marker || this.editingPlan) return;
   event.preventDefault();
   // On touch screens the long press already opened it.
   const held = this.suppressClick;

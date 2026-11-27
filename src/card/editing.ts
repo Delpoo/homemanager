@@ -494,6 +494,7 @@ export function updateControls(this: HomeManagerCard) {
   for (const item of this.root.querySelectorAll<HTMLElement>('.edit-add, .workspace > .editor'))
     item.hidden = !this.editing;
   this.root.querySelector('.shell')?.classList.toggle('is-editing', this.editing);
+  if (!this.editing && this.useMode) this.setUseMode(false);
   for (const item of this.root.querySelectorAll<HTMLButtonElement>(
     '[data-command=add-device], [data-command=settings], [data-command=exit]',
   ))

@@ -39,7 +39,7 @@ h1{font-size:18px;line-height:1.3;margin:0;font-weight:600;flex:1;min-width:0;ov
 .marker.size-s,.marker.size-s .primary{width:36px;height:36px;min-height:36px}.marker.size-s .primary ha-icon{--mdc-icon-size:18px}
 .marker.size-l,.marker.size-l .primary{width:58px;height:58px;min-height:58px}.marker.size-l .primary ha-icon{--mdc-icon-size:30px}
 .marker .pins{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);display:flex;gap:4px;align-items:center;padding:4px;border-radius:18px;background:var(--hm-bg);border:1px solid var(--hm-line);box-shadow:var(--hm-shadow);white-space:nowrap}
-.is-editing .marker .pins{pointer-events:none;opacity:.7}
+.is-editing:not(.use-mode) .marker .pins{pointer-events:none;opacity:.7}
 .sent-note{position:absolute;z-index:6;transform:translate(-50%,calc(-100% - 30px));padding:6px 12px;border-radius:999px;background:var(--hm-text);color:var(--hm-bg);font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:var(--hm-shadow)}
 .sent-note.failed{background:var(--hm-error)}
 .state-dot{position:absolute;width:11px;height:11px;border-radius:50%;bottom:1px;right:1px;border:2px solid var(--hm-bg);background:var(--hm-unknown);pointer-events:none}
@@ -198,4 +198,8 @@ ${editorDockStyles}
 @keyframes hm-halo{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.5);opacity:0}}
 @keyframes hm-shake{0%,60%,100%{transform:none}10%,30%{transform:rotate(-8deg)}20%,40%{transform:rotate(8deg)}}
 @keyframes hm-blink{50%{opacity:.35}}
+.modebar{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface);box-shadow:0 1px 6px rgba(0,0,0,.16)}
+.modebar .mb{display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);font-size:13px}
+.modebar .mb ha-icon{--mdc-icon-size:15px}.modebar .mb[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-ink);font-weight:500}
+.use-mode .viewport{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--hm-brand) 45%,transparent)}
 `;

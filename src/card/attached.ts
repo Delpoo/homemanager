@@ -137,14 +137,14 @@ export function mountAttached(this: HomeManagerCard): void {
       view.history = (entity, period, attribute) => historySeries(this._hass, entity, period, attribute);
       view.onPress = ref => source.press(ref);
       box.append(view);
-      if (this.editing && chosen)
+      if (this.editingPlan && chosen)
         box.insertAdjacentHTML(
           'beforeend',
           `<span class="agrip" data-agrip aria-hidden="true"></span><button type="button" class="alock" data-alock aria-pressed="${!!item.locked}" aria-label="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}" title="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}"><ha-icon icon="${item.locked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}" aria-hidden="true"></ha-icon></button>`,
         );
       // In use its keys work; the plan behind does not pan or select.
       box.addEventListener('pointerdown', event => {
-        if (this.editing) startAttachedDrag(this, event, box);
+        if (this.editingPlan) startAttachedDrag(this, event, box);
         else event.stopPropagation();
       });
       box.addEventListener('click', event => event.stopPropagation());

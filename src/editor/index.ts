@@ -12,7 +12,7 @@ import { NowPanelEditor } from '../ui/now-panel-editor.js';
 import { PlanViewsEditor } from '../ui/plan-views-editor.js';
 import { sectionHead } from './settings-page.js';
 import { alertLookChange, symbolAlertChange, symbolAlertsBody, symbolAlertStyles, type AlertLook } from './symbol-alerts.js';
-import { t, getLanguage, setLanguage, languageFromHass } from '../i18n/index.js';
+import { t, tc, getLanguage, setLanguage, languageFromHass } from '../i18n/index.js';
 import { validateConfiguration } from '../card/configuration.js';
 import { migrateConfiguration } from '../ha/migration.mjs';
 import {
@@ -1763,6 +1763,7 @@ export class HomeManagerEditor extends HTMLElement {
         .join('')}</select></div>
       ${input('x', t('Posición X'), snapToGrid(device?.position.x ?? 0.5), `form="device-form" type="number" min="0" max="1" step="any" required data-location${fixed ? ' disabled' : ''}`)}${input('y', t('Posición Y'), snapToGrid(device?.position.y ?? 0.5), `form="device-form" type="number" min="0" max="1" step="any" required data-location${fixed ? ' disabled' : ''}`)}
 `;
+    const connection = this.connectionRows(device);
     const category = this.sheetCategory(device);
     const sections = { show: true, controls: true, remote: true };
     const show = `<div data-section="show"${sections.show ? '' : ' hidden'}>${uiSegmented(
@@ -1776,7 +1777,7 @@ export class HomeManagerEditor extends HTMLElement {
       device?.display.show ??
         (device ? (presentationOf(device, this._hass).archetype === 'meter' ? 'value' : 'icon') : 'icon'),
     )}</div>`;
-    const binding = `<div class="field">${help(t('Dispositivo de Home Assistant'), t('Elegí el dispositivo y las lecturas que querés mostrar. Los controles actuales se conservan.'))}<div data-binding-summary>${this.bindingSummary(device?.bindings)}</div><input type="hidden" name="entityId" value="${esc(device?.bindings.entityId ?? '')}"><input type="hidden" name="deviceId" value="${esc(device?.bindings.deviceId ?? '')}"><input type="hidden" name="readings" value="${esc(device?.bindings.readings ? JSON.stringify(device.bindings.readings) : '')}"><label class="check"><input type="checkbox" name="standalone" value="true"${device?.display.standalone ? ' checked' : ''}><span>${esc(t('No necesita vínculo'))}</span></label></div>`;
+    const binding = `<div class="field">${help(t('Dispositivo de Home Assistant'), t('Elegí el dispositivo y las lecturas que querés mostrar. Los controles actuales se conservan.'))}<div data-binding-summary>${this.bindingSummary(device?.bindings)}</div><input type="hidden" name="entityId" value="${esc(device?.bindings.entityId ?? '')}"><input type="hidden" name="deviceId" value="${esc(device?.bindings.deviceId ?? '')}"><input type="hidden" name="readings" value="${esc(device?.bindings.readings ? JSON.stringify(device.bindings.readings) : '')}"><label class="check"><input type="checkbox" name="standalone" value="true"${device?.display.standalone ? ' checked' : ''}><span>${esc(t('No necesita vínculo'))}</span></label></div>${connection}`;
     const presented = device ? presentationOf(device, this._hass) : undefined;
     const infra = presented?.layer === 'infrastructure';
     // Unticking an automatic infrastructure symbol needs an explicit other layer.
@@ -1788,6 +1789,47 @@ export class HomeManagerEditor extends HTMLElement {
       ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
       ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleMenu(device)}
       <details class="advanced" id="device-options"${this.openSections.has('device-options') ? ' open' : ''}><summary>${esc(t('Más opciones'))}</summary><div class="grid">${advanced}</div>${fixed ? `<button type="button" data-command="correct-fixed">${esc(t('Corregir ubicación fija'))}</button>` : ''}${device ? this.section('state-section', t('Fuente de estado'), this.stateForm(device)) : ''}${iconButton('reset', t('Restablecer valores sugeridos'), 'reset')}</details>`;
+  }
+  /** v17 (mockup): what this symbol reads or sends in Home Assistant, and how it is today. */
+  private connectionRows(device?: Device): string {
+    if (!device || device.display.standalone) return '';
+    const hass = this._hass;
+    const rows: { icon: string; name: string; detail: string; tag: string; tone: 'ok' | 'off' | 'note' | 'warn' }[] = [];
+    const entityId = device.bindings.entityId;
+    if (entityId) {
+      const state = hass?.states[entityId];
+      const name = String(state?.attributes?.friendly_name ?? entityId);
+      const offline = !state || state.state === 'unavailable';
+      const assumed = state?.attributes?.assumed_state === true;
+      rows.push({
+        icon: 'mdi:home-assistant',
+        name,
+        detail: entityId,
+        tag: offline ? t('Sin conexión hoy') : assumed ? t('Lo último que se mandó') : tc('conexion', 'Listo'),
+        tone: offline ? 'off' : assumed ? 'note' : 'ok',
+      });
+    }
+    for (const [kind, id] of [
+      ['rf', device.bindings.remoteId],
+      ['ir', device.bindings.irRemoteId],
+    ] as const) {
+      if (!id) continue;
+      const remote = kind === 'rf' ? this.remotes.find(item => item.id === id) : this.irRemotes?.find(item => item.id === id);
+      rows.push({
+        icon: kind === 'rf' ? 'mdi:access-point' : 'mdi:remote',
+        name: remote?.name ?? id,
+        detail: kind === 'rf' ? t('Control de radio aprendido') : t('Control infrarrojo aprendido'),
+        tag: t('Lo último que se mandó'),
+        tone: 'note',
+      });
+    }
+    if (!rows.length) rows.push({ icon: 'mdi:link-variant-off', name: t('Sin vincular'), detail: '', tag: t('Falta vincular'), tone: 'warn' });
+    return `<div class="conn"><div class="sec">${esc(t('Conexión'))}</div>${rows
+      .map(
+        row =>
+          `<div class="crow"><ha-icon icon="${row.icon}" aria-hidden="true"></ha-icon><span class="ctx"><b>${esc(row.name)}</b>${row.detail ? `<small>${esc(row.detail)}</small>` : ''}</span><span class="ctag ${row.tone}">${esc(row.tag)}</span></div>`,
+      )
+      .join('')}</div>`;
   }
   /** The category the sheet starts with: stored, else suggested by the device and its entity. */
   private sheetCategory(device?: Device): Category {

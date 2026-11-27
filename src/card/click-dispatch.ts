@@ -31,7 +31,7 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
       this.suppressClick = null;
       return;
     }
-    if (this.editing) {
+    if (this.editingPlan) {
       this.select(id);
       // The link mark opens the Device module (#95).
       if ((event.target as Element).closest('.symbol-link'))
@@ -75,6 +75,10 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
     return;
   }
   switch (command) {
+    case 'mode-edit':
+    case 'mode-use':
+      this.setUseMode(command === 'mode-use');
+      break;
     case 'layers-open':
       toggleLayerPop(this.root);
       break;
