@@ -1,7 +1,7 @@
 import { symbolScale } from '../model/symbol-scale.js';
 import { renderPlanChoice } from './plan-views.js';
 import { resolveGesture } from '../model/gestures.js';
-import { t } from '../i18n/index.js';
+import { getLanguage, t } from '../i18n/index.js';
 import { isActiveValue } from '../panels/controls.js';
 import { stateText } from '../panels/native-panel.js';
 import { GROUP_DISTANCE, confidenceLabel, layer, reducedMotion } from './card-helpers.js';
@@ -74,10 +74,31 @@ export function positionRoomLabels(card: HomeManagerCard): void {
           y: card.camera.y + nav.bounds.y * card.camera.scale + 8,
           alerts: alerts.length,
           critical: alerts.some(alert => alert.level === 'critical'),
+          ...(climateOf(card, room.id) ? { climate: climateOf(card, room.id)! } : {}),
         },
       ];
     }),
   );
+}
+/** Mockup v16, proposal 2: a space's name shows its climate only when its sensor is not in view
+ * (its layer is off). Read straight from Home Assistant: temperature, and humidity when there is one. */
+function climateOf(card: HomeManagerCard, roomId: string): string | null {
+  const hass = card._hass;
+  if (!hass || !card.draft) return null;
+  for (const device of card.draft.catalog.devices) {
+    if (device.roomId !== roomId) continue;
+    const ids = [device.bindings.entityId, ...(device.bindings.readings ?? [])].filter(Boolean) as string[];
+    const of = (kind: string) =>
+      ids.map(id => hass.states[id]).find(state => state?.attributes?.device_class === kind && Number.isFinite(Number(state.state)));
+    const temp = of('temperature');
+    if (!temp) continue;
+    if (card.enabledLayers.has(layer(device, hass))) return null;
+    const humidity = of('humidity');
+    const number = (value: number, digits: number) =>
+      new Intl.NumberFormat(getLanguage() === 'es' ? 'es' : 'en', { maximumFractionDigits: digits }).format(value);
+    return `${number(Number(temp.state), 1)}°${humidity ? ` · ${number(Number(humidity.state), 0)} %` : ''}`;
+  }
+  return null;
 }
 
 export function fit(this: HomeManagerCard, room: RoomId | null, animate = true) {

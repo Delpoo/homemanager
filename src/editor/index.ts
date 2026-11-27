@@ -391,6 +391,20 @@ export class HomeManagerEditor extends HTMLElement {
       const target = event.target as HTMLElement;
       if (target.dataset.saField || target.dataset.saColor) this.alertsEvent(target);
     });
+    this.root.addEventListener('input', event => {
+      const search = event.target as HTMLInputElement;
+      if (!search.hasAttribute('data-add-search')) return;
+      const query = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of this.root.querySelectorAll<HTMLElement>('.addbody [data-add-name]')) {
+        row.hidden = !!query && !row.dataset.addName!.includes(query);
+        if (!row.hidden) shown++;
+      }
+      for (const group of this.root.querySelectorAll<HTMLElement>('.addbody .adg'))
+        group.hidden = ![...group.querySelectorAll<HTMLElement>('[data-add-name]')].some(row => !row.hidden);
+      const none = this.root.querySelector<HTMLElement>('[data-add-none]');
+      if (none) none.hidden = shown > 0;
+    });
     this.root.addEventListener('change', this.onChange);
     this.root.addEventListener('submit', this.onSubmit);
     this.root.addEventListener('input', event => {
@@ -1533,7 +1547,8 @@ export class HomeManagerEditor extends HTMLElement {
       ? `<button class="sheet-handle" type="button" data-command="sheet-expand" aria-label="${esc(this.expanded ? t('Reducir ficha') : t('Ampliar ficha'))}" aria-expanded="${this.expanded}"><span aria-hidden="true"></span></button>`
       : '';
     const device = `${handle}<div class="sheet-body">${this.deviceForm(selected)}</div>${this.adding ? `<div class="sheet-tools"><button type="button" data-command="cancel-new">${esc(t('Cancelar'))}</button><span class="spacer"></span><button type="submit" form="device-form" class="primary">${esc(t('Crear'))}</button></div>` : ''}`;
-    const add = `${handle}${header(t('Agregar dispositivo'))}<div class="sheet-body"><div class="add-menu"><button type="button" data-command="from-entity">${esc(t('Desde Home Assistant'))}</button><button type="button" data-command="add">${esc(t('Dispositivo vacío'))}</button></div>${this.fromEntity ? quick : ''}</div>`;
+    void quick;
+    const add = `${handle}${this.addPanel()}`;
     const settings =
       this.surface === 'settings'
         ? taskScreen(
@@ -1789,6 +1804,28 @@ export class HomeManagerEditor extends HTMLElement {
       ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
       ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleMenu(device)}
       <details class="advanced" id="device-options"${this.openSections.has('device-options') ? ' open' : ''}><summary>${esc(t('Más opciones'))}</summary><div class="grid">${advanced}</div>${fixed ? `<button type="button" data-command="correct-fixed">${esc(t('Corregir ubicación fija'))}</button>` : ''}${device ? this.section('state-section', t('Fuente de estado'), this.stateForm(device)) : ''}${iconButton('reset', t('Restablecer valores sugeridos'), 'reset')}</details>`;
+  }
+  /** E6 (mockup v18): add a device — Home Assistant's devices by space, with a search, or an
+   * unlinked symbol (a drawing or a reminder). A device already on the plan says so. */
+  private addPanel(): string {
+    const catalog = deviceCatalog(this._hass, this.configuration.catalog.devices);
+    const groups = new Map<string, typeof catalog>();
+    for (const device of catalog) groups.set(device.area || '', [...(groups.get(device.area || '') ?? []), device]);
+    const ordered = [...groups.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : 1));
+    const plus = (attrs: string, label: string) =>
+      `<button type="button" class="ib" ${attrs} aria-label="${esc(label)}" title="${esc(t('Agregar al plano'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button>`;
+    const lists = ordered
+      .map(
+        ([area, devices]) =>
+          `<div class="adg"><div class="sec">${esc(area || t('Sin espacio'))}</div><div class="adlist">${devices
+            .map(
+              device =>
+                `<div class="adrow" data-add-name="${esc(device.name.toLowerCase())}"><span class="adic"><ha-icon icon="${esc(device.icon)}" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(device.name)}</b><small>${esc(device.primaryEntityId.split('.')[0])}</small></span>${device.inPlan ? `<span class="adtag">${esc(t('En el plano'))}</span>` : plus(`data-command="add-ha" data-device-id="${esc(device.deviceId)}"`, t('Agregar {name}', { name: device.name }))}</div>`,
+            )
+            .join('')}</div></div>`,
+      )
+      .join('');
+    return `<div class="sheet-head addhead"><span class="sym-icon-btn"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></span><div class="col"><h2>${esc(t('Agregar aparato'))}</h2><span class="sub">${esc(t('De Home Assistant o sin vincular'))}</span></div><button type="button" class="ib" data-command="close" aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div><div class="sheet-body addbody"><label class="adsearch"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon><input type="search" data-add-search placeholder="${esc(t('Buscar en Home Assistant'))}" aria-label="${esc(t('Buscar en Home Assistant'))}"></label>${lists || `<p class="nempty">${esc(t('Home Assistant no informó sus dispositivos en esta sesión.'))}</p>`}<p class="nempty" data-add-none hidden>${esc(t('Ningún aparato se llama así.'))}</p><div class="sec">${esc(t('Sin vincular'))}</div><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Un dibujo o recordatorio'))}</b><small>${esc(t('No necesita aparato'))}</small></span>${plus('data-command="add"', t('Símbolo nuevo'))}</div></div></div>`;
   }
   /** v17 (mockup): what this symbol reads or sends in Home Assistant, and how it is today. */
   private connectionRows(device?: Device): string {
@@ -2975,6 +3012,19 @@ export class HomeManagerEditor extends HTMLElement {
         case 'from-entity':
           this.pickDevice(true);
           break;
+        case 'add-ha': {
+          const device = deviceCatalog(this._hass, this.configuration.catalog.devices).find(
+            item => item.deviceId === button.dataset.deviceId,
+          );
+          if (!device) break;
+          const readings = pickerReadings(device).primary.map(reading => reading.entityId);
+          this.addFromEntity(device.primaryEntityId, {
+            deviceId: device.deviceId,
+            entityId: device.primaryEntityId,
+            readings: readings.filter(id => id !== device.primaryEntityId),
+          });
+          break;
+        }
         case 'add':
           this.adding = true;
           this.surface = 'device';
