@@ -24,8 +24,8 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | P14 | Today's activity, Diagnostics folded, Open in HA | done |
 | — | ⓘ «What each part is» map of the selected symbol | pending |
 | P11 | Pieces beside the symbol: compact, up to 4, form/orientation/size/place/style… | check |
-| v16 | Space names with climate when its sensor is not in view | pending |
-| v18 | «It won't arrive today: Athom offline» when a piece's emitter is offline | pending |
+| v16 | Space names with climate when its sensor is not in view | done |
+| v18 | «It won't arrive today: Athom offline» when a piece's emitter is offline | done (RF) |
 
 ## Editing the plan and the symbol's sheet (screen 1)
 
@@ -36,20 +36,20 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | E3 | Redo | done |
 | E4 | Trash next to ✕ in the sheet, asks first | done |
 | E5 | No bottom bar in the sheet | done |
-| E6 | + next to Edit/Use opens «Add device» (HA devices by space, search, or unlinked) | partly (button; panel pending) |
+| E6 | + next to Edit/Use opens «Add device» (HA devices by space, search, or unlinked) | done |
 | E7 | New space lives in Settings › Plan and spaces | check |
-| — | Edit · Use switch while editing | pending |
+| — | Edit · Use switch while editing | done |
 | F1 | Look as a module: size, size per space, opacity, shape, style, colour button | done |
 | A4 | Five styles (no Futuristic) | done |
 | F2 | Indicators: «Data on the symbol» list | pending |
-| F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | pending |
+| F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | done (no phone notice yet) |
 | F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | done |
 | — | Animations module (on, while on, colour, value change, speed) | pending |
 | F5 | Controls: «Sends via» 3 icons, learned control, On the plan | check |
 | F6 | No Advanced panel module | done |
 | P12 | No old «Beside the symbol» shortcuts | done |
 | F7 | No explanation paragraphs; help behind «?» | check |
-| v17 | «Connection» part: what it reads/sends and how it is today | pending |
+| v17 | «Connection» part: what it reads/sends and how it is today | done |
 
 ## Settings (screen 5)
 
@@ -61,7 +61,7 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | A6 | Initial view card with 4 icons | done |
 | A7 | Alerts of the whole home | done (no phone notice: not supported yet) |
 | A8 | Automations in four steps | done (list) |
-| P7 | No «Plan alternative» menu over the plan | check |
+| P7 | No «Plan alternative» menu over the plan | done |
 | A2, A9–A13 | Stay as today, working | keep |
 
 ## Controls (screens 3 and 4)
@@ -84,3 +84,11 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 
 - Plan on top, panel below on every screen (≤650 px), no horizontal scroll at 400 px.
 - HA dark with HomeManager light; the five styles; English with the owner's account.
+
+## Left for 0.15.0-beta.2
+
+- F2 «Data on the symbol» list (today: the 0.13 indicators and values editors, inside their module).
+- Animations module of the sheet.
+- ⓘ «Parts of the symbol» map on the plan.
+- The IR remote page with the same layout as the RF one (C1), «In Home Assistant» and «Emitter and settings» restyled (C2, C3).
+- «Notify the phone» for alerts (needs Home Assistant notifications from the integration).
