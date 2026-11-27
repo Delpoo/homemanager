@@ -8,38 +8,29 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.testHarnessReady);
 });
 
-test('the full control opens beside the plan on a wide screen, and Escape returns to the symbol (#59)', async ({
+test('0.15 (P10): the full control opens in the panel beside the plan, and Escape returns to Now (#59)', async ({
   page,
 }, testInfo) => {
   const symbol = card(page).locator('[data-id="synthetic-light"] .primary');
   await symbol.focus();
   await page.keyboard.press('Shift+Enter');
-  const panel = card(page).locator('homemanager-panel');
-  await expect(panel).toBeVisible();
+  const screen = card(page).locator('homemanager-insights');
+  await expect(screen.getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
+  await expect(card(page).locator('homemanager-panel')).toHaveCount(0);
   if (testInfo.project.name === 'desktop') {
-    await expect(panel).toHaveAttribute('data-dock', 'side');
     // The plan stays in view and the symbol is outside the panel.
     await expect(card(page).locator('.viewport')).toBeVisible();
     const a = await symbol.boundingBox(),
-      b = await panel.boundingBox();
+      b = await screen.boundingBox();
     expect(a.x + a.width <= b.x || a.x >= b.x + b.width).toBe(true);
-    // One way out: the ← (no ×).
-    await expect(panel.locator('.close')).toBeHidden();
-  } else await expect(panel).not.toHaveAttribute('data-dock', /./);
+  }
   await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
-  await expect(symbol).toBeFocused();
+  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
 });
 
-test('alerts and history open beside the plan, and the empty pill hides (#76)', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name === 'mobile', 'a phone keeps its sheet');
+test('0.15: the alert pill hides with nothing to say, and there is no activity bar (P1, P13)', async ({ page }) => {
   await expect(card(page).locator('.alert-pill')).toBeHidden();
-  await card(page).locator('.activity').click();
-  const side = card(page).locator('.workspace > .side-dock homemanager-task-screen');
-  await expect(side).toBeVisible();
-  await expect(card(page).locator('.viewport')).toBeVisible();
-  await side.locator('.task-back').click();
-  await expect(card(page).locator('.side-dock')).toHaveCount(0);
+  await expect(card(page).locator('.header .activity')).toHaveCount(0);
 });
 
 test('an unlinked symbol says so and offers Vincular to an administrator (#76)', async ({ page }) => {

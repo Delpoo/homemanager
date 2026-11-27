@@ -12,11 +12,19 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.testHarnessReady);
 });
 
-test('the top bar has edit, full screen and settings, and no ⋮ menu (#70)', async ({ page }) => {
+test('0.15: the top bar has only edit and settings — no ⋮, full screen, light/dark or activity (P1–P3)', async ({
+  page,
+}) => {
   await expect(card(page).locator('.hm-menu')).toHaveCount(0);
-  for (const name of ['Editar plano', 'Pantalla completa', 'Configuración'])
-    await expect(tool(page, name)).toBeVisible();
+  for (const name of ['Editar plano', 'Configuración']) await expect(tool(page, name)).toBeVisible();
+  for (const name of ['Pantalla completa', 'Claro u oscuro']) await expect(tool(page, name)).toHaveCount(0);
+  await expect(card(page).locator('.header .activity')).toHaveCount(0);
   await expect(card(page).getByText('Modo pared')).toHaveCount(0);
+  // Editing: the pencil stays pressed and ends editing.
+  await tool(page, 'Editar plano').click();
+  await expect(tool(page, 'Salir de edición')).toHaveAttribute('aria-pressed', 'true');
+  await tool(page, 'Salir de edición').click();
+  await expect(tool(page, 'Editar plano')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('Settings is one page with one bar, grouped sections and Save only after a change (#70)', async ({
@@ -79,26 +87,7 @@ test('without permission to edit, Settings offers Appearance and Help only (#70)
   await expect(screen.locator('homemanager-theme-choice')).toBeVisible();
 });
 
-test('full screen works even when the browser refuses it, and Escape leaves (#61)', async ({ page }) => {
-  await page.evaluate(() => {
-    Element.prototype.requestFullscreen = () => Promise.reject(new Error('Synthetic refusal'));
-  });
-  await tool(page, 'Pantalla completa').click();
-  await expect(card(page)).toHaveAttribute('data-fullscreen', 'window');
-  const box = await card(page).locator('.shell').boundingBox();
-  const size = page.viewportSize();
-  expect(Math.round(box.width)).toBe(size.width);
-  expect(Math.round(box.height)).toBe(size.height);
-  await expect(tool(page, 'Salir de pantalla completa')).toHaveAttribute('aria-pressed', 'true');
-  await card(page).locator('.viewport').focus();
-  await page.keyboard.press('Escape');
-  await expect(card(page)).not.toHaveAttribute('data-fullscreen', /./);
-  await tool(page, 'Pantalla completa').click();
-  await tool(page, 'Salir de pantalla completa').click();
-  await expect(card(page)).not.toHaveAttribute('data-fullscreen', /./);
-});
-
-test('native full screen is used when allowed and the old wall list survives a save (#61)', async ({ page }) => {
+test('the old wall list survives a save (#61)', async ({ page }) => {
   await page.evaluate(() =>
     window.testHarness.mutateRemote(dashboard => {
       dashboard.views[0].cards[0].configuration.nowPanels = { wall: [] };
@@ -106,10 +95,6 @@ test('native full screen is used when allowed and the old wall list survives a s
   );
   await page.reload();
   await page.waitForFunction(() => window.testHarnessReady);
-  await tool(page, 'Pantalla completa').click();
-  await expect(card(page)).toHaveAttribute('data-fullscreen', /native|window/);
-  await tool(page, 'Salir de pantalla completa').click();
-  await expect(card(page)).not.toHaveAttribute('data-fullscreen', /./);
   await tool(page, 'Editar plano').click();
   await page.evaluate(() => {
     const harness = window.testHarness;
@@ -125,13 +110,17 @@ test('native full screen is used when allowed and the old wall list survives a s
   expect((await backend(page)).nowPanels).toEqual({ wall: [] });
 });
 
-test('edit mode is amber with a strip that counts unsaved changes (#90)', async ({ page }) => {
+test('edit mode is a thin amber band with words, and still counts unsaved changes for screen readers (E1)', async ({
+  page,
+}) => {
   await tool(page, 'Editar plano').click();
   const strip = card(page).locator('.edit-title');
   await expect(strip).toContainText('Editando el plano');
   await expect(strip).toContainText('Todo guardado');
+  for (const name of ['Deshacer', 'Rehacer', 'Descartar cambios', 'Guardar cambios'])
+    await expect(card(page).locator('.editband').getByRole('button', { name, exact: true })).toBeVisible();
   const amber = await card(page)
-    .locator('.editbar')
+    .locator('.editband')
     .evaluate(node => getComputedStyle(node).borderBottomColor);
   expect(amber).not.toBe('rgba(0, 0, 0, 0)');
   await card(page).locator('[data-id="synthetic-light"] .primary').focus();

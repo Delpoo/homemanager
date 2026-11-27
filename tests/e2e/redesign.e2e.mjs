@@ -184,8 +184,8 @@ try {
   assert.equal(reading?.readings[0], 'sensor.e2e_temperature');
   assert.deepEqual(saved.configuration.catalog.devices[0].position, { x: 0.25, y: 0.5 });
   console.log('ok: live reading, UI save, backend readback and geometry preservation');
-  // 0.15 (E1): the pencil on top ends editing.
-  await card.getByRole('button', { name: /^(Editar plano|Edit plan)$/ }).click();
+  // 0.15 (E1): the pressed pencil on top ends editing.
+  await card.getByRole('button', { name: /^(Salir de edición|Exit editing)$/ }).click();
   await page.reload();
   await expect(card.locator('[data-id=lamp] .primary')).toBeVisible({ timeout: 30000 });
   // P7 (0.15): the image that shows is chosen in Settings › Plan and spaces › Images.

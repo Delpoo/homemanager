@@ -136,24 +136,21 @@ test('a cycle sends its next step on each tap, says what was sent and shows the 
   expect((await draft(page)).catalog.devices[0].state).toEqual({ value: 'unknown', confidence: 'unknown' });
 });
 
-test('holding opens the panel with the device controls, and the next tap is not swallowed', async ({ page }) => {
+test('0.15 (P10): holding opens the Control tab of its screen, and the next tap is not swallowed', async ({ page }) => {
   await configure(page, cycle);
   await hold(page, 'Luz de prueba');
-
-  const panel = page.locator('homemanager-task-screen[open]');
-  await expect(panel.getByText('Controles', { exact: true })).toBeVisible();
-  // In the panel every step of the cycle can be chosen directly.
-  await panel.getByRole('button', { name: 'Apagar' }).click();
+  const screen = card(page).locator('homemanager-insights');
+  await expect(screen.getByRole('tab', { name: 'Control' })).toHaveAttribute('aria-selected', 'true');
+  // In its full control every step of the cycle can be chosen directly.
+  await screen.locator('.full-control').getByRole('button', { name: 'Apagar' }).click();
   await expect.poll(() => calls(page)).toEqual(['light.turn_off']);
-  await expect(panel.getByText('Enviado: Apagar')).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(1);
-  await page.keyboard.press('Escape');
-  await expect(panel).toHaveCount(0);
+  // The tap bound to the cycle still sends its next step.
   await button(page, 'Luz de prueba').click();
   await expect.poll(() => calls(page)).toEqual(['light.turn_off', 'light.turn_on']);
 });
 
-test('a 0.5 plan keeps working: its primary action is the tap and its quick actions are panel controls', async ({
+test('0.15 (P9): a tap opens the screen even in a 0.5 plan; its quick actions are in the Control tab', async ({
   page,
 }) => {
   await configure(page, config => {
@@ -162,11 +159,12 @@ test('a 0.5 plan keeps working: its primary action is the tap and its quick acti
     ];
   });
   await button(page, 'Luz de prueba').click();
-  await expect.poll(() => calls(page)).toEqual(['light.toggle']);
+  const screen = card(page).locator('homemanager-insights');
+  await expect(screen.getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
+  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
   await button(page, 'Luz de prueba').click({ button: 'right' });
-  const panel = page.locator('homemanager-task-screen[open]');
-  await panel.getByRole('button', { name: 'Alternar luz', exact: true }).click();
-  await expect.poll(() => calls(page)).toEqual(['light.toggle', 'light.toggle']);
+  await screen.locator('.full-control').getByRole('button', { name: 'Alternar luz', exact: true }).click();
+  await expect.poll(() => calls(page)).toEqual(['light.toggle']);
 });
 
 test('pinned controls work next to the symbol: a button and a slider of the entity value', async ({ page }) => {

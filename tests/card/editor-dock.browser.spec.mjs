@@ -159,17 +159,11 @@ test('live controls, icons, category and HA updates retain the unsaved device', 
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
 });
 
-test('settings and fullscreen remain reachable while the dock is open', async ({ page }, info) => {
-  test.skip(
-    info.project.name === 'mobile',
-    'Fullscreen API is checked in desktop Chrome; real phone remains an audit item.',
-  );
+test('settings remain reachable while the dock is open (0.15: no full-screen button, P3)', async ({ page }) => {
   await edit(page);
   const card = page.locator('homemanager-card');
-  await card.getByRole('button', { name: 'Pantalla completa', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
+  await expect(card.getByRole('button', { name: 'Pantalla completa', exact: true })).toHaveCount(0);
   await expect(card.locator('homemanager-editor [name=label]')).toBeVisible();
-  await page.evaluate(() => document.exitFullscreen());
   await openSettings(card);
   await openFirstSection(page);
   await expect(card.getByRole('region', { name: 'Configuración', exact: true })).toBeVisible();

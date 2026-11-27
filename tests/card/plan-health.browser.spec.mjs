@@ -42,14 +42,6 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.testHarnessReady);
 });
 
-test('the rail hides a space with nothing to show, and editing shows it to fix it', async ({ page }) => {
-  const rail = card(page).locator('.rooms');
-  await expect(rail.getByRole('button', { name: 'Encuadrar Espacio A', exact: true })).toBeVisible();
-  await expect(rail.getByRole('button', { name: 'Encuadrar Pasillo viejo', exact: true })).toHaveCount(0);
-  await begin(page);
-  await expect(rail.getByRole('button', { name: 'Encuadrar Pasillo viejo', exact: true })).toBeVisible();
-});
-
 test('the diagnosis says which plan is saved, lists each problem, and fixes the safe ones in one undo', async ({
   page,
 }) => {

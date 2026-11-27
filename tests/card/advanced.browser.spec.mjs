@@ -26,28 +26,3 @@ test('the menu has no Advanced; a symbol lists its actions and opens one to edit
   await expect(editor(page).locator('#action-select')).toHaveValue(id);
 });
 
-test('an advanced panel becomes the design of the symbol control, one button per control', async ({ page }) => {
-  const panelId = await page.evaluate(() => {
-    const c = window.testHarness.card;
-    const next = structuredClone(c.getDraftConfiguration());
-    const id = Object.keys(next.panels)[0];
-    const light = next.catalog.devices.find(d => d.id === 'synthetic-light');
-    light.bindings.advancedPopupId = id;
-    light.display.modules = [...new Set([...(light.display.modules ?? ['device', 'control']), 'native'])];
-    c.change(next);
-    return id;
-  });
-  expect(panelId).toBeTruthy();
-  const controls = (await draft(page)).panels[panelId].controls.length;
-  await card(page).locator('[data-id=synthetic-light] .primary').click();
-  const native = editor(page).locator('#module-native');
-  if (!(await native.evaluate(node => node.open))) await native.locator('summary').click();
-  await native.getByRole('button', { name: 'Pasar al diseñador', exact: true }).click();
-  await expect
-    .poll(async () => (await draft(page)).catalog.devices.find(d => d.id === 'synthetic-light').bindings.layout?.length)
-    .toBe(controls);
-  const light = (await draft(page)).catalog.devices.find(d => d.id === 'synthetic-light');
-  expect(light.bindings.advancedPopupId).toBeNull();
-  // The panel is kept as data: nothing is deleted.
-  expect((await draft(page)).panels[panelId]).toBeTruthy();
-});

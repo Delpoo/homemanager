@@ -60,7 +60,7 @@ export function renderTopBar(options: TopBarOptions): string {
   const back = options.back
     ? `<button type="button" class="hm-tool hm-back" data-app-command="${e(options.back)}" aria-label="${e(t('Volver'))}" title="${e(t('Volver'))}">${glyph('arrow-left')}</button>`
     : '';
-  return `<header class="header" data-menu-key="${e(menuKey(options))}">${haMenu(options)}${back}${options.app ? '' : `<span class="logo">${logo}</span>`}${titleBlock(options)}<span class="grow"></span><button type="button" class="alert-pill" data-command="alerts" data-level="${e(options.alertLevel ?? 'warning')}" data-active="${count > 0}"${count ? '' : ' hidden'} aria-label="${e(t('{count} alertas', { count }))}" title="${e(t('Alertas'))}">${glyph('alert-outline')}<span>${count}</span></button><time class="clock">${clockText()}</time>${tools(options)}</header>`;
+  return `<header class="header" data-menu-key="${e(menuKey(options))}">${haMenu(options)}${back}${options.app ? '' : `<span class="logo">${logo}</span>`}${titleBlock(options)}<span class="grow"></span><button type="button" class="alert-pill" data-command="alerts" data-level="${e(options.alertLevel ?? 'warning')}" data-active="${count > 0}"${count ? '' : ' hidden'} aria-label="${e(t('Alertas'))}" title="${e(t('{count} alertas', { count }))}">${glyph('alert-outline')}<span>${count}</span></button><time class="clock">${clockText()}</time>${tools(options)}</header>`;
 }
 function clockText(): string {
   return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date());
@@ -76,7 +76,7 @@ export function updateTopBar(root: ParentNode, options: TopBarOptions): void {
     pill.dataset.level = options.alertLevel ?? 'warning';
     // Hidden with nothing to say (vision §3, #76).
     pill.hidden = (options.alertCount ?? 0) === 0;
-    pill.setAttribute('aria-label', t('{count} alertas', { count: options.alertCount ?? 0 }));
+    pill.title = t('{count} alertas', { count: options.alertCount ?? 0 });
     pill.dataset.active = String((options.alertCount ?? 0) > 0);
     pill.querySelector('span')!.textContent = String(options.alertCount ?? 0);
   }
