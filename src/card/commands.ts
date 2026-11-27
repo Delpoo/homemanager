@@ -32,7 +32,7 @@ export async function sendEntityCommand(
   command: { service: string; data?: Record<string, unknown> },
   entityId?: string,
 ): Promise<{ ok: boolean; reason?: string }> {
-  if (this.editing || !this.adapter) return { ok: false, reason: 'ha-unavailable' };
+  if (this.editingPlan || !this.adapter) return { ok: false, reason: 'ha-unavailable' };
   const token = this.feed.prepareCommand(
     id,
     `entity-${command.service}`,
@@ -90,7 +90,7 @@ export async function runStep(
   anchor?: HTMLElement,
 ): Promise<string | null> {
   const step = control.steps[index];
-  if (!step || this.editing || !this.adapter) return t('Salí del modo edición para controlar dispositivos.');
+  if (!step || this.editingPlan || !this.adapter) return t('Salí del modo edición para controlar dispositivos.');
   const label = stepLabel(control, index, this.draft);
   const target = this.draft?.actions[step.actionId]?.target.entity_id;
   const entityId = typeof target === 'string' ? target : undefined;
@@ -162,13 +162,13 @@ export function controlHost(this: HomeManagerCard, d: Device): ControlHost {
     device: d,
     hass: () => this._hass,
     availability: actionId =>
-      this.editing
+      this.editingPlan
         ? { available: false, reason: t('Salí del modo edición para controlar dispositivos.') }
         : (this.adapter?.getActionAvailability(actionId) ?? { available: false, reason: 'unbound-action' }),
     run: (control, index) => this.runStep(d, control, index),
     remembered: control => this.remembered(d, control),
     sendValue: async (_control, entityId, command) => {
-      if (this.editing || !this.adapter) return t('Salí del modo edición para controlar dispositivos.');
+      if (this.editingPlan || !this.adapter) return t('Salí del modo edición para controlar dispositivos.');
       const result = (await this.sendEntityCommand(d.id, command, entityId)) as
         | { ok?: boolean; reason?: string }
         | undefined;
@@ -180,7 +180,7 @@ export function controlHost(this: HomeManagerCard, d: Device): ControlHost {
       return null;
     },
     valueAvailability: (entityId, command) =>
-      this.editing
+      this.editingPlan
         ? { available: false, reason: t('Salí del modo edición para controlar dispositivos.') }
         : (this.adapter?.getEntityCommandAvailability(d.id, command, entityId) ?? {
             available: false,
@@ -205,7 +205,7 @@ export function runGesture(
   /** A choice already made, for example from a gesture's menu (#97). */
   chosen?: ResolvedGesture,
 ) {
-  if (this.editing) return;
+  if (this.editingPlan) return;
   const device = this.draft?.catalog.devices.find(d => d.id === id);
   if (!device) return;
   let choice = chosen ?? resolveGesture(device, gesture, this._hass);
@@ -309,7 +309,7 @@ export function showDetails(this: HomeManagerCard, id: string, returnFocus: HTML
     availability: (actionId: string) =>
       this.adapter?.getActionAvailability(actionId) ?? { available: false, reason: t('Acción pendiente.') },
     onAction: async (actionId: string) => {
-      if (!this.editing) await this.executeAction(actionId, id);
+      if (!this.editingPlan) await this.executeAction(actionId, id);
     },
     getEntity: entityId ? () => this._hass?.states[entityId] : undefined,
     getScriptFields: scriptName
@@ -317,7 +317,7 @@ export function showDetails(this: HomeManagerCard, id: string, returnFocus: HTML
       : undefined,
     entityAvailability: entityId
       ? command =>
-          this.editing
+          this.editingPlan
             ? { available: false, reason: t('Salí del modo edición para controlar dispositivos.') }
             : (this.adapter?.getEntityCommandAvailability(id, command) ?? {
                 available: false,
@@ -352,7 +352,7 @@ export function rfRemoteSource(this: HomeManagerCard, d: Device) {
     ? {
         load: async () => (await rf.library(this._hass!)).remotes.find(remote => remote.id === remoteId),
         press: async (buttonId: string) => {
-          if (this.editing) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
+          if (this.editingPlan) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
           const token = this.feed.prepareCommand(
             id,
             `remote-${buttonId}`,
@@ -389,7 +389,7 @@ export function irRemoteSource(this: HomeManagerCard, d: Device) {
           return remote ? drawIr(remote) : undefined;
         },
         press: async (buttonId: string) => {
-          if (this.editing || !this._hass) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
+          if (this.editingPlan || !this._hass) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
           const token = this.feed.prepareCommand(
             id,
             `ir-remote-${buttonId}`,
