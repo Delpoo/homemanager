@@ -16,6 +16,8 @@ export class PlanViewsEditor extends HTMLElement {
   private busy = false;
   private mode: 'light' | 'dark' = 'light';
   private urls: Record<string, string> = {};
+  /** Which one shows on the plan in this browser ('' = the original). */
+  chosen = '';
   configure(config: Configuration, hass: Hass | undefined, scope: string, onChange: (c: Configuration) => void) {
     this.config = config;
     this.hass = hass;
@@ -32,6 +34,14 @@ export class PlanViewsEditor extends HTMLElement {
     this.render();
   }
   private async action(command: string, id?: string) {
+    if (command === 'show') {
+      this.chosen = this.chosen === id ? '' : (id ?? '');
+      this.dispatchEvent(
+        new CustomEvent('homemanager-plan-view', { bubbles: true, composed: true, detail: { id: this.chosen } }),
+      );
+      this.render();
+      return;
+    }
     const views = clone(this.config.planViews ?? []);
     const index = views.findIndex(v => v.id === id);
     if (command === 'new') {
@@ -164,10 +174,10 @@ export class PlanViewsEditor extends HTMLElement {
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.file-button{display:inline-grid;place-items:center;min-height:44px;margin:0;padding:8px 14px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);cursor:pointer}.file-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.file-button:focus-within{outline:3px solid var(--hm-accent)}
 .editor-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}@container (max-width:640px){.editor-layout{grid-template-columns:1fr}}
 fieldset{min-width:0;width:100%;margin:0;border:1px solid var(--hm-line);border-radius:12px;padding:12px}.segmented{display:flex;gap:4px}.segmented button[aria-pressed=true]{background:var(--hm-accent);color:var(--hm-on-accent);border-color:var(--hm-accent)}.swatches{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.swatches button{width:36px;min-width:36px;height:36px;min-height:36px;padding:0;border-radius:50%}.swatches button[aria-pressed=true]{outline:3px solid var(--hm-accent);outline-offset:2px}.swatches input[type=color]{width:52px;padding:2px}
-.vrows{display:grid;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:visible}.vrow{display:grid;grid-template-columns:56px minmax(0,1fr) 36px 36px;gap:10px;align-items:center;padding:8px 10px;border-top:1px solid var(--hm-line)}.vrow:first-child{border-top:0}
+.vrows{display:grid;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:visible}.vrow{display:grid;grid-template-columns:56px minmax(0,1fr) 36px 36px 36px;gap:10px;align-items:center;padding:8px 10px;border-top:1px solid var(--hm-line)}.vrow:first-child{border-top:0}
 .vthumb{width:56px;height:40px;border:1px solid var(--hm-line);border-radius:6px;background:var(--hm-bg);overflow:hidden;display:block}.vthumb img{width:100%;height:100%;object-fit:cover}
 .vtx{display:flex;flex-direction:column;gap:4px;min-width:0}.vtx b{font-weight:500}.vtags{display:flex;gap:4px}.vtag{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface));color:var(--hm-brand)}.vtag.off{background:transparent;border:1px dashed var(--hm-line);color:var(--hm-muted)}
-.vib{width:34px;height:34px;min-height:34px;border:0;border-radius:9px;background:transparent;display:grid;place-items:center;padding:0;margin:0;position:relative}.vib ha-icon{--mdc-icon-size:17px}.vib.box{width:44px;height:40px;min-height:40px;border:1px solid var(--hm-line);background:var(--hm-surface)}
+.vib{width:34px;height:34px;min-height:34px;border:0;border-radius:9px;background:transparent;display:grid;place-items:center;padding:0;margin:0;position:relative}.vib ha-icon{--mdc-icon-size:17px}.vib[aria-pressed=true]{color:var(--hm-brand)}.vib.box{width:44px;height:40px;min-height:40px;border:1px solid var(--hm-line);background:var(--hm-surface)}
 .file-icon input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;min-height:0;padding:0}
 .card-menu>summary ha-icon{--mdc-icon-size:18px}.card-menu>summary{min-width:34px;min-height:34px}
 .vtools{display:flex;gap:8px;margin-top:10px}.vadd{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;height:40px}.vadd ha-icon{--mdc-icon-size:16px}
@@ -175,7 +185,7 @@ fieldset{min-width:0;width:100%;margin:0;border:1px solid var(--hm-line);border-
 ${views.length ? `<div class="vrows">${views
       .map(
         v =>
-          `<div class="vrow"><span class="vthumb">${v.light ? `<img data-thumb="${e(v.id)}:light" alt="">` : v.dark ? `<img data-thumb="${e(v.id)}:dark" alt="">` : ''}</span><span class="vtx"><b>${e(v.name)}</b><span class="vtags">${(['light', 'dark'] as const).map(mode => `<span class="vtag${v[mode] ? '' : ' off'}" title="${e(v[mode] ? '' : t('Falta'))}">${e(t(mode === 'light' ? 'Claro' : 'Oscuro'))}</span>`).join('')}</span></span><button type="button" class="vib" data-action="edit" data-id="${e(v.id)}" aria-label="${e(t('Cambiar imágenes'))}" title="${e(t('Cambiar imágenes'))}"${this.busy ? ' disabled' : ''}><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button><details class="card-menu"><summary aria-label="${e(t('Más acciones de {name}', { name: v.name }))}" title="${e(t('Más acciones de {name}', { name: v.name }))}"><ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon></summary><div>${button('up', 'Subir', v.id)}${button('down', 'Bajar', v.id)}${button('duplicate', 'Duplicar', v.id)}${button('remove', 'Quitar', v.id)}</div></details></div>`,
+          `<div class="vrow"><span class="vthumb">${v.light ? `<img data-thumb="${e(v.id)}:light" alt="">` : v.dark ? `<img data-thumb="${e(v.id)}:dark" alt="">` : ''}</span><span class="vtx"><b>${e(v.name)}</b><span class="vtags">${(['light', 'dark'] as const).map(mode => `<span class="vtag${v[mode] ? '' : ' off'}" title="${e(v[mode] ? '' : t('Falta'))}">${e(t(mode === 'light' ? 'Claro' : 'Oscuro'))}</span>`).join('')}</span></span><button type="button" class="vib" data-action="show" data-id="${e(v.id)}" aria-pressed="${this.chosen === v.id}" aria-label="${e(this.chosen === v.id ? t('Se ve en el plano') : t('Mostrar en el plano'))}" title="${e(this.chosen === v.id ? t('Se ve en el plano') : t('Mostrar en el plano'))}"><ha-icon icon="${this.chosen === v.id ? 'mdi:eye' : 'mdi:eye-off-outline'}" aria-hidden="true"></ha-icon></button><button type="button" class="vib" data-action="edit" data-id="${e(v.id)}" aria-label="${e(t('Cambiar imágenes'))}" title="${e(t('Cambiar imágenes'))}"${this.busy ? ' disabled' : ''}><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button><details class="card-menu"><summary aria-label="${e(t('Más acciones de {name}', { name: v.name }))}" title="${e(t('Más acciones de {name}', { name: v.name }))}"><ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon></summary><div>${button('up', 'Subir', v.id)}${button('down', 'Bajar', v.id)}${button('duplicate', 'Duplicar', v.id)}${button('remove', 'Quitar', v.id)}</div></details></div>`,
       )
       .join('')}</div>` : ''}
 <div class="vtools"><button type="button" class="vadd" data-action="new" data-id=""${this.busy ? ' disabled' : ''}><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Alternativa'))}</button><button type="button" class="vib box" data-action="export" data-id="" aria-label="${e(t('Exportar copia con imágenes'))}" title="${e(t('Exportar copia con imágenes'))}"${this.busy ? ' disabled' : ''}><ha-icon icon="mdi:download" aria-hidden="true"></ha-icon></button><label class="vib box file-icon" title="${e(t('Importar copia con imágenes'))}"><ha-icon icon="mdi:upload" aria-hidden="true"></ha-icon><input type="file" data-import accept="application/json" aria-label="${e(t('Importar copia con imágenes'))}"${this.busy ? ' disabled' : ''}></label></div>
