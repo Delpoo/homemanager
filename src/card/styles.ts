@@ -202,4 +202,6 @@ ${editorDockStyles}
 .modebar .mb{display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);font-size:13px}
 .modebar .mb ha-icon{--mdc-icon-size:15px}.modebar .mb[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-ink);font-weight:500}
 .use-mode .viewport{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--hm-brand) 45%,transparent)}
+.stage-hint{position:absolute;left:16px;bottom:14px;z-index:2;max-width:calc(100% - 180px);font-size:12px;color:var(--hm-muted);background:color-mix(in srgb,var(--hm-surface) 85%,transparent);padding:4px 10px;border-radius:8px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:650px){.stage-hint{display:none}}
 `;

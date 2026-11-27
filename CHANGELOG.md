@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0-beta.1 — beta
+
+La maqueta v18 aprobada, llevada a la app. Sin traspasos de lo viejo: lo que se sacó, se sacó, y lo nuevo se configura de nuevo.
+
+- **Barra de arriba:** sólo la casa, el aviso ⚠ de alertas (naranja o rojo; lleva a las alertas de Ahora), la hora, el lápiz y ⚙. Sin barra de actividad, sin luna y sin pantalla completa.
+- **Moverse por la casa:** ⌂ ‹ › arriba a la izquierda con el nombre del espacio y sus alertas; los nombres de los espacios en el plano (con el clima cuando su sensor no está a la vista); + y − y el botón de capas (Controles, Sensores, Energía, Infraestructura) abajo a la derecha. Sin la columna de espacios ni las flechas en los bordes.
+- **Panel Ahora:** tarjetas de alertas, clima, energía (total, gráfico y quién consume más), lo que está prendido y accesos directos. Tocar una fila abre la pantalla de ese aparato.
+- **Tocar y mantener:** tocar un símbolo abre su pantalla; mantenerlo apretado (o clic derecho) abre la pestaña «Control» con su control completo. Cada pantalla termina con la actividad de hoy, el diagnóstico plegado y «Abrir en Home Assistant».
+- **Editar el plano:** franja fina «Editando el plano» con Deshacer, Rehacer, Descartar y Guardar; «Editar | Usar» para probar los controles sin salir; + abre «Agregar aparato» (los de Home Assistant por espacio, con buscador, o un dibujo sin vincular).
+- **Ficha del símbolo:** tacho y ✕ arriba; «Aspecto» como módulo con el estilo propio del símbolo y el color en un botón; gestos como grupos de íconos; alertas dentro de la ficha (cómo se ven, simular, y cada alerta editable ahí); «Conexión» en el módulo Dispositivo. Se fueron «Panel avanzado» y los atajos viejos «Junto al símbolo».
+- **Ajustes:** Plano y espacios (tarjeta del plano, espacios, imágenes con el ojo para elegir cuál se ve, Home Assistant), Panel Ahora con las mismas tarjetas, Apariencia en filas de íconos con Animaciones, Tamaño y vista inicial, Alertas (para toda la casa y por aparato) y Automatizaciones. Cinco estilos: sin «Futurista».
+- **Controles:** la página de cada control de radio con Editar, Temporizadores, ¿Respondió?, Duplicar, Emisor y ajustes y En Home Assistant; «Aprender un botón» ahí mismo y los botones aprendidos con enviar, historial y borrar. Si el emisor está desconectado, el aviso lo dice.
+
 ## 0.14.0-beta.9 — beta
 
 Dos detalles vistos en la cuenta del propietario después de instalar la beta.8.

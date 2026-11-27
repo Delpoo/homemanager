@@ -506,6 +506,11 @@ export function updateControls(this: HomeManagerCard) {
     item.hidden = !this.editing;
   this.root.querySelector('.shell')?.classList.toggle('is-editing', this.editing);
   if (!this.editing && this.useMode) this.setUseMode(false);
+  const hint = this.root.querySelector<HTMLElement>('.stage-hint');
+  if (hint && !this.useMode)
+    hint.textContent = this.editing
+      ? t('Tocá un símbolo para editarlo · arrastralo para moverlo')
+      : t('Tocá un símbolo: su pantalla · mantenelo apretado: su control');
   for (const item of this.root.querySelectorAll<HTMLButtonElement>(
     '[data-command=add-device], [data-command=settings], [data-command=exit]',
   ))
