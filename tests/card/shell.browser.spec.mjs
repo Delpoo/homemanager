@@ -21,17 +21,20 @@ test('shell is compact, branded, accessible, and reserves health marks for probl
     const root = node.shadowRoot;
     return {
       header: root.querySelector('.header').getBoundingClientRect().height,
-      rail: root.querySelector('.rooms').getBoundingClientRect().height,
+      // 0.15: no rail of spaces; ⌂ ‹ › lives on the plan (P4).
+      rail: root.querySelector('.rooms')?.getBoundingClientRect().height ?? 0,
       brand: getComputedStyle(node).getPropertyValue('--hm-brand').trim(),
     };
   });
   expect(boxes.brand.toLowerCase()).toBe('#4f7a5a');
   if (testInfo.project.name === 'mobile') expect(boxes.header + boxes.rail).toBeLessThanOrEqual(120);
   await expect(host.getByRole('button', { name: 'Editar plano', exact: true })).toBeVisible();
-  // No ⋮ menu any more: edit, full screen and settings are one tap away (#70).
+  // No ⋮ menu (#70); 0.15: no full-screen or light/dark buttons either (P2, P3).
   await expect(host.locator('.hm-menu')).toHaveCount(0);
   await expect(host.getByRole('button', { name: 'Configuración', exact: true })).toBeVisible();
-  await expect(host.getByRole('button', { name: 'Pantalla completa', exact: true })).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Pantalla completa', exact: true })).toHaveCount(0);
+  await expect(host.locator('.header .activity')).toHaveCount(0);
+  await expect(host.locator('.unav')).toBeVisible();
   await page.evaluate(() => {
     const h = window.testHarness.hass;
     h.themes = { darkMode: true };
@@ -55,7 +58,7 @@ test('the panel fits its window beside the HA sidebar, also while editing', asyn
       const rect = selector => node.shadowRoot.querySelector(selector).getBoundingClientRect();
       return {
         shellBottom: rect('.shell').bottom,
-        railBottom: rect('.rooms').bottom,
+        railBottom: rect('.unav').bottom,
         pageHeight: document.documentElement.scrollHeight,
         window: innerHeight,
       };
@@ -72,9 +75,10 @@ test('the panel fits its window beside the HA sidebar, also while editing', asyn
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
   await expect(card(page).locator('.editor-wrap')).toBeVisible();
   await expectFit();
+  // 0.15: + to add a device sits on the top left, apart from + − and the layers.
   const overlap = await card(page).evaluate(node => {
-    const a = node.shadowRoot.querySelector('.viewport > .layers').getBoundingClientRect();
-    const b = node.shadowRoot.querySelector('.hm-fab').getBoundingClientRect();
+    const a = node.shadowRoot.querySelector('.uzoom').getBoundingClientRect();
+    const b = node.shadowRoot.querySelector('.addbtn').getBoundingClientRect();
     return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   });
   expect(overlap).toBe(false);

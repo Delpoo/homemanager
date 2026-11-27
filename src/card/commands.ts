@@ -369,13 +369,22 @@ export function rfRemoteSource(this: HomeManagerCard, d: Device) {
           } catch (error) {
             this.feed.noteCommandResult(token, { ok: false }, Date.now());
             this.updateShell();
-            throw error;
+            // Mockup v18: when the emitter is offline, say so plainly.
+            const why = await offlineEmitter(this._hass!, remoteId).catch(() => null);
+            throw why ? new Error(why) : error;
           }
         },
       }
     : undefined;
 }
 
+/** «It won't arrive today: Athom A is offline» — the RF emitter of a remote, when it is offline. */
+async function offlineEmitter(hass: NonNullable<HomeManagerCard['_hass']>, remoteId: string): Promise<string | null> {
+  const [library, devices] = await Promise.all([rf.library(hass), rf.devices(hass)]);
+  const transmitter = library.remotes.find(remote => remote.id === remoteId)?.transmitter;
+  const device = devices.devices.find(item => item.id === transmitter);
+  return device && !device.online ? t('Hoy no llega: {name} sin conexión', { name: device.name }) : null;
+}
 /** The same for its infrared remote. */
 export function irRemoteSource(this: HomeManagerCard, d: Device) {
   const id = d.id;

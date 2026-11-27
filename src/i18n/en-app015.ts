@@ -163,4 +163,5 @@ export const enApp: Record<string, string> = {
   'No necesita aparato': 'Needs no device',
   'Símbolo nuevo': 'New symbol',
   'En el plano': 'On the plan',
+  'Hoy no llega: {name} sin conexión': 'It won’t arrive today: {name} is offline',
 };

@@ -26,7 +26,7 @@ const tool = (command: string, label: string, icon: string, extra = '') =>
  * chosen in Settings › Appearance (P2) and there is no full-screen button (P3). */
 function tools(options: TopBarOptions): string {
   const { admin } = options;
-  return `<div class="hm-tools">${admin ? tool('edit', t('Editar el plano'), 'pencil-outline', ' aria-pressed="false"') : ''}${tool('configuration', t('Configuración'), 'cog-outline')}</div>`;
+  return `<div class="hm-tools">${admin ? tool('edit', t('Editar plano'), 'pencil-outline', ' aria-pressed="false"') : ''}${tool('configuration', t('Configuración'), 'cog-outline')}</div>`;
 }
 const menuKey = (options: TopBarOptions) =>
   JSON.stringify({
