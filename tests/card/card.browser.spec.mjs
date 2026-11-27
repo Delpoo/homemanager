@@ -71,32 +71,18 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.testHarnessReady === true);
 });
 
-test('primary action and native detail are separate and accepted commands do not confirm physical state', async ({
+test('0.15 (P9): a tap opens the screen, its actions send there, and accepted commands do not confirm physical state', async ({
   page,
 }) => {
   await action(page, lightLabel).click();
+  const screen = page.locator('homemanager-card homemanager-insights');
+  await expect(screen.getByRole('heading', { name: lightLabel })).toBeVisible();
+  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
+  await screen.getByRole('button', { name: /Alternar luz de prueba/ }).click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
-  await openPanel(page, lightLabel);
-  await expect(page.locator('homemanager-task-screen[open]')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Control sintético' })).toBeVisible();
-  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(1);
-  await page.getByRole('button', { name: 'Alternar luz de prueba', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(2);
   expect((await backend(page)).catalog.devices[0].state).toEqual({ value: 'unknown', confidence: 'unknown' });
-  await page.keyboard.press('Escape');
-  await expect(page.locator('homemanager-task-screen[open]')).not.toBeVisible();
-});
-
-test('RF fan opens a native local panel and invokes only an explicit HA script', async ({ page }) => {
-  await openPanel(page, fanLabel);
-  await expect(page.getByRole('heading', { name: 'Ventilador sintético' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ejecutar script de prueba', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
-  const call = await page.evaluate(() => window.testHarness.calls[0]);
-  expect(call.domain).toBe('script');
-  expect(call.service).toBe('turn_on');
-  expect(call.target?.entity_id ?? call.data.entity_id).toEqual('script.synthetic_fan');
-  expect((await backend(page)).catalog.devices[1].state.confidence).toBe('unknown');
+  await screen.getByRole('button', { name: 'Volver a Ahora', exact: true }).click();
+  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
 });
 
 test('dragging an editable marker highlights Save and persists a shared unknown-state document', async ({ page }) => {

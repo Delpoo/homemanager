@@ -493,6 +493,10 @@ export function updateControls(this: HomeManagerCard) {
   const edit = this.root.querySelector<HTMLButtonElement>('[data-command=edit]');
   if (edit) {
     edit.setAttribute('aria-pressed', String(this.editing));
+    // 0.15 (E1): the pressed pencil on top is how editing ends.
+    const label = this.editing ? t('Salir de edición') : t('Editar plano');
+    edit.setAttribute('aria-label', label);
+    edit.title = label;
     edit.disabled = this.loading || this.saving;
   }
   const wrap = this.root.querySelector<HTMLElement>('.editor-wrap');
@@ -512,6 +516,7 @@ export function updateControls(this: HomeManagerCard) {
     save.disabled = !this.dirty || this.loading || this.saving || this._hass?.user?.is_admin !== true;
     save.textContent = this.saving ? t('Guardando…') : t('Guardar');
     save.title = t('Guardar cambios');
+    save.setAttribute('aria-label', this.saving ? t('Guardando…') : t('Guardar cambios'));
   }
   const undo = this.root.querySelector<HTMLButtonElement>('[data-command=undo]');
   if (undo) undo.disabled = !this.history.length || this.saving;

@@ -53,11 +53,11 @@ test('a space sets its framing, skipping and which arrows it shows, and the room
   await button(page, 'Guardar cambios').click();
   await expect(button(page, 'Guardar cambios')).toHaveAttribute('data-dirty', 'false');
   await button(page, 'Salir de edición').click();
-  await button(page, 'Encuadrar todo').click();
-  // The view opens on the space at the centre once the whole plan is framed.
-  await page.waitForTimeout(400);
-  await button(page, 'Vista por espacio').click();
-  await expect.poll(() => page.evaluate(() => window.testHarness.card.currentRoom)).toBe('office');
-  // From C, A is hidden and B is skipped: no arrows at all.
+  // 0.15 (P4): ‹ › go through the spaces; B, a space you pass through, is skipped.
+  const current = () => page.evaluate(() => window.testHarness.card.currentRoom);
+  await button(page, 'Espacio siguiente').click();
+  await expect.poll(current).toBe('living');
+  await button(page, 'Espacio siguiente').click();
+  await expect.poll(current).toBe('office');
   await expect(card(page).locator('.nav-arrow')).toHaveCount(0);
 });

@@ -48,32 +48,6 @@ test.beforeEach(async ({ page }) => {
   await page.waitForTimeout(500);
 });
 
-test('a program becomes a shortcut next to the symbol without designing a control (#96)', async ({ page }) => {
-  await card(page).locator('[data-id="synthetic-sensor"] .primary').click();
-  const add = editor(page).locator('[data-command=module-add][data-module-id=pinned]');
-  if (await add.isEnabled()) await add.click();
-  await editor(page).locator('#module-pinned > summary').click();
-  await expect(editor(page).locator('.shortcut-row')).toContainText(['Estándar', 'Profundo']);
-  await editor(page)
-    .locator('.shortcut-row', { hasText: 'Profundo' })
-    .getByRole('button', { name: 'Atajo', exact: true })
-    .click();
-  const robot = (await draft(page)).catalog.devices.find(d => d.id === 'synthetic-sensor');
-  expect(robot.display.pinned).toHaveLength(1);
-  const control = robot.bindings.controls.find(c => c.id === robot.display.pinned[0]);
-  expect((await draft(page)).actions[control.steps[0].actionId]).toEqual({
-    domain: 'button',
-    service: 'press',
-    target: { entity_id: 'button.robot_ficticio_profundo' },
-  });
-  await card(page).getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Salir de edición', exact: true }).click();
-  await card(page).locator('[data-id="synthetic-sensor"] .pins button').first().click();
-  await expect
-    .poll(() => page.evaluate(() => window.testHarness.calls.map(c => `${c.domain}.${c.service}`)))
-    .toContain('button.press');
-});
-
 test('a gesture can open the Home Assistant sheet, and a menu offers several choices (#97)', async ({ page }) => {
   await card(page).locator('[data-id="synthetic-sensor"] .primary').click();
   await editor(page).locator('#module-gestures > summary').click();

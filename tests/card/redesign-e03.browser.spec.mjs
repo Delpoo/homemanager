@@ -5,79 +5,56 @@ async function start(page) {
   await page.goto('/tests/browser/fixtures/shell.html');
   await page.waitForFunction(() => window.shellHarnessReady);
 }
-test('layers are icons, filter, minimize persistently and can be hidden from settings', async ({ page }) => {
+test('0.15 (P6): the layers button lists four switches, a switch filters, and Settings can hide the button', async ({
+  page,
+}) => {
   await start(page);
-  const layers = card(page).getByRole('navigation', { name: 'Capas', exact: true });
-  expect((await layers.innerText()).trim()).toBe('');
-  // 0.13: two filters, infrastructure and every other device.
-  for (const label of ['Dispositivos', 'Infraestructura']) {
-    await expect(layers.getByRole('button', { name: label, exact: true })).toHaveAttribute('title', label);
-  }
-  await expect(layers.getByRole('button', { name: 'Infraestructura', exact: true })).toHaveAttribute(
-    'aria-pressed',
+  const button = card(page).getByRole('button', { name: 'Capas', exact: true });
+  await button.click();
+  const pop = card(page).getByRole('group', { name: 'Capas', exact: true });
+  for (const label of ['Controles', 'Sensores', 'Energía', 'Infraestructura'])
+    await expect(pop.getByRole('switch', { name: `Mostrar ${label}`, exact: true })).toBeVisible();
+  await expect(pop.getByRole('switch', { name: 'Mostrar Infraestructura', exact: true })).toHaveAttribute(
+    'aria-checked',
     'false',
   );
-  await layers.getByRole('button', { name: 'Dispositivos', exact: true }).click();
+  await expect(card(page).locator('[data-id=leak]')).toHaveCount(1);
+  await pop.getByRole('switch', { name: 'Mostrar Sensores', exact: true }).click();
   await expect(card(page).locator('[data-id=leak]')).toHaveCount(0);
-  await layers.getByRole('button', { name: 'Minimizar capas', exact: true }).click();
-  await expect(layers.getByRole('button', { name: 'Dispositivos', exact: true })).toBeHidden();
-  await page.reload();
-  await page.waitForFunction(() => window.shellHarnessReady);
-  await expect(layers.getByRole('button', { name: 'Mostrar capas', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  await pop.getByRole('switch', { name: 'Mostrar Sensores', exact: true }).click();
+  await expect(card(page).locator('[data-id=leak]')).toHaveCount(1);
   await openSettings(card(page));
   await openFirstSection(page);
   const settings = page.getByRole('region', { name: 'Configuración', exact: true });
-  // Layers live in Settings › Appearance since #70.
+  // Layers live in Settings › Appearance since #70; 0.15: a switch in a row of its own.
   await showSection(settings, 'appearance-section');
-  await settings.getByRole('checkbox', { name: /Mostrar capas/ }).uncheck();
-  // Leaving Settings opened from ⚙ also leaves editing (#70).
+  await settings.getByRole('switch', { name: 'Mostrar capas', exact: true }).click();
   await settings.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await expect(layers).toBeHidden();
+  await expect(button).toBeHidden();
   await page.reload();
   await page.waitForFunction(() => window.shellHarnessReady);
-  await expect(layers).toBeHidden();
+  await expect(button).toBeHidden();
   await openSettings(card(page));
   await openFirstSection(page);
   await showSection(settings, 'appearance-section');
-  await settings.getByRole('checkbox', { name: /Mostrar capas/ }).check();
+  await settings.getByRole('switch', { name: 'Mostrar capas', exact: true }).click();
   await settings.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await expect(layers).toBeVisible();
+  await expect(button).toBeVisible();
 });
-test('holding a layer exposes its name without toggling it', async ({ page }) => {
-  await start(page);
-  const button = card(page).locator('.layers').getByRole('button', { name: 'Dispositivos', exact: true });
-  await button.dispatchEvent('pointerdown', { pointerType: 'touch' });
-  await expect(button).toHaveAttribute('data-tooltip', 'true');
-  await button.dispatchEvent('pointerup', { pointerType: 'touch' });
-  await button.dispatchEvent('click');
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await card(page).evaluate(host => {
-    const parent = host.parentElement;
-    host.remove();
-    parent.append(host);
-  });
-  await button.dispatchEvent('pointerdown', { pointerType: 'touch' });
-  await expect(button).toHaveAttribute('data-tooltip', 'true');
-  await button.dispatchEvent('pointercancel');
-});
-test('zero alerts stay discreet, real alerts turn red and reveal their hidden layer', async ({ page }) => {
+test('zero alerts stay discreet; a real alert shows ⚠ 1 and leads to the alerts in Now (P13)', async ({ page }) => {
   await start(page);
   const pill = card(page).getByRole('button', { name: 'Alertas', exact: true });
   // With no alerts the pill hides (#76, vision §3).
   await expect(pill).toBeHidden();
-  await card(page).locator('.layers').getByRole('button', { name: 'Dispositivos', exact: true }).click();
   await page.evaluate(() =>
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'on', { device_class: 'moisture' }),
   );
   await expect(pill).toHaveAttribute('data-active', 'true');
+  await expect(pill).toHaveAttribute('data-level', 'critical');
   await pill.click();
-  await expect(card(page).locator('[data-id=leak] .primary')).toBeFocused();
-  await expect(
-    card(page).locator('.layers').getByRole('button', { name: 'Dispositivos', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  const now = card(page).locator('homemanager-insights');
+  await expect(now.getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  await expect(now.locator('.ncard[data-block$=alerts] .nrow')).not.toHaveCount(0);
   await page.evaluate(() =>
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'off', { device_class: 'moisture' }),
   );

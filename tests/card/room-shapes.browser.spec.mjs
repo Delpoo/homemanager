@@ -31,15 +31,18 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.testHarnessReady);
 });
 
-test('a space with its own shape is on the rail, is framed and highlighted without an SVG zone', async ({ page }) => {
+test('a space with its own shape has its name on the plan, is framed and highlighted without an SVG zone', async ({
+  page,
+}) => {
   const before = await camera(page);
-  await rail(page).getByRole('button', { name: 'Encuadrar Estudio', exact: true }).click();
+  // 0.15 (P4): the names on the plan replace the rail of spaces.
+  await card(page).locator('.room-labels .rbtn[data-room=studio]').click();
   await expect.poll(() => current(page)).toBe('studio');
   await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale);
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'studio');
   // A zone that the plan dropped: the copy still frames the space.
-  await rail(page).getByRole('button', { name: 'Encuadrar Garaje', exact: true }).click();
+  await card(page).locator('.room-labels .rbtn[data-room=garage]').click();
   await expect.poll(() => current(page)).toBe('garage');
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'garage');
   await expect(card(page).locator('.status')).not.toContainText('zona SVG');
