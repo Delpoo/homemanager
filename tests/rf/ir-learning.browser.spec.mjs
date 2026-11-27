@@ -253,7 +253,8 @@ test('IR learning, design, plan replay and camera diagnostics coexist with the R
   await expect(save).toBeDisabled();
   await card.getByRole('button', { name: 'Salir de edición', exact: true }).click();
   await marker.click({ button: 'right' });
-  const panel = page.locator('homemanager-panel .remote homemanager-rf-remote');
+  // 0.15 (P10): the Control tab of its screen.
+  const panel = card.locator('homemanager-insights .full-control homemanager-rf-remote');
   await expect(panel).toContainText('IR del plano');
   await panel.getByRole('button', { name: 'Encendido demo' }).click();
   expect(await page.evaluate(() => window.irFixture.calls.filter(item => item.type.endsWith('/ir/press')).length)).toBe(

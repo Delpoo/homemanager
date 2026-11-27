@@ -90,7 +90,7 @@ export function renderRoomLabels(layer: HTMLElement, labels: readonly RoomLabel[
   const html = labels
     .map(
       room =>
-        `<button type="button" class="rbtn" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t('{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
+        `<button type="button" class="rbtn" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t('{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount room-alerts${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
     )
     .join('');
   if (layer.dataset.html === html) return;
@@ -119,6 +119,9 @@ export const planToolStyles = `
 .rbtn{position:absolute;pointer-events:auto;display:inline-flex;align-items:center;gap:0;min-height:0;height:auto;border:0;background:transparent;font:inherit;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;color:var(--hm-muted);padding:4px 6px;margin:0;border-radius:6px;cursor:pointer;white-space:nowrap}
 .rbtn:hover{background:color-mix(in srgb,var(--hm-brand) 12%,transparent);color:var(--hm-brand)}
 .rbtn em{font-style:normal;letter-spacing:0;text-transform:none;margin-left:8px;color:var(--hm-muted);font-variant-numeric:tabular-nums}
-.is-editing .unav,.is-editing .ulayers{display:none}.is-editing .rbtn{pointer-events:none}
+.is-editing .unav,.is-editing .ulayers{display:none}
 @media(max-width:650px){.unav{left:8px;top:8px}.unav .uname{min-width:84px;max-width:150px}.uzoom{right:8px;bottom:8px}.ulayers{right:56px;bottom:8px}}
+/* Below 1100 px Now is a card or a sheet at the bottom: the tools sit above it. */
+@container homemanager (max-width:1099px){.uzoom{bottom:72px}.ulayers{bottom:72px}}
+@container homemanager (max-width:650px){.uzoom{bottom:58px;right:8px}.ulayers{bottom:58px;right:56px}.ulpop{max-width:calc(100vw - 80px)}}
 `;

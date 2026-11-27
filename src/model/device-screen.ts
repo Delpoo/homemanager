@@ -31,7 +31,8 @@ export interface DeviceScreen {
   readingGroups: { name: string; readings: CatalogReading[] }[];
   channels: ChannelReading[];
   controls: Control[];
-  actions: { id: string; label: string }[];
+  /** `tap`: the symbol's own action, shown as «Run action». */
+  actions: { id: string; label: string; tap?: boolean }[];
   alerts: DeviceAlert[];
   diagnosis: { name: string; value: string }[];
   issues: string[];
@@ -217,10 +218,19 @@ export function deviceScreen(
     })),
     channels: [...channels.entries()].sort(([a], [b]) => a - b).map(([, row]) => row),
     controls,
-    actions: (panels[device.bindings.advancedPopupId ?? '']?.controls ?? []).map(control => ({
-      id: control.actionId,
-      label: personName(control.label, 'Acción'),
-    })),
+    actions: [
+      ...(panels[device.bindings.advancedPopupId ?? '']?.controls ?? []).map(control => ({
+        id: control.actionId,
+        label: personName(control.label, 'Acción'),
+      })),
+      // 0.15 (P9): a tap opens the screen, so a symbol whose only action is its tap keeps it here.
+      ...(device.bindings.primaryAction &&
+      !(panels[device.bindings.advancedPopupId ?? '']?.controls ?? []).some(
+        control => control.actionId === device.bindings.primaryAction,
+      )
+        ? [{ id: device.bindings.primaryAction, label: device.display.label, tap: true }]
+        : []),
+    ],
     alerts: alertsOf(device, hass, now, context, baseRules),
     diagnosis,
     issues: bindingIssues(device.bindings, hass).map(issue => issue.code),

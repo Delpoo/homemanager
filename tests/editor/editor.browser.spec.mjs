@@ -11,7 +11,7 @@ const button = (page, label) =>
       label === 'Guardar dispositivo'
         ? /^(Guardar dispositivo|Listo)$/
         : label === 'Cerrar'
-          ? /^(Cerrar|Volver)$/
+          ? /^(Cerrar|Volver|Listo)$/
           : label,
     exact: true,
   });

@@ -234,7 +234,7 @@ export class AutomationsEditor extends HTMLElement {
       ].join(' · ');
       return `<div class="li acard"><span class="ico-tile">${glyph(automation.icon)}</span><button type="button" class="t" data-open="${e(automation.id)}"><b>${e(automation.name)}</b><span class="sum">${e(summary)}</span></button>${ib(pinned ? t('Está en la pantalla principal') : t('Poner en la pantalla principal'), pinned ? 'mdi:star' : 'mdi:star-outline', `data-pin="${e(automation.id)}" aria-pressed="${pinned}"`, pinned ? 'on' : '')}<input type="checkbox" role="switch" aria-label="${e(automation.name)}" data-toggle="${e(automation.id)}"${entry.enabled ? ' checked' : ''}${entry.entityId ? '' : ' disabled'}></div>`;
     });
-    return `${head}<div class="list acards">${rows.join('')}</div><button type="button" class="newbtn" data-new>${glyph('mdi:plus')}${e(t('Automatización nueva'))}</button><p class="error" role="alert">${e(this.error)}</p>`;
+    return `${head}<div class="list acards">${rows.join('')}</div><button type="button" class="newbtn" data-new aria-label="${e(t('Nueva automatización'))}">${glyph('mdi:plus')}${e(t('Automatización nueva'))}</button><p class="error" role="alert">${e(this.error)}</p>`;
   }
 
   private step(color: string, icon: string, title: string, id: string, lines: string, add: string, more = ''): string {

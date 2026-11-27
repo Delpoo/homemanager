@@ -181,5 +181,5 @@ test('a ★ automation is a button on top of Now, and a failure is an alert ther
     }),
   );
   await expect(now).toContainText('Salir', { timeout: 5000 });
-  await expect(now.locator('.now-row[data-tone=alert]')).toHaveCount(1, { timeout: 5000 });
+  await expect(now.locator('.ncard[data-block$=alerts] .nrow')).toHaveCount(1, { timeout: 5000 });
 });

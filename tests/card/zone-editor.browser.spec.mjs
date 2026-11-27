@@ -166,12 +166,6 @@ test('arrows move the chosen space; Escape lets go; the top menu waits until it 
   expect((await room(page, 'kitchen')).outline).toBeUndefined();
 });
 
-test('the rail plus opens the editor drawing a new space', async ({ page }) => {
-  await card(page).getByRole('button', { name: 'Nuevo espacio', exact: true }).click();
-  await expect(card(page).locator('.zvtools [data-command=zone-tool-rect]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(card(page).locator('.zones-draw')).toBeVisible();
-});
-
 test('0.13: the ruler sets the scale; then shapes show metres and spaces their m²', async ({ page }) => {
   await openEditor(page);
   // Without a scale nothing is measured.

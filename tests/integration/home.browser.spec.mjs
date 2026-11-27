@@ -267,7 +267,7 @@ test('a missing home is created by the first administrator save', async ({ page 
   await card(page).getByRole('button', { name: 'Aplicar importación al borrador', exact: true }).click();
   await card(page)
     .getByRole('region', { name: 'Configuración' })
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(card(page).locator('.shell > .status')).toContainText('Guardado en Home Assistant');
@@ -498,7 +498,7 @@ test('Revisar takes a conflicting drawing through the import review, and saving 
   expect(await seen(page)).toBe(null);
   await card(page)
     .locator('homemanager-editor')
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(card(page).locator('.shell > .status')).toContainText('Guardado');
@@ -514,7 +514,7 @@ test('a file that is not a drawing changes nothing, says so, and stays closed', 
   await expect(note(page)).toContainText('no se pudo usar');
   expect(await stored(page)).toEqual(before);
   await note(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await look(page);
   await expect(note(page)).toBeHidden();
@@ -552,7 +552,7 @@ test('plan settings say where the file goes and offer a version that is still op
   await expect(box).toContainText('/config/homemanager/casa.svg');
   await expect(box).toContainText('Todavía no hay ningún archivo');
   await putFile(page, SHA_A, NO_ZONE);
-  await editor.getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true }).click();
+  await editor.getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true }).click();
   await openSettings(card(page));
   await openFirstSection(page);
   await showSection(editor, 'import-section');

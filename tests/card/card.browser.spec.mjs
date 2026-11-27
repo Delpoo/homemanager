@@ -12,7 +12,7 @@ const action = (page, label) =>
       label === 'Guardar dispositivo'
         ? /^(Guardar dispositivo|Listo)$/
         : label === 'Cerrar'
-          ? /^(Cerrar|Volver)$/
+          ? /^(Cerrar|Volver|Listo)$/
           : label,
     exact: true,
   });
@@ -81,7 +81,7 @@ test('0.15 (P9): a tap opens the screen, its actions send there, and accepted co
   await screen.getByRole('button', { name: /Alternar luz de prueba/ }).click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   expect((await backend(page)).catalog.devices[0].state).toEqual({ value: 'unknown', confidence: 'unknown' });
-  await screen.getByRole('button', { name: 'Volver a Ahora', exact: true }).click();
+  await screen.getByRole('button', { name: 'Volver', exact: true }).click();
   await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
 });
 
@@ -117,7 +117,7 @@ test('fixed devices require the explicit correction action before dragging', asy
   const before = (await draft(page)).catalog.devices[1];
   await page
     .locator('homemanager-editor')
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await drag(page, action(page, fanLabel), 25, 15);
   expect((await draft(page)).catalog.devices[1].position).toEqual(before.position);
@@ -126,7 +126,7 @@ test('fixed devices require the explicit correction action before dragging', asy
   await page.getByRole('button', { name: 'Corregir ubicación fija', exact: true }).click();
   await page
     .locator('homemanager-editor')
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await drag(page, action(page, fanLabel), 25, 15);
   const after = (await draft(page)).catalog.devices[1];
@@ -178,7 +178,7 @@ test('entity, action, source and native panel bindings are edited as drafts with
   await page.getByRole('button', { name: 'Aplicar panel', exact: true }).click();
   await page
     .getByRole('region', { name: 'Configuración' })
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await select(page);
   await page.getByText('Más opciones', { exact: true }).click();
@@ -186,13 +186,9 @@ test('entity, action, source and native panel bindings are edited as drafts with
   const sheet = page.locator('homemanager-editor');
   await sheet.getByRole('button', { name: 'Pulsador', exact: true }).click();
   await sheet.getByLabel('Acción de Pulsador', { exact: true }).selectOption('synthetic-spare-toggle');
-  await sheet.getByLabel('Al tocar', { exact: true }).selectOption({ label: 'Pulsador' });
-  if (!(await sheet.locator('[data-module=native]').isVisible())) {
-    await sheet.locator('[data-command=module-add][data-module-id=native]').click();
-  }
-  if (!(await sheet.locator('#module-native').evaluate(d => d.open)))
-    await sheet.locator('#module-native > summary').click();
-  await page.getByLabel('Panel avanzado', { exact: true }).selectOption('synthetic-spare-panel');
+  // 0.15 (F4): «Use a control» is a tile among the gestures; F6: no advanced panel module.
+  if (!(await sheet.locator('#module-gestures').evaluate(d => d.open))) await sheet.locator('#module-gestures > summary').click();
+  await sheet.locator('[data-gesture-key=tap][aria-label="Pulsador"]').click();
   await page.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
   // Saving closed the sheet; "Más opciones" stays open when it is opened again.
   await select(page);
@@ -203,7 +199,6 @@ test('entity, action, source and native panel bindings are edited as drafts with
   const d = (await draft(page)).catalog.devices[0];
   expect(d.bindings.entityId).toBe('light.synthetic_spare');
   expect(d.bindings.primaryAction).toBe('synthetic-spare-toggle');
-  expect(d.bindings.advancedPopupId).toBe('synthetic-spare-panel');
   expect((await draft(page)).actions[d.bindings.primaryAction].target.entity_id).toBe('light.synthetic_spare');
   expect((await draft(page)).stateSources[d.id].entityId).toBe('light.synthetic_spare');
   // Defining another action does not silently retarget the reusable original.
@@ -365,22 +360,25 @@ test('room framing and layers work with a nonzero global viewBox', async ({ page
       return after ? Math.hypot(after.x - before.x, after.y - before.y) : 0;
     })
     .toBeGreaterThan(1);
-  await page.getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
-  const sensors = page.getByRole('button', { name: 'Dispositivos', exact: true });
+  await page.getByRole('button', { name: 'Casa entera', exact: true }).click();
+  // 0.15 (mockup v18): the layers button opens on/off switches.
+  await page.getByRole('button', { name: 'Capas', exact: true }).click();
+  const sensors = page.getByRole('switch', { name: 'Mostrar Sensores', exact: true });
   await sensors.click();
   await expect(action(page, 'Temperatura de prueba')).not.toBeVisible();
   await sensors.click();
   await expect(action(page, 'Temperatura de prueba')).toBeVisible();
 });
 
-test('native panels support keyboard opening, Escape and return focus', async ({ page }) => {
+test('0.15 (P10): Shift+Enter opens the screen beside the plan and Escape goes back to Now', async ({ page }) => {
   const button = action(page, lightLabel);
   await button.focus();
   await page.keyboard.press('Shift+Enter');
-  await expect(page.locator('homemanager-task-screen[open]')).toBeVisible();
+  const screen = page.locator('homemanager-card homemanager-insights');
+  await expect(screen.getByRole('heading', { name: lightLabel })).toBeVisible();
+  await expect(page.locator('homemanager-task-screen[open]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(page.locator('homemanager-task-screen[open]')).not.toBeVisible();
-  await expect(button).toBeFocused();
+  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
 });
 
 test('a missing action opens its screen without sending or making unrelated controls unusable', async ({ page }) => {
@@ -396,6 +394,7 @@ test('a missing action opens its screen without sending or making unrelated cont
   await expect(page.locator('homemanager-insights')).toContainText(fanLabel);
   await expect(action(page, lightLabel)).toBeEnabled();
   await action(page, lightLabel).click();
+  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ }).click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
 });
 
@@ -411,6 +410,7 @@ test('runtime source labels alone do not confirm feedback and commands expire wi
   const marker = page.locator('homemanager-card').locator('[data-id="synthetic-light"]');
   await expect(marker).toHaveAttribute('data-confidence', 'estimated');
   await action(page, lightLabel).click();
+  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ }).click();
   await expect(marker).toHaveAttribute('data-confidence', 'sent');
   await expect(marker).toHaveAttribute('data-confidence', 'unknown', { timeout: 5000 });
   const configuration = await page.evaluate(() => window.testHarness.card.getConfiguration());
@@ -497,7 +497,8 @@ test('an accepted service releases its action button without waiting for command
     window.testHarness.card.setConfig(c);
     window.testHarness.card.hass = window.testHarness.hass;
   });
-  const button = action(page, lightLabel);
+  await action(page, lightLabel).click();
+  const button = page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ });
   await button.click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   await expect(button).toBeEnabled({ timeout: 2000 });
@@ -511,7 +512,7 @@ test('space navigation comes from the instance configuration', async ({ page }) 
   // The harness ships a V1 document; its legacy room_labels become V2 space names.
   await expect(page.getByRole('button', { name: 'Encuadrar Espacio A', exact: true })).toHaveAttribute(
     'title',
-    'Espacio A',
+    'Ver Espacio A',
   );
   await page.evaluate(() => {
     const config = structuredClone(window.testHarness.config);
@@ -528,15 +529,15 @@ test('space navigation comes from the instance configuration', async ({ page }) 
     delete config.room_labels;
     window.testHarness.card.setConfig({ ...config, configuration: v2 });
   });
-  const nav = page.getByRole('navigation', { name: 'Espacios' });
-  expect(
-    await nav.getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
-  ).toEqual(['Encuadrar todo', 'Encuadrar Comedor', 'Encuadrar Cocina', 'Encuadrar Garage']);
+  // 0.15 (P4): the names on the plan, in the configured order.
+  const labels = page.locator('homemanager-card .room-labels .rbtn');
+  await expect.poll(() => labels.evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))).toEqual([
+    'Encuadrar Comedor',
+    'Encuadrar Cocina',
+    'Encuadrar Garage',
+  ]);
   await page.getByRole('button', { name: 'Encuadrar Garage', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Encuadrar Garage', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.locator('homemanager-card .unav .uname')).toHaveText('Garage');
 });
 
 test('an old JSON cannot silently take links away or bring spaces back', async ({ page }) => {

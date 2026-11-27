@@ -6,7 +6,7 @@ const editor = page => card(page).locator('homemanager-editor');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -68,7 +68,7 @@ test('the diagnosis says which plan is saved, lists each problem, and fixes the 
   expect(fixed.rooms.some(room => room.id === 'kitchen')).toBe(false);
   expect(fixed.catalog.devices.length).toBe(before.catalog.devices.length);
   await expect(settings.locator('.health-row').filter({ hasText: 'Pasillo viejo' })).toHaveCount(0);
-  await settings.getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true }).click();
+  await settings.getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true }).click();
   await button(page, 'Deshacer').click();
   expect(await draft(page)).toEqual(before);
 });

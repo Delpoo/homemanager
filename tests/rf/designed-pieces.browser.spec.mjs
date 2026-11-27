@@ -1,6 +1,22 @@
 import { test, expect } from '../browser/local-test.mjs';
 import { setup, ceiling, calls } from '../browser/rf-helpers.mjs';
 
+
+/** 0.15 (C1, P10): a remote's page lists its buttons; its drawing is the Control tab of the symbol that uses it. */
+async function openOnSymbol(page) {
+  await page.evaluate(() => {
+    const h = window.testHarness;
+    const config = structuredClone(h.original);
+    config.configuration.catalog.devices[0].bindings.remoteId = 'techo';
+    h.card.setConfig(config);
+    h.card.hass = { ...h.hass };
+    document.querySelector('#mount').replaceChildren(h.card);
+  });
+  const card = page.locator('homemanager-card');
+  await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
+  return card.locator('homemanager-insights .full-control homemanager-rf-remote');
+}
+
 test('the opened RF design displays the same live estimated reading as its designer', async ({ page }) => {
   await setup(page, {
     remotes: [
@@ -32,13 +48,13 @@ test('the opened RF design displays the same live estimated reading as its desig
   });
   const card = page.locator('homemanager-card');
   await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
-  const panel = page.locator('homemanager-panel');
-  const remote = panel.locator('.remote homemanager-rf-remote');
+  // 0.15 (P10): the full control is the Control tab of the device's screen.
+  const panel = card.locator('homemanager-insights');
+  const remote = panel.locator('.full-control homemanager-rf-remote');
   // 0.13: the reading carries its unit.
   await expect(remote.locator('[data-reading=value]')).toHaveText('23 °C');
   await page.evaluate(() => window.testHarness.updateState('sensor.synthetic_temperature', '24'));
   await expect(remote.locator('[data-reading=value]')).toHaveText(/^24/);
-  await expect(panel.locator('.additional-controls')).not.toHaveAttribute('open', '');
 });
 test('a level follows attribute changes even while the entity state stays the same', async ({ page }) => {
   const rf = await setup(page, {
@@ -63,15 +79,15 @@ test('a level follows attribute changes even while the entity state stays the sa
       }),
     ],
   });
-  await rf.locator('[data-open=techo]').click();
-  const track = rf.locator('homemanager-rf-remote [data-widget=level] .ktrack');
+  void rf;
+  const remote = await openOnSymbol(page);
+  const track = remote.locator('[data-widget=level] .ktrack');
   for (const level of [1, 3, 2]) {
     await page.evaluate(level => {
       const h = window.testHarness;
       const entity = h.hass.states['sensor.synthetic_temperature'];
       entity.attributes = { ...entity.attributes, level };
       h.card.hass = { ...h.hass };
-      document.querySelector('homemanager-rf').hass = { ...h.hass };
     }, level);
     await expect(track).toHaveAttribute('aria-valuenow', String(level - 1));
   }
@@ -90,8 +106,8 @@ test('a designed RF cycle advances after each send and a bar goes straight to th
       }),
     ],
   });
-  await rf.locator('[data-open=techo]').click();
-  const remote = rf.locator('homemanager-rf-remote');
+  void rf;
+  const remote = await openOnSymbol(page);
   const cycle = remote.locator('[data-widget=cycle] [data-op=cycle]');
   await cycle.click();
   await expect(cycle).toHaveAttribute('aria-label', 'Velocidad 1');

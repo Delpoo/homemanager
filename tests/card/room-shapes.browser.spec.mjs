@@ -42,6 +42,7 @@ test('a space with its own shape has its name on the plan, is framed and highlig
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'studio');
   // A zone that the plan dropped: the copy still frames the space.
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).locator('.room-labels .rbtn[data-room=garage]').click();
   await expect.poll(() => current(page)).toBe('garage');
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'garage');

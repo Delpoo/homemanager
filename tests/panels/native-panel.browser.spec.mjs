@@ -134,7 +134,7 @@ test('RF controls execute only explicit script.turn_on targets and require runti
         name === 'Guardar dispositivo'
           ? /^(Guardar dispositivo|Listo)$/
           : name === 'Cerrar'
-            ? /^(Cerrar|Volver)$/
+            ? /^(Cerrar|Volver|Listo)$/
             : name,
       exact: true,
     });

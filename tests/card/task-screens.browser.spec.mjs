@@ -213,20 +213,19 @@ test('help, activity, alert lists and overlapping symbols use task screens', asy
   }
 });
 
-test('native controls replace the plan and Back restores the trigger', async ({ page }) => {
+test('0.15 (P10): a secondary click opens the screen beside the plan; Escape goes back to Now', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/card.html');
   await page.waitForFunction(() => window.testHarnessReady);
   const trigger = card(page).locator('[data-id=synthetic-light] .primary');
   await trigger.click({ button: 'right' });
-  const native = page.locator('homemanager-panel');
-  await expect(native.locator('homemanager-task-screen')).toBeVisible();
+  const screen = card(page).locator('homemanager-insights');
+  await expect(screen.getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
+  await expect(page.locator('homemanager-panel')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await noOverflow(page);
-  // A live update may have removed the focused control; Escape still goes back.
-  await native.locator('.task-back').evaluate(button => button.blur());
+  await screen.getByRole('heading', { name: 'Luz de prueba' }).focus();
   await page.keyboard.press('Escape');
-  await expect(native).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
 });
 
 test('the RF editor keeps a change with «Guardar» and stays inside the screen (0.14)', async ({ page }) => {

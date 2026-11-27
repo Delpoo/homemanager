@@ -40,8 +40,8 @@ test('tap and hold are independently editable, keyboard hold works and context m
 }) => {
   await edit(page);
   await editor(page).locator('#module-gestures > summary').click();
-  await editor(page).locator('[data-gesture=tap]').selectOption('@screen');
-  await editor(page).locator('[data-gesture=hold]').selectOption('@none');
+  await editor(page).locator('[data-gesture-key=tap][data-gesture-value="@screen"]').click();
+  await editor(page).locator('[data-gesture-key=hold][data-gesture-value="@none"]').click();
   await expect
     .poll(() =>
       card(page).evaluate(c => c.getDraftConfiguration().catalog.devices.find(d => d.id === 'fan').bindings.hold),
@@ -59,5 +59,6 @@ test('tap and hold are independently editable, keyboard hold works and context m
   // A gesture is not something that happened in the home: it is said, not logged (#76).
   await expect(card(page).locator('.shell > .status')).toHaveText('Sin acción configurada');
   await marker.click({ button: 'right' });
-  await expect(page.locator('homemanager-task-screen')).not.toHaveCount(0);
+  // 0.15 (P10): the secondary click still reaches the device's screen beside the plan.
+  await expect(card(page).locator('homemanager-insights .sheet-head h2')).toHaveText(/Ventilador/);
 });

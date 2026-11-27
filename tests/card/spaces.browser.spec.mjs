@@ -6,7 +6,7 @@ const editor = page => card(page).locator('homemanager-editor');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -93,7 +93,7 @@ test('a plan without zones offers to draw, and ends with three spaces drawn in t
   expect(rooms.every(room => room.shape.width > 0 && room.shape.x + room.shape.width <= 1)).toBe(true);
   expect(rooms.map(room => room.icon)).toEqual(['mdi:sofa', 'mdi:pot-steam', 'mdi:shower']);
   await expect(
-    card(page).locator('.rooms').getByRole('button', { name: 'Encuadrar Baño Norte', exact: true }),
+    card(page).locator('.room-labels').getByRole('button', { name: 'Encuadrar Baño Norte', exact: true }),
   ).toBeVisible();
 });
 
@@ -124,7 +124,7 @@ test('importing a plan never changes a space drawn by hand unless that is chosen
   // The other spaces got a copy of their zone.
   expect((await draft(page)).rooms.find(room => room.id === 'kitchen').shapeSource).toBe('svg');
   await editor(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   review = await upload();
   await review.getByRole('checkbox', { name: /Usar la zona del plano/ }).check();

@@ -50,7 +50,8 @@ test('Settings is one page with one bar, grouped sections and Save only after a 
     expect(overflow).toBeLessThanOrEqual(1);
   }
   await nav.locator('.nb-row[data-settings="appearance-section"]').click();
-  await expect(screen.locator('homemanager-layer-choice')).toBeVisible();
+  // 0.15: theme, style, animations, layers, link and grid in one card.
+  await expect(screen.locator('homemanager-appearance')).toBeVisible();
   await expect(screen.locator('.task-head h2')).toContainText('Apariencia');
   await screen.locator('.task-back').click();
   await nav.locator('.nb-row[data-settings="rooms-section"]').click();
@@ -84,7 +85,7 @@ test('without permission to edit, Settings offers Appearance and Help only (#70)
   const screen = card(page).getByRole('region', { name: 'Configuración' });
   await expect(screen.getByRole('heading', { name: 'Apariencia' })).toBeVisible();
   await expect(screen.getByRole('heading', { name: 'Ayuda' })).toBeVisible();
-  await expect(screen.locator('homemanager-theme-choice')).toBeVisible();
+  await expect(screen.locator('homemanager-appearance')).toBeVisible();
 });
 
 test('the old wall list survives a save (#61)', async ({ page }) => {

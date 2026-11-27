@@ -7,7 +7,7 @@ const editor = page => card(page).locator('homemanager-editor');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -111,7 +111,7 @@ test('each space is offered its area, and only the named areas are created', asy
   // A linked space keeps its own shape, and the draft saves.
   expect(rooms[3].shape).toEqual({ x: 0.8, y: 0.8, width: 0.2, height: 0.2 });
   await editor(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await button(page, 'Guardar cambios').click();
   await expect(card(page).locator('.shell > .status')).toContainText('Guardado');

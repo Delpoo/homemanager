@@ -318,12 +318,12 @@ test('HA uses the same editor, keeps the layout with «Guardar» and opens the d
   await page.reload();
   await page.waitForFunction(() => window.testHarnessReady);
   await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
-  const panel = page.locator('homemanager-panel');
-  await expect(panel.locator('homemanager-rf-remote')).toContainText('Mi control');
+  // 0.15 (P10): the designed control is the Control tab of its screen; readings stay on the Screen tab.
+  const panel = card.locator('homemanager-insights');
+  await expect(panel.locator('.full-control homemanager-rf-remote')).toContainText('Mi control');
   await expect(panel.getByRole('button', { name: 'Alternar', exact: true })).toBeVisible();
-  await expect(panel.locator('.additional-controls')).not.toHaveAttribute('open', '');
-  await panel.getByText('Lecturas y más controles', { exact: true }).click();
-  await expect(panel.locator('.auto')).toBeVisible();
+  await panel.getByRole('tab', { name: 'Pantalla' }).click();
+  await expect(panel.locator('.device-content')).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
 });
 

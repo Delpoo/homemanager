@@ -94,8 +94,10 @@ test('Spanish and English visits use readable names, states, activity and layer 
       at: Date.now(),
     }),
   );
-  await expect(card(page).locator('.activity')).toContainText('Home Assistant no está conectado.');
-  await expect(card(page).locator('.activity')).not.toContainText('ha-unavailable');
+  // 0.15: today's activity is on the device's screen.
+  await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
+  await expect(view.locator('.dex-log')).toContainText('Home Assistant no está conectado.');
+  await expect(view.locator('.dex-log')).not.toContainText('ha-unavailable');
   await page.evaluate(() => {
     const { card, hass } = window.testHarness;
     hass.language = 'en';
@@ -105,5 +107,6 @@ test('Spanish and English visits use readable names, states, activity and layer 
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view.getByRole('button', { name: 'Heat', exact: true })).toBeVisible();
   await expect(view.getByRole('button', { name: 'Fan only', exact: true })).toBeVisible();
-  await expect(card(page).locator('.layers').getByRole('button', { name: 'Devices', exact: true })).toBeVisible();
+  await card(page).getByRole('button', { name: 'Layers', exact: true }).click();
+  await expect(card(page).getByRole('switch', { name: 'Show Sensors', exact: true })).toBeVisible();
 });

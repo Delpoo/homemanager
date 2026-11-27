@@ -47,6 +47,8 @@ test('the sheet has Base and Modules, and each module says what it does without 
 test('free size, opacity and shape are saved and drawn; a hidden layer is faded while editing (#93)', async ({
   page,
 }) => {
+  // 0.15 (F1): Look is a module of its own; open it first.
+  await editor(page).locator('#module-look > summary').click();
   await editor(page).locator('[data-command=shape-pick][data-shape-value=pill]').click();
   const slider = editor(page).locator('#device-form [name=scale]');
   await slider.fill('1.5');
@@ -107,9 +109,8 @@ test('the initial view is saved, ⌂ returns to it and it opens after a reload (
   await settings.locator('.nb-row[data-settings="view-section"]').click();
   await settings.getByRole('button', { name: 'Sólo en este equipo', exact: true }).click();
   await settings.locator('homemanager-task-screen.settings-dialog .task-close').click();
-  await card(page).getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
-  await page.waitForTimeout(500);
-  await card(page).getByRole('button', { name: 'Vista inicial', exact: true }).click();
+  // 0.15 (P4): ⌂ on the whole home goes to the saved view.
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   // 0.13: Settings sits beside the plan, so what is saved is what that narrower plan showed.
   await expect.poll(() => page.evaluate(() => window.testHarness.card.camera.scale)).toBeGreaterThan(fitted * 1.2);
   await page.waitForTimeout(500);

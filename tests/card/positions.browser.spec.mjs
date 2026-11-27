@@ -4,7 +4,7 @@ const card = page => page.locator('homemanager-card');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -51,7 +51,13 @@ test('a plan saved with long positions by an earlier version opens and saves too
   await button(page, 'Luz de prueba').click();
   await button(page, 'Guardar dispositivo').click();
   await expect(button(page, 'Guardar dispositivo')).toHaveCount(0);
-  expect((await light(page)).position).toEqual({ x: 0.251235, y: 0.339877 });
+  // 0.15: «Done» only closes the sheet (changes apply live); the plan still saves.
+  await button(page, 'Guardar cambios').click();
+  await expect(button(page, 'Guardar cambios')).toHaveAttribute('data-dirty', 'false');
+  const saved = await page.evaluate(() => window.testHarness.card.getConfiguration());
+  const position = saved.catalog.devices.find(device => device.id === 'synthetic-light').position;
+  expect(position.x).toBeCloseTo(0.251235, 5);
+  expect(position.y).toBeCloseTo(0.339877, 5);
 });
 
 test('the arrow keys keep positions short as well', async ({ page }) => {

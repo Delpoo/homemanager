@@ -1,5 +1,5 @@
 import { test, expect } from '../browser/local-test.mjs';
-import { openCardMenu, pickReading, pickSymbol } from '../browser/shell-helpers.mjs';
+import { openCardMenu, openSettings, pickReading, pickSymbol, showSection } from '../browser/shell-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { openDeviceSections } from '../browser/device-picker-helpers.mjs';
 const card = page => page.locator('homemanager-card');
@@ -16,7 +16,7 @@ async function begin(page, label) {
         label === 'Guardar dispositivo'
           ? /^(Guardar dispositivo|Listo)$/
           : label === 'Cerrar'
-            ? /^(Cerrar|Volver)$/
+            ? /^(Cerrar|Volver|Listo)$/
             : label,
       exact: true,
     })
@@ -69,10 +69,11 @@ test('old plant notices move to the unified editor only on explicit save and und
 test('presence highlighting and counting remain independent with no numeric defaults', async ({ page }) => {
   await expect(card(page).locator('[data-id=presence]')).toHaveAttribute('data-highlight', 'false');
   await begin(page, 'Puerta de prueba');
-  await alerts(page).getByRole('button', { name: 'Nueva alerta para este símbolo', exact: true }).click();
+  // 0.15 (A7): Settings › Alerts lists the whole-home alerts, then every device's.
+  await openSettings(card(page));
+  await showSection(editor(page), 'rules-section');
   const rules = ruleScreen(page);
-  await rules.getByRole('button', { name: 'Volver', exact: true }).click();
-  // One row per included alert (#60): choose which symbols are highlighted.
+  // One row per whole-home alert (#60): choose which symbols are highlighted.
   await rules.locator('button.ib[data-open="base:highlight"]').click();
   await rules.locator('input[data-check-field="base-devices"][value="presence"]').check();
   await rules.locator('[data-base-apply]').click();
@@ -144,11 +145,11 @@ for (const dark of [false, true])
     await expect(insights.getByRole('heading', { name: 'Planta de prueba', exact: true })).toBeVisible();
     await readable(insights);
     await shot('device');
-    await insights.getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true }).click();
+    await insights.getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true }).click();
+    // 0.15 (mockup v18): the alerts pill opens Now with the alerts on top.
     await card(page).getByRole('button', { name: 'Alertas', exact: true }).click();
-    await expect(card(page).locator('homemanager-task-screen[open]')).toBeVisible();
+    await expect(insights.locator('.ncard[data-block$=alerts]')).toBeVisible();
     await shot('alerts');
-    await card(page).locator('homemanager-task-screen[open] .task-back').click();
     await begin(page, 'Planta de prueba');
     for (const [category, slug] of [
       ['Planta', 'plant'],
@@ -159,9 +160,9 @@ for (const dark of [false, true])
       // Each category uses its own fictional device and associated reading.
       if (slug !== 'plant') {
         await editor(page)
-          .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+          .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
           .click();
-        await card(page).getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
+        await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
         await card(page)
           .getByRole('button', {
             name: slug === 'meter' ? 'Potencia de prueba' : slug === 'alarm' ? 'Fuga Cocina' : 'Puerta de prueba',

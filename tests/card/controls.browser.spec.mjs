@@ -9,7 +9,7 @@ const card = page => page.locator('homemanager-card');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -259,7 +259,7 @@ test('the sheet builds controls from suggestions, by how they are used, and savi
       await section.locator(':scope > summary').click();
   }
   // The 0.5 primary action shows up as a visible control that the tap runs.
-  await expect(editor.getByLabel('Al tocar', { exact: true })).toHaveValue('tap');
+  await expect(editor.locator('select[data-gesture=tap]')).toHaveValue('tap');
   await editor.getByRole('button', { name: 'Ciclo', exact: true }).click();
   // A new cycle starts filled in with what the entity offers.
   await expect(editor.getByLabel('Ciclo: acción de Paso 1', { exact: true })).toHaveValue(
@@ -268,7 +268,7 @@ test('the sheet builds controls from suggestions, by how they are used, and savi
   await expect(editor.getByLabel('Ciclo: acción de Paso 2', { exact: true })).toHaveValue(
     'new:light.turn_off:light.synthetic_light',
   );
-  await editor.getByLabel('Al tocar', { exact: true }).selectOption({ label: 'Ciclo' });
+  await editor.locator('[data-command=gesture-pick][data-gesture-key=tap][aria-label="Ciclo"]').click();
   // With an RF remote chosen for the device, its buttons are suggested too.
   await editor.getByText('Más opciones', { exact: true }).click();
   // 0.14: «Agregar un control» opens a picker with the learned remotes.

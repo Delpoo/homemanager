@@ -369,10 +369,22 @@ export class RulesEditor extends HTMLElement {
         sub: t('Siempre crítica'),
         limit: '',
       },
+      // Kept from before 0.15: a presence or door sensor highlights its symbol while it detects.
+      {
+        kind: 'highlight' as const,
+        icon: 'mdi:selection-ellipse',
+        name: t('Resaltar al detectar'),
+        on: rows.find(row => row.key === 'base:highlight')?.rule.enabled ?? false,
+        sub: t('{count} símbolos', {
+          count: config.catalog.devices.filter(device => device.display.highlight === true).length,
+        }),
+        limit: '',
+      },
     ]
+      .filter(item => item.kind !== 'highlight' || rows.some(row => row.key === 'base:highlight'))
       .map(
         item =>
-          `<div class="wrow"><span class="wtile"><ha-icon icon="${item.icon}" aria-hidden="true"></ha-icon></span><span class="wtx"><b>${e(item.name)}</b><span>${e(item.sub)}</span></span><button type="button" class="tog" role="switch" aria-checked="${item.on}" data-base-toggle="${item.kind}" aria-label="${e(item.name)}"><i></i></button></div>${item.on && item.limit ? `<div class="wlim">${item.limit}</div>` : ''}`,
+          `<div class="wrow"><span class="wtile"><ha-icon icon="${item.icon}" aria-hidden="true"></ha-icon></span><span class="wtx"><b>${e(item.name)}</b><span>${e(item.sub)}</span></span>${rows.some(row => row.key === `base:${item.kind}`) ? ib(t('Símbolos que cubre'), 'mdi:shape-outline', `data-open="base:${item.kind}"`) : ''}<button type="button" class="tog" role="switch" aria-checked="${item.on}" data-base-toggle="${item.kind}" aria-label="${e(item.name)}"><i></i></button></div>${item.on && item.limit ? `<div class="wlim">${item.limit}</div>` : ''}`,
       )
       .join('');
     const mine = rows.filter(row => !row.base);
@@ -390,7 +402,7 @@ export class RulesEditor extends HTMLElement {
         return `<div class="dgroup"><div class="dhead"><ha-icon icon="${e(device?.display.icon ?? 'mdi:bell-outline')}" aria-hidden="true"></ha-icon><span class="wtx"><b>${e(device?.display.label ?? t('Sin aparato'))}</b>${room ? `<span>${e(room)}</span>` : ''}</span><span class="cnt">${list.length}</span></div>${list.map(rowHtml).join('')}</div>`;
       })
       .join('');
-    return `<div class="lbl"><span>${e(t('Para toda la casa'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}</div><div class="wcard">${whole}</div><div class="lbl"><span>${e(t('Por aparato · {count}', { count: mine.length }))}</span></div>${deviceGroups || `<p class="empty">${e(t('Todavía no hay alertas de aparatos.'))}</p>`}<button type="button" class="newbtn" data-new><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Alerta nueva'))}</button>`;
+    return `<div class="lbl"><span>${e(t('Para toda la casa'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}</div><div class="wcard">${whole}</div><div class="lbl"><span>${e(t('Por aparato · {count}', { count: mine.length }))}</span></div>${deviceGroups || `<p class="empty">${e(t('Todavía no hay alertas de aparatos.'))}</p>`}<button type="button" class="newbtn" data-new aria-label="${e(t('Nueva alerta'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Alerta nueva'))}</button>`;
   }
 
   private editor(rule: VisualRule): string {
@@ -642,7 +654,12 @@ export class RulesEditor extends HTMLElement {
       this.render();
     };
     on('[data-base-toggle]', element => {
-      const kind = element.dataset.baseToggle as 'unavailable' | 'battery' | 'safety';
+      const kind = element.dataset.baseToggle as 'unavailable' | 'battery' | 'safety' | 'highlight';
+      if (kind === 'highlight') {
+        const row = rows.find(item => item.key === 'base:highlight');
+        if (row) this.toggle(row);
+        return;
+      }
       base(rules => {
         const now = rules[kind]?.enabled !== false;
         rules[kind] = { ...(rules[kind] ?? {}), enabled: !now };
@@ -876,7 +893,7 @@ button.pill{cursor:pointer}.pill ha-icon{--mdc-icon-size:17px;color:var(--hm-bra
 .guide button{min-height:32px;padding:0 12px;border:0;border-radius:9px;cursor:pointer}
 .guide .primary{background:var(--hm-brand);color:var(--hm-on-accent)}.guide .ghost{background:transparent;color:inherit;opacity:.85}
 .wcard{border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;margin-bottom:6px}
-.wrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border-top:1px solid var(--hm-line)}.wcard>.wrow:first-child{border-top:0}
+.wrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;min-height:52px;padding:6px 12px;border-top:1px solid var(--hm-line)}.wcard>.wrow:first-child{border-top:0}
 .wtile{width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface));display:grid;place-items:center}.wtile ha-icon{--mdc-icon-size:17px}
 .wtx{display:flex;flex-direction:column;gap:1px;min-width:0}.wtx b{font-weight:500;font-size:14px}.wtx span{font-size:12px;color:var(--hm-muted)}
 .wlim{padding:6px 12px 10px 56px;border-top:1px solid color-mix(in srgb,var(--hm-line) 60%,transparent)}
