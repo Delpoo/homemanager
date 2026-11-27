@@ -4,6 +4,12 @@ import { openDeviceSections } from '../browser/device-picker-helpers.mjs';
 import { chooseTheme, openSettingsSection } from '../browser/shell-helpers.mjs';
 const card = page => page.locator('homemanager-card');
 const view = page => page.locator('homemanager-insights');
+/** 0.15: Settings › Appearance › Theme is a row of three icons. */
+const themeGroup = page => page.locator('homemanager-editor homemanager-appearance').getByRole('radiogroup', { name: 'Tema' });
+const themeChoice = page => ({
+  pick: value => themeGroup(page).locator(`[data-value="${value}"]`).click(),
+  current: () => themeGroup(page).locator('[aria-checked=true]'),
+});
 async function start(page) {
   await page.goto('/tests/browser/fixtures/device-screen.html');
   await page.waitForFunction(() => window.deviceScreenHarnessReady);
@@ -81,25 +87,30 @@ test('symbols open sensor, equipment and infrastructure screens; actuator tap pr
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Sensor de ambiente', exact: true })).toBeVisible();
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Aire Dormitorio', exact: true })).toBeVisible();
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Infraestructura', exact: true }).click();
+  // 0.15 (P6): infrastructure is a layer, off by default, turned on from the layers button.
+  await card(page).getByRole('button', { name: 'Capas', exact: true }).click();
+  await card(page).getByRole('switch', { name: 'Mostrar Infraestructura', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).click();
   await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Puente de prueba', exact: true })).toBeVisible();
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  // 0.15 (P9): an actuator's tap opens its screen too; nothing is sent until a control is used.
   await card(page).getByRole('button', { name: 'Luz Living', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
-  await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toHaveCount(0);
+  await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
 });
 test('climate controls send supported commands and keep the measured setpoint until a fresh state arrives', async ({
   page,
@@ -129,34 +140,34 @@ test('climate controls send supported commands and keep the measured setpoint un
   await expect(view(page).locator('.device-stepper output')).toHaveText('22.5°C');
   await cleanText(page);
 });
-test('Ahora filters rooms, hides empty sections and quick-off never claims confirmation', async ({ page }) => {
+test('0.15 (P11): Now shows its cards for the whole home and follows the framed space', async ({ page }) => {
   await start(page);
   await now(page);
-  await expect(view(page).getByRole('heading', { name: 'Alertas', exact: true })).toBeVisible();
-  await expect(view(page).getByRole('heading', { name: 'Clima', exact: true })).toBeVisible();
-  await view(page).getByRole('button', { name: 'Apagar Luz Living', exact: true }).click();
-  await expect
-    .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
-    .toMatchObject({ domain: 'light', service: 'turn_off' });
-  await expect(view(page).getByRole('button', { name: 'Apagar Luz Living', exact: true })).toBeVisible();
-  await expect(view(page).locator('.insights-feedback')).toContainText('Enviado');
+  const block = type => view(page).locator(`.ncard[data-block$=${type}]`);
+  await expect(block('alerts')).toContainText('Fuga Cocina');
+  await expect(block('climate')).toContainText('Dormitorio');
+  await expect(block('active')).toContainText('Luz Living');
+  // A row opens its device; nothing is sent from Now by itself.
+  await block('active').getByRole('button', { name: /Luz Living/ }).click();
+  await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
+  await view(page).getByRole('button', { name: 'Volver', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
-  await expect(view(page).getByRole('heading', { name: 'Alertas', exact: true })).toHaveCount(0);
-  await expect(view(page).getByRole('heading', { name: 'Energía', exact: true })).toHaveCount(0);
+  await expect(block('alerts')).not.toContainText('Fuga Cocina');
+  await expect(block('climate')).not.toContainText('Dormitorio');
   await cleanText(page);
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).click();
-  await expect(view(page).locator('.k-group-section')).toHaveCount(0);
+  await expect(block('active')).toContainText('Todo apagado');
 });
 test('Light, Dark and Auto persist across reloads and override/follow HA across surfaces', async ({ page }) => {
   await start(page);
   // Appearance lives in Settings since #70.
   const menu = { click: () => openSettingsSection(page, card(page), 'appearance-section') };
   await menu.click();
-  const theme = page
-    .locator('homemanager-editor homemanager-theme-choice')
-    .getByRole('combobox', { name: 'Apariencia' });
-  await expect(theme).toHaveValue('auto');
-  await theme.selectOption('dark');
+  const theme = themeChoice(page);
+  await expect(theme.current()).toHaveAttribute('data-value', 'auto');
+  await theme.pick('dark');
   const bg = () => view(page).evaluate(node => getComputedStyle(node).backgroundColor);
   await expect.poll(bg).toBe('rgb(27, 34, 30)');
   await page.evaluate(() => {
@@ -168,15 +179,15 @@ test('Light, Dark and Auto persist across reloads and override/follow HA across 
   await page.reload();
   await page.waitForFunction(() => window.deviceScreenHarnessReady);
   await menu.click();
-  await expect(theme).toHaveValue('dark');
-  await theme.selectOption('light');
+  await expect(theme.current()).toHaveAttribute('data-value', 'dark');
+  await theme.pick('light');
   await page.evaluate(() => {
     const { hass, card } = window.testHarness;
     hass.themes.darkMode = true;
     card.hass = { ...hass };
   });
   await expect.poll(bg).toBe('rgb(255, 255, 255)');
-  await theme.selectOption('auto');
+  await theme.pick('auto');
   await expect.poll(bg).toBe('rgb(27, 34, 30)');
   await page.evaluate(() => {
     const { hass, card } = window.testHarness;
@@ -184,7 +195,7 @@ test('Light, Dark and Auto persist across reloads and override/follow HA across 
     card.hass = { ...hass };
   });
   await expect.poll(bg).toBe('rgb(255, 255, 255)');
-  await theme.selectOption('dark');
+  await theme.pick('dark');
   await page.locator('homemanager-editor homemanager-task-screen.settings-dialog .task-close').click();
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
@@ -236,14 +247,13 @@ test('theme selection remains usable when preference storage is denied, includin
   });
   await start(page);
   await openSettingsSection(page, card(page), 'appearance-section');
-  const field = page
-    .locator('homemanager-editor homemanager-theme-choice')
-    .getByRole('combobox', { name: 'Apariencia' });
-  await field.focus();
-  await field.press('ArrowDown');
-  await expect(field).toHaveValue('light');
-  await field.press('ArrowDown');
-  await expect(field).toHaveValue('dark');
+  const theme = themeChoice(page);
+  await themeGroup(page).locator('[data-value=light]').focus();
+  await page.keyboard.press('Enter');
+  await expect(theme.current()).toHaveAttribute('data-value', 'light');
+  await themeGroup(page).locator('[data-value=dark]').focus();
+  await page.keyboard.press('Space');
+  await expect(theme.current()).toHaveAttribute('data-value', 'dark');
   await expect.poll(() => view(page).evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgb(27, 34, 30)');
 });
 
@@ -306,7 +316,8 @@ test('Power 1 channels use summary cards, preserve folded readings and let an ad
   await expect(other).toContainText('Corriente');
   await expect(other).toContainText('7,8 A');
   await expect(card(page).locator('[data-id=power]')).toHaveClass(/selected/);
-  await view(page).getByRole('button', { name: 'Editar', exact: true }).click();
+  // 0.15: the pencil in the screen's header edits the symbol.
+  await view(page).getByRole('button', { name: 'Editar símbolo', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Nombre del dispositivo', exact: true })).toHaveValue(
     'Medidor de energía',
   );
@@ -325,9 +336,9 @@ test('a plain sensor has no channel table, technical folds start closed and view
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await expect(view(page).locator('.device-channels')).toHaveCount(0);
   await expect(view(page).getByRole('link', { name: 'Abrir en Home Assistant' })).toHaveCount(0);
-  await expect(view(page).getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+  await expect(view(page).getByRole('button', { name: 'Editar símbolo', exact: true })).toHaveCount(0);
   await expect(view(page).locator('details[open]')).toHaveCount(0);
-  await view(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await view(page).getByRole('button', { name: 'Volver', exact: true }).click();
   await expect(card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true })).toBeFocused();
 });
 
@@ -350,8 +361,8 @@ test('device activity translates each result before joining its user label', asy
   const handle = view(page).getByRole('button', { name: 'Show Now', exact: true });
   if (await handle.isVisible()) await handle.click();
   await view(page).locator('[data-action=device][data-key=power]').click();
-  await view(page).locator('summary').filter({ hasText: 'Activity' }).click();
-  await expect(view(page)).toContainText('Sent · Example action');
+  // 0.15: today's activity is always visible on the screen.
+  await expect(view(page).locator('.dex-log')).toContainText('Sent · Example action');
   await expect(view(page)).not.toContainText('Enviado');
   await page.evaluate(() =>
     window.testHarness.card.activity.record({
@@ -389,41 +400,45 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
   await openMeter(page);
   await shot('meter');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await shot('climate');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await shot('sensor');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Infraestructura', exact: true }).click();
+  // 0.15 (P6): infrastructure is a layer, off by default, turned on from the layers button.
+  await card(page).getByRole('button', { name: 'Capas', exact: true }).click();
+  await card(page).getByRole('switch', { name: 'Mostrar Infraestructura', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).click();
   await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click();
   await shot('infrastructure');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await chooseTheme(page, card(page), 'dark');
   await shot('appearance');
   await openMeter(page);
   await shot('meter-dark');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await now(page);
   await shot('now-dark');
   await view(page).locator('[data-action=device][data-key=leak]').click();
   await shot('alert');
   await view(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).click();
   await now(page);

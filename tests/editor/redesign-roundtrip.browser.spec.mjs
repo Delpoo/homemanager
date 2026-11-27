@@ -30,14 +30,18 @@ test('a legacy plan keeps its data after module, gesture, rule and icon edits, s
   await editor.locator('[data-infra]').check();
   await editor.locator('[data-infra]').uncheck();
   await editor.locator('#module-gestures > summary').click();
-  await editor.locator('[data-gesture=tap]').selectOption('@screen');
-  await editor.locator('[data-gesture=hold]').selectOption('@none');
+  await editor.locator('[data-gesture-key=tap][data-gesture-value="@screen"]').click();
+  await editor.locator('[data-gesture-key=hold][data-gesture-value="@none"]').click();
   const picker = editor.locator('homemanager-icon-picker[data-device-icon]');
   await picker.locator('.trigger').click();
   await picker.getByRole('searchbox').fill('rocket-launch');
   await picker.getByRole('option', { name: 'rocket-launch', exact: true }).click();
-  await editor.getByLabel('Color libre', { exact: true }).fill('#7655a6');
-  await editor.getByLabel('Color libre', { exact: true }).dispatchEvent('change');
+  // 0.15: the color is in the Look module, behind its swatch.
+  if (!(await editor.locator('#module-look').evaluate(node => node.open)))
+    await editor.locator('#module-look > summary').click();
+  await editor.locator('details.colpick > summary').click();
+  await editor.getByLabel('Otro color', { exact: true }).fill('#7655a6');
+  await editor.getByLabel('Otro color', { exact: true }).dispatchEvent('change');
   await editor.getByRole('button', { name: 'Listo', exact: true }).click();
   // Rules live only in Settings since #70.
   await openSettings(card);

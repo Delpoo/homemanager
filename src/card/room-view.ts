@@ -51,14 +51,13 @@ export function navRooms(this: HomeManagerCard): NavRoom[] {
   const key = JSON.stringify(this.draft.rooms);
   if (this.navCache?.svg !== this.svg || this.navCache.key !== key) {
     const svg = this.svg;
-    this.navCache = {
-      svg,
-      key,
-      rooms: this.draft.rooms.flatMap(room => {
-        const bounds = spaceBounds(svg, room, this.box);
-        return bounds ? [{ id: room.id, bounds, ...(room.nav?.skip ? { skip: true } : {}) }] : [];
-      }),
-    };
+    const rooms = this.draft.rooms.flatMap(room => {
+      const bounds = spaceBounds(svg, room, this.box);
+      return bounds ? [{ id: room.id, bounds, ...(room.nav?.skip ? { skip: true } : {}) }] : [];
+    });
+    // 0.15: ⌂ ‹ › ask before the plan is laid out; an empty answer then is not kept.
+    if (!rooms.length && this.draft.rooms.length) return rooms;
+    this.navCache = { svg, key, rooms };
   }
   return this.navCache.rooms;
 }

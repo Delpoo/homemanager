@@ -21,7 +21,7 @@ test('a legacy meter gets indicators and can add controls without categories', a
   await editor(page).locator('[data-command=module-add][data-module-id=control]').click();
   await editor(page).locator('#device-controls-section > summary').click();
   await expect(editor(page).getByRole('button', { name: 'Ciclo', exact: true })).toBeVisible();
-  await expect(editor(page).getByLabel('Al tocar', { exact: true })).toBeVisible();
+  await expect(editor(page).getByText('Al tocar', { exact: true })).toBeVisible();
 });
 test('adding indicators keeps legacy kind, category, archetype and all controls', async ({ page }) => {
   await begin(page, 'Luz de prueba');

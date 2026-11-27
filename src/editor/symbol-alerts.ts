@@ -2,6 +2,14 @@ import { t, tc } from '../i18n/index.js';
 import { escapeHTML as esc, type Configuration, type Device, type Hass } from '../card/types.js';
 import { readingName } from '../model/names.js';
 import { rulesForSymbol, type VisualRule } from '../model/visual-rules.js';
+import { appliesTo } from '../model/base-rules.js';
+
+/** The whole-home alerts a symbol can leave: same names and icons as Settings › Alerts. */
+const BASE: readonly ['unavailable' | 'battery' | 'safety', string, string][] = [
+  ['unavailable', 'mdi:wifi-off', 'Un aparato deja de responder'],
+  ['battery', 'mdi:battery-low', 'Batería baja'],
+  ['safety', 'mdi:water-alert-outline', 'Fuga, humo o gas'],
+];
 
 /** F3 (mockup v18): everything about a symbol's alerts in its sheet. On top, how an active alert
  * looks on the symbol; below, its alerts, each opened and edited right there. They never send
@@ -179,7 +187,21 @@ export function symbolAlertsBody(
     )
     .join('');
   const count = rules.length + (device.display.alerts?.length ?? 0);
-  return `${lookHtml}<div class="sec">${esc(t('Alertas de este símbolo · {count}', { count }))}<span class="grow"></span><button type="button" class="ib sm" data-sa-new aria-label="${esc(t('Alerta nueva'))}" title="${esc(t('Alerta nueva'))}"${readings.length ? '' : ' disabled'}>${glyph('mdi:plus')}</button></div>${items}${legacy}${!count ? `<p class="nempty">${esc(readings.length ? t('Este símbolo todavía no tiene alertas.') : t('Vinculá un dispositivo para crear alertas.'))}</p>` : ''}`;
+  const off = new Set(device.display.disabledBaseRules ?? []);
+  const base = BASE.filter(([kind]) => appliesTo(kind, device, hass));
+  const baseHtml = base.length
+    ? `<div class="sec">${esc(t('Para toda la casa'))}</div>` +
+      base
+        .map(([kind, icon, name]) =>
+          row(
+            icon,
+            t(name),
+            `<button type="button" class="tog" role="switch" aria-checked="${!off.has(kind)}" data-sa-base="${kind}" aria-label="${esc(t(name))}" title="${esc(t(name))}"><i></i></button>`,
+          ),
+        )
+        .join('')
+    : '';
+  return `${lookHtml}<div class="sec">${esc(t('Alertas de este símbolo · {count}', { count }))}<span class="grow"></span><button type="button" class="ib sm" data-sa-new aria-label="${esc(t('Alerta nueva'))}" title="${esc(t('Alerta nueva'))}"${readings.length ? '' : ' disabled'}>${glyph('mdi:plus')}</button></div>${items}${legacy}${!count ? `<p class="nempty">${esc(readings.length ? t('Este símbolo todavía no tiene alertas.') : t('Vinculá un dispositivo para crear alertas.'))}</p>` : ''}${baseHtml}`;
 }
 
 /** One change from the alerts part of the sheet, as the next configuration; null when nothing changes. */
@@ -191,6 +213,17 @@ export function symbolAlertChange(
 ): Configuration | null {
   const next = structuredClone(config);
   next.rules ??= [];
+  const baseKind = target.dataset.saBase as 'unavailable' | 'battery' | 'safety' | undefined;
+  if (baseKind) {
+    const own = next.catalog.devices.find(item => item.id === device.id);
+    if (!own) return null;
+    const off = new Set(own.display.disabledBaseRules ?? []);
+    if (off.has(baseKind)) off.delete(baseKind);
+    else off.add(baseKind);
+    if (off.size) own.display.disabledBaseRules = [...off];
+    else delete own.display.disabledBaseRules;
+    return next;
+  }
   if (target.hasAttribute('data-sa-new')) {
     const reading = alertReadings(device, hass)[0];
     if (!reading) return null;

@@ -8,7 +8,7 @@ const editor = page => card(page).locator('homemanager-editor');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -35,7 +35,7 @@ test('automatic binding preserves a colliding reusable action and does not inven
   await select(page, 'Temperatura de prueba');
   await chooseAnyEntity(page, 'light.synthetic_spare');
   // A device without controls gets the ones its new entity suggests, shown before saving.
-  await expect(editor(page).getByLabel('Al tocar', { exact: true })).toHaveValue('power');
+  await expect(editor(page).locator('select[data-gesture=tap]')).toHaveValue('power');
   await button(page, 'Guardar dispositivo').click();
   const configuration = await draft(page);
   expect(configuration.actions['synthetic-sensor-synthetic-spare-turn-on'].target.entity_id).toBe(
@@ -79,8 +79,9 @@ test('editing starts with the plan, and the floating add menu offers both creati
   await expect(card(page).locator('.viewport')).toBeVisible();
   const add = button(page, 'Agregar dispositivo');
   const box = await add.boundingBox();
-  expect(box.width).toBeGreaterThanOrEqual(48);
-  expect(box.height).toBeGreaterThanOrEqual(48);
+  // 0.15 (mockup v18): a 40 px button over the plan.
+  expect(box.width).toBeGreaterThanOrEqual(40);
+  expect(box.height).toBeGreaterThanOrEqual(40);
   await add.click();
   await expect(button(page, 'Desde Home Assistant')).toBeVisible();
   await expect(button(page, 'Dispositivo vacío')).toBeVisible();
@@ -232,10 +233,13 @@ test('plan settings and field help open without cluttering the map, and Move use
     ),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await button(page, 'Mover en el plano').click();
-  await expect(editor(page)).toBeHidden();
+  // 0.15 (mockup v18): a symbol moves by dragging it on the plan, and its space follows.
+  const marker = await card(page).locator('[data-id="synthetic-light"] .primary').boundingBox();
   const zone = await card(page).locator('#room-office').boundingBox();
-  await page.mouse.click(zone.x + zone.width * 0.2, zone.y + zone.height * 0.2);
+  await page.mouse.move(marker.x + marker.width / 2, marker.y + marker.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(zone.x + zone.width * 0.2, zone.y + zone.height * 0.2, { steps: 8 });
+  await page.mouse.up();
   expect((await draft(page)).catalog.devices[0].roomId).toBe('office');
   expect((await draft(page)).catalog.devices[0].bindings.primaryAction).toBe('synthetic-light-toggle');
 });
@@ -252,7 +256,6 @@ test('the device sheet fits the viewport with advanced fields collapsed and uses
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(button(page, 'Guardar dispositivo')).toBeInViewport();
-  await expect(button(page, 'Mover en el plano')).toBeInViewport();
   if (testInfo.project.name === 'mobile') {
     await expect
       .poll(async () => {
@@ -273,7 +276,7 @@ test('the device sheet fits the viewport with advanced fields collapsed and uses
     el.hass = { ...window.testHarness.hass };
   });
   expect(await editor(page).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(27, 34, 30)');
-  await expect(editor(page).getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })).toHaveCSS(
+  await expect(editor(page).getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })).toHaveCSS(
     'background-color',
     'rgb(18, 23, 20)',
   );

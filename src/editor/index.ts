@@ -1801,7 +1801,7 @@ export class HomeManagerEditor extends HTMLElement {
     // Unticking an automatic infrastructure symbol needs an explicit other layer.
     const otherLayer =
       presented?.archetype === 'meter' ? 'energy' : presented?.archetype === 'sensor' ? 'sensors' : 'controls';
-    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Borrar aparato'), 'trash') : ''}${iconButton('close', this._embedded && device ? t('Listo') : t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
+    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Eliminar dispositivo'), 'trash') : ''}${iconButton('close', this._embedded && device ? t('Listo') : t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
       <label class="switch-row" title="${esc(t('Se oculta con el filtro de infraestructura'))}"><ha-icon icon="mdi:lan" aria-hidden="true"></ha-icon><span>${esc(t('Infraestructura'))}</span><input type="checkbox" role="switch" data-infra${infra ? ' checked' : ''} aria-label="${esc(t('Infraestructura'))}"><input type="hidden" name="layer" value="${esc(device?.display.layer ?? '')}" data-other-layer="${otherLayer}"></label>
 </div>${this.lookModule(device)}<div class="sec">${esc(t('Módulos'))}</div>
       ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
@@ -1828,7 +1828,7 @@ export class HomeManagerEditor extends HTMLElement {
             .join('')}</div></div>`,
       )
       .join('');
-    return `<div class="sheet-head addhead"><span class="sym-icon-btn"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></span><div class="col"><h2>${esc(t('Agregar aparato'))}</h2><span class="sub">${esc(t('De Home Assistant o sin vincular'))}</span></div><button type="button" class="ib" data-command="close" aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div><div class="sheet-body addbody"><label class="adsearch"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon><input type="search" data-add-search placeholder="${esc(t('Buscar en Home Assistant'))}" aria-label="${esc(t('Buscar en Home Assistant'))}"></label>${lists || `<p class="nempty">${esc(t('Home Assistant no informó sus dispositivos en esta sesión.'))}</p>`}<p class="nempty" data-add-none hidden>${esc(t('Ningún aparato se llama así.'))}</p><div class="sec">${esc(t('Sin vincular'))}</div><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Un dibujo o recordatorio'))}</b><small>${esc(t('No necesita aparato'))}</small></span>${plus('data-command="add"', t('Símbolo nuevo'))}</div></div></div>`;
+    return `<div class="sheet-head addhead"><span class="sym-icon-btn"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></span><div class="col"><h2>${esc(t('Agregar aparato'))}</h2><span class="sub">${esc(t('De Home Assistant o sin vincular'))}</span></div><button type="button" class="ib" data-command="close" aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div><div class="sheet-body addbody"><label class="adsearch"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon><input type="search" data-add-search placeholder="${esc(t('Buscar en Home Assistant'))}" aria-label="${esc(t('Buscar en Home Assistant'))}"></label>${lists || `<p class="nempty">${esc(t('Home Assistant no informó sus dispositivos en esta sesión.'))}</p>`}<p class="nempty" data-add-none hidden>${esc(t('Ningún aparato se llama así.'))}</p><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Otra entidad de Home Assistant'))}</b><small>${esc(t('Buscar cualquier entidad'))}</small></span>${plus('data-command="from-entity"', t('Desde Home Assistant'))}</div></div><div class="sec">${esc(t('Sin vincular'))}</div><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Un dibujo o recordatorio'))}</b><small>${esc(t('No necesita aparato'))}</small></span>${plus('data-command="add"', t('Dispositivo vacío'))}</div></div></div>`;
   }
   /** v17 (mockup): what this symbol reads or sends in Home Assistant, and how it is today. */
   private connectionRows(device?: Device): string {
@@ -1922,7 +1922,8 @@ export class HomeManagerEditor extends HTMLElement {
   /** Clicks and changes of the alerts part (F3). True when handled. */
   private alertsEvent(target: HTMLElement): boolean {
     const device = this.device();
-    if (!device || !target.closest('.sa-host')) return false;
+    // An old alert's row opens Settings › Alerts through its own command.
+    if (!device || !target.closest('.sa-host') || target.dataset.command) return false;
     if (target.hasAttribute('data-sa-open')) {
       const id = target.closest<HTMLElement>('[data-sa-rule]')!.dataset.saRule!;
       if (this.saOpen.has(id)) this.saOpen.delete(id);
@@ -3058,9 +3059,9 @@ export class HomeManagerEditor extends HTMLElement {
           const device = this.device();
           if (!device) break;
           void confirmDialog(this.root, {
-            title: t('¿Borrar «{name}» del plano?', { name: device.display.label }),
+            title: t('¿Eliminar «{name}»?', { name: device.display.label }),
             message: t('Se pierden su aspecto, sus indicadores, sus alertas y sus controles en el plano.'),
-            confirm: t('Borrar'),
+            confirm: t('Eliminar'),
             trigger: button,
           }).then(confirmed => {
             if (!confirmed || !this.configuration.catalog.devices.some(item => item.id === device.id)) return;
@@ -3657,7 +3658,8 @@ export class HomeManagerEditor extends HTMLElement {
         ...(previous?.bindings.layout ? { layout: clone(previous.bindings.layout) } : {}),
         // Kept for readers before 0.6: a tap that is a single button.
         primaryAction: tap?.type === 'button' ? tap.steps[0].actionId : null,
-        advancedPopupId: value(data, 'panelId') || null,
+        // 0.15: the sheet has no native panel field; an existing panel link is kept as it was.
+        advancedPopupId: (data.has('panelId') ? value(data, 'panelId') : previous?.bindings.advancedPopupId) || null,
         ...(remoteId ? { remoteId } : {}),
         ...(irRemoteId ? { irRemoteId } : {}),
         ...(keepControls

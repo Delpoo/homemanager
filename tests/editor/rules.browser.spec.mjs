@@ -55,24 +55,9 @@ test('an alert is built as a sentence with a live preview; it is turned off, edi
   await rules(page).getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect.poll(async () => (await config(page)).rules?.[0]?.below).toBe(47);
 });
-test('the guide walks through the five parts of an alert', async ({ page }) => {
-  await rules(page).getByRole('button', { name: 'Guía paso a paso', exact: true }).click();
-  const guide = rules(page).getByRole('dialog', { name: 'Guía' });
-  for (const [title, target] of [
-    ['Qué mirar', '#g-read'],
-    ['La condición', '#g-cmp'],
-    ['El límite', '#g-val'],
-    ['Cómo se ve', '#g-sev'],
-    ['El resultado', '#g-prev'],
-  ]) {
-    await expect(guide).toContainText(title);
-    if (target !== '#g-val') await expect(rules(page).locator(target)).toHaveClass(/gfocus/);
-    await guide.getByRole('button', { name: /^(Siguiente|Listo)$/ }).click();
-  }
-  await expect(guide).toHaveCount(0);
-});
 test('legacy notices keep both bounds and level; included alerts change their limit and symbols', async ({ page }) => {
-  await expect(rules(page)).toContainText('Incluidas');
+  // 0.15 (A7): the whole-home alerts come first; each has a button for the symbols it covers.
+  await expect(rules(page)).toContainText('Para toda la casa');
   const before = await card(page).evaluate(
     c => c.getDraftConfiguration().catalog.devices.find(d => d.id === 'plant').display.alerts,
   );

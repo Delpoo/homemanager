@@ -356,6 +356,8 @@ export class DeviceScreenView extends HTMLElement {
     const linked =
       !!device &&
       (!!device.bindings.entityId ||
+        !!device.bindings.primaryAction ||
+        !!device.bindings.advancedPopupId ||
         !!this.card?.remoteOf(device) ||
         !!device.bindings.irRemoteId ||
         controlsOf(device).length > 0 ||
@@ -383,7 +385,11 @@ export class DeviceScreenView extends HTMLElement {
       (screen.actions.length
         ? uiGroup(
             t('Controles'),
-            screen.actions.map(action => uiRow({ name: action.label, action: 'configured', key: action.id })).join(''),
+            screen.actions
+              .map(action =>
+                uiRow({ name: action.tap ? t('Ejecutar acción') : action.label, action: 'configured', key: action.id }),
+              )
+              .join(''),
           )
         : '') +
       (screen.values.length ? uiValues(screen.values) : '') +
@@ -526,7 +532,7 @@ export class DeviceScreenView extends HTMLElement {
         this.refreshAvailability();
       }
     }
-    if (target.dataset.action === 'device') {
+    if (target.dataset.action === 'device' || target.dataset.action === 'device-big') {
       this.card.panel?.close();
       this.openDevice(id, target);
     }

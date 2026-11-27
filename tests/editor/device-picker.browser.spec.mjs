@@ -73,7 +73,7 @@ test('legacy entity-only binding offers its registry device, preserves unsaved f
   await start(page);
   await picker(page).getByRole('button', { name: 'Cancelar', exact: true }).click();
   await editor(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Temperatura Living', exact: true }).click();
   await editor(page).getByLabel('Nombre del dispositivo', { exact: true }).fill('Nombre sin guardar');
@@ -181,11 +181,11 @@ test('selector visual evidence at exact desktop/mobile sizes, including dark mod
   await expect(card(page).locator('.placing-hint')).toBeHidden();
   if (
     await editor(page)
-      .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+      .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
       .isVisible()
   )
     await editor(page)
-      .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+      .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
       .click();
   await shot('plan');
   await card(page).getByRole('button', { name: 'Medidor de energía', exact: true }).click();

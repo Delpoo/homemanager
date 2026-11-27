@@ -41,7 +41,7 @@ test('three orphan zones are reviewed, merged atomically and restored exactly by
   ]);
   expect((await draft(page)).catalog.devices.every(device => device.roomId === 'joined')).toBe(true);
   await editor(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Deshacer', exact: true }).click();
   expect(await draft(page)).toEqual(before);
@@ -55,7 +55,7 @@ test('plan-only import can be reconciled later against the saved geometry withou
     before.catalog.devices.map(device => device.roomId),
   );
   await editor(page)
-    .getByRole('button', { name: /^(Cerrar|Volver)$/, exact: true })
+    .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(card(page).getByRole('button', { name: 'Guardar cambios', exact: true })).toBeDisabled();

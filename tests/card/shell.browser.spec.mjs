@@ -2,6 +2,13 @@ import { showSection, openFirstSection, openSettings } from '../browser/shell-he
 import { test, expect } from '../browser/local-test.mjs';
 import { mkdir } from 'node:fs/promises';
 const card = page => page.locator('homemanager-card');
+
+/** 0.15 (P9): a tap opens the screen; its action sends from there and today's activity is on it. */
+const screenLog = page => card(page).locator('homemanager-insights .dex-log');
+async function runFan(page) {
+  await card(page).locator('.marker[data-id=fan] .primary').click();
+  await card(page).locator('homemanager-insights').getByRole('button', { name: 'Ejecutar acción', exact: true }).click();
+}
 test.beforeEach(async ({ page }) => {
   await page.goto('/tests/browser/fixtures/shell.html');
   await page.waitForFunction(() => window.shellHarnessReady);
@@ -133,8 +140,8 @@ test('capture activity and height evidence next to the mockup', async ({ page },
     await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
     // A click during the camera's move would scroll the clipped viewport to reach the symbol.
     await page.waitForTimeout(500);
-    await card(page).getByRole('button', { name: 'Ventilador Living', exact: true }).click();
-    await expect(card(page).locator('.activity')).toContainText('Enviado');
+    await runFan(page);
+    await expect(screenLog(page)).toContainText('Enviado');
     await page.evaluate(() => {
       for (const value of ['3.19994068145752', '3.26295804977417', '2.89073395729065'])
         window.testHarness.updateState('sensor.synthetic_power', value, {
@@ -142,7 +149,7 @@ test('capture activity and height evidence next to the mockup', async ({ page },
           unit_of_measurement: 'kW',
         });
     });
-    await expect(card(page).locator('.activity')).toContainText('Enviado');
+    await expect(screenLog(page)).toContainText('Enviado');
     await shot(theme, 'activity');
     await open(theme);
     await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
@@ -177,8 +184,10 @@ test('critical alerts propagate to the symbol, room and pill, and the pill frame
   await expect(card(page).locator('[data-room=kitchen] .room-alerts')).toHaveText('1');
   await expect(card(page).locator('.alert-pill')).toBeVisible();
   await card(page).getByRole('button', { name: 'Alertas', exact: true }).click();
-  await expect(card(page).locator('[data-id=leak]')).toHaveClass(/selected/);
-  await expect(card(page).locator('[data-id=leak] .primary')).toBeFocused();
+  // 0.15 (mockup v18): the pill opens Now, with the alert on top, and shows the whole home.
+  await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  await expect(card(page).locator('homemanager-insights')).toContainText('Fuga Cocina');
+  await expect(card(page).locator('.unav [data-command=all]')).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() =>
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'off', { device_class: 'moisture' }),
   );
@@ -187,20 +196,17 @@ test('critical alerts propagate to the symbol, room and pill, and the pill frame
 
 test('activity shows exact send/air/error vocabulary and retains one row per command', async ({ page }) => {
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Ventilador Living', exact: true }).click();
-  await expect(card(page).locator('.activity')).toContainText('Enviado');
+  await runFan(page);
+  await expect(screenLog(page)).toContainText('Enviado');
   await page.evaluate(() =>
     window.testHarness.updateState('script.synthetic_fan', 'off', {
       homemanager_on_air: { at: new Date().toISOString(), result: 'heard' },
     }),
   );
-  await expect(card(page).locator('.activity')).toContainText('en el aire');
+  await expect(screenLog(page)).toContainText('en el aire');
   expect(
     await card(page).evaluate(node => node.activity.entries.filter(entry => entry.type === 'command').length),
   ).toBe(1);
-  await card(page).getByRole('button', { name: 'Historial de actividad', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Historial de actividad', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
   await page.evaluate(
     () =>
       (window.testHarness.hass.callService = async () => {
@@ -208,9 +214,8 @@ test('activity shows exact send/air/error vocabulary and retains one row per com
       }),
   );
   await page.evaluate(() => (window.testHarness.card.hass = { ...window.testHarness.hass }));
-  await card(page).getByRole('button', { name: 'Ventilador Living', exact: true }).click();
-  await expect(card(page).locator('.activity')).toContainText('No se pudo enviar');
-  await expect(card(page).locator('.activity')).toHaveAttribute('data-tone', 'alert');
+  await card(page).locator('homemanager-insights').getByRole('button', { name: 'Ejecutar acción', exact: true }).click();
+  await expect(screenLog(page)).toContainText('No se pudo enviar');
 });
 
 test('capture the five requested visual scenarios and the import review', async ({ page }, testInfo) => {
@@ -228,15 +233,15 @@ test('capture the five requested visual scenarios and the import review', async 
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
   await shot('room');
-  await card(page).getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await page.evaluate(() =>
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'on', { device_class: 'moisture' }),
   );
   await expect(card(page).locator('.alert-pill')).toBeVisible();
   await shot('alert');
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Ventilador Living', exact: true }).click();
-  await expect(card(page).locator('.activity')).toContainText('Enviado');
+  await runFan(page);
+  await expect(screenLog(page)).toContainText('Enviado');
   await shot('activity');
   await shot('menu');
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();

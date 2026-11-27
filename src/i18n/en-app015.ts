@@ -167,4 +167,5 @@ export const enApp: Record<string, string> = {
   'Se ve en el plano': 'It shows on the plan',
   'Mostrar en el plano': 'Show on the plan',
   'Tocá un símbolo: su pantalla · mantenelo apretado: su control': 'Tap a symbol: its screen · hold it: its control',
+  'Otra entidad de Home Assistant': 'Another Home Assistant entity',
 };

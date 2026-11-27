@@ -152,7 +152,7 @@ try {
   await showSection(editor, 'rooms-section');
   const views = editor.locator('homemanager-plan-views-editor');
   // 0.15 (A1): «+ Alternative» under the images.
-  await views.getByRole('button', { name: /^(Alternativa|Alternative)$/ }).click();
+  await views.getByRole('button', { name: /^(\+ Agregar alternativa|\+ Add alternative)$/ }).click();
   await views.getByLabel(/^(Nombre|Name)$/).fill('E2E alternative');
   await views
     .locator('[data-image]')

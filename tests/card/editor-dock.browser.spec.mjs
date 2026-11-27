@@ -49,7 +49,8 @@ test('dock opens and previews without saving, then reverts this device', async (
     expect(result.viewport.right).toBeLessThanOrEqual(result.dock.left + 1);
   } else {
     expect(result.dock.height).toBeLessThanOrEqual(result.viewport.height * 0.55 + 1);
-    // The size slider is in view above the footer (0.13).
+    // The size slider is in view above the footer (0.13); 0.15: it lives in the Look module.
+    await openLook(editor);
     await editor.locator('#device-form [name=scale]').scrollIntoViewIfNeeded();
     const size = await editor.locator('#device-form [name=scale]').boundingBox();
     const footer = await editor.locator('.sheet-tools').boundingBox();
@@ -57,13 +58,19 @@ test('dock opens and previews without saving, then reverts this device', async (
     await editor.getByRole('button', { name: 'Ampliar ficha' }).click();
     await expect(editor.getByRole('button', { name: 'Reducir ficha' })).toBeVisible();
   }
-  await editor.getByRole('button', { name: 'Deshacer cambios de este dispositivo' }).click();
+  // 0.15 (mockup v18): Undo is in the band at the top of the plan.
+  await card.getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect(editor.locator('[name=label]')).toHaveValue('Ventilador Living');
   await expect(card.locator('[data-id=fan] .primary')).toHaveAttribute('aria-label', 'Ventilador Living');
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
 });
 
+/** 0.15: the Look module (size, opacity, shape, style, color) starts folded. */
+async function openLook(editor) {
+  if (!(await editor.locator('#module-look').evaluate(node => node.open)))
+    await editor.locator('#module-look > summary').click();
+}
 async function edit(page, id = 'fan') {
   const card = page.locator('homemanager-card');
   await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
@@ -75,6 +82,7 @@ test('valid previews survive switching, undo together and discard without saving
   const editor = await edit(page);
   const card = page.locator('homemanager-card');
   await editor.locator('[name=label]').fill('Borrador sintético');
+  await openLook(editor);
   await editor.locator('[data-mirror=scale]').fill('125');
   await editor.locator('[data-mirror=scale]').dispatchEvent('change');
   await expect
@@ -84,7 +92,6 @@ test('valid previews survive switching, undo together and discard without saving
   await editor.locator('[name=label]').fill('Otra luz');
   await card.evaluate(node => node.select('fan'));
   await expect(editor.locator('[name=label]')).toHaveValue('Borrador sintético');
-  await editor.getByRole('button', { name: 'Deshacer cambios de este dispositivo' }).click();
   // Reopening starts a new device session; the other device's draft is kept.
   await expect(card.locator('[data-id=lamp] .primary')).toHaveAttribute('aria-label', 'Otra luz');
   await editor.locator('[name=label]').fill('Primero');
@@ -102,9 +109,6 @@ test('advanced fields stay available and invalid drafts cannot overwrite the pla
   const editor = await edit(page);
   await editor.locator('details.advanced > summary').click();
   for (const name of ['id', 'mobility', 'x', 'y']) await expect(editor.locator(`[name=${name}]`)).toBeVisible();
-  await editor.locator('[data-command=module-add][data-module-id=native]').click();
-  await editor.locator('#module-native > summary').click();
-  await expect(editor.locator('[name=panelId]')).toBeVisible();
   await editor.locator('[name=x]').fill('0.4');
   await expect
     .poll(() =>
@@ -150,6 +154,7 @@ test('live controls, icons, category and HA updates retain the unsaved device', 
   await editor.locator('#device-controls-section').getByRole('button', { name: 'Quitar módulo', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Quitar módulo', exact: true }).click();
   await expect(editor.locator('.ctl-host')).toBeHidden();
+  await openLook(editor);
   await expect(editor.locator('#device-form [name=scale]')).toBeVisible();
   await editor.locator('[data-mirror=scale]').fill('125');
   await editor.locator('[data-mirror=scale]').dispatchEvent('change');

@@ -5,7 +5,7 @@ const card = page => page.locator('homemanager-card');
 const button = (page, name) =>
   card(page).getByRole('button', {
     name:
-      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver)$/ : name,
+      name === 'Guardar dispositivo' ? /^(Guardar dispositivo|Listo)$/ : name === 'Cerrar' ? /^(Cerrar|Volver|Listo)$/ : name,
     exact: true,
   });
 const draft = page => page.evaluate(() => window.testHarness.card.getDraftConfiguration());
@@ -18,7 +18,7 @@ const begin = async page => {
 const openSpace = async (page, id) => {
   const label = (await room(page, id)).label;
   const rail = card(page)
-    .locator('.rooms')
+    .locator('.room-labels')
     .getByRole('button', { name: `Encuadrar ${label}`, exact: true });
   // With Settings open the rail is hidden (#70): the same space opens from its list.
   if (await rail.isVisible()) await rail.click();

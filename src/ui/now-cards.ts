@@ -26,7 +26,7 @@ export const climateTiles = (rows: readonly NowRow[]) =>
   `<div class="nclim">${rows.map(row => `<button type="button" data-action="device" data-key="${e(row.id)}"><small>${e(row.name)}</small><b>${e(row.temp ?? row.value ?? '')}</b>${row.humidity ? `<small>${uiIcon('mdi:water-outline')} ${e(row.humidity)}</small>` : ''}</button>`).join('')}</div>`;
 /** A number with its unit, big, and a line of the last 24 hours drawn when the recorder answers. */
 export const bigReading = (id: string, value: string, unit: string, entityId?: string, period = '24h') =>
-  `<button type="button" class="nbig" data-action="device" data-key="${e(id)}"><b>${e(value)}</b><span class="sub">${e(unit)}</span></button>${entityId ? `<svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(entityId)}" data-period="${e(period)}"></svg>` : ''}`;
+  `<button type="button" class="nbig" data-action="device-big" data-key="${e(id)}"><b>${e(value)}</b><span class="sub">${e(unit)}</span></button>${entityId ? `<svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(entityId)}" data-period="${e(period)}"></svg>` : ''}`;
 export function sparkPath(values: readonly number[]): string {
   if (values.length < 2) return '';
   const lo = Math.min(...values),
@@ -43,7 +43,7 @@ export const shortcutButtons = (items: readonly { attr: string; name: string; ic
 export const nowHead = (room: string, canEdit: boolean) =>
   `<header class="sheet-head"><span class="sym-icon-btn">${uiIcon('mdi:view-dashboard-outline')}</span><div class="col"><h2 tabindex="-1">${e(t('Ahora'))}</h2><span class="sub">${uiIcon('mdi:map-marker-outline')} ${e(room)}</span></div>${canEdit ? `<button type="button" class="ib" data-action="now-edit" aria-label="${e(t('Editar el panel Ahora'))}" title="${e(t('Editar el panel Ahora'))}">${uiIcon('mdi:pencil-outline')}</button>` : '<span></span>'}</header>`;
 export const deviceHead = (id: string, name: string, room: string, icon: string, canEdit: boolean) =>
-  `<header class="sheet-head devhead"><button type="button" class="ib" data-action="close" aria-label="${e(t('Volver a Ahora'))}" title="${e(t('Volver a Ahora'))}">${uiIcon('mdi:chevron-left')}</button><span class="sym-icon-btn sm">${uiIcon(icon)}</span><div class="col"><h2 tabindex="-1">${e(name)}</h2><span class="sub">${uiIcon('mdi:map-marker-outline')} ${e(room || t('Sin espacio'))}<span data-age></span></span></div>${canEdit ? `<button type="button" class="ib" data-action="edit" data-key="${e(id)}" aria-label="${e(t('Editar símbolo'))}" title="${e(t('Editar símbolo'))}">${uiIcon('mdi:pencil-outline')}</button>` : '<span></span>'}</header>`;
+  `<header class="sheet-head devhead"><button type="button" class="ib" data-action="close" aria-label="${e(t('Volver'))}" title="${e(t('Volver a Ahora'))}">${uiIcon('mdi:chevron-left')}</button><span class="sym-icon-btn sm">${uiIcon(icon)}</span><div class="col"><h2 tabindex="-1">${e(name)}</h2><span class="sub">${uiIcon('mdi:map-marker-outline')} ${e(room || t('Sin espacio'))}<span data-age></span></span></div>${canEdit ? `<button type="button" class="ib" data-action="edit" data-key="${e(id)}" aria-label="${e(t('Editar símbolo'))}" title="${e(t('Editar símbolo'))}">${uiIcon('mdi:pencil-outline')}</button>` : '<span></span>'}</header>`;
 export const deviceTabs = (tab: 'screen' | 'control') =>
   `<div class="dtabs" role="tablist">${(
     [

@@ -76,8 +76,8 @@ test('a new remote is a name and an icon; any button is learned, tried and saved
   await expect(rf.locator('homemanager-control-designer')).toBeVisible();
   expect((await calls(page, 'homemanager/rf/remote/save')).at(-1).remote.name).toBe('Ventilador estudio');
   await rf.locator('.dh [data-command=back]').click();
-  // The learned button is already on the drawn remote, and sends.
-  await rf.locator('homemanager-rf-remote').getByRole('button', { name: 'Velocidad 1' }).click();
+  // 0.15 (C1): the remote's page lists its learned buttons; each one sends from there.
+  await rf.getByRole('button', { name: 'Enviar Velocidad 1', exact: true }).click();
   await expect(rf.getByText('Enviado: Velocidad 1')).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => window.rfServer.calls.at(-1)))
@@ -149,13 +149,10 @@ test('a new fan from a template: design, buttons one by one with skip, the waite
   await expect(designer.locator('[data-draft=save]')).toBeEnabled();
   const draft = await designer.evaluate(element => element.remote.layout);
   expect(draft.flatMap(piece => piece.buttons)).toContain(remote.buttons[0].id);
-  // «?» numbers the pieces and says what each does.
   await designer.locator('[data-draft=save]').click();
   await rf.locator('.dh [data-command=back]').click();
-  const player = rf.locator('homemanager-rf-remote');
-  await player.locator('[data-help]').click();
-  await expect(player.locator('.khelp-list li').first()).toContainText('Manda «Encender / apagar».');
-  await expect(player.locator('.knum-help').first()).toHaveText('1');
+  // 0.15 (C1): the page lists the learned buttons; the drawing is the Control tab of its symbol.
+  await expect(rf.locator('[data-button]')).toHaveCount(2);
 });
 
 test('learning says when a signal is not recognised and listens with the chosen receiver', async ({ page }) => {
@@ -225,9 +222,8 @@ test("parts decide Home Assistant's fan and light, so the light's off is not the
 test('the remote is designed on a grid: add, move, resize and remove elements', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open=techo]').click();
-  const remote = rf.locator('homemanager-rf-remote');
-  // Until designed, every button is drawn.
-  await expect(remote.locator('.grid').getByRole('button')).toHaveCount(6);
+  // 0.15 (C1): the drawing is edited in the designer; its preview is the remote being drawn.
+  const remote = rf.locator('homemanager-control-designer homemanager-rf-remote');
   await rf.getByRole('button', { name: 'Editar', exact: true }).click();
   const editor = rf.locator('homemanager-control-designer');
   const inspector = editor.getByRole('complementary', { name: 'Inspector' });
@@ -296,10 +292,10 @@ test('the remote is designed on a grid: add, move, resize and remove elements', 
   await confirm.getByRole('button', { name: 'Quitar', exact: true }).click();
   layout = await save();
   expect(layout.some(widget => widget.id === 'b-off')).toBe(false);
+  await expect(remote.getByRole('group', { name: 'Apagar', exact: true })).toHaveCount(0);
   await rf.locator('.dh [data-command=back]').click();
-  await expect(remote.getByRole('button', { name: 'Apagar' })).toHaveCount(0);
-  await expect(remote.getByRole('button', { name: 'Velocidad 2' })).toHaveCount(1);
-  await expect(remote.getByRole('button', { name: '2', exact: true })).toHaveCount(1);
+  // The button itself stays learned, in the remote's list.
+  await expect(rf.locator('[data-button=off]')).toHaveCount(1);
 });
 
 test('Devices shows each board once, keeps other ESPHome devices apart and says where each YAML line goes (0.13)', async ({
@@ -433,7 +429,7 @@ test('speed stops send on tap, including the current stop, and once per drag', a
 test('Test sends each button, asks whether it reacted and tunes one setting at a time (0.13)', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Probar botones', exact: true }).click();
+  await rf.getByRole('button', { name: '¿Respondió?', exact: true }).click();
   await rf.getByRole('button', { name: 'Enviar Apagar', exact: true }).click();
   await expect
     .poll(async () => (await calls(page, 'homemanager/remotes/diagnostics/rf_test')).at(-1))

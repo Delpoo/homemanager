@@ -158,7 +158,7 @@ for (const dark of [false, true])
     await readable(rf(page));
     await shot('settings');
     await expect(rf(page).locator('form.settings .k-field-title homemanager-help-tip')).toHaveCount(1);
-    await rf(page).getByRole('button', { name: 'Volver', exact: true }).click();
+    // 0.15 (C3): deleting a remote lives in «Emitter and settings».
     const configBefore = await page.evaluate(() => structuredClone(window.rfServer.library));
     await rf(page).getByRole('button', { name: 'Eliminar control', exact: true }).click();
     const confirm = rf(page).getByRole('dialog');
@@ -271,6 +271,7 @@ test('RF follows the global theme choice and cancellation restores logical focus
   await choose('auto');
   await expect.poll(background).toBe('rgb(27, 34, 30)');
   await rf(page).locator('[data-open=techo]').click();
+  await rf(page).getByRole('button', { name: 'Emisor y ajustes', exact: true }).click();
   const trigger = rf(page).getByRole('button', { name: 'Eliminar control', exact: true });
   await trigger.click();
   const dialog = rf(page).getByRole('dialog');

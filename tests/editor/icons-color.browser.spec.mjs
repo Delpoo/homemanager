@@ -46,8 +46,11 @@ test('custom color previews in both themes and automatic removes the optional va
   await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
   await card.locator('[data-id=fan] .primary').click();
   const editor = card.locator('homemanager-editor');
-  await editor.getByLabel('Color libre', { exact: true }).fill('#7655a6');
-  await editor.getByLabel('Color libre', { exact: true }).dispatchEvent('change');
+  // 0.15 (F1): the colour opens from its button inside Look.
+  await editor.locator('#module-look > summary').click();
+  await editor.locator('.colpick > summary').click();
+  await editor.getByLabel('Otro color', { exact: true }).fill('#7655a6');
+  await editor.getByLabel('Otro color', { exact: true }).dispatchEvent('change');
   await expect
     .poll(() => card.evaluate(c => c.getDraftConfiguration().catalog.devices.find(d => d.id === 'fan').display.color))
     .toBe('#7655a6');

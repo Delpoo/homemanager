@@ -51,8 +51,8 @@ test.beforeEach(async ({ page }) => {
 test('a gesture can open the Home Assistant sheet, and a menu offers several choices (#97)', async ({ page }) => {
   await card(page).locator('[data-id="synthetic-sensor"] .primary').click();
   await editor(page).locator('#module-gestures > summary').click();
-  await editor(page).locator('[data-gesture=tap]').selectOption('@more-info');
-  await editor(page).locator('[data-gesture=hold]').selectOption('@choose');
+  await editor(page).locator('[data-gesture-key=tap][data-gesture-value="@more-info"]').click();
+  await editor(page).locator('[data-gesture-key=hold][data-gesture-value="@choose"]').click();
   await expect(editor(page).locator('.choose-row')).toHaveCount(2);
   await editor(page)
     .getByRole('button', { name: /^(Listo|Guardar dispositivo)$/ })

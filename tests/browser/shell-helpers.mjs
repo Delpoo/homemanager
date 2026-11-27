@@ -13,7 +13,8 @@ export async function openSettingsSection(page, scope, section) {
 /** Light, Dark or Auto now live in Settings › Appearance; leaves Settings afterwards. */
 export async function chooseTheme(page, scope, value) {
   const editor = await openSettingsSection(page, scope, 'appearance-section');
-  await editor.locator('homemanager-theme-choice').getByRole('combobox').selectOption(value);
+  // 0.15: theme is a row of three icons (Like Home Assistant, Light, Dark) in the Appearance card.
+  await editor.locator(`homemanager-appearance [data-row=theme] [data-value="${value}"]`).click();
   await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
 }
 /** 0.13 notebook: ⚙ is the one door to Settings, in or out of edit mode. It opens the

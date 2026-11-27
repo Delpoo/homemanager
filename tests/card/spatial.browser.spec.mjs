@@ -11,7 +11,7 @@ const action = (page, label) =>
       label === 'Guardar dispositivo'
         ? /^(Guardar dispositivo|Listo)$/
         : label === 'Cerrar'
-          ? /^(Cerrar|Volver)$/
+          ? /^(Cerrar|Volver|Listo)$/
           : label,
     exact: true,
   });
@@ -61,14 +61,11 @@ test('overlapping devices are grouped and a tap frames them until they separate'
     }
 });
 
-test('framing a space highlights it and the choice is reflected in the chips', async ({ page }) => {
+test('framing a space highlights it and its name shows in ⌂ ‹ › (0.15, P4)', async ({ page }) => {
   await card(page).getByRole('button', { name: 'Encuadrar Espacio B', exact: true }).click();
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
-  await expect(card(page).getByRole('button', { name: 'Encuadrar Espacio B', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await card(page).getByRole('button', { name: 'Encuadrar todo', exact: true }).click();
+  await expect(card(page).locator('.unav .uname')).toHaveText('Espacio B');
+  await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await expect(card(page).locator('.room-highlight')).toHaveCount(0);
 });
 
@@ -79,7 +76,8 @@ test('a long press opens the device panel without running its primary action', a
   await page.mouse.down();
   await page.waitForTimeout(650);
   await page.mouse.up();
-  await expect(page.locator('homemanager-task-screen[open]')).toBeVisible();
+  // 0.15 (P10): holding opens the device's screen beside the plan.
+  await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
 });
 
@@ -94,8 +92,9 @@ test('panels show controls for the real capabilities and only report commands as
     window.testHarness.card.hass = { ...hass };
   });
   await card(page).getByRole('button', { name: 'Luz de prueba', exact: true }).click({ button: 'right' });
-  const dialog = page.locator('homemanager-task-screen[open]');
-  await expect(dialog.getByRole('switch', { name: 'Encendido' })).toHaveAttribute('aria-checked', 'true');
+  // 0.15 (P10): the screen beside the plan has the controls the light really has.
+  const dialog = card(page).locator('homemanager-insights');
+  await expect(dialog.getByRole('button', { name: 'Apagar', exact: true })).toBeVisible();
   const brightness = dialog.getByRole('slider', { name: 'Brillo' });
   await expect(brightness).toHaveValue('50');
   // fill() on a range input fires input and change, like releasing the thumb.
@@ -108,8 +107,8 @@ test('panels show controls for the real capabilities and only report commands as
       data: { brightness_pct: 80 },
       target: { entity_id: 'light.synthetic_light' },
     });
-  // HA accepted the call; the state block must not claim a physical result.
-  await expect(dialog.locator('.confidence')).toHaveText('Comando enviado');
+  // HA accepted the call; the symbol must not claim a physical result.
+  await expect(card(page).locator('[data-id=synthetic-light]')).toHaveAttribute('data-confidence', 'sent');
   // The configured native actions remain available next to the derived controls.
   await expect(dialog.getByRole('button', { name: 'Alternar luz de prueba', exact: true })).toBeVisible();
 });
@@ -164,5 +163,5 @@ test('devices at the same spot are offered as a list instead of an endless zoom'
   const list = page.getByRole('region', { name: 'Dispositivos en este lugar' });
   await expect(list.getByRole('button', { name: /Gemelo/ })).toBeVisible();
   await list.getByRole('button', { name: /Luz de prueba/ }).click();
-  await expect(page.locator('homemanager-task-screen[open]')).toContainText('Luz de prueba');
+  await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
 });

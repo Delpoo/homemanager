@@ -126,25 +126,23 @@ test('theme fallback and per-screen alternative selection never change geometry'
     h.card.hass = { ...h.hass };
   }, svg);
   const original = await card.evaluate(c => ({ box: c.box, positions: c.draft.catalog.devices.map(d => d.position) }));
-  const choice = card.getByLabel('Alternativa del plano', { exact: true });
-  await choice.dispatchEvent('pointerdown', {
-    button: 0,
-    pointerId: 91,
-    pointerType: 'mouse',
-    clientX: 80,
-    clientY: 80,
-  });
-  expect(await card.evaluate(c => c.pointers.size)).toBe(0);
-  await choice.selectOption('simple');
+  // 0.15 (P7): no menu over the plan; the eye in Settings › Plan and spaces chooses the image.
+  await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
+  await openSettings(card);
+  await showSection(card.locator('homemanager-editor'), 'rooms-section');
+  const views = card.locator('homemanager-plan-views-editor');
+  await views.locator('[data-action=show][data-id=simple]').click();
   await expect(card.locator('.plan-image')).toBeVisible();
+  await expect(views.locator('[data-action=show][data-id=simple]')).toHaveAttribute('aria-pressed', 'true');
+  // Dark mode without a dark image keeps the light one; the plan's frame never changes.
   await card.evaluate(c => {
     c.hass = { ...c.hass, themes: { darkMode: true } };
   });
-  await expect(card.locator('.plan-choices')).toContainText('Falta la imagen');
+  await expect(card.locator('.plan-image')).toBeVisible();
   expect(await card.evaluate(c => ({ box: c.box, positions: c.draft.catalog.devices.map(d => d.position) }))).toEqual(
     original,
   );
-  await card.getByLabel('Alternativa del plano', { exact: true }).selectOption('');
+  await views.locator('[data-action=show][data-id=simple]').click();
   await expect(card.locator('.plan-image')).toHaveCount(0);
 });
 

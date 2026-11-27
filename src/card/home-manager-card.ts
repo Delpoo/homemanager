@@ -40,7 +40,7 @@ import * as attached from './attached.js';
 import * as linkedPlan from './linked-plan.js';
 import * as zoneEditor from './zone-editor.js';
 import { showActivity, showAlerts } from '../shell/activity-view.js';
-import { defaultLayers, planToolStyles, renderPlanNav, renderPlanTools } from '../shell/plan-tools.js';
+import { defaultLayers, planToolStyles, renderPlanNav, renderPlanTools, syncPlanTools } from '../shell/plan-tools.js';
 import { animationStyles, applyAnimations } from '../ui/animations-choice.js';
 import { bindTopBar, renderTopBar, type AppShellContext } from '../shell/top-bar.js';
 import { layer, same, type Adapter } from './card-helpers.js';
@@ -149,7 +149,11 @@ export class HomeManagerCard extends HTMLElement {
   linkedBusy = false;
   enabledLayers = defaultLayers();
   private layerNamesCleanup?: () => void;
-  private syncLayerChoice = () => layerView.syncLayers(this.root);
+  private syncLayerChoice = () => {
+    layerView.syncLayers(this.root);
+    // 0.15 (P6): Settings › Appearance can hide the layers button on the plan.
+    syncPlanTools(this.root, this.enabledLayers);
+  };
   pointers = new Map<number, { x: number; y: number }>();
   gesture?:
     | { kind: 'pan'; x: number; y: number; camera: Camera; at: number }
@@ -390,7 +394,7 @@ export class HomeManagerCard extends HTMLElement {
     this.shellUnsubscribe?.();
     this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}${animationStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
       <div class="editor-wrap" hidden><div class="editband"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon><span class="edit-title" role="status">${e(t('Editando el plano'))}<span class="edit-count sr"></span></span><span class="grow"></span><button type="button" data-command="undo">${e(t('Deshacer'))}</button><button type="button" data-command="redo">${e(t('Rehacer'))}</button><button type="button" data-command="discard">${e(t('Descartar cambios'))}</button><button type="button" class="save" data-command="save" data-dirty="false">${e(t('Guardar'))}</button></div></div>
-      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><div class="room-labels"></div><span class="stage-hint" aria-hidden="true">${e(t('Tocá un símbolo: su pantalla · mantenelo apretado: su control'))}</span>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><div class="modebar" role="group" aria-label="${e(t('Editar o usar'))}" title="${e(t('En «Usar» los controles del plano funcionan: tocá, deslizá o mantené apretado.'))}"><button type="button" class="mb" data-command="mode-edit" aria-pressed="true"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>${e(t('Editar'))}</button><button type="button" class="mb" data-command="mode-use" aria-pressed="false"><ha-icon icon="mdi:gesture-tap" aria-hidden="true"></ha-icon>${e(t('Usar'))}</button></div><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar aparato'))}" title="${e(t('Agregar aparato'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
+      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><div class="room-labels"></div><span class="stage-hint" aria-hidden="true">${e(t('Tocá un símbolo: su pantalla · mantenelo apretado: su control'))}</span>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><div class="modebar" role="group" aria-label="${e(t('Editar o usar'))}" title="${e(t('En «Usar» los controles del plano funcionan: tocá, deslizá o mantené apretado.'))}"><button type="button" class="mb" data-command="mode-edit" aria-pressed="true"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>${e(t('Editar'))}</button><button type="button" class="mb" data-command="mode-use" aria-pressed="false"><ha-icon icon="mdi:gesture-tap" aria-hidden="true"></ha-icon>${e(t('Usar'))}</button></div><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar dispositivo'))}" title="${e(t('Agregar aparato'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
     this.insights = this.root.querySelector<DeviceScreenView>('homemanager-insights') ?? undefined;
     this.insights?.update(this);
     this.shellUnsubscribe = bindTopBar(this.root);

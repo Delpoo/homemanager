@@ -108,7 +108,7 @@ input[role=switch]:checked{background:var(--hm-brand)}input[role=switch]:checked
 .addhead{display:grid;grid-template-columns:52px minmax(0,1fr) 34px;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--hm-line);background:var(--hm-surface)}
 .addhead .col{display:flex;flex-direction:column;min-width:0}.addhead h2{margin:0;font-size:17px;font-weight:500}.addhead .sub{font-size:12px;color:var(--hm-muted)}
 .addhead .sym-icon-btn{width:52px;height:52px;border:1px solid var(--hm-line);border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--hm-ink) 3%,var(--hm-surface))}
-.addbody{display:flex;flex-direction:column;gap:8px}
+.addbody{display:flex;flex-direction:column;gap:8px}.addbody>*{flex-shrink:0}
 .adsearch{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface)}.adsearch ha-icon{--mdc-icon-size:16px;color:var(--hm-muted)}.adsearch input{border:0;min-height:0;height:36px;padding:0;background:transparent;flex:1}
 .adg{display:flex;flex-direction:column;gap:6px}
 .adlist{border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden}
