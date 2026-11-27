@@ -753,6 +753,8 @@ export class HomeManagerEditor extends HTMLElement {
     const view = `<div class="sec">${esc(t('Vista inicial'))}<span class="grow"></span>${help(t('Guardá la vista que tenés ahora en el plano para que siempre abra así. «Sólo en este equipo» sirve para una tableta fija en la pared.'))}</div><div class="viewcard"><span class="vtile"><ha-icon icon="${initial || local ? 'mdi:image-filter-center-focus' : 'mdi:fit-to-screen-outline'}" aria-hidden="true"></ha-icon></span><span class="vtx"><b>${esc(state)}</b><span>${esc(device)}</span></span></div><div class="vtools">${tool('view-save', t('Guardar la vista actual como inicial'), 'mdi:content-save-outline')}${tool('view-save-local', t('Sólo en este equipo'), 'mdi:monitor')}${tool('view-clear', t('Quitar vista inicial'), 'mdi:delete-outline', !initial)}${tool('view-clear-local', t('Olvidar la de este equipo'), 'mdi:monitor-off', !local)}</div>`;
     return `<div class="sec">${esc(t('Tamaño de los símbolos'))}<span class="grow"></span>${help(t('Cuánto crecen los símbolos al acercar el plano: en la casa entera, en la vista de un espacio, y sus límites.'))}</div>${growth}<div class="look-fields">${slider('house', t('Casa entera'), 'mdi:home-outline')}${slider('room', t('Vista por espacio'), 'mdi:crop-free')}${slider('min', t('Mínimo'), 'mdi:arrow-collapse')}${slider('max', t('Máximo'), 'mdi:arrow-expand')}</div>${view}`;
   }
+  /** Set by the card: which image of the plan shows in this browser ('' = the original). */
+  planChoice = '';
   /** Set by the card: this screen has its own initial view. */
   localInitial = false;
   refreshView(local: boolean): void {
@@ -1633,6 +1635,7 @@ export class HomeManagerEditor extends HTMLElement {
     const planViewsHost = this.root.querySelector('.plan-views-host');
     if (planViewsHost) {
       this.planViewsEditor ??= new PlanViewsEditor();
+      this.planViewsEditor.chosen = this.planChoice;
       planViewsHost.append(this.planViewsEditor);
       this.planViewsEditor.configure(this.configuration, this._hass, this.config.card_id.slice(0, 64), next =>
         this.emit(next),

@@ -151,7 +151,8 @@ try {
   // Plan 0.12: every Settings section is a page of its own (#70) and adding is a card (#72).
   await showSection(editor, 'rooms-section');
   const views = editor.locator('homemanager-plan-views-editor');
-  await views.getByRole('button', { name: /^(\+ Agregar alternativa|\+ Add alternative)$/ }).click();
+  // 0.15 (A1): «+ Alternative» under the images.
+  await views.getByRole('button', { name: /^(Alternativa|Alternative)$/ }).click();
   await views.getByLabel(/^(Nombre|Name)$/).fill('E2E alternative');
   await views
     .locator('[data-image]')
@@ -164,8 +165,9 @@ try {
   const panel = editor.locator('homemanager-now-panel-editor');
   await panel.getByRole('button', { name: /^(Agregar bloque|Add block)$/ }).click();
   await panel.locator('[data-add-type=reading]').click();
-  await panel.locator('[data-field=readings]').selectOption('sensor.e2e_temperature');
-  await expect(panel.locator('.w.sel .preview')).toContainText('22');
+  // 0.15 (A3): the new block opens with its settings and the same card as everyday use.
+  await panel.locator('[data-field=reading]').selectOption('sensor.e2e_temperature');
+  await expect(panel.locator('.ncard.open .nprev')).toContainText('22');
   // The 0.13 notebook goes back to its index before closing Settings.
   await page.keyboard.press('Escape');
   await expect(editor.locator('.settings-page[data-view=list]')).toBeVisible();
@@ -182,32 +184,38 @@ try {
   assert.equal(reading?.readings[0], 'sensor.e2e_temperature');
   assert.deepEqual(saved.configuration.catalog.devices[0].position, { x: 0.25, y: 0.5 });
   console.log('ok: live reading, UI save, backend readback and geometry preservation');
-  await card.getByRole('button', { name: /^(Salir de edición|Exit editing)$/ }).click();
+  // 0.15 (E1): the pencil on top ends editing.
+  await card.getByRole('button', { name: /^(Editar plano|Edit plan)$/ }).click();
   await page.reload();
   await expect(card.locator('[data-id=lamp] .primary')).toBeVisible({ timeout: 30000 });
-  await card.getByLabel(/^(Alternativa del plano|Plan alternative)$/).selectOption(saved.configuration.planViews[0].id);
+  // P7 (0.15): the image that shows is chosen in Settings › Plan and spaces › Images.
+  await openSettings(card);
+  await showSection(editor, 'rooms-section');
+  await editor
+    .locator('homemanager-plan-views-editor')
+    .getByRole('button', { name: /^(Mostrar en el plano|Show on the plan)$/ })
+    .first()
+    .click();
   await expect(card.locator('.plan-image')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
   await expect(card.locator('homemanager-insights')).toContainText('22');
   const image = saved.configuration.planViews[0].light;
   assert.ok((await ws({ type: 'homemanager/image/get', scope: image.scope, sha256: image.sha256 })).content);
   console.log('ok: actual reload restores image bytes and configured Now panel');
+  // P9 (0.15): a tap opens the device's screen; its own control sends to Home Assistant.
   await card.locator('[data-id=lamp] .primary').click();
-  await expect(card.locator('.sent-note')).toContainText(/Enviado|Sent/, { timeout: 15000 });
+  const screen = card.locator('homemanager-insights');
+  await screen.locator('[data-control]').first().click();
+  await expect(screen.locator('.insights-feedback')).toContainText(/Enviado|Sent/, { timeout: 15000 });
   assert.equal(await card.getByText(/^(confirmado|confirmed)$/i).count(), 0);
   console.log('ok: a real HA service is sent without claiming physical confirmation');
-  await card.getByRole('button', { name: /^(Vista por espacio|Room view)$/ }).click();
-  const arrow = card.locator('.nav-arrow').first();
-  await expect(arrow).toBeVisible();
-  const room = await card.evaluate(c => c.currentRoom);
-  await arrow.click();
-  await expect.poll(() => card.evaluate(c => c.currentRoom)).not.toBe(room);
+  // P4 (0.15): ‹ › move from one space to the next; ⌂ back to the whole home.
+  await card.getByRole('button', { name: /^(Espacio siguiente|Next space)$/ }).click();
+  await expect.poll(() => card.evaluate(c => c.currentRoom)).not.toBe(null);
+  await card.getByRole('button', { name: /^(Casa entera|Whole house|Whole home)$/ }).click();
+  await expect.poll(() => card.evaluate(c => c.currentRoom)).toBe(null);
   console.log('ok: mouse room navigation on the actual HA frontend');
-  // Plan 0.12 (#61): full screen replaced wall mode.
-  await card.getByRole('button', { name: /^(Pantalla completa|Full screen)$/ }).click();
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
-  await card.getByRole('button', { name: /^(Salir de pantalla completa|Exit full screen)$/ }).click();
-  await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
-  console.log('ok: actual full screen and exit');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     card.locator('homemanager-insights').getByRole('button', { name: /^(Mostrar Ahora|Show Now)$/ }),

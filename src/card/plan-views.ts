@@ -6,6 +6,27 @@ import { t } from '../i18n/index.js';
 const chosen = new WeakMap<HomeManagerCard, string>();
 const generations = new WeakMap<HomeManagerCard, number>();
 const key = (card: HomeManagerCard) => 'homemanager-plan-view:' + (card.config?.home_id ?? card.config?.card_id ?? '');
+/** Which alternative shows in this browser ('' = the original plan). */
+export function currentPlanChoice(card: HomeManagerCard): string {
+  let id = chosen.get(card);
+  if (id === undefined) {
+    try {
+      id = localStorage.getItem(key(card)) ?? '';
+    } catch {
+      id = '';
+    }
+  }
+  return id;
+}
+export function setPlanChoice(card: HomeManagerCard, id: string): void {
+  chosen.set(card, id);
+  try {
+    localStorage.setItem(key(card), id);
+  } catch {
+    /* This page only. */
+  }
+  void renderPlanChoice(card);
+}
 export async function renderPlanChoice(card: HomeManagerCard): Promise<void> {
   const host = card.root.querySelector<HTMLElement>('.architecture');
   if (!host || !card.draft || !card.svg) return;
@@ -29,31 +50,8 @@ export async function renderPlanChoice(card: HomeManagerCard): Promise<void> {
     card.viewport.append(controls);
   }
   controls.replaceChildren();
-  controls.hidden = !views.length;
-  if (views.length) {
-    const label = document.createElement('label');
-    label.textContent = t('Alternativa del plano');
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', t('Alternativa del plano'));
-    select.style.cssText =
-      'max-width:100%;min-height:40px;background:var(--hm-surface);color:var(--hm-ink);border:1px solid var(--hm-line);border-radius:10px';
-    for (const v of [{ id: '', name: t('Plano original') }, ...views]) {
-      const o = document.createElement('option');
-      o.value = v.id;
-      o.textContent = v.name;
-      select.append(o);
-    }
-    select.value = views.some(v => v.id === id) ? id! : '';
-    select.onchange = () => {
-      chosen.set(card, select.value);
-      try {
-        localStorage.setItem(key(card), select.value);
-      } catch {}
-      void renderPlanChoice(card);
-    };
-    label.append(select);
-    controls.append(label);
-  }
+  // P7 (0.15): no menu over the plan; the image is chosen in Settings › Plan and spaces › Images.
+  controls.hidden = true;
   host.querySelector('.plan-image')?.remove();
   const emptyOriginal = card.root.querySelector<HTMLElement>('.empty');
   if (emptyOriginal) emptyOriginal.hidden = card.svg.children.length > 0;
@@ -69,6 +67,7 @@ export async function renderPlanChoice(card: HomeManagerCard): Promise<void> {
     const note = document.createElement('small');
     note.textContent = t('El encuadre del plano cambió. Revisá la alternativa en Ajustes.');
     controls.append(note);
+    controls.hidden = false;
     return;
   }
   try {

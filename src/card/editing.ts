@@ -10,6 +10,7 @@ import { TaskScreen } from '../ui/task-screen.js';
 import { confirmDialog } from '../ui/confirm-dialog.js';
 import { closeConfiguration } from './settings-screen.js';
 import { currentView, localView, saveLocalView } from './initial-view.js';
+import { currentPlanChoice, setPlanChoice } from './plan-views.js';
 import { backupKey, browserStorage, clearBackup, readBackup, writeBackup } from '../model/draft-backup.js';
 import { STORAGE_WARNING } from '../editor/storage-section.js';
 
@@ -281,6 +282,12 @@ export function mountEditor(this: HomeManagerCard) {
     }
   });
   this.editor.addEventListener('homemanager-save', () => void this.save());
+  this.editor.planChoice = currentPlanChoice(this);
+  this.editor.addEventListener('homemanager-plan-view', (event: Event) => {
+    const id = (event as CustomEvent<{ id: string }>).detail.id;
+    setPlanChoice(this, id);
+    if (this.editor) this.editor.planChoice = id;
+  });
   this.editor.addEventListener('homemanager-simulate', (event: Event) => {
     this.simulating = (event as CustomEvent<{ deviceId: string }>).detail.deviceId;
     this.refreshState();

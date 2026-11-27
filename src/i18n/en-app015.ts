@@ -164,4 +164,6 @@ export const enApp: Record<string, string> = {
   'Símbolo nuevo': 'New symbol',
   'En el plano': 'On the plan',
   'Hoy no llega: {name} sin conexión': 'It won’t arrive today: {name} is offline',
+  'Se ve en el plano': 'It shows on the plan',
+  'Mostrar en el plano': 'Show on the plan',
 };
