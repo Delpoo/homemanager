@@ -20,8 +20,9 @@ const openSpace = async (page, id) => {
   const rail = card(page)
     .locator('.room-labels')
     .getByRole('button', { name: `Encuadrar ${label}`, exact: true });
-  // With Settings open the rail is hidden (#70): the same space opens from its list.
-  if (await rail.isVisible()) await rail.click();
+  // With Settings open (#70) the same space opens from its list; 0.15: else its name on the plan.
+  const settingsOpen = await card(page).locator('homemanager-editor homemanager-task-screen.settings-dialog').isVisible();
+  if (!settingsOpen && (await rail.isVisible())) await rail.click();
   else await card(page).locator(`homemanager-editor [data-command=room-open][data-room="${id}"]`).click();
   const dialog = page.getByRole('region', { name: label, exact: true });
   await expect(dialog).toBeVisible();

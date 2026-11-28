@@ -82,7 +82,8 @@ test('0.15 (P9): a tap opens the screen, its actions send there, and accepted co
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   expect((await backend(page)).catalog.devices[0].state).toEqual({ value: 'unknown', confidence: 'unknown' });
   await screen.getByRole('button', { name: 'Volver', exact: true }).click();
-  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  // Back to Now (on a phone the panel below folds down to its handle).
+  await expect(screen).toHaveAttribute('data-device', 'false');
 });
 
 test('dragging an editable marker highlights Save and persists a shared unknown-state document', async ({ page }) => {
@@ -378,7 +379,8 @@ test('0.15 (P10): Shift+Enter opens the screen beside the plan and Escape goes b
   await expect(screen.getByRole('heading', { name: lightLabel })).toBeVisible();
   await expect(page.locator('homemanager-task-screen[open]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  // Back to Now (on a phone the panel below folds down to its handle).
+  await expect(screen).toHaveAttribute('data-device', 'false');
 });
 
 test('a missing action opens its screen without sending or making unrelated controls unusable', async ({ page }) => {

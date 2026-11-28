@@ -162,7 +162,8 @@ for (const dark of [false, true])
         await editor(page)
           .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
           .click();
-        await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
+        // In edit mode there is no ⌂: the whole home is framed again before the next symbol.
+        await card(page).evaluate(c => c.fit(null));
         await card(page)
           .getByRole('button', {
             name: slug === 'meter' ? 'Potencia de prueba' : slug === 'alarm' ? 'Fuga Cocina' : 'Puerta de prueba',

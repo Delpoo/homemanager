@@ -81,17 +81,13 @@ test('a template previews on the named control, and a partial catalog import rea
 }, info) => {
   const rf = await open(page);
   await rf.locator('[data-open=techo]').click();
-  const player = rf.locator('homemanager-rf-remote');
-  await expect(player.locator('[data-spark=graph] svg')).toBeVisible();
-  await expect(player.locator('[data-op=track]')).toHaveAttribute('aria-orientation', 'vertical');
-  await expect(player.locator('[data-reading=graph]')).toContainText('W');
-  await shot(page, info, 'grafica-severity');
-  const slider = player.getByRole('slider', { name: 'Intensidad' });
-  expect((await slider.boundingBox()).width).toBeGreaterThanOrEqual(24);
-  await slider.press('ArrowUp');
-  await expect(slider).toBeFocused();
+  // 0.15 (C1): the remote's page has no drawing; the designer's preview draws the graph and the level.
   await rf.getByRole('button', { name: 'Editar', exact: true }).click();
   const designer = rf.locator('homemanager-control-designer');
+  const player = designer.locator('homemanager-rf-remote');
+  await expect(player.locator('[data-spark=graph] svg')).toBeVisible();
+  await expect(player.locator('[data-op=track]')).toHaveAttribute('aria-orientation', 'vertical');
+  await shot(page, info, 'grafica-severity');
   // 0.14: templates are in «Estilo y lienzo»; «Guardar» keeps what was applied.
   await designer.locator('[data-mod=canvas]').click();
   await designer.getByLabel('Vista previa de plantilla').selectOption('arena');

@@ -123,7 +123,7 @@ test('editing rail supports rename, merge and explicit unassignment on removal',
   await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
   expect((await draft(page)).rooms.find(room => room.id === 'living').icon).toBe('mdi:sofa');
   // Settings hides the rail (#70): the renamed space is in its list.
-  await expect(card(page).locator('homemanager-editor [data-command=room-open][data-room=living]')).toContainText(
+  await expect(card(page).locator('homemanager-editor [data-room-item=living]')).toContainText(
     'Sala nueva',
   );
   await card(page).locator('homemanager-editor [data-command=room-open][data-room=living]').click();

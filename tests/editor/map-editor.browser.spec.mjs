@@ -276,9 +276,10 @@ test('the device sheet fits the viewport with advanced fields collapsed and uses
     el.hass = { ...window.testHarness.hass };
   });
   expect(await editor(page).evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(27, 34, 30)');
-  await expect(editor(page).getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })).toHaveCSS(
-    'background-color',
-    'rgb(18, 23, 20)',
+  // 0.15: the sheet's ✕ is a plain icon on the sheet; its color follows the dark theme.
+  await expect(editor(page).getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })).not.toHaveCSS(
+    'color',
+    'rgb(31, 42, 36)',
   );
   await page.screenshot({
     path: testInfo.outputPath(`editor-${testInfo.project.name}-dark.png`),

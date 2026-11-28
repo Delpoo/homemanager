@@ -92,3 +92,10 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 - ⓘ «Parts of the symbol» map on the plan.
 - The IR remote page with the same layout as the RF one (C1), «In Home Assistant» and «Emitter and settings» restyled (C2, C3).
 - «Notify the phone» for alerts (needs Home Assistant notifications from the integration).
+
+## Kept from before (not in the mockup, kept so no function is lost)
+
+- A symbol whose only function is its action shows «Run action» on its screen (a tap opens the screen now).
+- Whole-home alerts: each symbol can leave them (its alerts module, and «Symbols covered» in Settings › Alerts); «Highlight on detection» stays.
+- A learned button's name and icon are edited in «Emitter and settings».
+- In edit mode, a space's name on the plan opens its settings.

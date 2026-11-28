@@ -122,6 +122,10 @@ test('theme fallback and per-screen alternative selection never change geometry'
         darkBackground: '#122334',
       },
     ];
+    // Edit mode starts from the saved dashboard: the alternative is saved there too.
+    h.mutateRemote(dashboard => {
+      dashboard.views[0].cards[0] = c;
+    });
     h.card.setConfig(c);
     h.card.hass = { ...h.hass };
   }, svg);

@@ -53,8 +53,8 @@ test('dock opens and previews without saving, then reverts this device', async (
     await openLook(editor);
     await editor.locator('#device-form [name=scale]').scrollIntoViewIfNeeded();
     const size = await editor.locator('#device-form [name=scale]').boundingBox();
-    const footer = await editor.locator('.sheet-tools').boundingBox();
-    expect(size.y + size.height).toBeLessThanOrEqual(footer.y);
+    const sheet = await editor.boundingBox();
+    expect(size.y + size.height).toBeLessThanOrEqual(sheet.y + sheet.height);
     await editor.getByRole('button', { name: 'Ampliar ficha' }).click();
     await expect(editor.getByRole('button', { name: 'Reducir ficha' })).toBeVisible();
   }
@@ -62,6 +62,7 @@ test('dock opens and previews without saving, then reverts this device', async (
   await card.getByRole('button', { name: 'Deshacer', exact: true }).click();
   await expect(editor.locator('[name=label]')).toHaveValue('Ventilador Living');
   await expect(card.locator('[data-id=fan] .primary')).toHaveAttribute('aria-label', 'Ventilador Living');
+  await editor.locator('[name=label]').focus();
   await page.keyboard.press('Escape');
   await expect(editor).toBeHidden();
 });

@@ -38,8 +38,12 @@ class AppearanceField extends HTMLElement {
       'homemanager-animations-change',
     ])
       document.addEventListener(name, this.refresh);
+    // Once: Settings moves this field when it repaints, and a second listener would undo each tap.
+    if (this.bound) return;
+    this.bound = true;
     this.root.addEventListener('click', event => this.onPick(event));
   }
+  private bound = false;
   disconnectedCallback(): void {
     for (const name of [
       'homemanager-theme-change',

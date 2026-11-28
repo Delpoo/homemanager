@@ -524,7 +524,9 @@ export function updateControls(this: HomeManagerCard) {
     save.setAttribute('aria-label', this.saving ? t('Guardando…') : t('Guardar cambios'));
   }
   const undo = this.root.querySelector<HTMLButtonElement>('[data-command=undo]');
-  if (undo) undo.disabled = !this.history.length || this.saving;
+  // A change still open in the symbol's sheet can be undone too (it is committed first).
+  const previewing = !!this.editorPreviewBase && !!this.draft && !same(this.editorPreviewBase, this.draft);
+  if (undo) undo.disabled = (!this.history.length && !previewing) || this.saving;
   const redo = this.root.querySelector<HTMLButtonElement>('[data-command=redo]');
   if (redo) redo.disabled = !this.future.length || this.saving;
   const discard = this.root.querySelector<HTMLButtonElement>('[data-command=discard]');

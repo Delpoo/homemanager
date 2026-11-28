@@ -115,7 +115,8 @@ export const planToolStyles = `
 .tog{width:38px;height:22px;min-height:22px;border:0;border-radius:11px;background:color-mix(in srgb,var(--hm-ink) 22%,transparent);position:relative;cursor:pointer;padding:0;flex:none}
 .tog i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
 .tog[aria-checked=true]{background:var(--hm-brand)}.tog[aria-checked=true] i{left:19px}
-.room-labels{position:absolute;inset:0;pointer-events:none;z-index:1}
+/* Under the symbols, as in the mockup: a symbol on a name keeps its tap. */
+.room-labels{position:absolute;inset:0;pointer-events:none;z-index:0}
 .rbtn{position:absolute;pointer-events:auto;display:inline-flex;align-items:center;gap:0;min-height:0;height:auto;border:0;background:transparent;font:inherit;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;color:var(--hm-muted);padding:4px 6px;margin:0;border-radius:6px;cursor:pointer;white-space:nowrap}
 .rbtn:hover{background:color-mix(in srgb,var(--hm-brand) 12%,transparent);color:var(--hm-brand)}
 .rbtn em{font-style:normal;letter-spacing:0;text-transform:none;margin-left:8px;color:var(--hm-muted);font-variant-numeric:tabular-nums}

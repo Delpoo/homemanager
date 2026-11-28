@@ -135,7 +135,7 @@ export class DeviceScreenView extends HTMLElement {
         ? `<div class="panel-body"><div class="full-control" data-device="${e(this.screen.id)}"></div></div>`
         : `<div class="panel-body">${this.screen ? this.deviceContent(this.screen) : this.nowContent()}</div>`;
     const expanded = this.dataset.expanded === 'true';
-    const html = `<button class="insights-handle" type="button" data-action="expand" aria-label="${e(t('Mostrar Ahora'))}" aria-expanded="${expanded}"><span></span>${e(title)}${uiIcon(expanded ? 'mdi:chevron-down' : 'mdi:chevron-up')}</button><section class="insights-surface" aria-label="${e(title)}">${head}${this.screen && full ? deviceTabs(this.tab) : ''}<div class="insights-scroll">${body}</div><div class="insights-feedback" role="status" aria-live="polite"></div></section>`;
+    const html = `<button class="insights-handle" type="button" data-action="expand" aria-label="${e(t('Mostrar Ahora'))}" aria-expanded="${expanded}"><span></span><b class="ht">${e(title)}</b>${uiIcon(expanded ? 'mdi:chevron-down' : 'mdi:chevron-up')}</button><section class="insights-surface" aria-label="${e(title)}">${head}${this.screen && full ? deviceTabs(this.tab) : ''}<div class="insights-scroll">${body}</div><div class="insights-feedback" role="status" aria-live="polite"></div></section>`;
     const editingInput = (this.root.activeElement as HTMLElement | null)?.matches('input,select,textarea');
     if (html !== this.html && !editingInput) {
       const open = [...this.root.querySelectorAll<HTMLDetailsElement>('details[open]')].map(
@@ -163,6 +163,11 @@ export class DeviceScreenView extends HTMLElement {
       if (focus) this.root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
     this.nowViews.forEach(view => view.refresh());
+    // The Control tab follows Home Assistant live, like the old panel did.
+    this.fullViews.forEach(view => view.refresh());
+    this.root
+      .querySelectorAll<HomeManagerRfRemote>('.full-control homemanager-rf-remote')
+      .forEach(view => view.updateIndicators());
     this.updateAge();
     this.refreshAvailability();
   }
