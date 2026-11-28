@@ -1,5 +1,5 @@
 import { test, expect } from '../browser/local-test.mjs';
-import { setup, ceiling, calls } from '../browser/rf-helpers.mjs';
+import { setup, ceiling, calls, openOnSymbol } from '../browser/rf-helpers.mjs';
 import { openCardMenu } from '../browser/shell-helpers.mjs';
 
 const pieces = page => page.evaluate(() => window.rfServer.library[0].layout ?? []);
@@ -217,9 +217,9 @@ test('a preset sends its steps in order, with its pauses (0.13)', async ({ page 
       sequence: [{ button: 'off' }, { wait: 50 }, { button: 'v1', times: 2 }],
     },
   ];
-  const rf = await setup(page, { remotes: [ceiling({ layout })] });
-  await rf.locator('[data-open=techo]').click();
-  await rf.locator('homemanager-rf-remote').getByRole('button', { name: 'Noche', exact: true }).click();
+  await setup(page, { remotes: [ceiling({ layout })] });
+  const remote = await openOnSymbol(page);
+  await remote.getByRole('button', { name: 'Noche', exact: true }).click();
   await expect
     .poll(async () => (await calls(page, 'homemanager/rf/press')).map(call => call.button_id))
     .toEqual(['off', 'v1', 'v1']);
@@ -245,13 +245,13 @@ test('a button not learned yet shows «!», sends nothing, and can be learned fr
     { id: 'off', type: 'button', x: 1, y: 0, w: 1, h: 1, buttons: ['off'], label: null, icon: null },
   ];
   const rf = await setup(page, { remotes: [ceiling({ layout })] });
-  await rf.locator('[data-open=techo]').click();
-  const player = rf.locator('homemanager-rf-remote');
+  const player = await openOnSymbol(page);
   await expect(player.locator('[data-widget=turbo].waiting .kwant')).toBeVisible();
   await player.locator('[data-widget=turbo] button').first().click();
   await expect(player.locator('.live')).toContainText('todavía no tiene su botón aprendido');
   expect(await calls(page, 'homemanager/rf/press')).toEqual([]);
   // The remote page lists it to learn; the editor too, with «Aprender».
+  await rf.locator('[data-open=techo]').click();
   await expect(rf.locator('.wrow')).toContainText('Turbo');
   await rf.getByRole('button', { name: 'Editar', exact: true }).click();
   const designer = rf.locator('homemanager-control-designer');

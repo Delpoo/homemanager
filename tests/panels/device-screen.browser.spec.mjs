@@ -89,7 +89,7 @@ test('symbols open sensor, equipment and infrastructure screens; actuator tap pr
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Aire Dormitorio', exact: true })).toBeVisible();
   await view(page)
@@ -99,14 +99,14 @@ test('symbols open sensor, equipment and infrastructure screens; actuator tap pr
   await card(page).getByRole('button', { name: 'Capas', exact: true }).click();
   await card(page).getByRole('switch', { name: 'Mostrar Infraestructura', exact: true }).click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Puente de prueba', exact: true })).toBeVisible();
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   // 0.15 (P9): an actuator's tap opens its screen too; nothing is sent until a control is used.
   await card(page).getByRole('button', { name: 'Luz Living', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
@@ -116,7 +116,7 @@ test('climate controls send supported commands and keep the measured setpoint un
   page,
 }) => {
   await start(page);
-  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view(page).locator('.device-stepper output')).toHaveText('22°C');
   for (const mode of ['Frío', 'Calor', 'Seco', 'Ventilar'])
@@ -152,12 +152,12 @@ test('0.15 (P11): Now shows its cards for the whole home and follows the framed 
   await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
   await view(page).getByRole('button', { name: 'Volver', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await expect(block('alerts')).not.toContainText('Fuga Cocina');
   await expect(block('climate')).not.toContainText('Dormitorio');
   await cleanText(page);
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).press('Enter');
   await expect(block('active')).toContainText('Todo apagado');
 });
 test('Light, Dark and Auto persist across reloads and override/follow HA across surfaces', async ({ page }) => {
@@ -402,14 +402,14 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await shot('climate');
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await shot('sensor');
   await view(page)
@@ -419,7 +419,7 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
   await card(page).getByRole('button', { name: 'Capas', exact: true }).click();
   await card(page).getByRole('switch', { name: 'Mostrar Infraestructura', exact: true }).click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click();
   await shot('infrastructure');
   await view(page)
@@ -440,7 +440,7 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
-  await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).press('Enter');
   await now(page);
   await shot('empty');
   await page.goto('/docs/vision-mockup.html#s8');

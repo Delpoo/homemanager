@@ -25,7 +25,8 @@ test('0.15 (P10): the full control opens in the panel beside the plan, and Escap
     expect(a.x + a.width <= b.x || a.x >= b.x + b.width).toBe(true);
   }
   await page.keyboard.press('Escape');
-  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  // Back to Now (on a phone the panel below folds down to its handle).
+  await expect(screen).toHaveAttribute('data-device', 'false');
 });
 
 test('0.15: the alert pill hides with nothing to say, and there is no activity bar (P1, P13)', async ({ page }) => {

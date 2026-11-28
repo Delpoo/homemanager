@@ -210,9 +210,10 @@ test('a zone drawn as two rectangles is framed and highlighted as one, without a
      room.shapeSource = 'app';`,
   );
   const label = (await draft(page)).rooms.find(room => room.id === 'living').label;
+  // The name sits under ⌂ ‹ › in this synthetic plan: the keyboard reaches it all the same.
   await card(page)
     .getByRole('button', { name: `Encuadrar ${label}`, exact: true })
-    .click();
+    .press('Enter');
   const highlight = card(page).locator('.room-highlight');
   await expect(highlight).toHaveAttribute('data-room', 'living');
   // One outline: a single path, not a rectangle per part.

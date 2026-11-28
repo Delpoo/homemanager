@@ -106,7 +106,8 @@ for (const dark of [false, true])
     await rf(page).locator('[data-open=techo]').click();
     await readable(rf(page));
     await shot('remote');
-    await rf(page).locator('homemanager-rf-remote').getByRole('button', { name: 'Apagar', exact: true }).click();
+    // 0.15 (C1): each learned button sends from the remote's list.
+    await rf(page).getByRole('button', { name: 'Enviar Apagar', exact: true }).click();
     await expect(rf(page).getByText('Enviado: Apagar', { exact: true })).toBeVisible();
     await expect(rf(page).getByText('confirmado', { exact: true })).toHaveCount(0);
     await rf(page).getByRole('button', { name: 'Aprender botones', exact: true }).click();
@@ -168,7 +169,9 @@ for (const dark of [false, true])
     await shot('confirm');
     await confirm.getByRole('button', { name: 'Cancelar', exact: true }).click();
     expect(await page.evaluate(() => window.rfServer.library)).toEqual(configBefore);
-    await rf(page).getByRole('button', { name: 'Volver', exact: true }).click();
+    // Back to the remote, then to the list of remotes.
+    await rf(page).getByRole('button', { name: 'Volver', exact: true }).first().click();
+    await rf(page).getByRole('button', { name: 'Volver', exact: true }).first().click();
     await rf(page).getByRole('button', { name: 'Equipos', exact: true }).click();
     const devices = rf(page).locator('homemanager-rf-devices');
     await devices.locator('details.dgroup[data-group=other] summary').click();
@@ -226,6 +229,8 @@ test('readable RF fields preserve stored names when only an icon or role changes
   await rf(page).locator('[data-open=techo]').click();
   await readable(rf(page));
   const initial = await page.evaluate(() => structuredClone(window.rfServer.library));
+  // 0.15: a learned button's name and icon are in «Emitter and settings».
+  await rf(page).getByRole('button', { name: 'Emisor y ajustes', exact: true }).click();
   const picker = rf(page).locator('[data-button=off] homemanager-icon-picker');
   await picker.locator('.trigger').click();
   await picker.getByRole('searchbox').fill('power-off');
@@ -234,6 +239,7 @@ test('readable RF fields preserve stored names when only an icon or role changes
   initial[0].buttons[0].icon = 'mdi:power-off';
   expect(await page.evaluate(() => window.rfServer.library)).toEqual(initial);
   expect(await page.evaluate(() => window.rfServer.library[0].buttons[0].name)).toBe('Apagar_luz');
+  await rf(page).getByRole('button', { name: 'Volver', exact: true }).first().click();
   await rf(page).getByRole('button', { name: 'En Home Assistant', exact: true }).click();
   await rf(page).locator('[data-part=fan] [data-role=off]').selectOption('off');
   await expect.poll(() => page.evaluate(() => window.rfServer.library[0].parts[0].roles.off)).toBe('off');
@@ -254,7 +260,7 @@ test('RF follows the global theme choice and cancellation restores logical focus
     // Without a home yet, ⚙ opens the basic Settings: Appearance, RF and Storage.
     await app.locator('.hm-tools:visible [data-command=configuration]').click();
     const settings = app.getByRole('region', { name: 'Configuración', exact: true });
-    await settings.locator('homemanager-theme-choice').getByRole('combobox').selectOption(value);
+    await settings.locator(`homemanager-appearance [data-row=theme] [data-value="${value}"]`).click();
     await settings.getByRole('button', { name: 'Abrir controles RF', exact: true }).click();
   };
   const background = () =>

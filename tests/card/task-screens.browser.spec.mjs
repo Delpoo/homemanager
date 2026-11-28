@@ -225,7 +225,8 @@ test('0.15 (P10): a secondary click opens the screen beside the plan; Escape goe
   await noOverflow(page);
   await screen.getByRole('heading', { name: 'Luz de prueba' }).focus();
   await page.keyboard.press('Escape');
-  await expect(screen.getByRole('heading', { name: 'Ahora' })).toBeVisible();
+  // Back to Now (on a phone the panel below folds down to its handle).
+  await expect(screen).toHaveAttribute('data-device', 'false');
 });
 
 test('the RF editor keeps a change with «Guardar» and stays inside the screen (0.14)', async ({ page }) => {
@@ -362,7 +363,9 @@ for (const dark of [false, true])
           await expect(picker.getByRole('button', { name: /Medidor de energía/ })).toBeVisible();
       }
       if (name === 'review') await expect(editor(page).locator('homemanager-task-screen.plan-review')).toBeVisible();
-      if (name === 'native') await expect(page.locator('homemanager-panel homemanager-task-screen')).toBeVisible();
+      // 0.15 (P10): a device's screen opens beside the plan, not as a panel over it.
+      if (name === 'native')
+        await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
       if (name === 'rf-learn') await expect(page.locator('homemanager-rf-learn')).toBeVisible();
       await noOverflow(page);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -393,9 +396,7 @@ for (const dark of [false, true])
     await shot('link-advanced');
     await picker.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await editor(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
-    await card(page).getByRole('button', { name: 'Historial de actividad', exact: true }).click();
-    await shot('activity');
-    await screen(page, 'Historial de actividad').locator('.task-back').click();
+    // 0.15: no activity bar; today's activity is on each device's screen.
     await card(page).evaluate(node => node.info());
     await shot('help');
     await screen(page, 'HomeManager').locator('.task-back').click();

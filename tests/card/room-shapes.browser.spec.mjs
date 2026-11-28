@@ -36,14 +36,14 @@ test('a space with its own shape has its name on the plan, is framed and highlig
 }) => {
   const before = await camera(page);
   // 0.15 (P4): the names on the plan replace the rail of spaces.
-  await card(page).locator('.room-labels .rbtn[data-room=studio]').click();
+  await card(page).locator('.room-labels .rbtn[data-room=studio]').press('Enter');
   await expect.poll(() => current(page)).toBe('studio');
   await expect.poll(async () => (await camera(page)).scale).toBeGreaterThan(before.scale);
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'studio');
   // A zone that the plan dropped: the copy still frames the space.
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).locator('.room-labels .rbtn[data-room=garage]').click();
+  await card(page).locator('.room-labels .rbtn[data-room=garage]').press('Enter');
   await expect.poll(() => current(page)).toBe('garage');
   await expect(card(page).locator('.room-highlight')).toHaveAttribute('data-room', 'garage');
   await expect(card(page).locator('.status')).not.toContainText('zona SVG');

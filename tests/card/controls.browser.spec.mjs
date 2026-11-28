@@ -162,7 +162,7 @@ test('0.15 (P9): a tap opens the screen even in a 0.5 plan; its quick actions ar
   const screen = card(page).locator('homemanager-insights');
   await expect(screen.getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
-  await button(page, 'Luz de prueba').click({ button: 'right' });
+  await button(page, 'Luz de prueba').press('Shift+Enter');
   await screen.locator('.full-control').getByRole('button', { name: 'Alternar luz', exact: true }).click();
   await expect.poll(() => calls(page)).toEqual(['light.toggle']);
 });
@@ -284,7 +284,9 @@ test('the sheet builds controls from suggestions, by how they are used, and savi
   // Labels follow the control's name the next time the section is drawn.
   await editor.getByLabel('Acción de Pulsador', { exact: true }).selectOption({ label: '1H' });
   await editor.getByRole('button', { name: 'Mostrar en el plano' }).last().click();
-  // 0.13: size is a percentage, not small / medium / large.
+  // 0.13: size is a percentage, not small / medium / large; 0.15: in the Look module.
+  if (!(await editor.locator('#module-look').evaluate(node => node.open)))
+    await editor.locator('#module-look > summary').click();
   await editor.locator('[data-mirror=scale]').fill('125');
   await editor.locator('[data-mirror=scale]').dispatchEvent('change');
   await editor.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();

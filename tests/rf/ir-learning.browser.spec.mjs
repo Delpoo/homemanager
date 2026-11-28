@@ -229,7 +229,8 @@ test('IR learning, design, plan replay and camera diagnostics coexist with the R
   await rf.locator('.dh [data-command=back]').click();
   await expect.poll(() => page.evaluate(() => window.irFixture.active())).toBe(false);
   await rf.locator('[data-open=techo]').click();
-  await expect(rf.locator('homemanager-rf-remote')).toBeVisible();
+  // 0.15 (C1): the remote's page lists its learned buttons.
+  await expect(rf.locator('[data-button]').first()).toBeVisible();
 
   await page.evaluate(() => {
     const h = window.testHarness;

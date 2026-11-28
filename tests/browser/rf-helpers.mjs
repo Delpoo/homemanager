@@ -17,3 +17,18 @@ export async function setup(page, { remotes = [] } = {}) {
 
 export const calls = (page, type) =>
   page.evaluate(type => window.rfServer.calls.filter(call => call.type === type), type);
+/** 0.15 (C1, P10): a remote's drawing is the Control tab of the symbol that uses it. The RF
+ * page stays where it is; the card goes next to it. */
+export async function openOnSymbol(page, remoteId = 'techo') {
+  await page.evaluate(id => {
+    const h = window.testHarness;
+    const config = structuredClone(h.original);
+    config.configuration.catalog.devices[0].bindings.remoteId = id;
+    h.card.setConfig(config);
+    h.card.hass = { ...h.hass };
+    if (!h.card.isConnected) document.body.append(h.card);
+  }, remoteId);
+  const card = page.locator('homemanager-card');
+  await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
+  return card.locator('homemanager-insights .full-control homemanager-rf-remote');
+}
