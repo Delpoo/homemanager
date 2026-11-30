@@ -397,6 +397,7 @@ export function refreshState(this: HomeManagerCard) {
     m.dataset.highlight = String(spec.highlight);
     // 0.15 (mockup v18): what the look says about the device now.
     m.toggleAttribute('data-off', spec.look.off);
+    m.dataset.kind = spec.look.kind;
     m.toggleAttribute('data-glow', spec.look.glow);
     m.toggleAttribute('data-small', spec.look.small);
     m.toggleAttribute('data-offline', spec.look.offline);
