@@ -1,4 +1,4 @@
-import { showSection, openFirstSection, openSettings } from '../browser/shell-helpers.mjs';
+import { showSection, openFirstSection, openSettings, revealSymbol } from '../browser/shell-helpers.mjs';
 import { test, expect } from '../browser/local-test.mjs';
 const card = page => page.locator('homemanager-card');
 async function start(page) {
@@ -105,6 +105,7 @@ test('Spanish and English visits use readable names, states, activity and layer 
     hass.locale.language = 'en-US';
     card.hass = { ...hass };
   });
+  await revealSymbol(page, 'Aire Dormitorio');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view.getByRole('button', { name: 'Heat', exact: true })).toBeVisible();
   await expect(view.getByRole('button', { name: 'Fan only', exact: true })).toBeVisible();

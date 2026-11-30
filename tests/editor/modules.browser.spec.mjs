@@ -1,4 +1,5 @@
 import { test, expect } from '../browser/local-test.mjs';
+import { revealSymbol } from '../browser/shell-helpers.mjs';
 const card = page => page.locator('homemanager-card');
 const editor = page => card(page).locator('homemanager-editor');
 test.beforeEach(async ({ page }) => {
@@ -12,13 +13,8 @@ async function edit(page, id = 'fan') {
 test('modules are independent, preview immediately, keep data and undo removal', async ({ page }) => {
   await edit(page);
   await expect(editor(page).getByRole('radio', { name: 'Interruptor', exact: true })).toHaveCount(0);
-  await editor(page).locator('[data-command=module-add][data-module-id=indicators]').click();
+  // 0.15 (mockup v18): Indicators is there for every symbol.
   await expect(editor(page).locator('[data-module=indicators]')).toBeVisible();
-  await expect
-    .poll(() =>
-      card(page).evaluate(c => c.getDraftConfiguration().catalog.devices.find(d => d.id === 'fan').display.modules),
-    )
-    .toContain('indicators');
   const module = editor(page).locator('[data-module=indicators]');
   await module.locator('summary').click();
   await module.getByRole('button', { name: 'Quitar módulo', exact: true }).click();
@@ -53,6 +49,7 @@ test('tap and hold are independently editable, keyboard hold works and context m
     c.editing = false;
     c.render();
   });
+  await revealSymbol(page, 'fan');
   const marker = card(page).locator('[data-id=fan] .primary');
   await marker.focus();
   await page.keyboard.press('Shift+Enter');

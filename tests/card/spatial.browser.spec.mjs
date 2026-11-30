@@ -39,6 +39,7 @@ async function crowd(page) {
 }
 
 test('overlapping devices are grouped and a tap frames them until they separate', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile', 'A crowded phone plan shows only spaces (mockup v18).');
   await crowd(page);
   const group = card(page).locator('.cluster');
   await expect(group).toHaveCount(1);
@@ -147,6 +148,7 @@ test('in edit mode a device added from an entity is placed by tapping the plan',
 });
 
 test('devices at the same spot are offered as a list instead of an endless zoom', async ({ page }) => {
+  test.skip(test.info().project.name === 'mobile', 'A crowded phone plan shows only spaces (mockup v18).');
   await page.evaluate(() => {
     const config = structuredClone(window.testHarness.config);
     const base = config.configuration.catalog.devices[0];

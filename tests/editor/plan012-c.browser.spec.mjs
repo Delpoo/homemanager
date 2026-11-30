@@ -38,9 +38,10 @@ test('the sheet has Base and Modules, and each module says what it does without 
   expect(visible).not.toContain('Mayús+Enter');
   // + Agregar is a list with one sentence per module.
   // 0.13: chips; what each module does is its tooltip.
+  // 0.15 (mockup v18): a module not used yet is offered with what it does as its tooltip.
   const rows = editor(page).locator('.module-add-row');
-  await expect(rows.first()).toHaveAttribute('title', /.+/);
-  await expect(rows.filter({ hasText: 'Indicadores' })).toHaveAttribute('title', /Muestra valores/);
+  if (await rows.count()) await expect(rows.first()).toHaveAttribute('title', /.+/);
+  await expect(editor(page).locator('#module-indicators > summary .module-sum')).toHaveText(/\S/);
   if (testInfo.project.name === 'mobile') await expect(card(page).locator('nav.rooms')).toBeHidden();
 });
 

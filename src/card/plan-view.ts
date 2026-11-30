@@ -63,8 +63,9 @@ export function positionRoomLabels(card: HomeManagerCard): void {
   const rooms = card.svg ? card.navRooms() : [];
   // 0.15 (mockup v18): on a phone the whole home shows only its spaces, each with its name, climate
   // and alerts in the middle; tapping one zooms in and its symbols appear.
+  // Only when the symbols would crowd each other, which is why the mockup shows only spaces there.
   const width = card.viewport?.getBoundingClientRect().width ?? 0;
-  const overview = !card.editing && !card.currentRoom && width > 0 && width <= 650;
+  const overview = !card.editing && !card.currentRoom && width > 0 && width <= 650 && crowded(card);
   card.root.querySelector('.shell')?.toggleAttribute('data-overview', overview);
   renderRoomLabels(
     layer,
@@ -86,6 +87,16 @@ export function positionRoomLabels(card: HomeManagerCard): void {
       ];
     }),
   );
+}
+/** Whether two symbols would be drawn almost on top of each other at the current zoom. */
+function crowded(card: HomeManagerCard): boolean {
+  const points = (card.draft?.catalog.devices ?? [])
+    .filter(device => card.enabledLayers.has(layer(device, card._hass)))
+    .map(device => card.screen(device.position));
+  for (let i = 0; i < points.length; i++)
+    for (let j = i + 1; j < points.length; j++)
+      if (Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y) < 40) return true;
+  return false;
 }
 /** Mockup v16, proposal 2: a space's name shows its climate only when its sensor is not in view
  * (its layer is off). Read straight from Home Assistant: temperature, and humidity when there is one. */

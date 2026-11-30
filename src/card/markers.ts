@@ -28,7 +28,10 @@ export function renderSymbol(spec: SymbolSpec): string {
   const link = spec.link ? `<i class="symbol-link" data-link="${spec.link}" aria-hidden="true"></i>` : '';
   if (look.small) return `<span class="symbol-body">${icon}</span>${led}${badge}${link}`;
   const ring = look.ring && SAFE_CSS.test(look.ring) ? ` style="background:${look.ring}"` : '';
-  const border = look.border && HEX.test(look.border) ? ` data-border style="--fx-border:${look.border}${ring ? `;background:${look.ring}` : ''}"` : '';
+  const border =
+    look.border && HEX.test(look.border)
+      ? ` data-border style="--fx-border:${look.border}${ring ? `;background:${look.ring}` : ''}"`
+      : '';
   const inner = look.inner ? `<b class="cnum${look.inner.warm ? ' warm' : ''}">${escape(look.inner.text)}</b>` : icon;
   const fill = look.fill !== null ? `<i class="cfill" style="height:${Math.round(look.fill)}%"></i>` : '';
   const dock = look.dock ? `<i class="cdock" aria-hidden="true">${lineIcon('home', 10, 2.2)}</i>` : '';

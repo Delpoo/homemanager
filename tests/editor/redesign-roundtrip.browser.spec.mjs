@@ -25,7 +25,7 @@ test('a legacy plan keeps its data after module, gesture, rule and icon edits, s
   await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
   const before = await card.evaluate(c => c.getDraftConfiguration());
   await card.locator('[data-id=synthetic-light] .primary').click();
-  await editor.locator('[data-command=module-add][data-module-id=indicators]').click();
+  await expect(editor.locator('[data-module=indicators]')).toBeVisible();
   // 0.13: the infrastructure switch; turned off again it names the layer explicitly.
   await editor.locator('[data-infra]').check();
   await editor.locator('[data-infra]').uncheck();
@@ -66,7 +66,8 @@ test('a legacy plan keeps its data after module, gesture, rule and icon edits, s
     color: '#7655a6',
     layer: 'controls',
   });
-  expect(light.display.modules).toContain('indicators');
+  // 0.15 (mockup v18): Indicators is there by default, so no module list had to be written.
+  expect(light.display.modules ?? ['indicators']).toContain('indicators');
   expect(light.bindings).toMatchObject({ tap: { action: 'screen' }, hold: { action: 'none' } });
   // Choosing a screen replaces the old tap shortcut; its action remains in the catalog.
   expect(light.bindings.primaryAction).toBeNull();

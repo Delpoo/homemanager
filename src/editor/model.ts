@@ -132,6 +132,11 @@ export function upsertDevice(
       // 0.15: the symbol's own style and how an active alert looks on it.
       ...(input.display.style ? { style: input.display.style } : {}),
       ...(input.display.alertLook ? { alertLook: structuredClone(input.display.alertLook) } : {}),
+      // 0.15 (mockup v18): «Data on the symbol» and the Animations module.
+      ...(input.display.indicators?.length ? { indicators: structuredClone(input.display.indicators) } : {}),
+      ...((input.display as { anim?: object }).anim
+        ? { anim: structuredClone((input.display as { anim?: object }).anim) }
+        : {}),
     },
     bindings: {
       entityId: input.bindings.entityId,

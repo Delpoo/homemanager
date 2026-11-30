@@ -168,7 +168,8 @@ test('IR learning, design, plan replay and camera diagnostics coexist with the R
   await rf.locator('[data-guide=next]').click();
   await rf.locator('[name=guide-name]').fill('Control de prueba');
   await rf.locator('[data-guide=finish]').click();
-  await ir.getByRole('button', { name: 'Encendido demo' }).click();
+  // 0.15 (mockup v18): the page lists its learned buttons; each one is sent from its row.
+  await ir.getByRole('button', { name: 'Enviar Encendido demo', exact: true }).click();
   await expect(ir.locator('[data-ir-status]')).toContainText('Solicitud IR enviada');
   const writes = await page.evaluate(() =>
     window.irFixture.calls.filter(item => /ir\/(capture|test|save|press)$/.test(item.type)),

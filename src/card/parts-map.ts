@@ -52,9 +52,9 @@ export function openPartsMap(card: HomeManagerCard): void {
     card.draft?.baseRules,
   );
   const look = spec.look;
-  const list = (device.display.indicators?.length ? device.display.indicators : autoIndicators(device, card._hass)).filter(
-    item => !item.hidden,
-  );
+  const list = (
+    device.display.indicators?.length ? device.display.indicators : autoIndicators(device, card._hass)
+  ).filter(item => !item.hidden);
   const of = (types: string[], place?: string[]) =>
     list.find(item => types.includes(item.type) && (!place || place.includes(item.position ?? 's')));
   const r = 20 * SIZE;
@@ -70,26 +70,114 @@ export function openPartsMap(card: HomeManagerCard): void {
     color: '#5F6E66',
   });
   if (look.ring)
-    parts.push({ id: 'ring', name: t('Anillo'), icon: 'ring', what: t('Se llena según lo que marca la lectura.'), now: readingText(card, of(['ring'])), at: [r * 0.7, -r * 0.7], dir: 315, color: '#3F8FBF' });
+    parts.push({
+      id: 'ring',
+      name: t('Anillo'),
+      icon: 'ring',
+      what: t('Se llena según lo que marca la lectura.'),
+      now: readingText(card, of(['ring'])),
+      at: [r * 0.7, -r * 0.7],
+      dir: 315,
+      color: '#3F8FBF',
+    });
   if (look.fill !== null)
-    parts.push({ id: 'fill', name: t('Relleno'), icon: 'fill', what: t('Cuánto está cerrada o llena.'), now: readingText(card, of(['fill'])), at: [0, -8 * SIZE], dir: 270, color: '#7C8F9E' });
+    parts.push({
+      id: 'fill',
+      name: t('Relleno'),
+      icon: 'fill',
+      what: t('Cuánto está cerrada o llena.'),
+      now: readingText(card, of(['fill'])),
+      at: [0, -8 * SIZE],
+      dir: 270,
+      color: '#7C8F9E',
+    });
   if (look.inner)
-    parts.push({ id: 'inner', name: t('Número dentro'), icon: 'number', what: t('La lectura más importante, dentro del círculo.'), now: readingText(card, of(['text', 'number'], ['c'])), at: [6 * SIZE, 0], dir: 20, color: '#B8650F' });
+    parts.push({
+      id: 'inner',
+      name: t('Número dentro'),
+      icon: 'number',
+      what: t('La lectura más importante, dentro del círculo.'),
+      now: readingText(card, of(['text', 'number'], ['c'])),
+      at: [6 * SIZE, 0],
+      dir: 20,
+      color: '#B8650F',
+    });
   if (look.led)
-    parts.push({ id: 'led', name: t('Luz'), icon: 'led', what: t('Su color dice el estado: prendido, abierto, con agua…'), now: readingText(card, of(['led'])), at: [17 * SIZE, -17 * SIZE], dir: 300, color: look.led.color });
+    parts.push({
+      id: 'led',
+      name: t('Luz'),
+      icon: 'led',
+      what: t('Su color dice el estado: prendido, abierto, con agua…'),
+      now: readingText(card, of(['led'])),
+      at: [17 * SIZE, -17 * SIZE],
+      dir: 300,
+      color: look.led.color,
+    });
   if (look.tag)
-    parts.push({ id: 'tag', name: look.tag.side ? t('Texto al costado') : t('Texto debajo'), icon: 'text', what: t('Una lectura escrita, corta.'), now: readingText(card, of(['text', 'number'], look.tag.side ? ['e', 'tr', 'br'] : ['s', 'b'])) || look.tag.text, at: look.tag.side ? [r + 18, 0] : [0, r + 10], dir: look.tag.side ? 0 : 90, color: '#1F2A24' });
+    parts.push({
+      id: 'tag',
+      name: look.tag.side ? t('Texto al costado') : t('Texto debajo'),
+      icon: 'text',
+      what: t('Una lectura escrita, corta.'),
+      now: readingText(card, of(['text', 'number'], look.tag.side ? ['e', 'tr', 'br'] : ['s', 'b'])) || look.tag.text,
+      at: look.tag.side ? [r + 18, 0] : [0, r + 10],
+      dir: look.tag.side ? 0 : 90,
+      color: '#1F2A24',
+    });
   if (look.badge)
-    parts.push({ id: 'bubble', name: t('Globo con número'), icon: 'badge', what: t('Un número chico en una esquina.'), now: readingText(card, of(['badge'])), at: [18 * SIZE, -18 * SIZE], dir: 330, color: look.badge.color });
+    parts.push({
+      id: 'bubble',
+      name: t('Globo con número'),
+      icon: 'badge',
+      what: t('Un número chico en una esquina.'),
+      now: readingText(card, of(['badge'])),
+      at: [18 * SIZE, -18 * SIZE],
+      dir: 330,
+      color: look.badge.color,
+    });
   if (spec.badge)
-    parts.push({ id: 'alerts', name: t('Alertas'), icon: 'warn', what: t('Cuántas alertas tiene ahora; tocalo para verlas.'), now: String(spec.badge.count), at: [-17 * SIZE, -17 * SIZE], dir: 225, color: '#D98B1F' });
+    parts.push({
+      id: 'alerts',
+      name: t('Alertas'),
+      icon: 'warn',
+      what: t('Cuántas alertas tiene ahora; tocalo para verlas.'),
+      now: String(spec.badge.count),
+      at: [-17 * SIZE, -17 * SIZE],
+      dir: 225,
+      color: '#D98B1F',
+    });
   if (look.dock)
-    parts.push({ id: 'dock', name: t('Base'), icon: 'home', what: t('La base del robot, dentro de su símbolo.'), at: [-16 * SIZE, 10 * SIZE], dir: 150, color: '#3F8F5F' });
+    parts.push({
+      id: 'dock',
+      name: t('Base'),
+      icon: 'home',
+      what: t('La base del robot, dentro de su símbolo.'),
+      at: [-16 * SIZE, 10 * SIZE],
+      dir: 150,
+      color: '#3F8F5F',
+    });
   if (look.offline)
-    parts.push({ id: 'offline', name: t('Sin conexión'), icon: 'wifi', what: t('Home Assistant no llega al aparato: el anillo punteado lo avisa.'), at: [-r * 0.7, r * 0.7], dir: 135, color: '#9AA59F' });
+    parts.push({
+      id: 'offline',
+      name: t('Sin conexión'),
+      icon: 'wifi',
+      what: t('Home Assistant no llega al aparato: el anillo punteado lo avisa.'),
+      at: [-r * 0.7, r * 0.7],
+      dir: 135,
+      color: '#9AA59F',
+    });
   const pieces = device.display.attached?.length ?? 0;
   if (pieces)
-    parts.push({ id: 'pieces', name: t('Botones al lado'), icon: 'remote', what: t('Aparecen al tocar el símbolo o al acercar su espacio.'), now: pieces === 1 ? t('1 botón') : t('{count} botones', { count: pieces }), at: [r + 30, -r * 0.3], dir: 345, color: '#4F7A5A' });
+    parts.push({
+      id: 'pieces',
+      name: t('Botones al lado'),
+      icon: 'remote',
+      what: t('Aparecen al tocar el símbolo o al acercar su espacio.'),
+      now: pieces === 1 ? t('1 botón') : t('{count} botones', { count: pieces }),
+      at: [r + 30, -r * 0.3],
+      dir: 345,
+      color: '#4F7A5A',
+    });
 
   const W = 440,
     H = 400,

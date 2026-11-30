@@ -191,11 +191,7 @@ function base(kind: LookKind): SymbolLook {
 }
 
 /** The mockup's look for each kind, from what Home Assistant says now. */
-export function symbolLook(
-  device: ModelDevice,
-  hass: ModelHass | undefined,
-  runtime?: ModelRuntime,
-): SymbolLook {
+export function symbolLook(device: ModelDevice, hass: ModelHass | undefined, runtime?: ModelRuntime): SymbolLook {
   const kind = lookKind(device, hass);
   const look = base(kind);
   const entity = device.bindings.entityId ? hass?.states[device.bindings.entityId] : undefined;
@@ -319,7 +315,9 @@ export function symbolLook(
       const on = !!state && !['off', 'standby'].includes(state);
       look.off = !on;
       const source = entity?.attributes?.source;
-      if (on) look.tag = typeof source === 'string' && source ? { text: source.slice(0, 14) } : { text: 'Prendida', key: true };
+      if (on)
+        look.tag =
+          typeof source === 'string' && source ? { text: source.slice(0, 14) } : { text: 'Prendida', key: true };
       break;
     }
     case 'purifier': {
@@ -350,7 +348,9 @@ export function symbolLook(
       const value = finiteNumber(state);
       if (entity && !missing(state)) {
         const unit = String(entity.attributes?.unit_of_measurement ?? '');
-        look.tag = { text: value !== null ? `${format(hass, value, 1)}${unit ? ` ${unit}` : ''}` : String(state).slice(0, 14) };
+        look.tag = {
+          text: value !== null ? `${format(hass, value, 1)}${unit ? ` ${unit}` : ''}` : String(state).slice(0, 14),
+        };
       }
       break;
     }
@@ -380,7 +380,13 @@ function isActive(kind: LookKind, state: string | undefined, entity: ModelEntity
 function withIndicators(look: SymbolLook, device: ModelDevice, hass: ModelHass | undefined): SymbolLook {
   const list = ((device.display as { indicators?: Indicator[] }).indicators ?? []).filter(item => !item.hidden);
   if (!list.length || look.offline) return look;
-  return { ...lookFromIndicators(list, hass, look.kind), glow: look.glow, off: look.off, dock: look.dock, active: look.active };
+  return {
+    ...lookFromIndicators(list, hass, look.kind),
+    glow: look.glow,
+    off: look.off,
+    dock: look.dock,
+    active: look.active,
+  };
 }
 
 /** What a list of «Data on the symbol» draws (also the sheet's live preview). */
@@ -517,7 +523,15 @@ export function autoIndicators(device: ModelDevice, hass: ModelHass | undefined)
     case 'robot': {
       const list: Indicator[] = [];
       if (attributes.battery_level !== undefined)
-        list.push({ type: 'ring', entity: id, attribute: 'battery_level', min: 0, max: 100, fill: GREEN, empty: EMPTY });
+        list.push({
+          type: 'ring',
+          entity: id,
+          attribute: 'battery_level',
+          min: 0,
+          max: 100,
+          fill: GREEN,
+          empty: EMPTY,
+        });
       list.push({ type: 'text', entity: id, position: 's' });
       return list;
     }

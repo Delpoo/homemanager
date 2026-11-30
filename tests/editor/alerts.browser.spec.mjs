@@ -1,5 +1,5 @@
 import { test, expect } from '../browser/local-test.mjs';
-import { openCardMenu, openSettings, pickReading, pickSymbol, showSection } from '../browser/shell-helpers.mjs';
+import { openCardMenu, openSettings, pickReading, pickSymbol, showSection, revealSymbol } from '../browser/shell-helpers.mjs';
 import { mkdir } from 'node:fs/promises';
 import { openDeviceSections } from '../browser/device-picker-helpers.mjs';
 const card = page => page.locator('homemanager-card');
@@ -95,6 +95,7 @@ test('all alert surfaces agree; unknown data cannot claim a resolution', async (
   await expect(card(page).locator('[data-id=plant] .symbol-badge')).toHaveText('2');
   const cluster = card(page).getByRole('button', { name: /dispositivos:.*Planta de prueba/ });
   if (await cluster.count()) await cluster.click();
+  await revealSymbol(page, 'Planta de prueba');
   await card(page).getByRole('button', { name: 'Planta de prueba', exact: true }).click();
   const insights = card(page).locator('homemanager-insights');
   await expect(insights).toContainText('Humedad del suelo · Lectura por debajo del límite');

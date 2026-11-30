@@ -106,14 +106,18 @@ def _symbol_look(display: dict) -> None:
     # 0.13 indicators: visual marks from one reading; at most one of each type.
     if "indicators" in display:
         indicators = display["indicators"]
-        if not isinstance(indicators, list) or len(indicators) > 5:
+        if not isinstance(indicators, list) or len(indicators) > 8:
             _fail()
-        kinds = set()
+        # Only one of each mark can be drawn; texts may repeat (inside, below, beside).
+        marks = set()
         for item in indicators:
             _fields(item, {"type", "entity"}, {"attribute", "hidden", "min", "max", "width", "fill", "empty", "ranges", "states", "none", "position"})
-            if item["type"] not in ("ring", "border", "icon", "led", "number") or item["type"] in kinds:
+            if item["type"] not in ("text", "badge", "ring", "fill", "border", "led", "icon", "number"):
                 _fail()
-            kinds.add(item["type"])
+            if item["type"] not in ("text", "number"):
+                if item["type"] in marks:
+                    _fail()
+                marks.add(item["type"])
             _entity(item["entity"])
             if "attribute" in item and (not isinstance(item["attribute"], str) or not re.fullmatch(r"[A-Za-z0-9_]{1,80}", item["attribute"])):
                 _fail()
@@ -129,7 +133,7 @@ def _symbol_look(display: dict) -> None:
             for key in ("fill", "empty", "none"):
                 if key in item:
                     hex_color(item[key])
-            if "position" in item and item["position"] not in ("tr", "br", "b"):
+            if "position" in item and item["position"] not in ("c", "s", "e", "ne", "nw", "se", "sw", "tr", "br", "b"):
                 _fail()
             if "ranges" in item:
                 if not isinstance(item["ranges"], list) or len(item["ranges"]) > 8:
@@ -161,6 +165,20 @@ def _symbol_look(display: dict) -> None:
     # 0.15: the symbol's own style, and how an active alert looks on it.
     if "style" in display and display["style"] not in ("normal", "digital", "retro", "color", "glass"):
         _fail()
+    # 0.15: the Animations module.
+    if "anim" in display:
+        anim = display["anim"]
+        _fields(anim, set(), {"on", "while", "color", "change", "speed"})
+        if "on" in anim and anim["on"] not in ("none", "flash", "ripple", "soft", "pop"):
+            _fail()
+        if "while" in anim and anim["while"] not in ("none", "glow", "breathe", "spin", "waves", "blink"):
+            _fail()
+        if "color" in anim:
+            hex_color(anim["color"])
+        if "change" in anim and anim["change"] not in ("pulse", "none"):
+            _fail()
+        if "speed" in anim and anim["speed"] not in ("s", "n", "f"):
+            _fail()
     if "alertLook" in display:
         look = display["alertLook"]
         _fields(look, set(), {"anim", "border", "mark", "place", "colors"})
@@ -552,7 +570,7 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
         for value in device["position"].values():
             _number(value, 0, 1)
         display = device["display"]
-        _fields(display, {"label", "icon"}, {"size", "pinned", "attached", "archetype", "show", "category", "alerts", "highlight", "modules", "layer", "disabledBaseRules", "color", "values", "valuePlace", "scale", "roomScale", "opacity", "shape", "standalone", "indicators", "style", "alertLook"})
+        _fields(display, {"label", "icon"}, {"size", "pinned", "attached", "archetype", "show", "category", "alerts", "highlight", "modules", "layer", "disabledBaseRules", "color", "values", "valuePlace", "scale", "roomScale", "opacity", "shape", "standalone", "indicators", "style", "alertLook", "anim"})
         _symbol_look(display)
         _text(display["label"])
         _text(display["icon"])
@@ -570,7 +588,7 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
             _fail()
         if "modules" in display:
             modules = display["modules"]
-            if not isinstance(modules, list) or len(modules) > 7 or any(not isinstance(m, str) or m not in ("device", "indicators", "gestures", "control", "pinned", "native", "rules") for m in modules) or len(set(modules)) != len(modules):
+            if not isinstance(modules, list) or len(modules) > 8 or any(not isinstance(m, str) or m not in ("device", "indicators", "gestures", "anim", "control", "pinned", "native", "rules") for m in modules) or len(set(modules)) != len(modules):
                 _fail()
         if "layer" in display and display["layer"] not in ("controls", "sensors", "energy", "infrastructure"):
             _fail()

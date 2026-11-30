@@ -58,7 +58,9 @@ async function noOverflow(page) {
       }
     };
     visit(document);
-    return Promise.all(all.map(animation => animation.finished.catch(() => null)));
+    // A symbol's «while on» animation (mockup v18) never ends; only wait for those that do.
+    const finite = all.filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity);
+    return Promise.all(finite.map(animation => animation.finished.catch(() => null)));
   });
   const result = await page.evaluate(() => {
     const failures = [];

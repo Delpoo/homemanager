@@ -163,8 +163,10 @@ function symbolLook(display, path) {
   // 0.13 indicators: visual marks from one reading; at most one of each type.
   if (Object.hasOwn(display, 'indicators')) {
     const list = display.indicators;
-    if (!Array.isArray(list) || list.length > 5) invalid(`${path}.indicators`, 'at most 5 indicators');
-    const types = new Set();
+    // 0.15 (F2 «Data on the symbol»): a list; the same kind may repeat (two texts, say).
+    if (!Array.isArray(list) || list.length > 8) invalid(`${path}.indicators`, 'at most 8 indicators');
+    // Only one of each mark can be drawn; texts may repeat (inside, below, beside).
+    const used = new Set();
     list.forEach((item, index) => {
       const where = `${path}.indicators[${index}]`;
       fields(
@@ -173,9 +175,11 @@ function symbolLook(display, path) {
         ['attribute', 'hidden', 'min', 'max', 'width', 'fill', 'empty', 'ranges', 'states', 'none', 'position'],
         where,
       );
-      one(item.type, ['ring', 'border', 'icon', 'led', 'number'], `${where}.type`);
-      if (types.has(item.type)) invalid(where, 'one indicator of each type');
-      types.add(item.type);
+      one(item.type, ['text', 'badge', 'ring', 'fill', 'border', 'led', 'icon', 'number'], `${where}.type`);
+      if (!['text', 'number'].includes(item.type)) {
+        if (used.has(item.type)) invalid(where, 'one of each mark');
+        used.add(item.type);
+      }
       entity(item.entity, `${where}.entity`);
       if (
         Object.hasOwn(item, 'attribute') &&
@@ -189,7 +193,8 @@ function symbolLook(display, path) {
       if (Object.hasOwn(item, 'width') && (!Number.isInteger(item.width) || item.width < 2 || item.width > 10))
         invalid(`${where}.width`, '2 to 10');
       for (const key of ['fill', 'empty', 'none']) if (Object.hasOwn(item, key)) hex(item[key], `${where}.${key}`);
-      if (Object.hasOwn(item, 'position')) one(item.position, ['tr', 'br', 'b'], `${where}.position`);
+      if (Object.hasOwn(item, 'position'))
+        one(item.position, ['c', 's', 'e', 'ne', 'nw', 'se', 'sw', 'tr', 'br', 'b'], `${where}.position`);
       if (Object.hasOwn(item, 'ranges')) {
         if (!Array.isArray(item.ranges) || item.ranges.length > 8) invalid(`${where}.ranges`, 'at most 8 ranges');
         item.ranges.forEach((part, at) => {
@@ -224,6 +229,17 @@ function symbolLook(display, path) {
   // 0.15: the symbol's own style, and how an active alert looks on it.
   if (Object.hasOwn(display, 'style'))
     one(display.style, ['normal', 'digital', 'retro', 'color', 'glass'], `${path}.style`);
+  // 0.15: the Animations module.
+  if (Object.hasOwn(display, 'anim')) {
+    const anim = display.anim;
+    fields(anim, [], ['on', 'while', 'color', 'change', 'speed'], `${path}.anim`);
+    if (Object.hasOwn(anim, 'on')) one(anim.on, ['none', 'flash', 'ripple', 'soft', 'pop'], `${path}.anim.on`);
+    if (Object.hasOwn(anim, 'while'))
+      one(anim.while, ['none', 'glow', 'breathe', 'spin', 'waves', 'blink'], `${path}.anim.while`);
+    if (Object.hasOwn(anim, 'color')) hex(anim.color, `${path}.anim.color`);
+    if (Object.hasOwn(anim, 'change')) one(anim.change, ['pulse', 'none'], `${path}.anim.change`);
+    if (Object.hasOwn(anim, 'speed')) one(anim.speed, ['s', 'n', 'f'], `${path}.anim.speed`);
+  }
   if (Object.hasOwn(display, 'alertLook')) {
     const look = display.alertLook;
     fields(look, [], ['anim', 'border', 'mark', 'place', 'colors'], `${path}.alertLook`);
@@ -585,6 +601,7 @@ function shape(configuration) {
         'standalone',
         'style',
         'alertLook',
+        'anim',
       ],
       `${path}.display`,
     );
@@ -604,12 +621,12 @@ function shape(configuration) {
       one(device.display.category, DEVICE_CATEGORIES, `${path}.display.category`);
     if (Object.hasOwn(device.display, 'modules')) {
       const modules = device.display.modules;
-      if (!Array.isArray(modules) || modules.length > 7 || new Set(modules).size !== modules.length)
+      if (!Array.isArray(modules) || modules.length > 8 || new Set(modules).size !== modules.length)
         invalid(`${path}.display.modules`, 'unique module list required');
       for (const module of modules)
         one(
           module,
-          ['device', 'indicators', 'gestures', 'control', 'pinned', 'native', 'rules'],
+          ['device', 'indicators', 'gestures', 'anim', 'control', 'pinned', 'native', 'rules'],
           `${path}.display.modules`,
         );
     }

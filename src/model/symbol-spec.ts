@@ -169,11 +169,14 @@ export function formattedValue(entity: ModelEntity | undefined, hass?: ModelHass
     const digits = Math.abs(raw) >= 100 ? 0 : Math.abs(raw) >= 10 ? 1 : 2;
     let text: string;
     try {
-      text = new Intl.NumberFormat(hass?.locale?.language ?? hass?.language ?? 'es', { maximumFractionDigits: digits }).format(raw);
+      text = new Intl.NumberFormat(hass?.locale?.language ?? hass?.language ?? 'es', {
+        maximumFractionDigits: digits,
+      }).format(raw);
     } catch {
       text = String(Math.round(raw * 10 ** digits) / 10 ** digits);
     }
-    const unit = typeof entity.attributes?.unit_of_measurement === 'string' ? entity.attributes.unit_of_measurement : '';
+    const unit =
+      typeof entity.attributes?.unit_of_measurement === 'string' ? entity.attributes.unit_of_measurement : '';
     return unit ? `${text} ${unit}` : text;
   }
   if (hass?.formatEntityState) {

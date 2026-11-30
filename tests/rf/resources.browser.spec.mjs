@@ -129,10 +129,10 @@ test('a template previews on the named control, and a partial catalog import rea
   await expect(resources.getByText('Importación parcial', { exact: false })).toBeVisible();
   await resources.getByRole('button', { name: /Televisor de prueba/ }).click();
   const ir = rf.locator('homemanager-ir-manager');
-  await ir.getByText('Pruebas e historial', { exact: true }).click();
+  // 0.15 (mockup v18): where each learned button came from is under its name.
   await expect(ir.getByText('Flipper-IRDB · demo.ir · fixture')).toBeVisible();
   await shot(page, info, 'biblioteca-importada');
-  await ir.getByRole('button', { name: 'Ficha técnica de Apagar' }).click();
+  await ir.getByRole('button', { name: 'Historial de Apagar', exact: true }).click();
   const workbench = page.locator('homemanager-signal-workbench');
   await expect(workbench.getByRole('button', { name: 'Pruebas', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, info, 'historial-senal');

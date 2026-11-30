@@ -57,7 +57,7 @@ const SECTIONS: SectionInfo[] = [
   { id: 'now-section', title: () => t('Panel Ahora'), icon: 'mdi:view-dashboard-outline' },
   { id: 'appearance-section', title: () => t('Apariencia'), icon: 'mdi:palette-outline' },
   { id: 'view-section', title: () => t('Tamaño y vista inicial'), icon: 'mdi:magnify-plus-outline' },
-  { id: 'controls-section', title: () => t('Controles'), icon: 'mdi:remote' },
+  { id: 'controls-section', title: () => t('Controles remotos'), icon: 'mdi:remote' },
   { id: 'rules-section', title: () => t('Alertas'), icon: 'mdi:bell-outline' },
   { id: 'automations-section', title: () => t('Automatizaciones'), icon: 'mdi:robot-outline' },
   { id: 'health-section', title: () => t('Estado de la casa'), icon: 'mdi:stethoscope' },
@@ -132,7 +132,7 @@ export function settingsPage(page: SettingsPage): string {
         })
         .join('');
       return rows
-        ? `<div class="nb-group" role="group" aria-label="${esc(group.title())}"><span class="nb-heading">${esc(group.title())}</span>${rows}</div>`
+        ? `<span class="nb-heading">${esc(group.title())}</span><div class="nb-group" role="group" aria-label="${esc(group.title())}">${rows}</div>`
         : '';
     }).join('');
     return `<div class="settings-page nb-list${slide}" data-view="list">${page.notice}<nav class="nb-menu" aria-label="${esc(t('Secciones de configuración'))}">${groups}</nav></div>`;
@@ -253,6 +253,12 @@ function issueText(
         detail: t('Hay {count} espacios con este nombre', { count: issue.rooms.length }),
         fix: t('Abrir'),
       };
+    case 'old-format':
+      return {
+        title: issue.label,
+        detail: t('Tiene ajustes de una versión anterior que ya no se usan'),
+        fix: t('Quitar'),
+      };
   }
 }
 /** What a home-status row says (#74), and what its button does. */
@@ -333,6 +339,7 @@ const ISSUE_CAT: Record<HealthIssue['kind'], Exclude<HealthFilter, 'all'>> = {
   outside: 'out',
   'missing-entity': 'state',
   'same-name': 'out',
+  'old-format': 'state',
 };
 export function healthBody(
   health: PlanHealth,
@@ -449,8 +456,9 @@ export const settingsPageStyles = `
 .settings-badge{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--hm-surface-2,var(--hm-line));color:var(--hm-muted)}.settings-badge.warn{background:color-mix(in srgb,var(--hm-warn) 18%,transparent);color:var(--hm-warn)}
 .settings-content{flex:1;min-height:0;overflow:auto;padding:14px 16px 24px;display:grid;align-content:start;gap:14px}
 .nb-menu{display:grid;gap:4px;padding:6px 16px 20px}
-.nb-group{display:grid;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;margin-top:28px;position:relative}
-.nb-heading{position:absolute;top:-24px;left:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
+.nb-group{display:grid;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;position:relative}
+.nb-heading{display:block;margin:18px 0 8px;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
+.nb-group .nb-row:first-child{border-top:0}
 .nb-row{display:flex;align-items:center;gap:14px;width:100%;min-height:46px;padding:6px 12px 6px 16px;border:0;border-top:1px solid var(--hm-line);border-radius:0;background:transparent;color:var(--hm-ink);text-align:left;font:inherit;font-size:14px;cursor:pointer}
 .nb-heading+.nb-row{border-top:0}
 .nb-row:hover{background:var(--hm-surface-2)}.nb-row>hm-icon:first-child{--mdc-icon-size:19px;color:var(--hm-ink);flex:none}

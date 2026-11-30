@@ -456,7 +456,7 @@ export class HomeManagerIr extends HTMLElement {
     const library = remote
       ? `<div class="shelf">${this.saved.length > 1 && !this.guided ? `<label class="pick">${e(t('Control remoto'))}<select name="selected-remote">${this.saved.map(item => option(item.id, item.name, this.selected)).join('')}</select></label>` : ''}
       <div class="irhead">${glyph(remote.icon ?? 'mdi:remote-tv')}<div class="col"><h4>${e(remote.name)}</h4><span class="sub">${e(remote.buttons.length === 1 ? t('1 botón') : t('{count} botones', { count: remote.buttons.length }))} · ${e(t('infrarrojo'))}</span></div><span class="cap ir">IR</span></div>
-      <div class="pchips">${chip(this.editing === 'layout' ? t('Listo') : t('Editar'), this.editing === 'layout' ? 'mdi:check' : 'mdi:pencil-outline', `data-design aria-pressed="${this.editing === 'layout'}"`)}${chip(this.editing === 'buttons' ? t('Listo') : t('Emisor y ajustes'), this.editing === 'buttons' ? 'mdi:check' : 'mdi:tune-variant', `data-edit aria-pressed="${this.editing === 'buttons'}"`)}</div>
+      <div class="pchips">${chip(this.editing === 'layout' ? t('Listo') : t('Editar'), this.editing === 'layout' ? 'mdi:check' : 'mdi:pencil-outline', `data-design aria-pressed="${this.editing === 'layout'}" aria-label="${e(this.editing === 'layout' ? t('Listo') : t('Editar diseño'))}"`)}${chip(this.editing === 'buttons' ? t('Listo') : t('Emisor y ajustes'), this.editing === 'buttons' ? 'mdi:check' : 'mdi:tune-variant', `data-edit aria-pressed="${this.editing === 'buttons'}" aria-label="${e(this.editing === 'buttons' ? t('Listo') : t('Editar control'))}"`)}</div>
       ${this.editing === 'buttons' ? this.renderEdit(remote) : this.editing === 'layout' ? `<div class="controls" data-player></div>` : ''}
       ${!this.editing ? this.renderWaiting(remote) : ''}
       </div>`
@@ -468,7 +468,9 @@ export class HomeManagerIr extends HTMLElement {
               button =>
                 `<div class="li btn-row" data-button="${e(button.id)}">${glyph(button.icon || 'mdi:remote-tv')}<span class="t"><b>${e(button.name)}</b><span>${e(
                   button.provenance
-                    ? [button.provenance.source, button.provenance.entry].filter(Boolean).join(' · ')
+                    ? [button.provenance.source, button.provenance.entry, button.provenance.revision]
+                        .filter(Boolean)
+                        .join(' · ')
                     : t('en el control'),
                 )}</span></span><span class="acts">${iconButton(t('Editar «{name}»', { name: button.name }), 'mdi:pencil-outline', `data-edit-ref="${e(button.id)}"`)}${iconButton(t('Enviar {name}', { name: button.name }), 'mdi:send-outline', `data-send-ir="${e(button.id)}"`)}${iconButton(t('Historial de {name}', { name: button.name }), 'mdi:history', `data-signal="${e(button.id)}"`)}${iconButton(t('Eliminar {name}', { name: button.name }), 'mdi:trash-can-outline', `data-remove-button="${e(button.id)}" class="danger"`)}</span></div>`,
             )
@@ -759,10 +761,9 @@ export class HomeManagerIr extends HTMLElement {
     this.root.querySelectorAll<HTMLButtonElement>('[data-send-ir]').forEach(button =>
       button.addEventListener('click', async () => {
         if (!this._hass || !this.selected) return;
-        const name = this.saved.find(item => item.id === this.selected)?.buttons.find(item => item.id === button.dataset.sendIr)?.name ?? '';
         try {
           await remotes.press(this._hass, this.selected, button.dataset.sendIr!);
-          this.message = t('Enviado: {name}', { name });
+          this.message = t(SENT);
           this.failed = false;
         } catch (error) {
           this.message = error instanceof Error ? error.message : String(error);
