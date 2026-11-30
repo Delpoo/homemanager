@@ -127,7 +127,7 @@ test('controls follow the real capabilities of each entity', () => {
       color_temp_kelvin: 3000,
     }),
   );
-  assert.deepEqual(ids(dimmable), ['toggle:power', 'range:brightness', 'range:color-temp']);
+  assert.deepEqual(ids(dimmable), ['toggle:power', 'range:brightness', 'range:color-temp', 'buttons:scenes']);
   assert.equal(dimmable[1].value, 50);
   // A fan without on/off flags but with speed and presets (common for RF bridges).
   const fan = entityControls(

@@ -444,12 +444,21 @@ function controls(device, path) {
  * dragged, with their own size and look. Offsets and sizes are pixels at the
  * symbol's own size; the piece is named by its id in the control's layout. */
 export const MAX_ATTACHED = 6;
+const ATTACHED_FORMS = ['round', 'square', 'pill', 'icon', 'switch', 'lamp', 'thermo', 'bars', 'fader', 'window', 'pair', 'segment', 'display', 'big', 'gauge', 'pop'];
+const ATTACHED_PLACES = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+const ATTACHED_STYLES = ['normal', 'digital', 'retro', 'color', 'glass'];
 export function assertAttached(list, path) {
   if (!Array.isArray(list) || list.length > MAX_ATTACHED) invalid(path, `at most ${MAX_ATTACHED} pieces`);
   const ids = new Set();
   const between = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
   for (const item of list) {
-    fields(item, ['id', 'piece', 'dx', 'dy', 'w', 'h'], ['locked', 'fixedSize', 'look'], path);
+    fields(item, ['id', 'piece', 'dx', 'dy', 'w', 'h'], ['locked', 'fixedSize', 'look', 'form', 'vertical', 'size', 'at', 'show', 'vis'], path);
+    if (item.form !== undefined && !ATTACHED_FORMS.includes(item.form)) invalid(path, 'invalid form');
+    if (item.vertical !== undefined && item.vertical !== true) invalid(path, 'invalid vertical');
+    if (item.size !== undefined && !['s', 'm', 'l', 'xl'].includes(item.size)) invalid(path, 'invalid size step');
+    if (item.at !== undefined && !ATTACHED_PLACES.includes(item.at)) invalid(path, 'invalid place');
+    if (item.show !== undefined && !['iconValue', 'value', 'icon', 'name'].includes(item.show)) invalid(path, 'invalid show');
+    if (item.vis !== undefined && !['zoom', 'select'].includes(item.vis)) invalid(path, 'invalid vis');
     for (const key of ['id', 'piece'])
       if (typeof item[key] !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(item[key]) || UNSAFE.has(item[key]))
         invalid(path, `invalid ${key}`);
@@ -461,7 +470,8 @@ export function assertAttached(list, path) {
     if (item.fixedSize !== undefined && item.fixedSize !== true) invalid(path, 'invalid fixedSize');
     if (item.look === undefined) continue;
     const look = item.look;
-    fields(look, [], ['fontSize', 'valueSize', 'bg', 'fg', 'radius', 'relief', 'opacity'], path);
+    fields(look, [], ['fontSize', 'valueSize', 'bg', 'fg', 'radius', 'relief', 'opacity', 'style'], path);
+    if (look.style !== undefined && !ATTACHED_STYLES.includes(look.style)) invalid(path, 'invalid style');
     if (look.fontSize !== undefined && !between(look.fontSize, 8, 40)) invalid(path, 'invalid fontSize');
     if (look.valueSize !== undefined && !between(look.valueSize, 12, 40)) invalid(path, 'invalid valueSize');
     for (const key of ['bg', 'fg'])

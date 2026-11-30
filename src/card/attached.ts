@@ -8,6 +8,8 @@ import { layoutOf, type DrawableRemote } from '../rf/layout.js';
 import { MAX_ATTACHED, attachedLook, type AttachedPiece } from '../model/control-layout.js';
 import { newAttached } from '../editor/attached-editor.js';
 import { designRemote } from '../ui/control-design-adapter.js';
+import { haCommand, haPieces, haReadings } from '../ui/ha-remote.js';
+import { reasonText } from '../panels/native-panel.js';
 import { controlsOf } from './device-controls.js';
 import { irRemoteSource, rfRemoteSource } from './commands.js';
 import { symbolScale } from '../model/symbol-scale.js';
@@ -17,7 +19,12 @@ import { escapeHTML as e } from './types.js';
  * pieces as in its control (same drawing, same state, same sending); in edit mode
  * they are dragged where they look best, resized by their corner and can be locked. */
 
-type Source = { load(): Promise<DrawableRemote | undefined>; press(ref: string): Promise<unknown> };
+type Source = {
+  load(): Promise<DrawableRemote | undefined>;
+  press(ref: string): Promise<unknown>;
+  /** Readings of its own, on top of Home Assistant's (a Home Assistant device's full control). */
+  values?(): Record<string, { state: string; attributes?: Record<string, unknown> }>;
+};
 const cache = new WeakMap<HomeManagerCard, Map<string, { at: number; remote: Promise<DrawableRemote | undefined> }>>();
 
 /** The control a device's attached pieces come from: its RF remote, its IR remote,
@@ -29,7 +36,7 @@ export function attachedSource(card: HomeManagerCard, d: Device): Source | null 
   if (ir) return ir;
   if (!card.draft) return null;
   const remote = designRemote(d, card.draft, controlsOf(d));
-  if (!layoutOf(remote).length) return null;
+  if (!layoutOf(remote).length) return haSource(card, d);
   const host = card.controlHost(d);
   return {
     load: async () => remote,
@@ -40,6 +47,22 @@ export function attachedSource(card: HomeManagerCard, d: Device): Source | null 
         0,
       );
       if (message) throw new Error(message);
+    },
+  };
+}
+
+/** 0.15 (mockup v18): a Home Assistant device with no control of its own uses its full control. */
+function haSource(card: HomeManagerCard, d: Device): Source | null {
+  const entityId = d.bindings.entityId;
+  if (!entityId || !haPieces(entityId, card._hass?.states[entityId])) return null;
+  const now = () => haPieces(entityId, card._hass?.states[entityId]);
+  return {
+    load: async () => now()?.remote,
+    values: () => haReadings(now()?.controls ?? []),
+    press: async key => {
+      if (card.editing) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
+      const result = await card.sendEntityCommand(d.id, haCommand(key, entityId, card._hass?.states[entityId]));
+      if (!result.ok) throw new Error(reasonText(result.reason));
     },
   };
 }
@@ -133,10 +156,18 @@ export function mountAttached(this: HomeManagerCard): void {
       box.classList.toggle('chosen', this.editing && chosen);
       const view = document.createElement('homemanager-rf-remote') as HomeManagerRfRemote;
       view.setAttribute('bare', '');
-      view.readValues = () => this._hass?.states ?? {};
+      const own = source.values;
+      view.readValues = own
+        ? () => Object.assign(Object.create(this._hass?.states ?? null), own())
+        : () => this._hass?.states ?? {};
       view.history = (entity, period, attribute) => historySeries(this._hass, entity, period, attribute);
       view.onPress = ref => source.press(ref);
       box.append(view);
+      if (this.editing && item.vis)
+        box.insertAdjacentHTML(
+          'beforeend',
+          `<i class="pvis" title="${e(item.vis === 'zoom' ? t('Se ve al acercar el plano') : t('Se ve al tocar el símbolo'))}"><hm-icon icon="${item.vis === 'zoom' ? 'mdi:magnify-plus-outline' : 'mdi:gesture-tap'}" aria-hidden="true"></hm-icon></i>`,
+        );
       if (this.editingPlan && chosen)
         box.insertAdjacentHTML(
           'beforeend',
@@ -206,11 +237,14 @@ export function positionAttached(this: HomeManagerCard): void {
       this.attachedPreview?.att === stored.id && this.attachedPreview.device === d.id
         ? this.attachedPreview.item
         : stored;
-    // 0.15 (mockup v18): on the whole home a symbol shows only itself; its pieces appear when it
-    // is tapped or its space is zoomed in (on a phone, only when it is tapped). Always while editing.
+    // 0.15 (mockup v18): each piece is seen always, when its space is zoomed in, or when its symbol is
+    // tapped; always while editing. On a phone's whole home, only the tapped symbol's pieces.
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 650px)').matches;
+    const zoomed = !!this.currentRoom && d.roomId === this.currentRoom;
     const shown =
-      this.editing || this.selected === d.id || (!phone && !!this.currentRoom && d.roomId === this.currentRoom);
+      this.editing ||
+      this.selected === d.id ||
+      (item.vis === 'select' ? false : item.vis === 'zoom' ? zoomed : !phone || zoomed);
     box.hidden = (marker.hidden && !this.editing) || !shown || (box.classList.contains('missing') && !this.editing);
     const point = this.screen(d.position);
     const scale = scaleOf(this, d, item);
@@ -315,4 +349,5 @@ export const attachedStyles = `
 .attached .agrip{position:absolute;right:-10px;bottom:-10px;width:14px;height:14px;border-radius:4px;background:var(--hm-edit);border:2px solid var(--hm-surface);cursor:nwse-resize;z-index:4}
 .attached .alock{position:absolute;top:-38px;right:-6px;display:grid;place-items:center;width:30px;height:30px;min-height:30px;padding:0;border:0;border-radius:9px;background:var(--hm-ink);color:var(--hm-bg);z-index:4}
 .attached .alock hm-icon{--mdc-icon-size:18px}
+.attached .pvis{position:absolute;top:-8px;left:-8px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--hm-ink);color:var(--hm-bg);z-index:4;pointer-events:none}.attached .pvis hm-icon{--mdc-icon-size:11px}
 `;

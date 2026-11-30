@@ -12,7 +12,7 @@ export const MODULE_LABELS: Record<ModuleId, string> = {
   indicators: 'Indicadores',
   gestures: 'Gestos',
   anim: 'Animaciones',
-  control: 'Control',
+  control: 'Controles',
   pinned: 'Junto al símbolo',
   native: 'Panel avanzado',
   rules: 'Alertas',

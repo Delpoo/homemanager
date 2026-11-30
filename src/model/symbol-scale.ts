@@ -31,7 +31,10 @@ export function symbolScale(
   sizes: SymbolSizes | undefined,
   device: { display: { scale?: number; roomScale?: number } },
 ): number | null {
-  if (!sizes) return device.display.scale ?? null;
+  if (!sizes) {
+    if (device.display.roomScale === undefined) return device.display.scale ?? null;
+    sizes = DEFAULT_SIZES;
+  }
   const house = device.display.scale ?? sizes.house;
   const room = device.display.roomScale ?? sizes.room;
   const t = view === 'room' ? 1 : clamp(Math.log(Math.max(zoom, 1)) / Math.log(ROOM_ZOOM), 0, 1);

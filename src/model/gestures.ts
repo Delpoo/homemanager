@@ -36,7 +36,7 @@ export function resolveGesture(device: ModelDevice, gesture: 'tap' | 'hold', has
   if (binding === null) return gesture === 'hold' ? { action: 'panel' } : { action: 'screen' };
   const choice: GestureAction = typeof binding === 'string' ? { action: 'control', controlId: binding } : binding;
   if (choice.action === 'control')
-    return device.bindings.controls?.some(c => c.id === choice.controlId)
+    return device.bindings.controls?.some(c => c.id === choice.controlId) || choice.controlId?.startsWith('ha-')
       ? { action: 'control', controlId: choice.controlId! }
       : { action: 'screen', missing: true };
   if (choice.action === 'native' && !device.bindings.advancedPopupId) return { action: 'screen', missing: true };

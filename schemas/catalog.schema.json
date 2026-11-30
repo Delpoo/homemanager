@@ -865,6 +865,63 @@
                         ]
                       }
                     }
+                  },
+                  "form": {
+                    "enum": [
+                      "round",
+                      "square",
+                      "pill",
+                      "icon",
+                      "switch",
+                      "lamp",
+                      "thermo",
+                      "bars",
+                      "fader",
+                      "window",
+                      "pair",
+                      "segment",
+                      "display",
+                      "big",
+                      "gauge",
+                      "pop"
+                    ]
+                  },
+                  "vertical": {
+                    "const": true
+                  },
+                  "size": {
+                    "enum": [
+                      "s",
+                      "m",
+                      "l",
+                      "xl"
+                    ]
+                  },
+                  "at": {
+                    "enum": [
+                      "n",
+                      "ne",
+                      "e",
+                      "se",
+                      "s",
+                      "sw",
+                      "w",
+                      "nw"
+                    ]
+                  },
+                  "show": {
+                    "enum": [
+                      "iconValue",
+                      "value",
+                      "icon",
+                      "name"
+                    ]
+                  },
+                  "vis": {
+                    "enum": [
+                      "zoom",
+                      "select"
+                    ]
                   }
                 }
               }

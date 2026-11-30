@@ -1,3 +1,4 @@
+import { haCommand, haPieces, haReadings } from '../ui/ha-remote.js';
 import { runOutside } from './gesture-actions.js';
 import { resolveGesture, type ResolvedGesture } from '../model/gestures.js';
 import { commandLabel } from '../model/control-capabilities.js';
@@ -212,6 +213,10 @@ export function runGesture(
   if (runOutside(this, device, choice, anchor)) return;
   if (choice.action === 'native' && !this.draft?.panels[device.bindings.advancedPopupId ?? ''])
     choice = { action: 'screen', missing: true };
+  if (choice.action === 'control' && choice.controlId.startsWith('ha-')) {
+    void useHaPiece(this, device, choice.controlId, anchor);
+    return;
+  }
   if (choice.action === 'control') {
     const controlId = choice.controlId;
     const control = controlsOf(device).find(c => c.id === controlId);
@@ -431,4 +436,32 @@ export function irRemoteSource(this: HomeManagerCard, d: Device) {
         },
       }
     : undefined;
+}
+
+/** 0.15 (mockup v18): a gesture that uses a piece of a Home Assistant device's full control.
+ * A switch flips; options move to the next one. Anything else, or a piece that is gone, opens the screen. */
+async function useHaPiece(card: HomeManagerCard, device: Device, pieceId: string, anchor: HTMLElement): Promise<void> {
+  const entityId = device.bindings.entityId;
+  const entity = entityId ? card._hass?.states[entityId] : undefined;
+  const found = entityId ? haPieces(entityId, entity) : null;
+  const piece = found?.remote.layout?.find(item => item.id === pieceId);
+  if (!entityId || !found || !piece || !['toggle', 'modes'].includes(piece.type)) {
+    card.runGesture(device.id, 'tap', anchor, { action: 'screen', missing: true });
+    return;
+  }
+  const readings = haReadings(found.controls);
+  const now = piece.reading ? readings[piece.reading]?.state : undefined;
+  let key: string | undefined;
+  if (piece.type === 'toggle') key = now === 'on' ? piece.buttons[1] : piece.buttons[0];
+  else {
+    const at = piece.options?.findIndex(option => option.label === now) ?? -1;
+    key = piece.buttons[(at + 1) % piece.buttons.length];
+  }
+  if (!key) return;
+  try {
+    const result = await card.sendEntityCommand(device.id, haCommand(key, entityId, entity));
+    card.status(result.ok ? t('Enviado') : reasonText(result.reason));
+  } catch (error) {
+    card.status(error instanceof Error ? error.message : t('No se pudo enviar'));
+  }
 }
