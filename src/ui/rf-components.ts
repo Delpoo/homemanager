@@ -197,6 +197,14 @@ input,select{box-sizing:border-box;width:100%;min-width:0;color:var(--hm-ink)}
 .tools{display:flex;justify-content:center;gap:4px}
 .row{display:flex;align-items:center;gap:8px}
 .shelf{display:grid;gap:10px}section+section.learn{padding-top:16px;border-top:1px solid var(--hm-line)}
+.irhead{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:10px;color:var(--hm-brand)}.irhead .col{display:flex;flex-direction:column;min-width:0}.irhead h4{margin:0;color:var(--hm-ink);font-size:16px;font-weight:500}.irhead .sub{font-size:12px;color:var(--hm-muted)}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+.pchip{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);color:var(--hm-ink);font:inherit;font-size:13px;cursor:pointer}.pchip hm-icon{--mdc-icon-size:15px}.pchip:hover{border-color:var(--hm-brand)}.pchip[aria-pressed=true]{border-color:var(--hm-brand);background:color-mix(in srgb,var(--hm-brand) 12%,var(--hm-surface))}
+.psec{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}.psec::after{content:'';flex:1;height:1px;background:var(--hm-line)}
+.listens{display:grid;grid-template-columns:20px auto minmax(0,1fr);align-items:center;gap:10px;font-size:13px;color:var(--hm-muted)}.listens .chips{justify-content:flex-end}
+.lbtns{display:grid}.lbtns .li.btn-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:4px 0;border-bottom:1px solid var(--hm-line)}
+.lbtns .t{display:flex;flex-direction:column;min-width:0}.lbtns .t b{font-weight:400;font-size:14px}.lbtns .t span{font-size:12px;color:var(--hm-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbtns .acts{display:flex;gap:0}.lbtns .acts .ib{width:32px;height:32px;min-height:32px;opacity:1!important}.lbtns .acts .danger{color:#B23B32}.lbtns .btn-row>hm-icon{--mdc-icon-size:16px;color:var(--hm-muted)}
 .title{display:flex;align-items:center;gap:8px;color:var(--hm-brand)}
 .title h4{color:var(--hm-ink);font-size:15px;font-weight:500}
 .item{border:1px solid var(--hm-line);border-radius:12px;padding:10px}

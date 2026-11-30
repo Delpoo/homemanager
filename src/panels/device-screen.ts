@@ -211,6 +211,8 @@ export class DeviceScreenView extends HTMLElement {
     this.deviceId = null;
     if (this.card) {
       this.card.selected = null;
+      const map = this.card.root.querySelector<HTMLButtonElement>('.mapbtn');
+      if (map) map.disabled = true;
       this.card.renderMarkers();
     }
     this.expanded(true);

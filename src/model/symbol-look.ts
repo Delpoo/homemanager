@@ -43,6 +43,8 @@ export interface SymbolLook {
   offline: boolean;
   /** A robot with its base inside the symbol. */
   dock: boolean;
+  /** Home Assistant says it is on (or open, cleaning…): its «while on» animation plays. */
+  active: boolean;
   /** Infrastructure: a small dot with its light. */
   small: boolean;
   /** The ring's colour when the owner chose a border. */
@@ -184,6 +186,7 @@ function base(kind: LookKind): SymbolLook {
     offline: false,
     dock: false,
     small: false,
+    active: false,
   };
 }
 
@@ -352,14 +355,32 @@ export function symbolLook(
       break;
     }
   }
+  look.active = isActive(kind, state, entity);
   return withIndicators(look, device, hass);
+}
+function isActive(kind: LookKind, state: string | undefined, entity: ModelEntity | undefined): boolean {
+  if (!state || missing(state)) return false;
+  switch (kind) {
+    case 'ac':
+      return state !== 'off';
+    case 'tv':
+      return !['off', 'standby'].includes(state);
+    case 'robot':
+      return ['cleaning', 'returning'].includes(state);
+    case 'cover':
+      return state === 'opening' || state === 'closing';
+    case 'purifier':
+      return state === 'on' || (!!entity && entity.attributes?.percentage !== undefined && state !== 'off');
+    default:
+      return state === 'on';
+  }
 }
 
 /** F2 «Data on the symbol»: when the owner chose what the symbol shows, that wins. */
 function withIndicators(look: SymbolLook, device: ModelDevice, hass: ModelHass | undefined): SymbolLook {
   const list = ((device.display as { indicators?: Indicator[] }).indicators ?? []).filter(item => !item.hidden);
   if (!list.length || look.offline) return look;
-  return { ...lookFromIndicators(list, hass, look.kind), glow: look.glow, off: look.off, dock: look.dock };
+  return { ...lookFromIndicators(list, hass, look.kind), glow: look.glow, off: look.off, dock: look.dock, active: look.active };
 }
 
 /** What a list of «Data on the symbol» draws (also the sheet's live preview). */

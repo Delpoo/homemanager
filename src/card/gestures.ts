@@ -22,7 +22,7 @@ export function pointerDown(this: HomeManagerCard, event: PointerEvent) {
   // Floating controls inside the plan keep their own clicks (no pan capture).
   if (
     target.closest(
-      '.zoom, .layers, .cluster, .edit-add, .sent-note, .navmodes, .nav-layer, .zones-bar, .linked-note, .plan-choices, .unav, .uzoom, .ulayers, .rbtn, .tooltop, .editband',
+      '.zoom, .layers, .cluster, .edit-add, .sent-note, .navmodes, .nav-layer, .zones-bar, .linked-note, .plan-choices, .unav, .uzoom, .ulayers, .rbtn, .tooltop, .editband, .mapbtn, dialog',
     )
   )
     return;

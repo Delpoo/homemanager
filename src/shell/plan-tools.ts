@@ -85,12 +85,15 @@ export interface RoomLabel {
   alerts: number;
   critical: boolean;
   climate?: string;
+  /** Phone overview (mockup v18): the label covers its space and sits in its middle. */
+  w?: number;
+  h?: number;
 }
 export function renderRoomLabels(layer: HTMLElement, labels: readonly RoomLabel[]): void {
   const html = labels
     .map(
       room =>
-        `<button type="button" class="rbtn" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t(room.alerts === 1 ? '{count} alerta' : '{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
+        `<button type="button" class="rbtn${room.w ? ' whole' : ''}" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px${room.w ? `;width:${Math.round(room.w)}px;height:${Math.round(room.h ?? 0)}px` : ''}" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t(room.alerts === 1 ? '{count} alerta' : '{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
     )
     .join('');
   if (layer.dataset.html === html) return;
@@ -100,7 +103,7 @@ export function renderRoomLabels(layer: HTMLElement, labels: readonly RoomLabel[
 
 export const planToolStyles = `
 .unav,.uzoom{position:absolute;z-index:4;display:flex;align-items:center;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface);box-shadow:0 1px 6px rgba(0,0,0,.16)}
-.unav{left:16px;top:16px}.uzoom{right:16px;bottom:14px;flex-direction:column}
+.unav{left:16px;top:16px}.shell:not(.is-editing):not([data-overview]) .unav{left:64px}.uzoom{right:16px;bottom:14px;flex-direction:column}
 .ub{height:34px;min-height:34px;min-width:34px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--hm-ink);cursor:pointer;padding:0 6px;font:inherit;font-size:13px}
 .ub:hover:not(:disabled){background:color-mix(in srgb,var(--hm-ink) 6%,transparent)}.ub[aria-pressed=true],.ub.on{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-brand)}
 .ub hm-icon{--mdc-icon-size:18px}
@@ -120,6 +123,15 @@ export const planToolStyles = `
 .rbtn{position:absolute;pointer-events:auto;display:inline-flex;align-items:center;gap:0;min-height:0;height:auto;border:0;background:transparent;font:inherit;font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;color:var(--hm-muted);padding:4px 6px;margin:0;border-radius:6px;cursor:pointer;white-space:nowrap}
 .rbtn:hover{background:color-mix(in srgb,var(--hm-brand) 12%,transparent);color:var(--hm-brand)}
 .rbtn em{font-style:normal;letter-spacing:0;text-transform:none;margin-left:8px;color:var(--hm-muted);font-variant-numeric:tabular-nums}
+/* 0.15 (mockup v18): the phone's whole home shows only its spaces; tapping one zooms in. */
+.shell[data-overview] .overlay .marker,.shell[data-overview] .overlay .cluster,.shell[data-overview] .overlay .attached{display:none}
+.rbtn.whole{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;white-space:normal;text-align:center;line-height:1.25;font-size:10.5px;border-radius:0}
+.rbtn.whole:hover{background:color-mix(in srgb,var(--hm-brand) 8%,transparent)}
+.rbtn.whole .rn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rbtn.whole em{margin:0;font-size:11px;color:#2F5A3D;background:#E3ECE4;padding:1px 6px;border-radius:6px;font-weight:600;white-space:nowrap}
+.rbtn.whole .rcount{margin:0}
+.shell[data-overview] .room-labels{z-index:1}
+
 .is-editing .unav,.is-editing .ulayers{display:none}
 @media(max-width:650px){.unav{left:8px;top:8px}.unav .uname{min-width:84px;max-width:150px}.uzoom{right:8px;bottom:8px}.ulayers{right:56px;bottom:8px}}
 /* Below 1100 px Now is a card or a sheet at the bottom: the tools sit above it. */

@@ -160,6 +160,22 @@ export function symbolSpec(
 /** HA's own formatter wins. A broken formatter cannot break an entire plan. */
 export function formattedValue(entity: ModelEntity | undefined, hass?: ModelHass): string {
   if (!entity || ['unknown', 'unavailable'].includes(entity.state)) return '—';
+  // 0.15: a number with no decimals chosen in Home Assistant is rounded to what reads well
+  // («1386 W», «240.9 V», «35.2 °C»), not shown with every decimal the sensor sends.
+  const id = (entity as { entity_id?: string }).entity_id;
+  const precision = id ? hass?.entities?.[id]?.display_precision : undefined;
+  const raw = finiteNumber(entity.state);
+  if (raw !== null && (precision === undefined || precision === null) && /\.\d{3,}/.test(entity.state)) {
+    const digits = Math.abs(raw) >= 100 ? 0 : Math.abs(raw) >= 10 ? 1 : 2;
+    let text: string;
+    try {
+      text = new Intl.NumberFormat(hass?.locale?.language ?? hass?.language ?? 'es', { maximumFractionDigits: digits }).format(raw);
+    } catch {
+      text = String(Math.round(raw * 10 ** digits) / 10 ** digits);
+    }
+    const unit = typeof entity.attributes?.unit_of_measurement === 'string' ? entity.attributes.unit_of_measurement : '';
+    return unit ? `${text} ${unit}` : text;
+  }
   if (hass?.formatEntityState) {
     try {
       const value = hass.formatEntityState(entity);

@@ -449,42 +449,36 @@ export class HomeManagerIr extends HTMLElement {
       </div></details></div>`
       : '';
     const remote = this.saved.find(item => item.id === this.selected);
+    // 0.15 (mockup v18): an infrared remote's page looks like a radio one's: its name and count,
+    // its actions as chips, «Learn a button» with «Listens with», and «Learned buttons».
+    const chip = (label: string, glyphName: string, attributes: string) =>
+      `<button type="button" class="pchip" ${attributes}>${glyph(glyphName)}<span>${e(label)}</span></button>`;
     const library = remote
-      ? `<div class="shelf">${this.saved.length > 1 ? `<label>${e(t('Control remoto'))}<select name="selected-remote">${this.saved.map(item => option(item.id, item.name, this.selected)).join('')}</select></label>` : ''}
-      <div class="title">${glyph(remote.icon ?? 'mdi:remote-tv')}<h4>${e(remote.name)}</h4><span class="cap ir">IR</span><span class="grow"></span>${iconButton(this.editing === 'buttons' ? t('Listo') : t('Editar control'), this.editing === 'buttons' ? 'mdi:check' : 'mdi:tune', `data-edit aria-pressed="${this.editing === 'buttons'}"`)}${iconButton(this.editing === 'layout' ? t('Listo') : t('Editar diseño'), this.editing === 'layout' ? 'mdi:check' : 'mdi:pencil', `data-design aria-pressed="${this.editing === 'layout'}"`)}</div>
-      ${this.editing === 'buttons' ? this.renderEdit(remote) : `<div class="controls" data-player></div>`}
+      ? `<div class="shelf">${this.saved.length > 1 && !this.guided ? `<label class="pick">${e(t('Control remoto'))}<select name="selected-remote">${this.saved.map(item => option(item.id, item.name, this.selected)).join('')}</select></label>` : ''}
+      <div class="irhead">${glyph(remote.icon ?? 'mdi:remote-tv')}<div class="col"><h4>${e(remote.name)}</h4><span class="sub">${e(remote.buttons.length === 1 ? t('1 botón') : t('{count} botones', { count: remote.buttons.length }))} · ${e(t('infrarrojo'))}</span></div><span class="cap ir">IR</span></div>
+      <div class="pchips">${chip(this.editing === 'layout' ? t('Listo') : t('Editar'), this.editing === 'layout' ? 'mdi:check' : 'mdi:pencil-outline', `data-design aria-pressed="${this.editing === 'layout'}"`)}${chip(this.editing === 'buttons' ? t('Listo') : t('Emisor y ajustes'), this.editing === 'buttons' ? 'mdi:check' : 'mdi:tune-variant', `data-edit aria-pressed="${this.editing === 'buttons'}"`)}</div>
+      ${this.editing === 'buttons' ? this.renderEdit(remote) : this.editing === 'layout' ? `<div class="controls" data-player></div>` : ''}
       ${!this.editing ? this.renderWaiting(remote) : ''}
-      ${
-        !this.editing && remote.buttons.length
-          ? `<details class="fold"><summary>${e(t('Pruebas e historial'))}</summary><div class="list">${remote.buttons
-              .map(
-                button =>
-                  `<div class="li"><span class="t"><b>${e(button.name)}</b>${
-                    button.provenance
-                      ? `<span>${e(
-                          [
-                            button.provenance.source,
-                            button.provenance.entry,
-                            button.provenance.revision,
-                            button.provenance.protocol,
-                          ]
-                            .filter(Boolean)
-                            .join(' · '),
-                        )}</span>`
-                      : ''
-                  }</span>
-        ${iconButton(t('Editar «{name}»', { name: button.name }), 'mdi:pencil', `data-edit-ref="${e(button.id)}"`)}${iconButton(t('Ficha técnica de {name}', { name: button.name }), 'mdi:waveform', `data-signal="${e(button.id)}"`)}</div>`,
-              )
-              .join('')}</div></details>`
-          : ''
-      }
       </div>`
       : '';
+    const learned =
+      remote && !this.editing && remote.buttons.length
+        ? `<div class="psec"><span>${e(t('Botones aprendidos'))} · ${remote.buttons.length}</span></div><div class="list lbtns">${remote.buttons
+            .map(
+              button =>
+                `<div class="li btn-row" data-button="${e(button.id)}">${glyph(button.icon || 'mdi:remote-tv')}<span class="t"><b>${e(button.name)}</b><span>${e(
+                  button.provenance
+                    ? [button.provenance.source, button.provenance.entry].filter(Boolean).join(' · ')
+                    : t('en el control'),
+                )}</span></span><span class="acts">${iconButton(t('Editar «{name}»', { name: button.name }), 'mdi:pencil-outline', `data-edit-ref="${e(button.id)}"`)}${iconButton(t('Enviar {name}', { name: button.name }), 'mdi:send-outline', `data-send-ir="${e(button.id)}"`)}${iconButton(t('Historial de {name}', { name: button.name }), 'mdi:history', `data-signal="${e(button.id)}"`)}${iconButton(t('Eliminar {name}', { name: button.name }), 'mdi:trash-can-outline', `data-remove-button="${e(button.id)}" class="danger"`)}</span></div>`,
+            )
+            .join('')}</div>`
+        : '';
     // 0.14 · as on a radio control's page, the control comes first and learning more goes below it.
-    this.root.innerHTML = `${library && !this.guided ? `<section aria-label="${e(t('Controles IR guardados'))}">${library}</section>` : ''}<section class="learn" aria-label="${e(t('Aprender un botón IR'))}">${ring}${tools}
-      ${receivers ? `<div class="row-icon" role="group" aria-label="${e(t('Receptor IR'))}">${glyph('mdi:ear-hearing')}<div class="chips">${receivers}</div></div>` : ''}
+    this.root.innerHTML = `${library && !this.guided ? `<section aria-label="${e(t('Controles IR guardados'))}">${library}</section>` : ''}<section class="learn" aria-label="${e(t('Aprender un botón IR'))}">${remote && !this.guided ? `<div class="psec"><span>${e(t('Aprender un botón'))}</span></div>` : ''}${ring}${tools}
+      ${receivers ? `<div class="listens" role="group" aria-label="${e(t('Receptor IR'))}">${glyph('mdi:ear-hearing')}<span>${e(t('Escucha con'))}</span><div class="chips">${receivers}</div></div>` : ''}
       ${this.requested && !this.busy && !this.failed && !this.receivers.length ? `<p class="muted">${e(t('No hay un receptor IR disponible.'))}</p>` : ''}
-      ${learn}</section>
+      ${learn}</section>${learned && !this.guided ? `<section aria-label="${e(t('Botones aprendidos'))}">${learned}</section>` : ''}
       <p role="status" data-ir-status class="status${this.failed ? ' error' : ''}">${e(this.message || (this.busy ? t('Cargando…') : ''))}</p>`;
     this.bind();
     if (candidate && this._hass) {
@@ -760,6 +754,25 @@ export class HomeManagerIr extends HTMLElement {
         this.editing = '';
         this.render();
         void this.learn();
+      }),
+    );
+    this.root.querySelectorAll<HTMLButtonElement>('[data-send-ir]').forEach(button =>
+      button.addEventListener('click', async () => {
+        if (!this._hass || !this.selected) return;
+        const name = this.saved.find(item => item.id === this.selected)?.buttons.find(item => item.id === button.dataset.sendIr)?.name ?? '';
+        try {
+          await remotes.press(this._hass, this.selected, button.dataset.sendIr!);
+          this.message = t('Enviado: {name}', { name });
+          this.failed = false;
+        } catch (error) {
+          this.message = error instanceof Error ? error.message : String(error);
+          this.failed = true;
+        }
+        const status = this.root.querySelector<HTMLElement>('[data-ir-status]');
+        if (status) {
+          status.textContent = this.message;
+          status.classList.toggle('error', this.failed);
+        }
       }),
     );
     this.root.querySelectorAll<HTMLButtonElement>('[data-relearn]').forEach(button =>
