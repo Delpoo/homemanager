@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.0-beta.2 — beta
+
+Auditoría completa contra la maqueta v18 con la cuenta del propietario: lo que todavía era de antes pasa al formato nuevo, y la app deja de trabarse.
+
+- **Símbolos como la maqueta:** círculo blanco con ícono de línea fina; alrededor sólo lo que el aparato dice ahora: anillo que se llena, número dentro, luz de estado, relleno de la cortina, resplandor de la luz prendida y un texto corto debajo («Cerrada», «28,1°», «1,39 kW»). Cada tipo de aparato arranca con el aspecto de la maqueta. Un aparato que Home Assistant no alcanza muestra puntos alrededor y «Sin conexión».
+- **Íconos nuevos en toda la app:** los mismos íconos de línea de la maqueta en la barra de arriba, paneles, Ajustes y Controles; Home Assistant dibuja sólo los que no tienen equivalente (marcas, por ejemplo).
+- **Nada de lo viejo en el plano:** sin los puntos naranja de «falta vincular» fuera de la edición, sin las píldoras «— · —», sin los atajos fijados al lado del símbolo y sin agrupar símbolos en «2». Los botones al lado de un símbolo aparecen al tocarlo o al acercar su espacio.
+- **Tocar y mantener:** tocar abre siempre su pantalla y mantener su control, como la maqueta; un control viejo cuyo aparato ya no existe no da error: abre la pantalla.
+- **Datos en el símbolo (F2):** el módulo Indicadores es la lista de la maqueta: cada dato con su lectura, cómo se muestra (texto, globo, anillo, relleno, borde, luz o color del ícono), lugar, rango, grosor, colores por rango o por estado y «Probar un valor», con la vista previa del símbolo arriba.
+- **Animaciones:** módulo nuevo en la ficha (al prender, mientras está prendido, color, al cambiar un valor y velocidad), con vista previa que se prende y se apaga; Ajustes › Apariencia las sigue apagando todas.
+- **ⓘ Partes del símbolo:** arriba a la izquierda del plano; muestra el símbolo grande con un número en cada parte y qué es cada una.
+- **Teléfono:** la casa entera muestra sólo los espacios con su nombre, clima y alertas; al tocar uno se acerca.
+- **Control infrarrojo:** su página es igual a la de radio (Editar, Emisor y ajustes, Aprender un botón, Escucha con y Botones aprendidos con editar, enviar, historial y borrar).
+- **Estado de la casa:** marca los símbolos con ajustes de versiones anteriores (valores viejos, atajos fijados, controles cuyo aparato ya no está) y los quita con un toque.
+- **Velocidad:** el plano y el panel Ahora se redibujan sólo cuando cambia algo que muestran, como mucho unas tres veces por segundo; cada pantalla lee sólo su aparato. En una casa real pasó de trabarse un cuarto del tiempo a no trabarse.
+- **Detalles:** temperaturas y potencias redondeadas («35,2°», «926 W»); la tarjeta Energía toma el medidor de toda la casa aunque esté en un espacio y dibuja su gráfico; el número de alertas ya no tapa el nombre del espacio; la flecha › de cada control abre su página; los títulos de grupo de Ajustes se ven.
+
 ## 0.15.0-beta.1 — beta
 
 La maqueta v18 aprobada, llevada a la app. Sin traspasos de lo viejo: lo que se sacó, se sacó, y lo nuevo se configura de nuevo.

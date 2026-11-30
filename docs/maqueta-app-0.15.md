@@ -22,8 +22,8 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | P9 | Tap opens the device's screen | done |
 | P10 | Hold opens its Control tab (the designed full control) | done |
 | P14 | Today's activity, Diagnostics folded, Open in HA | done |
-| — | ⓘ «What each part is» map of the selected symbol | pending |
-| P11 | Pieces beside the symbol: compact, up to 4, form/orientation/size/place/style… | check |
+| — | ⓘ «What each part is» map of the selected symbol | done (beta.2) |
+| P11 | Pieces beside the symbol: shown when the symbol is tapped or its space zoomed in | done (beta.2) |
 | v16 | Space names with climate when its sensor is not in view | done |
 | v18 | «It won't arrive today: Athom offline» when a piece's emitter is offline | done (RF) |
 
@@ -41,10 +41,10 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | — | Edit · Use switch while editing | done |
 | F1 | Look as a module: size, size per space, opacity, shape, style, colour button | done |
 | A4 | Five styles (no Futuristic) | done |
-| F2 | Indicators: «Data on the symbol» list | pending |
+| F2 | Indicators: «Data on the symbol» list | done (beta.2) |
 | F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | done (no phone notice yet) |
 | F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | done |
-| — | Animations module (on, while on, colour, value change, speed) | pending |
+| — | Animations module (on, while on, colour, value change, speed) | done (beta.2) |
 | F5 | Controls: «Sends via» 3 icons, learned control, On the plan | check |
 | F6 | No Advanced panel module | done |
 | P12 | No old «Beside the symbol» shortcuts | done |
@@ -68,7 +68,7 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 
 | Item | What | State |
 |---|---|---|
-| C1 | A learned control's page with named buttons and learned buttons list | done (RF; IR page pending) |
+| C1 | A learned control's page with named buttons and learned buttons list | done (RF and IR, beta.2) |
 | C2 | In Home Assistant (fan/light HA sees) | pending |
 | C3 | Emitter and settings | pending |
 | C4 | History per button | check |
@@ -99,3 +99,13 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 - Whole-home alerts: each symbol can leave them (its alerts module, and «Symbols covered» in Settings › Alerts); «Highlight on detection» stays.
 - A learned button's name and icon are edited in «Emitter and settings».
 - In edit mode, a space's name on the plan opens its settings.
+
+## Beta.2 (audit with the owner's account)
+
+- Symbols on the plan drawn as the mockup (white circle, thin-line icon, ring, number inside, LED, fill, glow, text under it); each kind starts with the mockup's look; «Offline» with dashes.
+- The mockup's line icons across the whole app (`hm-icon`); Home Assistant draws only icons with no match.
+- Nothing old on the plan: no «not linked» dots outside editing, no old value pills, no pinned shortcuts, no grouping.
+- Phone: the whole home shows only its spaces (name, climate, alerts); tapping one zooms in.
+- Home status offers to remove settings left by older versions.
+- Live updates coalesced (at most ~3 per second, only when something shown changed); a symbol's screen reads only its device.
+- Still pending: «Notify the phone» for alerts (needs Home Assistant to send it, not the card).

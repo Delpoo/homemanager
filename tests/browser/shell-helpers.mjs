@@ -66,3 +66,16 @@ export async function pickSymbol(screen, id) {
   await screen.locator('[data-pick=symbol]').click();
   await screen.locator(`input[data-check-field=symbols][value="${id}"]`).check();
 }
+
+/** 0.15 (mockup v18): on a phone with a crowded plan the whole home shows only its spaces; a
+ * person taps the symbol's space first, and its symbols appear. Does that when it applies. */
+export async function revealSymbol(page, name) {
+  const card = page.locator('homemanager-card').first();
+  const room = await card.evaluate((node, label) => {
+    if (!node.shadowRoot.querySelector('.shell[data-overview]')) return null;
+    return node.draft?.catalog.devices.find(device => device.display.label === label || device.id === label)?.roomId ?? null;
+  }, name);
+  if (!room) return;
+  await card.locator(`.rbtn.whole[data-room="${room}"]`).click();
+  await card.locator('.shell:not([data-overview])').waitFor();
+}

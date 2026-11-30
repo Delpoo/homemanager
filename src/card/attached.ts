@@ -210,9 +210,7 @@ export function positionAttached(this: HomeManagerCard): void {
     // is tapped or its space is zoomed in (on a phone, only when it is tapped). Always while editing.
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 650px)').matches;
     const shown =
-      this.editing ||
-      this.selected === d.id ||
-      (!phone && !!this.currentRoom && d.roomId === this.currentRoom);
+      this.editing || this.selected === d.id || (!phone && !!this.currentRoom && d.roomId === this.currentRoom);
     box.hidden = (marker.hidden && !this.editing) || !shown || (box.classList.contains('missing') && !this.editing);
     const point = this.screen(d.position);
     const scale = scaleOf(this, d, item);

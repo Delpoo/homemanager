@@ -50,6 +50,7 @@ import { configurationStyles, openConfiguration, closeConfiguration } from './se
 import { applyInitialView } from './initial-view.js';
 import { applyShowLink } from '../shell/show-link.js';
 import { partsMapStyles } from './parts-map.js';
+import { scheduleLive } from './live.js';
 import { lineIcon } from '../ui/line-icons.js';
 import * as gestures from './gestures.js';
 import * as planView from './plan-view.js';
@@ -76,59 +77,10 @@ export class HomeManagerCard extends HTMLElement {
     this.updateShell();
   }
   updateShell = updateShell.bind(this);
-  /** 0.15: one redraw for a burst of changes, skipped when nothing the plan shows changed. */
-  private liveTimer = 0;
-  private liveAt = 0;
-  private liveKey = '';
-  private liveIds?: { draft: unknown; ids: string[] };
-  private stateTokens = new WeakMap<object, number>();
-  private tokenOf(value: object | undefined): number {
-    if (!value) return 0;
-    let token = this.stateTokens.get(value);
-    if (token === undefined) this.stateTokens.set(value, (token = ++this.stateTokenCount));
-    return token;
-  }
+  /** 0.15: one redraw for a burst of changes (see live.ts). */
   private lastAdmin?: boolean;
-  private stateTokenCount = 0;
   scheduleLive(): void {
-    if (this.liveTimer) return;
-    const wait = Math.max(0, 300 - (performance.now() - this.liveAt));
-    this.liveTimer = window.setTimeout(() => {
-      this.liveTimer = 0;
-      this.liveAt = performance.now();
-      const key = this.currentLiveKey();
-      if (key === this.liveKey) return;
-      this.liveKey = key;
-      this.refreshState();
-    }, wait);
-  }
-  /** Forget the last redraw, so the next one happens (after the plan itself changed). */
-  invalidateLive(): void {
-    this.liveKey = '';
-  }
-  private currentLiveKey(): string {
-    const hass = this._hass;
-    if (!hass || !this.draft) return String(Math.random());
-    if (this.liveIds?.draft !== this.draft) {
-      // Every entity the plan mentions anywhere, plus the readings of the same devices.
-      const text = JSON.stringify(this.draft);
-      const ids = new Set<string>();
-      for (const match of text.matchAll(/[a-z_]+\.[a-z0-9_]+/g)) if (hass.states[match[0]]) ids.add(match[0]);
-      const devices = new Set([...ids].map(id => hass.entities?.[id]?.device_id).filter(Boolean));
-      if (devices.size)
-        for (const [id, entry] of Object.entries(hass.entities ?? {}))
-          if (entry?.device_id && devices.has(entry.device_id)) ids.add(id);
-      this.liveIds = { draft: this.draft, ids: [...ids] };
-    }
-    // Home Assistant replaces an entity's state object whenever it changes: its identity is enough.
-    let key = '';
-    for (const id of this.liveIds.ids) {
-      const state = hass.states[id];
-      if (!state) key += '-|';
-      else key += `${this.tokenOf(state)}.${this.tokenOf(state.attributes)}.${state.state}|`;
-    }
-    const alerts = this.feed.alerts.map(alert => `${alert.id}:${alert.level}`).join(',');
-    return `${key}#${JSON.stringify(this.runtime?.states ?? {})}#${alerts}#${Math.floor(Date.now() / 60000)}#${this.activity.latest?.updatedAt ?? ''}#${hass.connection?.connected !== false}#${hass.user?.is_admin === true}`;
+    scheduleLive(this);
   }
   /** ⚙ menu (0.13 notebook): the list of sections. */
   openSettingsMenu(section?: SettingsSection): Promise<void> {

@@ -1,7 +1,7 @@
 import { test, expect } from '../browser/local-test.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { openDeviceSections } from '../browser/device-picker-helpers.mjs';
-import { chooseTheme, openSettingsSection } from '../browser/shell-helpers.mjs';
+import { chooseTheme, openSettingsSection, revealSymbol } from '../browser/shell-helpers.mjs';
 const card = page => page.locator('homemanager-card');
 const view = page => page.locator('homemanager-insights');
 /** 0.15: Settings › Appearance › Theme is a row of three icons. */
@@ -84,6 +84,7 @@ test('six-channel screen, live values, folds, admin link and readable text on de
 });
 test('symbols open sensor, equipment and infrastructure screens; actuator tap preserves D18', async ({ page }) => {
   await start(page);
+  await revealSymbol(page, 'Sensor de ambiente');
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Sensor de ambiente', exact: true })).toBeVisible();
   await view(page)
@@ -198,6 +199,7 @@ test('Light, Dark and Auto persist across reloads and override/follow HA across 
   await theme.pick('dark');
   await page.locator('homemanager-editor homemanager-task-screen.settings-dialog .task-close').click();
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
+  await revealSymbol(page, 'Sensor de ambiente');
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await openDeviceSections(page, ['device-binding']);
   await page.getByRole('button', { name: 'Cambiar dispositivo', exact: true }).click();
@@ -333,6 +335,7 @@ test('a plain sensor has no channel table, technical folds start closed and view
     hass.user = { id: 'synthetic-viewer', is_admin: false };
     card.hass = { ...hass };
   });
+  await revealSymbol(page, 'Sensor de ambiente');
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await expect(view(page).locator('.device-channels')).toHaveCount(0);
   await expect(view(page).getByRole('link', { name: 'Abrir en Home Assistant' })).toHaveCount(0);
@@ -410,6 +413,7 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
     .click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
+  await revealSymbol(page, 'Sensor de ambiente');
   await card(page).getByRole('button', { name: 'Sensor de ambiente', exact: true }).click();
   await shot('sensor');
   await view(page)

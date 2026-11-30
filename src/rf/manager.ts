@@ -385,7 +385,7 @@ export class HomeManagerRf extends HTMLElement {
       partial = false,
       waiting = 0,
     ) =>
-      `<div class="li open"><span class="ico-tile">${icon(glyph ?? 'mdi:remote')}</span><button type="button" class="t" data-open${source === 'ir' ? '-ir' : ''}="${e(id)}"><b>${e(rfText(name))}</b><span>${e(description ? rfText(description) : count === 1 ? t('1 botón') : t('{count} botones', { count }))}${waiting ? ` · <em class="waiting">${e(t('{count} sin aprender', { count: waiting }))}</em>` : ''}</span></button>${partial ? `<small>${e(t('Importación parcial'))}</small>` : ''}<span class="acts">${source === 'rf' ? iconButton(t('Aprender más botones de {name}', { name: rfText(name) }), 'mdi:access-point', `data-learn-more="${e(id)}"`) + iconButton(t('Editar {name}', { name: rfText(name) }), 'mdi:pencil', `data-design="${e(id)}"`) : ''}</span>${sourceTag(source)}<button type="button" class="chev" data-open${source === 'ir' ? '-ir' : ''}="${e(id)}" aria-label="${e(t('Abrir {name}', { name: rfText(name) }))}" title="${e(t('Abrir {name}', { name: rfText(name) }))}">${icon('mdi:chevron-right')}</button></div>`;
+      `<div class="li open"><span class="ico-tile">${icon(glyph ?? 'mdi:remote')}</span><button type="button" class="t" data-open${source === 'ir' ? '-ir' : ''}="${e(id)}"><b>${e(rfText(name))}</b><span>${e(description ? rfText(description) : count === 1 ? t('1 botón') : t('{count} botones', { count }))}${waiting ? ` · <em class="waiting">${e(t('{count} sin aprender', { count: waiting }))}</em>` : ''}</span></button>${partial ? `<small>${e(t('Importación parcial'))}</small>` : ''}<span class="acts">${source === 'rf' ? iconButton(t('Aprender más botones de {name}', { name: rfText(name) }), 'mdi:access-point', `data-learn-more="${e(id)}"`) + iconButton(t('Editar {name}', { name: rfText(name) }), 'mdi:pencil', `data-design="${e(id)}"`) : ''}</span>${sourceTag(source)}<button type="button" class="chev" data-row-open${source === 'ir' ? '-ir' : ''}="${e(id)}" tabindex="-1" aria-label="${e(t('Abrir {name}', { name: rfText(name) }))}" title="${e(t('Abrir {name}', { name: rfText(name) }))}">${icon('mdi:chevron-right')}</button></div>`;
     const items = [
       ...this.remotes.map(remote =>
         row(
@@ -1043,6 +1043,13 @@ export class HomeManagerRf extends HTMLElement {
     root
       .querySelectorAll<HTMLButtonElement>('[data-open-ir]')
       .forEach(button => button.addEventListener('click', () => this.openIrRemote(button.dataset.openIr!)));
+    // The row's › opens the same page as its name.
+    root
+      .querySelectorAll<HTMLButtonElement>('[data-row-open]')
+      .forEach(button => button.addEventListener('click', () => this.open(button.dataset.rowOpen!)));
+    root
+      .querySelectorAll<HTMLButtonElement>('[data-row-open-ir]')
+      .forEach(button => button.addEventListener('click', () => this.openIrRemote(button.dataset.rowOpenIr!)));
     root.querySelectorAll<HTMLButtonElement>('[data-design]').forEach(button =>
       button.addEventListener('click', () => {
         this.open(button.dataset.design!);

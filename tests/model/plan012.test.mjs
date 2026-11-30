@@ -33,7 +33,8 @@ test('each module card has a one-line summary (#71)', () => {
   };
   const context = { rules: 2, controlLabel: id => (id === 'power' ? 'Encender' : undefined) };
   assert.deepEqual(moduleSummary('device', device, context), { key: '{count} lecturas', vars: { count: 2 } });
-  assert.deepEqual(moduleSummary('indicators', device, context), { key: 'Muestra icono y valor' });
+  // 0.15 (F2): with no «Data on the symbol» list of its own, the symbol shows its kind's look.
+  assert.deepEqual(moduleSummary('indicators', device, context), { key: 'Automático' });
   assert.deepEqual(moduleSummary('gestures', device, context), [
     { key: 'Tocar:' },
     { key: '{name}', vars: { name: 'Encender' } },

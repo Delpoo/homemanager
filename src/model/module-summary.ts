@@ -72,7 +72,14 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
       );
       if (!list.length) return { key: 'Automático' };
       const names: Record<string, string> = {
-        text: 'Texto', number: 'Texto', badge: 'Globo con número', ring: 'Anillo', fill: 'Relleno', border: 'Borde', led: 'LED', icon: 'Color del ícono',
+        text: 'Texto',
+        number: 'Texto',
+        badge: 'Globo con número',
+        ring: 'Anillo',
+        fill: 'Relleno',
+        border: 'Borde',
+        led: 'LED',
+        icon: 'Color del ícono',
       };
       return list.flatMap((item, index) => [...(index ? [{ key: '·' }] : []), { key: names[item.type] ?? item.type }]);
     }

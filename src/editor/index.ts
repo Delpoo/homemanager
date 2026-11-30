@@ -1021,7 +1021,7 @@ export class HomeManagerEditor extends HTMLElement {
     if (live && tried) {
       const preview = document.createElement('div');
       preview.innerHTML = indicatorsEditor(next, device, this.valueCandidates(device), this._hass);
-      host.querySelector('.fxprev')?.replaceWith(preview.querySelector('.fxprev')!);
+      host.querySelector('.dos-prev')?.replaceWith(preview.querySelector('.dos-prev')!);
       host.querySelectorAll<HTMLInputElement>('[data-fx-test]').forEach(field => {
         if (field !== target) field.value = String(next.test);
       });

@@ -37,7 +37,11 @@ export type HealthIssue =
   /** A device drawn outside every space. */
   | { kind: 'outside'; deviceId: string; label: string }
   /** Two spaces with the same name. */
-  | { kind: 'same-name'; label: string; rooms: string[] };
+  | { kind: 'same-name'; label: string; rooms: string[] }
+  /** 0.15: settings of older versions that the mockup's app no longer uses, or controls of a device that is gone. */
+  | { kind: 'old-format'; deviceId: string; label: string; parts: OldPart[]; controls: string[] };
+/** What an older version left on a symbol. */
+export type OldPart = 'show' | 'values' | 'pinned' | 'gestures' | 'controls' | 'action';
 
 export interface PlanHealth {
   plan: { title: string | null; fingerprint: string; zones: number; spaces: number; devices: number };
@@ -79,6 +83,8 @@ export function planHealth(configuration: HealthConfiguration, input: HealthInpu
     const entityId = device.bindings.entityId;
     if (input.entities && entityId && !input.entities.has(entityId))
       issues.push({ kind: 'missing-entity', deviceId: device.id, label });
+    const old = oldParts(device as OldDevice, (configuration as { actions?: Actions }).actions ?? {}, input.entities);
+    if (old.parts.length) issues.push({ kind: 'old-format', deviceId: device.id, label, ...old });
   }
   const byName = new Map<string, HealthRoom[]>();
   for (const room of rooms) {
@@ -102,7 +108,10 @@ export function planHealth(configuration: HealthConfiguration, input: HealthInpu
 /** Whether a problem has a one-tap fix: it decides nothing beyond what the row says. */
 export function canFix(issue: HealthIssue): boolean {
   return (
-    issue.kind === 'misplaced' || issue.kind === 'unused-zone' || (issue.kind === 'no-geometry' && issue.devices === 0)
+    issue.kind === 'misplaced' ||
+    issue.kind === 'unused-zone' ||
+    issue.kind === 'old-format' ||
+    (issue.kind === 'no-geometry' && issue.devices === 0)
   );
 }
 /**
@@ -120,6 +129,11 @@ export function applyFixes<T extends HealthConfiguration>(configuration: T, issu
       next.rooms.push({ id: issue.zoneId, label: issue.label });
     if (issue.kind === 'no-geometry') next.rooms = next.rooms.filter(room => room.id !== issue.roomId);
   }
+  for (const issue of issues)
+    if (issue.kind === 'old-format') {
+      const device = next.catalog.devices.find(item => item.id === issue.deviceId) as OldDevice | undefined;
+      if (device) dropOld(device, issue.parts, issue.controls);
+    }
   // Zones become spaces first, so a device can move into one that was just added.
   for (const issue of issues)
     if (issue.kind === 'misplaced') {
@@ -127,4 +141,62 @@ export function applyFixes<T extends HealthConfiguration>(configuration: T, issu
       if (device && next.rooms.some(room => room.id === issue.to)) device.roomId = issue.to;
     }
   return next;
+}
+
+type Actions = Record<string, { target?: { entity_id?: string | string[] } } | undefined>;
+interface OldDevice extends HealthDevice {
+  display: HealthDevice['display'] & { show?: unknown; values?: unknown[]; valuePlace?: unknown; pinned?: unknown[] };
+  bindings: HealthDevice['bindings'] & {
+    tap?: unknown;
+    hold?: unknown;
+    primaryAction?: string | null;
+    controls?: { id: string; steps?: { actionId: string }[] }[];
+  };
+}
+/** An action whose every target is gone from Home Assistant (judged only with a session). */
+function deadAction(actions: Actions, id: string | null | undefined, entities?: ReadonlySet<string>): boolean {
+  if (!id || !entities) return false;
+  const target = actions[id]?.target?.entity_id;
+  const ids = Array.isArray(target) ? target : target ? [target] : [];
+  return ids.length > 0 && ids.every(entity => !entities.has(entity));
+}
+function oldParts(
+  device: OldDevice,
+  actions: Actions,
+  entities?: ReadonlySet<string>,
+): { parts: OldPart[]; controls: string[] } {
+  const parts: OldPart[] = [];
+  const { display, bindings } = device;
+  if (display.show !== undefined) parts.push('show');
+  if (display.values?.length || display.valuePlace !== undefined) parts.push('values');
+  if (display.pinned?.length) parts.push('pinned');
+  if (bindings.tap === null || bindings.hold === null) parts.push('gestures');
+  const controls = (bindings.controls ?? [])
+    .filter(
+      control => control.steps?.length && control.steps.every(step => deadAction(actions, step.actionId, entities)),
+    )
+    .map(control => control.id);
+  if (controls.length) parts.push('controls');
+  if (deadAction(actions, bindings.primaryAction, entities)) parts.push('action');
+  return { parts, controls };
+}
+/** Removes what an older version left; nothing the app still uses is touched. */
+function dropOld(device: OldDevice, parts: readonly OldPart[], controls: readonly string[]): void {
+  const { display, bindings } = device;
+  if (parts.includes('show')) delete display.show;
+  if (parts.includes('values')) {
+    delete display.values;
+    delete display.valuePlace;
+  }
+  if (parts.includes('pinned')) delete display.pinned;
+  if (parts.includes('gestures')) {
+    if (bindings.tap === null) delete bindings.tap;
+    if (bindings.hold === null) delete bindings.hold;
+  }
+  if (controls.length && bindings.controls) {
+    bindings.controls = bindings.controls.filter(control => !controls.includes(control.id));
+    if (typeof bindings.tap === 'string' && controls.includes(bindings.tap)) delete bindings.tap;
+    if (typeof bindings.hold === 'string' && controls.includes(bindings.hold)) delete bindings.hold;
+  }
+  if (parts.includes('action')) bindings.primaryAction = null;
 }

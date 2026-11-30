@@ -103,7 +103,13 @@ function preview(draft: IndicatorDraft, device: Device | undefined, hass: Hass |
   const items = itemsOf(draft);
   const kindLook = symbolLook(device, shown);
   const look = items.length
-    ? { ...lookFromIndicators(items, shown, lookKind(device, shown)), glow: kindLook.glow, off: kindLook.off, dock: kindLook.dock, active: kindLook.active }
+    ? {
+        ...lookFromIndicators(items, shown, lookKind(device, shown)),
+        glow: kindLook.glow,
+        off: kindLook.off,
+        dock: kindLook.dock,
+        active: kindLook.active,
+      }
     : kindLook;
   const spec = { look, body: { icon: device.display.icon }, badge: null, link: null } as unknown as SymbolSpec;
   return `<div class="marker dos-sym"${look.off ? ' data-off' : ''}${look.glow ? ' data-glow' : ''}${look.iconColor ? ` data-icon-color style="--fx-icon:${look.iconColor}"` : ''}><span class="primary">${renderSymbol(spec)}</span></div>`;
@@ -192,12 +198,22 @@ function itemBody(draft: IndicatorDraft, indicator: Indicator, sources: string[]
     .map(item => `<option value="${e(item)}"${item === source ? ' selected' : ''}>${e(nameOf(hass, item))}</option>`)
     .join('');
   let rows = row('db', t('Lectura'), `<select data-fx-source aria-label="${e(t('Lectura'))}">${options}</select>`);
+  // One ring, fill, border, light, bubble and icon colour per symbol; texts may repeat.
+  const taken = new Set(
+    itemsOf(draft)
+      .filter(item => item !== indicator && item.type !== 'text' && item.type !== 'number')
+      .map(item => item.type),
+  );
   rows += row(
     'eye',
     t('Se muestra como'),
     seg(
       SHOWN.map(([value, label, glyph]) =>
-        ib(t(label), glyph, `data-fx-type="${value}" aria-pressed="${type === value}"`),
+        ib(
+          t(label),
+          glyph,
+          `data-fx-type="${value}" aria-pressed="${type === value}"${taken.has(value) ? ' disabled' : ''}`,
+        ),
       ).join(''),
     ),
   );
@@ -214,7 +230,12 @@ function itemBody(draft: IndicatorDraft, indicator: Indicator, sources: string[]
           ] as const
         )
           .map(([value, glyph, label]) => {
-            const place = indicator.position === 'b' ? 's' : indicator.position === 'tr' || indicator.position === 'br' ? 'e' : (indicator.position ?? 's');
+            const place =
+              indicator.position === 'b'
+                ? 's'
+                : indicator.position === 'tr' || indicator.position === 'br'
+                  ? 'e'
+                  : (indicator.position ?? 's');
             return ib(label, glyph, `data-fx-position="${value}" aria-pressed="${place === value}"`);
           })
           .join(''),
@@ -332,6 +353,7 @@ export function indicatorsChange(
   }
   if (data.fxType) {
     const type = data.fxType as IndicatorType;
+    if (type !== 'text' && next.list.some(item => item !== current && item.type === type)) return null;
     const reading = info();
     current.type = type;
     if (type === 'text') {
@@ -417,6 +439,7 @@ export const indicatorsEditorStyles = `
 .dos-b .seg{display:flex;flex-wrap:nowrap;gap:1px;padding:3px;border-radius:10px;background:var(--hm-surface-2)}
 .dos-b .seg .ib,.dos-b .seg .sg{width:auto;min-width:24px;height:28px;min-height:28px;padding:0 4px;border:0;border-radius:7px;background:transparent;color:var(--hm-muted);font-size:12px}
 .dos-b .seg [aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.dos-b .seg .ib:disabled{opacity:.3;cursor:default}
 .dos-box{display:flex;flex-direction:column;gap:8px;padding:10px 12px;margin:2px 0 4px 30px;border-radius:8px;background:var(--hm-surface-2)}
 .dos-box .mini{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
 .dos-box .srow{display:flex;align-items:center;gap:6px}.dos-box .srow.hit{background:color-mix(in srgb,var(--hm-brand) 12%,transparent);border-radius:8px}
