@@ -14,6 +14,10 @@ export interface SummaryContext {
   rules: number;
   /** A control's name, for gestures that run one. */
   controlLabel: (id: string) => string | undefined;
+  /** 0.15: pieces of a Home Assistant device's full control, when it has no control of its own. */
+  fullControl?: number;
+  /** The data the symbol shows by itself while its list is automatic. */
+  autoIndicators?: { type: string }[];
 }
 
 /** What a module adds, for the + Agregar list (mockup 3). */
@@ -32,7 +36,7 @@ export const MODULE_ICONS: Record<ModuleId, string> = {
   indicators: 'mdi:gauge',
   gestures: 'mdi:gesture-tap',
   anim: 'mdi:creation',
-  control: 'mdi:tune-variant',
+  control: 'mdi:remote',
   pinned: 'mdi:pin-outline',
   native: 'mdi:view-list-outline',
   rules: 'mdi:bell-outline',
@@ -70,7 +74,8 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
       const list = ((device.display as { indicators?: { type: string; hidden?: boolean }[] }).indicators ?? []).filter(
         item => !item.hidden,
       );
-      if (!list.length) return { key: 'Automático' };
+      const shown = list.length ? list : (context.autoIndicators ?? []);
+      if (!shown.length) return { key: 'Automático' };
       const names: Record<string, string> = {
         text: 'Texto',
         number: 'Texto',
@@ -81,7 +86,7 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
         led: 'LED',
         icon: 'Color del ícono',
       };
-      return list.flatMap((item, index) => [...(index ? [{ key: '·' }] : []), { key: names[item.type] ?? item.type }]);
+      return shown.flatMap((item, index) => [...(index ? [{ key: '·' }] : []), { key: names[item.type] ?? item.type }]);
     }
     case 'anim': {
       const anim = animOf(device);
@@ -98,7 +103,8 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
       ];
     case 'control': {
       // 0.14 · N: the learned remotes and Home Assistant's own buttons all count, and the pieces on the plan.
-      const count = (b.controls?.length ?? 0) + (b.remoteId ? 1 : 0) + (b.irRemoteId ? 1 : 0);
+      const count =
+        (b.controls?.length ?? 0) + (b.remoteId ? 1 : 0) + (b.irRemoteId ? 1 : 0) || (context.fullControl ?? 0);
       const pinned = device.display.attached?.length ?? 0;
       const first: Summary =
         count === 1

@@ -460,7 +460,19 @@ def _attached(items: Any) -> None:
         return type(value) is int and low <= value <= high
 
     for item in items:
-        _fields(item, {"id", "piece", "dx", "dy", "w", "h"}, {"locked", "fixedSize", "look"})
+        _fields(item, {"id", "piece", "dx", "dy", "w", "h"}, {"locked", "fixedSize", "look", "form", "vertical", "size", "at", "show", "vis"})
+        if "form" in item and item["form"] not in {"round", "square", "pill", "icon", "switch", "lamp", "thermo", "bars", "fader", "window", "pair", "segment", "display", "big", "gauge", "pop"}:
+            _fail()
+        if "vertical" in item and item["vertical"] is not True:
+            _fail()
+        if "size" in item and item["size"] not in {"s", "m", "l", "xl"}:
+            _fail()
+        if "at" in item and item["at"] not in {"n", "ne", "e", "se", "s", "sw", "w", "nw"}:
+            _fail()
+        if "show" in item and item["show"] not in {"iconValue", "value", "icon", "name"}:
+            _fail()
+        if "vis" in item and item["vis"] not in {"zoom", "select"}:
+            _fail()
         for key in ("id", "piece"):
             if not isinstance(item[key], str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", item[key]) or item[key] in UNSAFE:
                 _fail()
@@ -475,7 +487,9 @@ def _attached(items: Any) -> None:
         if "look" not in item:
             continue
         look = item["look"]
-        _fields(look, set(), {"fontSize", "valueSize", "bg", "fg", "radius", "relief", "opacity"})
+        _fields(look, set(), {"fontSize", "valueSize", "bg", "fg", "radius", "relief", "opacity", "style"})
+        if "style" in look and look["style"] not in {"normal", "digital", "retro", "color", "glass"}:
+            _fail()
         if "fontSize" in look and not between(look["fontSize"], 8, 40):
             _fail()
         if "valueSize" in look and not between(look["valueSize"], 12, 40):

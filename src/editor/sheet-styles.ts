@@ -18,9 +18,10 @@ export const sheetStyles = `
 .designer-title{display:flex;align-items:center;gap:10px;padding:8px 0;font-size:15px}.designer-title hm-icon{color:var(--hm-accent)}
 .cm-row{display:flex;align-items:center;gap:10px;min-height:48px}.cm-row>hm-icon{--mdc-icon-size:18px;color:var(--hm-muted);flex:none}.cm-lbl{flex:none;width:104px;font-size:13.5px;color:var(--hm-ink)}.cm-ctl{flex:1;min-width:0;display:flex;justify-content:flex-end}.cm-ctl select{width:100%;min-height:40px}
 .cm-via{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface-2);width:100%}.cm-via button{flex:1;display:grid;place-items:center;min-height:36px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--hm-muted)}.cm-via button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}.cm-via hm-icon{--mdc-icon-size:20px}
-.ctl-add.cm-add{width:100%;border-style:solid;margin-top:4px}
+.ctl-add.cm-add{width:100%;border-style:solid;margin-top:4px;background:var(--hm-surface);color:var(--hm-ink);font-weight:400;min-height:34px;border-radius:10px}
 .cm-card.cm-empty{align-items:center}.cm-card.cm-empty>hm-icon{--mdc-icon-size:28px;color:var(--hm-muted);padding:0 8px}
 .cm-card{display:flex;gap:12px;align-items:stretch;margin-top:10px;padding:10px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface)}
+.cm-prev.cm-ha homemanager-ha-control{position:absolute;left:50%;top:0;width:300px;transform:translateX(-50%) scale(.39);transform-origin:50% 0;pointer-events:none}
 .cm-prev{flex:none;width:118px;height:150px;border-radius:12px;overflow:hidden;background:var(--hm-surface-2);position:relative;mask-image:linear-gradient(#000 78%,transparent);-webkit-mask-image:linear-gradient(#000 78%,transparent)}
 .cm-prev homemanager-rf-remote{position:absolute;left:0;top:0;width:300px;transform:scale(.39);transform-origin:top left;pointer-events:none}
 .cm-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}.cm-info b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cm-info small{color:var(--hm-muted);font-size:12.5px;margin-bottom:4px}

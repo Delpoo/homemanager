@@ -360,7 +360,16 @@ export interface AttachedPiece {
   h: number;
   locked?: true;
   fixedSize?: true;
+  /** 0.15 (mockup v18): its form on the plan (one its type allows), standing upright, its size
+   * step, the point around the symbol it was put at, what it shows and when it is seen. */
+  form?: PieceForm;
+  vertical?: true;
+  size?: 's' | 'm' | 'l' | 'xl';
+  at?: AttachedPlace;
+  show?: 'iconValue' | 'value' | 'icon' | 'name';
+  vis?: 'zoom' | 'select';
   look?: {
+    style?: ControlStyle;
     fontSize?: number;
     valueSize?: number;
     bg?: string;
@@ -371,7 +380,13 @@ export interface AttachedPiece {
     opacity?: number;
   };
 }
-export const MAX_ATTACHED = 6;
+/** Mockup v18: four pieces at most next to a symbol (the validators still read six). */
+export const MAX_ATTACHED = 4;
+export type AttachedPlace = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+export const ATTACHED_PLACES: AttachedPlace[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+export const ATTACHED_FORMS: PieceForm[] = [
+  'round', 'square', 'pill', 'icon', 'switch', 'lamp', 'thermo', 'bars', 'fader', 'window', 'pair', 'segment', 'display', 'big', 'gauge', 'pop',
+];
 /** The piece as drawn on the plan: the control's piece with the attached look on top. */
 export function attachedLook(piece: ControlPiece, attached: AttachedPiece): ControlPiece {
   const look = attached.look ?? {};
@@ -386,6 +401,15 @@ export function attachedLook(piece: ControlPiece, attached: AttachedPiece): Cont
   }
   if (look.relief === 'raised') delete merged.relief;
   else if (look.relief) merged.relief = look.relief;
+  if (look.style) merged.style = look.style;
+  if (attached.form && formsFor(piece).includes(attached.form)) merged.form = attached.form;
+  if (attached.vertical) merged.orientation = 'vertical';
+  else delete merged.orientation;
+  const show = attached.show ?? (LEVEL_TYPES.includes(piece.type) ? 'iconValue' : undefined);
+  if (show === 'icon') merged.hideLabel = true;
+  else if (show === 'value') Object.assign(merged, { hideLabel: true, hideIcon: true, display: 'value' });
+  else if (show === 'iconValue') Object.assign(merged, { hideLabel: true, display: 'value' });
+  else if (show === 'name') Object.assign(merged, { hideIcon: true, display: 'text' });
   // Pieces that stand upright keep standing upright; one cell holds the whole piece.
   return merged;
 }
