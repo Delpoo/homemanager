@@ -93,8 +93,30 @@ export function radiusOf(piece: ControlPiece): number {
 }
 
 /** The look of a piece as CSS variables, read by the stylesheet below. */
+/** 0.15 (mockup v18): each kind of key has its colour. It lights the key when it is on and, in
+ * «Colourful», it is the key's colour. */
+const FUNCTION_COLOR: Partial<Record<ControlPiece['type'], string>> = {
+  toggle: '#E5534B',
+  button: '#5B8DEF',
+  preset: '#5B8DEF',
+  control: '#5B8DEF',
+  cycle: '#5B8DEF',
+  slider: '#4F8FBF',
+  knob: '#4F8FBF',
+  updown: '#6F6BB8',
+  steps: '#6F6BB8',
+  modes: '#9B6DFF',
+  dpad: '#2FB5A5',
+  numpad: '#2FB5A5',
+  transport: '#2FB5A5',
+  colors: '#2FB5A5',
+  indicator: '#E89A2C',
+  graph: '#E89A2C',
+};
 export function keyVars(piece: ControlPiece): string {
   const vars: string[] = [];
+  const power = piece.type === 'toggle' || /power|encend|apag|on.?off/i.test(`${piece.icon ?? ''} ${piece.label ?? ''}`);
+  vars.push(`--fa:${power ? '#E5534B' : (FUNCTION_COLOR[piece.type] ?? '#4F7A5A')}`);
   const brand = piece.brand ? brandOf(piece.brand) : undefined;
   const bg = color(piece.bg) || (piece.brand ? (brand?.[2] ?? '#5f6e66') : '');
   const fg = color(piece.fg) || (piece.brand ? '#FFFFFF' : '');
@@ -372,23 +394,23 @@ export function bodyVars(canvas: ControlPiece | undefined): { theme: RemoteTheme
   // 0.14: the control's style (or the one of its old theme) and one accent colour for all its keys.
   if (canvas && color(canvas.accent)) style.push(`--racc:${canvas.accent}`);
   // 0.14 · M: a control with no style or theme of its own follows the general style (Settings › Appearance).
-  const general = canvas?.theme ? 'normal' : globalControlStyle();
+  const general = globalControlStyle();
   const cls = canvas?.style ? `st-${canvas.style}` : general !== 'normal' ? `st-${general}` : '';
-  return { theme: canvas?.theme ?? 'hm', style: style.join(';'), cls };
+  return { theme: 'hm', style: style.join(';'), cls };
 }
 
 /** Keys and bodies. "hm" is the theme of a control that never chose one: Home Manager's own colours. */
 export const keyStyles =
   `
-.body{--rbody:var(--hm-surface);--rkey:var(--hm-bg);--rfg:var(--hm-ink);--racc:var(--hm-brand);--rsub:var(--hm-muted);--rrad:28px;
-  position:relative;border-radius:var(--rrad);background:var(--rbody);color:var(--rfg);border:1px solid var(--hm-line);box-shadow:var(--hm-shadow)}
+.body{--rbody:linear-gradient(160deg,#2F3833,#1C211E);--rkey:#3B433E;--rfg:#EEF2EC;--racc:#8FD19E;--rsub:#B9C6BD;--rtrack:#262C28;--rrad:28px;
+  position:relative;border-radius:var(--rrad);background:var(--rbody);color:var(--rfg);border:1px solid transparent;box-shadow:0 12px 30px rgba(0,0,0,.25)}
 .body.theme-grafito,.body.theme-claro,.body.theme-arena,.body.theme-vidrio{border-color:transparent;box-shadow:0 28px 50px -22px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.18)}
 .body.theme-grafito{--rbody:linear-gradient(160deg,#323a35,#1b1f1c);--rkey:#3b433e;--rfg:#eef2ec;--racc:#8fd19e;--rsub:#9aa59f}
 .body.theme-claro{--rbody:linear-gradient(160deg,#ffffff,#eceee9);--rkey:#f5f7f3;--rfg:#1f2a24;--racc:#4f7a5a;--rsub:#6b7a72}
 .body.theme-arena{--rbody:linear-gradient(160deg,#f4ede1,#e2d5bf);--rkey:#fcf8f1;--rfg:#3a2f22;--racc:#b0743a;--rsub:#8a7a66}
 .body.theme-vidrio{--rbody:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.1));--rkey:rgba(255,255,255,.2);--rfg:#fff;--racc:rgba(255,255,255,.92);--rsub:rgba(255,255,255,.75);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);border-color:rgba(255,255,255,.4)}
 .body.theme-vidrio .k.on,.body.theme-vidrio [aria-pressed=true]{color:#1f2a24!important}
-.k{--kbg:var(--rkey);--kfg:var(--rfg);--kon:var(--racc);--fs:13px;--fw:500;--isz:22px;
+.k{--kbg:var(--rkey);--kfg:var(--rfg);--kon:var(--fa,var(--racc));--fs:13px;--fw:500;--isz:22px;
   position:relative;display:flex;border-radius:var(--rad,14px);background:var(--kbg);color:var(--kfg);font-size:var(--fs);font-weight:var(--fw);min-width:0;min-height:0;overflow:hidden;transition:transform .08s,filter .15s,box-shadow .15s;user-select:none;-webkit-user-select:none}
 .k.raised{background:linear-gradient(180deg,color-mix(in srgb,var(--kbg) 84%,#fff) 0%,var(--kbg) 42%,color-mix(in srgb,var(--kbg) 90%,#000) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 3px rgba(0,0,0,.22),0 1px 1px rgba(0,0,0,.14)}
 .k.flat{box-shadow:none}
@@ -519,7 +541,7 @@ export function keyWidget(
 
 export const remoteViewStyles = (row: number, gap: number) => `
 :host([bare]){height:100%}
-:host([bare]) .body{--rkey:var(--hm-surface);--rbody:transparent;max-width:none;height:100%;padding:0;border:0;box-shadow:none;background:transparent;border-radius:0}
+:host([bare]) .body{--rkey:#FFFFFF;--rfg:#1F2A24;--rsub:#5F6E66;--rtrack:#E3E7E1;--rbody:transparent;max-width:none;height:100%;padding:0;border:0;box-shadow:none;background:transparent;border-radius:0}
 :host([bare]) .grid{height:100%;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr)}
 :host([bare]) .live{display:none}
 :host([bare]) .k.raised{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 6px rgba(0,0,0,.2),0 1px 1px rgba(0,0,0,.12)}

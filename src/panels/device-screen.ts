@@ -19,6 +19,10 @@ import {
   shortcutButtons,
   sparkPath,
 } from '../ui/now-cards.js';
+import { kindScreen, kindScreenStyles } from '../ui/kind-screens.js';
+import { haFullControl, hasHaFullControl, type HomeManagerHaControl } from '../ui/ha-full-control.js';
+import { entityControls } from '../model/control-capabilities.js';
+import { lookKind } from '../model/symbol-look.js';
 import { t } from '../i18n/index.js';
 import { nowBlockBodies } from './now-blocks.js';
 import { deviceScreen, type DeviceScreen } from '../model/device-screen.js';
@@ -49,7 +53,7 @@ export class DeviceScreenView extends HTMLElement {
     super();
     useComponents(this.root);
     const sheet = new CSSStyleSheet();
-    sheet.replaceSync(deviceComponentStyles + controlViewStyles + alertComponentStyles + nowCardStyles);
+    sheet.replaceSync(deviceComponentStyles + controlViewStyles + alertComponentStyles + nowCardStyles + kindScreenStyles);
     this.root.adoptedStyleSheets = [...this.root.adoptedStyleSheets, sheet];
     this.root.addEventListener('click', event => void this.onClick(event));
     this.root.addEventListener('focusout', () =>
@@ -169,6 +173,11 @@ export class DeviceScreenView extends HTMLElement {
       if (focus) this.root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
     this.nowViews.forEach(view => view.refresh());
+    // The Home Assistant device's full control follows its state live.
+    if (this.haView?.isConnected && this.screen && device?.bindings.entityId)
+      this.haView.html = haFullControl(lookKind(device, card._hass), this.screen.controls, card._hass?.states[device.bindings.entityId], {
+        power: [...this.screen.values, ...this.screen.readings].find(item => item.deviceClass === 'power')?.value,
+      });
     // The Control tab follows Home Assistant live, like the old panel did.
     this.fullViews.forEach(view => view.refresh());
     this.root
@@ -231,10 +240,14 @@ export class DeviceScreenView extends HTMLElement {
       card.remoteOf(device) ||
       device.bindings.irRemoteId ||
       typeof entity?.attributes?.homemanager_ir_remote === 'string' ||
-      controlsOf(device).length
+      controlsOf(device).length ||
+      // 0.15 (mockup v18): a Home Assistant device gets its own full control.
+      (!!device.bindings.entityId &&
+        hasHaFullControl(lookKind(device, card._hass), entityControls(device.bindings.entityId, entity as never)))
     );
   }
   private fullViews: ControlView[] = [];
+  private haView?: HomeManagerHaControl;
   private mountFullControl(device: import('../card/types.js').Device): void {
     const card = this.card;
     const host = this.root.querySelector<HTMLElement>('.full-control');
@@ -274,6 +287,21 @@ export class DeviceScreenView extends HTMLElement {
       return;
     }
     const remotes = [rfRemoteSource.call(card, device), irRemoteSource.call(card, device)];
+    // 0.15 (mockup v18): a Home Assistant device with no remote gets its full control.
+    if (!remotes.some(Boolean) && device.bindings.entityId && this.screen) {
+      const kind = lookKind(device, card._hass);
+      if (hasHaFullControl(kind, this.screen.controls)) {
+        const view = document.createElement('homemanager-ha-control') as HomeManagerHaControl;
+        view.onControl = (control, value) =>
+          void this.control({ dataset: { control, value } } as unknown as HTMLElement);
+        view.html = haFullControl(kind, this.screen.controls, card._hass?.states[device.bindings.entityId], {
+          power: [...this.screen.values, ...this.screen.readings].find(item => item.deviceClass === 'power')?.value,
+        });
+        host.append(view);
+        this.haView = view;
+        return;
+      }
+    }
     remotes.forEach((remote, index) => {
       if (!remote) return;
       void remote
@@ -309,7 +337,7 @@ export class DeviceScreenView extends HTMLElement {
   private drawSparks(): void {
     const hass = this.card?._hass;
     for (const svg of this.root.querySelectorAll<SVGSVGElement>('svg.nspark[data-entity]')) {
-      void historySeries(hass, svg.dataset.entity!, svg.dataset.period === '7d' ? '7d' : '24h')
+      void historySeries(hass, svg.dataset.entity!, svg.dataset.period === '7d' ? '7d' : '24h', svg.dataset.attribute)
         .then(series => {
           const values = series.samples.map(sample => sample.value).filter((v): v is number => v !== null);
           if (svg.isConnected) svg.innerHTML = sparkPath(values);
@@ -377,6 +405,11 @@ export class DeviceScreenView extends HTMLElement {
         !!device.bindings.layout?.length);
     // 0.15: an old action whose device is gone from Home Assistant is not offered.
     const gone = (id: string) => this.card?.adapter?.getActionAvailability(id)?.reason === 'entity_missing';
+    // 0.15 (mockup v18): the screen of its kind (dial, lamp, window, TV, robot, big numbers).
+    const entityId = device?.bindings.entityId ?? '';
+    const special = device
+      ? kindScreen(lookKind(device, this.card?._hass), screen, entityId ? this.card?._hass?.states[entityId] : undefined, entityId)
+      : '';
     const live = screen.actions.filter(action => !gone(action.id));
     return (
       `<div class="device-content">` +
@@ -397,7 +430,7 @@ export class DeviceScreenView extends HTMLElement {
       ]
         .map(alert => uiNotice(alertText(alert), alert.level === 'critical' ? 'alert' : 'warning'))
         .join('') +
-      screen.controls.map(uiEntityControl).join('') +
+      (special || screen.controls.map(uiEntityControl).join('')) +
       (live.length
         ? uiGroup(
             t('Controles'),
@@ -408,7 +441,7 @@ export class DeviceScreenView extends HTMLElement {
               .join(''),
           )
         : '') +
-      (screen.values.length ? uiValues(screen.values) : '') +
+      (screen.values.length && !special ? uiValues(screen.values) : '') +
       (screen.channels.length ? uiChannels(screen.channels) : '') +
       `<div class="device-custom"></div>` +
       (screen.readings.length

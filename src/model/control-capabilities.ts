@@ -78,6 +78,18 @@ export interface ScriptFieldControl {
 
 const FAN = { SET_SPEED: 1, OSCILLATE: 2, DIRECTION: 4, PRESET_MODE: 8, TURN_OFF: 16, TURN_ON: 32 } as const;
 const COVER = { OPEN: 1, CLOSE: 2, SET_POSITION: 4, STOP: 8 } as const;
+/** media_player supported features (HA MediaPlayerEntityFeature). */
+const MEDIA = {
+  PLAY_PAUSE: 1 | 16384,
+  VOLUME_SET: 4,
+  VOLUME_MUTE: 8,
+  PREVIOUS: 16,
+  NEXT: 32,
+  TURN_ON: 128,
+  TURN_OFF: 256,
+  SELECT_SOURCE: 2048,
+  VOLUME_STEP: 1024,
+} as const;
 const CLIMATE = {
   TARGET_TEMPERATURE: 1,
   FAN_MODE: 8,
@@ -161,6 +173,39 @@ export function entityControls(entityId: string, entity: HassEntity | undefined,
         service: 'turn_on',
         field: 'color_temp_kelvin',
       });
+    if (modes.some(mode => ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'].includes(mode)))
+      controls.push({
+        kind: 'buttons',
+        id: 'colors',
+        label: t('Colores'),
+        buttons: (
+          [
+            ['warm', 'Cálido', [255, 167, 87]],
+            ['white', 'Blanco', [255, 255, 255]],
+            ['blue', 'Azul', [91, 141, 239]],
+            ['green', 'Verde', [69, 168, 110]],
+            ['pink', 'Rosa', [236, 112, 160]],
+          ] as const
+        ).map(([id, label, rgb]) => ({
+          id,
+          label: t(label),
+          icon: '●',
+          command: { service: 'turn_on', data: { rgb_color: [...rgb] } },
+        })),
+      });
+    if (modes.includes('color_temp') && min !== null && max !== null && min < max) {
+      const clamp = (kelvin: number) => Math.max(min, Math.min(max, kelvin));
+      controls.push({
+        kind: 'buttons',
+        id: 'scenes',
+        label: t('Escenas'),
+        buttons: [
+          { id: 'reading', label: t('Lectura'), icon: '☀', command: { service: 'turn_on', data: { brightness_pct: 100, color_temp_kelvin: clamp(4200) } } },
+          { id: 'relax', label: t('Relax'), icon: '◐', command: { service: 'turn_on', data: { brightness_pct: 45, color_temp_kelvin: clamp(2700) } } },
+          { id: 'night', label: t('Noche'), icon: '☾', command: { service: 'turn_on', data: { brightness_pct: 10, color_temp_kelvin: clamp(2200) } } },
+        ],
+      });
+    }
   } else if (domain === 'switch') {
     power({ service: 'turn_on' }, { service: 'turn_off' });
   } else if (domain === 'fan') {
@@ -299,6 +344,64 @@ export function entityControls(entityId: string, entity: HassEntity | undefined,
           field,
         });
     }
+  } else if (domain === 'media_player') {
+    // 0.15 (mockup v18): the TV's screen.
+    const f = num(a.supported_features) ?? 0;
+    if (f & MEDIA.TURN_ON && f & MEDIA.TURN_OFF) power({ service: 'turn_on' }, { service: 'turn_off' });
+    if (f & MEDIA.VOLUME_SET)
+      controls.push({
+        kind: 'range',
+        id: 'volume',
+        label: t('Volumen'),
+        min: 0,
+        max: 100,
+        step: 1,
+        value: num(a.volume_level) === null ? null : Math.round((num(a.volume_level) ?? 0) * 100),
+        unit: '%',
+        service: 'volume_set',
+        field: 'volume_level',
+        scale: 'percent',
+      });
+    const keys: { id: string; label: string; icon: string; command: Command }[] = [];
+    if (f & MEDIA.VOLUME_STEP) {
+      keys.push({ id: 'volume-down', label: t('Bajar volumen'), icon: '−', command: { service: 'volume_down' } });
+      keys.push({ id: 'volume-up', label: t('Subir volumen'), icon: '+', command: { service: 'volume_up' } });
+    }
+    if (f & MEDIA.PREVIOUS) keys.push({ id: 'previous', label: t('Anterior'), icon: '⏮', command: { service: 'media_previous_track' } });
+    if (f & MEDIA.PLAY_PAUSE) keys.push({ id: 'play-pause', label: t('Reproducir o pausar'), icon: '⏯', command: { service: 'media_play_pause' } });
+    if (f & MEDIA.NEXT) keys.push({ id: 'next', label: t('Siguiente'), icon: '⏭', command: { service: 'media_next_track' } });
+    if (keys.length) controls.push({ kind: 'buttons', id: 'media', label: t('Reproducción'), buttons: keys });
+    const sources = list(a.source_list);
+    if (f & MEDIA.SELECT_SOURCE && sources.length)
+      controls.push({
+        kind: 'select',
+        id: 'source',
+        label: t('Entrada'),
+        options: sources.map(value => ({ value, label: value })),
+        value: typeof a.source === 'string' ? a.source : null,
+        service: 'select_source',
+        field: 'source',
+      });
+  } else if (domain === 'vacuum') {
+    // 0.15 (mockup v18): the robot's screen.
+    const keys: { id: string; label: string; icon: string; command: Command }[] = [
+      { id: 'start', label: t('Limpiar'), icon: '▶', command: { service: 'start' } },
+      { id: 'pause', label: t('Pausa'), icon: '⏸', command: { service: 'pause' } },
+      { id: 'dock', label: t('A la base'), icon: '⌂', command: { service: 'return_to_base' } },
+      { id: 'locate', label: t('Encontrar'), icon: '◎', command: { service: 'locate' } },
+    ];
+    controls.push({ kind: 'buttons', id: 'robot', label: t('Robot'), buttons: keys });
+    const speeds = list(a.fan_speed_list);
+    if (speeds.length)
+      controls.push({
+        kind: 'select',
+        id: 'suction',
+        label: t('Succión'),
+        options: options(speeds),
+        value: typeof a.fan_speed === 'string' ? a.fan_speed : null,
+        service: 'set_fan_speed',
+        field: 'fan_speed',
+      });
   } else if (domain === 'button') {
     controls.push({
       kind: 'buttons',
@@ -379,7 +482,8 @@ export function commandFor(control: Control, value: unknown): Command {
         control.unit === '%' || control.step >= 1
           ? Math.round(number)
           : Math.round(number / control.step) * control.step;
-      return { service: control.service, data: { [control.field]: Number(rounded.toFixed(4)) } };
+      const sent = control.kind === 'range' && control.scale === 'percent' ? rounded / 100 : rounded;
+      return { service: control.service, data: { [control.field]: Number(sent.toFixed(4)) } };
     }
     case 'steps': {
       const level = Number(value);
