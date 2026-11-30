@@ -176,13 +176,14 @@ export function formContent(piece: ControlPiece, ctx: FormContext, plain: (p: Co
 
 /** Six button styles, the 0.14 forms and the movements of a symbol. */
 export const formStyles = `
-.k.st-normal{--rkey:var(--hm-bg);--rfg:var(--hm-ink);--racc:var(--hm-brand);--rsub:var(--hm-muted)}
+.k.st-normal{--rkey:#3B433E;--rfg:#EEF2EC;--racc:#8FD19E;--rsub:#B9C6BD}
 :is(.body,.k,.cstyle).st-digital{--rbody:repeating-linear-gradient(0deg,rgba(63,224,208,.05) 0 1px,transparent 1px 4px),#070b0c;--rkey:#0b1416;--rfg:#7df9ea;--racc:#3fe0d0;--rsub:#4fb8ae;font-family:'Share Tech Mono',ui-monospace,Consolas,monospace}
 :is(.st-digital .k:not([class*=" st-"]),.k.st-digital){box-shadow:inset 0 0 0 1px rgba(63,224,208,.55),0 0 10px rgba(63,224,208,.18)!important;text-shadow:0 0 6px rgba(125,249,234,.5)}
 :is(.st-digital .k:not([class*=" st-"]),.k.st-digital).on{--kfg:#04201d}
 :is(.body,.k,.cstyle).st-retro{--rbody:linear-gradient(#eadfc4,#d2c29c);--rkey:#f3ead4;--rfg:#4a3524;--racc:#c8552b;--rsub:#8c6e4a;font-family:'Trebuchet MS','Segoe UI',sans-serif}
 :is(.st-retro .k:not([class*=" st-"]),.k.st-retro).raised{box-shadow:0 4px 0 #a8956c,0 6px 8px rgba(0,0,0,.2)!important}
-:is(.body,.k,.cstyle).st-color{--rbody:linear-gradient(160deg,#fff7ee,#f1f5ff);--rkey:var(--racc);--rfg:#1f2a24;--racc:#4f7a5a;--rsub:#5f6e66}
+:is(.body,.k,.cstyle).st-color{--rbody:linear-gradient(160deg,#fff7ee,#f1f5ff);--rfg:#1f2a24;--racc:#4f7a5a;--rsub:#5f6e66}
+:is(.st-color .k:not([class*=" st-"]),.k.st-color){--kbg:var(--fa,#5B8DEF)}
 :is(.st-color .k:not([class*=" st-"]),.k.st-color):not(.kinfo){--kfg:#fff;--rsub:rgba(255,255,255,.78)}
 :is(.st-color .k:not([class*=" st-"]),.k.st-color).raised{box-shadow:0 4px 10px color-mix(in srgb,var(--kbg) 40%,transparent)!important}
 :is(.st-color .k:not([class*=" st-"]),.k.st-color).on{--kbg:#1f2a24}

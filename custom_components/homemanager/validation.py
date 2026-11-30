@@ -27,7 +27,7 @@ SERVICES = {
     "climate": {"turn_on", "turn_off", "set_temperature", "set_hvac_mode", "set_fan_mode", "set_preset_mode", "set_swing_mode"},
     "switch": {"turn_on", "turn_off", "toggle"}, "button": {"press"}, "script": {"turn_on"},
     # Plan 0.12 (#96): device programs and modes as shortcuts.
-    "scene": {"turn_on"}, "vacuum": {"start", "pause", "stop", "return_to_base", "locate", "clean_spot"},
+    "scene": {"turn_on"}, "vacuum": {"start", "pause", "stop", "return_to_base", "locate", "clean_spot", "set_fan_speed"}, "media_player": {"turn_on", "turn_off", "volume_up", "volume_down", "volume_set", "volume_mute", "select_source", "media_play_pause", "media_next_track", "media_previous_track"},
     "select": {"select_option"}, "input_button": {"press"},
 }
 

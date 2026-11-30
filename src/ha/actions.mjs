@@ -26,7 +26,20 @@ const SERVICES = Object.freeze({
   script: ['turn_on'],
   // Plan 0.12 (#96): device programs and modes as shortcuts.
   scene: ['turn_on'],
-  vacuum: ['start', 'pause', 'stop', 'return_to_base', 'locate', 'clean_spot'],
+  vacuum: ['start', 'pause', 'stop', 'return_to_base', 'locate', 'clean_spot', 'set_fan_speed'],
+  // 0.15 (mockup v18): the TV's screen.
+  media_player: [
+    'turn_on',
+    'turn_off',
+    'volume_up',
+    'volume_down',
+    'volume_set',
+    'volume_mute',
+    'select_source',
+    'media_play_pause',
+    'media_next_track',
+    'media_previous_track',
+  ],
   select: ['select_option'],
   input_button: ['press'],
 });
@@ -195,6 +208,19 @@ function schemaData(action) {
       if (low && data.target_temp_low > data.target_temp_high) fail('unsupported_data');
       if (OWN(data, 'hvac_mode')) text(data.hvac_mode);
     }
+    return;
+  }
+  if (action.domain === 'vacuum') {
+    dataKeys(data, action.service === 'set_fan_speed' ? ['fan_speed'] : [], action.service === 'set_fan_speed' ? ['fan_speed'] : []);
+    if (OWN(data, 'fan_speed')) text(data.fan_speed);
+    return;
+  }
+  if (action.domain === 'media_player') {
+    const field = { volume_set: 'volume_level', volume_mute: 'is_volume_muted', select_source: 'source' }[action.service];
+    dataKeys(data, field ? [field] : [], field ? [field] : []);
+    if (action.service === 'volume_set') numeric(data.volume_level, 0, 1);
+    if (action.service === 'volume_mute' && typeof data.is_volume_muted !== 'boolean') fail('unsupported_data');
+    if (action.service === 'select_source') text(data.source);
     return;
   }
   if (action.domain === 'select') {
