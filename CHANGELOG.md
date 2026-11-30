@@ -16,6 +16,12 @@ Auditoría completa contra la maqueta v18 con la cuenta del propietario: lo que 
 - **Estado de la casa:** marca los símbolos con ajustes de versiones anteriores (valores viejos, atajos fijados, controles cuyo aparato ya no está) y los quita con un toque.
 - **Velocidad:** el plano y el panel Ahora se redibujan sólo cuando cambia algo que muestran, como mucho unas tres veces por segundo; cada pantalla lee sólo su aparato. En una casa real pasó de trabarse un cuarto del tiempo a no trabarse.
 - **Detalles:** temperaturas y potencias redondeadas («35,2°», «926 W»); la tarjeta Energía toma el medidor de toda la casa aunque esté en un espacio y dibuja su gráfico; el número de alertas ya no tapa el nombre del espacio; la flecha › de cada control abre su página; los títulos de grupo de Ajustes se ven.
+- **Controles como la maqueta:** el estilo Normal es el grafito oscuro de la maqueta, con un color por función (prender en rojo, opciones en violeta, niveles en azul…); los símbolos del plano siguen el estilo general.
+- **Pantallas por tipo:** aire (dial, modos, ventilador, oscilar, programas, gráfico), luz, cortina, tele, robot, ventilador, clima, puerta y fuga, y **Energía** (lo que usa ahora, hoy y el pico; un botón por circuito para graficarlo; hoy, 7 o 30 días; «Quién usa más»).
+- **Control completo de Home Assistant:** cada aparato de Home Assistant (aire, luz, cortina, tele, robot, ventilador) tiene su control completo sin crear nada. Se edita en el editor de controles a pantalla completa, con los diseños Clásico, Moderno y Avanzado, y sus piezas van al plano. Reemplaza a los «botones de Home Assistant» de antes.
+- **Ficha del símbolo:** «?» en cada módulo con su ayuda; Aspecto con el nombre de cada fila y el tamaño por espacio siempre a mano; Dispositivo como una tarjeta con su lápiz; Más opciones como módulo (ID, movilidad, posición y fuente de estado con Aplicar); gestos y animaciones con íconos compactos.
+- **En el plano (hasta 4 piezas):** cada pieza con su vista previa y forma, orientación, tamaño S a XL, lugar (8 puntos alrededor del símbolo), qué muestra, cuándo se ve (siempre, al acercar o al tocar el símbolo), estilo, esquinas, relieve, colores, opacidad, si crece con el símbolo y si queda fija. Arriba, el símbolo con sus piezas alrededor.
+- **Estilo y lienzo:** el estilo primero, después columnas, filas, separación, esquinas y colores; se fueron los temas y plantillas de la 0.13.
 
 ## 0.15.0-beta.1 — beta
 

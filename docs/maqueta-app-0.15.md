@@ -23,7 +23,7 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | P10 | Hold opens its Control tab (the designed full control) | done |
 | P14 | Today's activity, Diagnostics folded, Open in HA | done |
 | — | ⓘ «What each part is» map of the selected symbol | done (beta.2) |
-| P11 | Pieces beside the symbol: shown when the symbol is tapped or its space zoomed in | done (beta.2) |
+| P11 | Pieces beside the symbol: each one says when it is seen (always, zoomed in, or when its symbol is tapped) | done (beta.2) |
 | v16 | Space names with climate when its sensor is not in view | done |
 | v18 | «It won't arrive today: Athom offline» when a piece's emitter is offline | done (RF) |
 
@@ -45,10 +45,12 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | done (no phone notice yet) |
 | F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | done |
 | — | Animations module (on, while on, colour, value change, speed) | done (beta.2) |
-| F5 | Controls: «Sends via» 3 icons, learned control, On the plan | check |
+| F5 | Controls: «Sends via» 3 icons, learned control, full control card, On the plan (form, orientation, size, place, shows, visible, style, corners, relief, colours, opacity, grows, locked; up to 4) | done (beta.2) |
+| — | Home Assistant full control: designed in the control editor (Classic, Modern, Advanced), its pieces on the plan; replaces the old «Home Assistant buttons» | done (beta.2) |
+| — | More options as a module (ID, mobility, position, state source) | done (beta.2) |
 | F6 | No Advanced panel module | done |
 | P12 | No old «Beside the symbol» shortcuts | done |
-| F7 | No explanation paragraphs; help behind «?» | check |
+| F7 | No explanation paragraphs; help behind «?» in every module | done (beta.2) |
 | v17 | «Connection» part: what it reads/sends and how it is today | done |
 
 ## Settings (screen 5)
