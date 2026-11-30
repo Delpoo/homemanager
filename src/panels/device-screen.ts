@@ -23,7 +23,7 @@ import { kindScreen, kindScreenStyles } from '../ui/kind-screens.js';
 import { haFullControl, hasHaFullControl, type HomeManagerHaControl } from '../ui/ha-full-control.js';
 import { entityControls } from '../model/control-capabilities.js';
 import { lookKind } from '../model/symbol-look.js';
-import { t } from '../i18n/index.js';
+import { getLanguage, t } from '../i18n/index.js';
 import { nowBlockBodies } from './now-blocks.js';
 import { deviceScreen, type DeviceScreen } from '../model/device-screen.js';
 import { alertText, alertComponentStyles } from '../ui/alert-components.js';
@@ -350,13 +350,51 @@ export class DeviceScreenView extends HTMLElement {
   private drawSparks(): void {
     const hass = this.card?._hass;
     for (const svg of this.root.querySelectorAll<SVGSVGElement>('svg.nspark[data-entity]')) {
-      void historySeries(hass, svg.dataset.entity!, svg.dataset.period === '7d' ? '7d' : '24h', svg.dataset.attribute)
+      const period = (['1h', '24h', '7d', '30d'] as const).find(item => item === svg.dataset.period) ?? '24h';
+      void historySeries(hass, svg.dataset.entity!, period, svg.dataset.attribute)
         .then(series => {
           const values = series.samples.map(sample => sample.value).filter((v): v is number => v !== null);
-          if (svg.isConnected) svg.innerHTML = sparkPath(values);
+          if (!svg.isConnected) return;
+          svg.innerHTML = sparkPath(values);
+          if (svg.hasAttribute('data-energy-chart')) this.energyHigh(series, svg.dataset.entity!);
         })
-        .catch(() => svg.remove());
+        .catch(() => (svg.hasAttribute('data-energy-chart') ? (svg.innerHTML = '') : svg.remove()));
     }
+  }
+  /** 0.15 (mockup v18): the energy screen's peak and highest moment, from what the chart shows. */
+  private energyHigh(series: { samples: { at: number; value: number | null }[] }, entityId: string): void {
+    let best: { at: number; value: number } | null = null;
+    for (const sample of series.samples)
+      if (sample.value !== null && (!best || sample.value > best.value)) best = { at: sample.at, value: sample.value };
+    const unit = String(this.card?._hass?.states[entityId]?.attributes?.unit_of_measurement ?? '');
+    const said = best ? `${new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: 2 }).format(best.value)} ${unit}`.trim() : '—';
+    const high = this.root.querySelector('[data-energy-high]');
+    if (high)
+      high.textContent = best
+        ? t('Máximo: {value} · {hour} h', { value: said, hour: new Date(best.at).getHours() })
+        : '';
+    const peak = this.root.querySelector('[data-energy-peak]');
+    if (peak && this.root.querySelector('[data-energy-chip][aria-pressed=true]')?.getAttribute('data-energy-chip') === entityId)
+      peak.textContent = said;
+  }
+  /** A chip or a period of the energy screen: the chart shows that channel, or that time. */
+  private energyPick(target: HTMLElement): boolean {
+    const svg = this.root.querySelector<SVGSVGElement>('svg[data-energy-chart]');
+    if (!svg) return false;
+    if (target.dataset.energyChip) {
+      svg.dataset.entity = target.dataset.energyChip;
+      for (const chip of this.root.querySelectorAll('[data-energy-chip]'))
+        chip.setAttribute('aria-pressed', String(chip === target));
+      const name = this.root.querySelector('[data-energy-name]');
+      if (name) name.textContent = target === this.root.querySelector('[data-energy-chip]') ? t('Toda la casa') : (target.textContent ?? '');
+    } else if (target.dataset.energyPeriod) {
+      svg.dataset.period = target.dataset.energyPeriod;
+      for (const button of this.root.querySelectorAll('[data-energy-period]'))
+        button.setAttribute('aria-pressed', String(button === target));
+    } else return false;
+    svg.innerHTML = '';
+    this.drawSparks();
+    return true;
   }
   private expanded(value: boolean): void {
     if (!value) {
@@ -455,7 +493,7 @@ export class DeviceScreenView extends HTMLElement {
           )
         : '') +
       (screen.values.length && !special ? uiValues(screen.values) : '') +
-      (screen.channels.length ? uiChannels(screen.channels) : '') +
+      (screen.channels.length && !special ? uiChannels(screen.channels) : '') +
       `<div class="device-custom"></div>` +
       (screen.readings.length
         ? uiFold(
@@ -534,6 +572,7 @@ export class DeviceScreenView extends HTMLElement {
   private async onClick(event: Event): Promise<void> {
     const target = (event.target as Element).closest<HTMLElement>('button');
     if (!target) return;
+    if (this.energyPick(target)) return;
     if (target.dataset.tab === 'screen' || target.dataset.tab === 'control') {
       this.tab = target.dataset.tab;
       this.html = '';

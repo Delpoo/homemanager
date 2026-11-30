@@ -263,6 +263,63 @@ function doorScreen(entity: Entity, kind: LookKind): string {
 }
 
 /** The mockup's screen for this kind, or '' to keep the general one. */
+/** 0.15 (mockup v18): the energy screen. What it uses now, today and its peak; a chip per channel
+ * to chart it; the period; and who uses the most today. Read-only: an energy meter sends nothing. */
+const CHANNEL_COLORS = ['#5B8DEF', '#E89A2C', '#8E6FD8', '#D0453A', '#2FB5A5', '#45A86E', '#C2477F', '#6B7A72'];
+const amount = (text: string): number | null => {
+  const match = /(-?[\d.,]+)\s*(k?W|kWh|Wh|MWh)?/i.exec(text.replace(/\s/g, ' '));
+  if (!match) return null;
+  const number = Number(match[1].replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+  if (!Number.isFinite(number)) return null;
+  const unit = (match[2] ?? '').toLowerCase();
+  return unit === 'kw' || unit === 'kwh' ? number * 1000 : unit === 'mwh' ? number * 1e6 : number;
+};
+function energyScreen(screen: DeviceScreen, entityId: string): string {
+  const now = screen.values.find(item => item.summaryLabel === 'Ahora') ?? screen.readings.find(item => item.deviceClass === 'power');
+  const today = screen.values.find(item => item.summaryLabel === 'Hoy') ?? screen.readings.find(item => item.deviceClass === 'energy');
+  const channels = screen.channels.slice(0, 7);
+  const totalEntity = now?.entityId ?? entityId;
+  const chips = [
+    `<button type="button" class="ks-chip on" data-energy-chip="${e(totalEntity)}" aria-pressed="true"><i style="--c:#1F2421"></i>${e(t('Total'))}</button>`,
+    ...channels.map((channel, i) => {
+      const id = channel.entityIds.find(item => item.startsWith('sensor.')) ?? channel.entityIds[0] ?? '';
+      return id
+        ? `<button type="button" class="ks-chip" data-energy-chip="${e(id)}" aria-pressed="false"><i style="--c:${CHANNEL_COLORS[i % CHANNEL_COLORS.length]}"></i>${e(channel.name)}</button>`
+        : '';
+    }),
+  ].join('');
+  const periods = (
+    [
+      ['24h', 'Hoy'],
+      ['7d', '7 días'],
+      ['30d', '30 días'],
+    ] as const
+  )
+    .map(([period, label], i) => `<button type="button" data-energy-period="${period}" aria-pressed="${i === 0}">${e(t(label))}</button>`)
+    .join('');
+  // Who uses the most: today's energy of each channel, else what it uses now.
+  const use = channels.map((channel, i) => ({
+    channel,
+    color: CHANNEL_COLORS[i % CHANNEL_COLORS.length],
+    amount: amount(channel.today) ?? channel.watts ?? amount(channel.now) ?? 0,
+    text: channel.today && channel.today !== '—' ? channel.today : channel.now,
+  }));
+  const sum = use.reduce((total, item) => total + item.amount, 0);
+  const top = Math.max(1, ...use.map(item => item.amount));
+  const ranking = use
+    .sort((a, b) => b.amount - a.amount)
+    .map(
+      item =>
+        `<div class="ks-rank"><span class="ks-rtile">${lineIcon('flash', 15)}</span><span class="ks-rbody"><span class="ks-rtop"><b>${e(item.channel.name)}</b><span>${e(item.text)}</span></span><span class="ks-rbar"><i style="width:${((item.amount / top) * 100).toFixed(1)}%;background:${item.color}"></i></span></span><span class="ks-rpct">${sum ? Math.round((item.amount / sum) * 100) : 0} %</span></div>`,
+    )
+    .join('');
+  return `<div class="ks-dev ks-energy"><div class="ks-hero"><div><span class="sub">${e(t('Usando ahora'))}</span><b class="ks-big">${e(now?.value ?? '—')}</b></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b>${e(today?.value ?? '—')}</b><span class="sub">${e(t('Pico'))}</span><b data-energy-peak>—</b></div></div>${
+    channels.length ? `<div class="ks-chips" role="group" aria-label="${e(t('Qué se grafica'))}">${chips}</div>` : ''
+  }<div class="ks-ehead"><b data-energy-name>${e(t('Toda la casa'))}</b><div class="ks-seg2" role="group" aria-label="${e(t('Período'))}">${periods}</div></div><div class="ks-chart big"><svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(totalEntity)}" data-period="24h" data-energy-chart></svg></div><span class="sub" data-energy-high></span>${
+    ranking ? `${sec(t('Quién usa más'))}<div class="ks-ranks">${ranking}</div>` : ''
+  }</div>`;
+}
+
 export function kindScreen(kind: LookKind, screen: DeviceScreen, entity: Entity, entityId: string): string {
   switch (kind) {
     case 'ac':
@@ -287,11 +344,31 @@ export function kindScreen(kind: LookKind, screen: DeviceScreen, entity: Entity,
     case 'door':
     case 'leak':
       return doorScreen(entity, kind);
+    case 'energy':
+      return screen.values.length || screen.channels.length ? energyScreen(screen, entityId) : '';
   }
   return '';
 }
 
 export const kindScreenStyles = `
+.ks-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
+.ks-hero>div{display:flex;flex-direction:column;gap:2px}.ks-hero .ks-big{font-size:34px;font-weight:400;line-height:1.1;font-variant-numeric:tabular-nums}
+.ks-hero-r{align-items:flex-end;text-align:right}.ks-hero-r b{font-size:15px;font-weight:600}
+.ks-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ks-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);color:var(--hm-ink);font:inherit;font-size:12px;cursor:pointer}
+.ks-chip i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.ks-chip[aria-pressed=true]{background:var(--hm-ink);border-color:var(--hm-ink);color:var(--hm-surface)}.ks-chip[aria-pressed=true] i{background:#fff}
+.ks-ehead{display:flex;align-items:center;justify-content:space-between;gap:8px}.ks-ehead b{font-weight:600;font-size:13.5px}
+.ks-seg2{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--hm-surface-2)}
+.ks-seg2 button{min-height:26px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--hm-muted);font:inherit;font-size:12px;cursor:pointer}
+.ks-seg2 button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.ks-chart.big .nspark{height:120px}
+.ks-ranks{display:flex;flex-direction:column;gap:8px}
+.ks-rank{display:grid;grid-template-columns:30px minmax(0,1fr) 40px;gap:10px;align-items:center}
+.ks-rtile{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--hm-surface-2);color:var(--hm-muted)}
+.ks-rbody{display:flex;flex-direction:column;gap:4px;min-width:0}.ks-rtop{display:flex;justify-content:space-between;gap:8px;font-size:13px}.ks-rtop b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ks-rtop span{font-weight:600;white-space:nowrap}
+.ks-rbar{height:5px;border-radius:3px;background:var(--hm-surface-2);overflow:hidden}.ks-rbar i{display:block;height:100%;border-radius:3px}
+.ks-rpct{font-size:12px;color:var(--hm-muted);text-align:right}
 .ks-dev{display:flex;flex-direction:column;gap:12px}
 .ks-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ks-top .sub{display:inline-flex;align-items:center;gap:4px}
