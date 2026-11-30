@@ -2542,7 +2542,7 @@ export class HomeManagerEditor extends HTMLElement {
     const sub = entityId
       ? `${entityId}${count ? ` · ${count === 1 ? t('1 lectura') : t('{count} lecturas', { count })}` : ''}`
       : detail;
-    const action = deviceId || entityId ? t('Cambiar dispositivo') : t('Vincular dispositivo');
+    const action = deviceId ? t('Cambiar dispositivo') : t('Vincular dispositivo');
     void uiBinding;
     return (
       `<div class="devcard"><span class="dc-tile"><hm-icon icon="${entityId ? 'mdi:link-variant' : 'mdi:link-variant-off'}" aria-hidden="true"></hm-icon></span><span class="dc-tx"><b>${esc(name)}</b><small>${esc(sub)}</small></span><button type="button" class="ib" data-action="binding" aria-label="${esc(action)}" title="${esc(action)}"><hm-icon icon="${entityId ? 'mdi:pencil' : 'mdi:link-variant'}" aria-hidden="true"></hm-icon></button></div>` +

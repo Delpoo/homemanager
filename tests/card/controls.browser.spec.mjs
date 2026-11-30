@@ -141,13 +141,13 @@ test('0.15 (P10): holding opens the Control tab of its screen, and the next tap 
   await hold(page, 'Luz de prueba');
   const screen = card(page).locator('homemanager-insights');
   await expect(screen.getByRole('tab', { name: 'Control' })).toHaveAttribute('aria-selected', 'true');
-  // In its full control every step of the cycle can be chosen directly.
-  await screen.locator('.full-control').getByRole('button', { name: 'Apagar' }).click();
-  await expect.poll(() => calls(page)).toEqual(['light.turn_off']);
+  // 0.15 (mockup v18): its full control is Home Assistant's own: the switch turns the light on.
+  await screen.locator('homemanager-ha-control').getByRole('switch').click();
+  await expect.poll(() => calls(page)).toEqual(['light.turn_on']);
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   // The tap bound to the cycle still sends its next step.
   await button(page, 'Luz de prueba').click();
-  await expect.poll(() => calls(page)).toEqual(['light.turn_off', 'light.turn_on']);
+  await expect.poll(() => calls(page)).toEqual(['light.turn_on', 'light.turn_on']);
 });
 
 test('0.15 (P9): a tap opens the screen even in a 0.5 plan; its quick actions are in the Control tab', async ({
@@ -163,8 +163,9 @@ test('0.15 (P9): a tap opens the screen even in a 0.5 plan; its quick actions ar
   await expect(screen.getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
   await button(page, 'Luz de prueba').press('Shift+Enter');
-  await screen.locator('.full-control').getByRole('button', { name: 'Alternar luz', exact: true }).click();
-  await expect.poll(() => calls(page)).toEqual(['light.toggle']);
+  // 0.15 (mockup v18): the Control tab is the light's full control (old quick actions are from before).
+  await screen.locator('homemanager-ha-control').getByRole('switch').click();
+  await expect.poll(() => calls(page)).toEqual(['light.turn_on']);
 });
 
 test('the note says when the RF signal was heard on air, without claiming the device changed', async ({ page }) => {
@@ -199,95 +200,21 @@ test('the note says when the RF signal was heard on air, without claiming the de
   await expect(note).toHaveText('Enviado: 1H · en el aire');
 });
 
-test('the sheet builds controls from suggestions, by how they are used, and saving closes it', async ({ page }) => {
+test('0.15 (mockup v18): a light shows its full control in the sheet, not the old button builder', async ({ page }) => {
   await openCardMenu(page);
   await button(page, 'Editar plano').click();
   await button(page, 'Luz de prueba').click();
   const editor = card(page).locator('homemanager-editor');
-  for (const id of ['device-binding', 'device-controls-section', 'device-remote', 'module-gestures']) {
-    const section = editor.locator('#' + id);
-    if ((await section.isVisible()) && !(await section.evaluate(node => node.open)))
-      await section.locator(':scope > summary').click();
-  }
-  // The 0.5 primary action shows up as a visible control that the tap runs.
-  await expect(editor.locator('select[data-gesture=tap]')).toHaveValue('tap');
-  await editor.getByRole('button', { name: 'Ciclo', exact: true }).click();
-  // A new cycle starts filled in with what the entity offers.
-  await expect(editor.getByLabel('Ciclo: acción de Paso 1', { exact: true })).toHaveValue(
-    'new:light.turn_on:light.synthetic_light',
-  );
-  await expect(editor.getByLabel('Ciclo: acción de Paso 2', { exact: true })).toHaveValue(
-    'new:light.turn_off:light.synthetic_light',
-  );
-  await editor.locator('[data-command=gesture-pick][data-gesture-key=tap][aria-label="Ciclo"]').click();
-  // With an RF remote chosen for the device, its buttons are suggested too.
-  await editor.getByText('Más opciones', { exact: true }).click();
-  // 0.14: «Agregar un control» opens a picker with the learned remotes.
-  await editor.locator('[data-command=control-pick]').click();
-  // As in the mockup, the list opens inside the symbol's panel, not as a window.
-  await expect(editor.locator('dialog[open]')).toHaveCount(0);
-  await editor.locator('[data-ctl-pick] [data-pick=techo]').click();
-  // 0.14 · N: the remote shows as a card under «Sends via › RF»; Home Assistant's buttons are one tab away.
-  await expect(editor.locator('#device-controls-section .cm-info')).toContainText('Techo');
-  await editor.locator('[data-command=control-via][data-via=ha]').click();
-  await editor.getByRole('button', { name: 'Pulsador', exact: true }).click();
-  await editor.getByLabel('Nombre del control (Pulsador)', { exact: true }).last().fill('1H');
-  // Labels follow the control's name the next time the section is drawn.
-  await editor.getByLabel('Acción de Pulsador', { exact: true }).selectOption({ label: '1H' });
-  await editor.getByRole('button', { name: 'Mostrar en el plano' }).last().click();
-  // 0.13: size is a percentage, not small / medium / large; 0.15: in the Look module.
-  if (!(await editor.locator('#module-look').evaluate(node => node.open)))
-    await editor.locator('#module-look > summary').click();
-  await editor.locator('[data-mirror=scale]').fill('125');
-  await editor.locator('[data-mirror=scale]').dispatchEvent('change');
+  const section = editor.locator('#device-controls-section');
+  if (!(await section.evaluate(node => node.open))) await section.locator(':scope > summary').click();
+  await expect(section.locator('.cm-card').getByText('Control completo', { exact: true })).toBeVisible();
+  await expect(section.locator('[data-cm-ha] homemanager-ha-control')).toHaveCount(1);
+  for (const old of ['Pulsador', 'Ciclo', 'Selector'])
+    await expect(editor.getByRole('button', { name: old, exact: true })).toHaveCount(0);
+  // Its pieces can go on the plan.
+  await expect(section.getByRole('switch', { name: /^En el plano: / }).first()).toBeVisible();
   await editor.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
-  await expect(editor.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true })).toHaveCount(0);
-  const device = (await draft(page)).catalog.devices[0];
-  expect(device.display).toMatchObject({ scale: 1.25, pinned: ['pulsador'] });
-  expect(device.bindings.tap).toBe('ciclo');
-  expect(device.bindings.remoteId).toBe('techo');
-  expect(device.bindings.primaryAction).toBeNull();
-  expect(
-    device.bindings.controls.map(control => [control.id, control.type, control.steps.map(step => step.actionId)]),
-  ).toEqual([
-    ['tap', 'button', ['synthetic-light-toggle']],
-    ['ciclo', 'cycle', ['synthetic-light-synthetic-light-turn-on', 'synthetic-light-synthetic-light-turn-off']],
-    ['pulsador', 'button', ['synthetic-light-techo-1h-press']],
-  ]);
-  expect((await draft(page)).actions['synthetic-light-techo-1h-press']).toEqual({
-    domain: 'button',
-    service: 'press',
-    target: { entity_id: 'button.techo_1h' },
-  });
-  // Other devices are written as before: no empty optional fields.
-  expect(Object.keys((await draft(page)).catalog.devices[1].bindings)).toEqual([
-    'entityId',
-    'primaryAction',
-    'advancedPopupId',
-  ]);
-  // Opening and saving again creates no duplicate actions.
-  const actions = Object.keys((await draft(page)).actions).length;
-  await button(page, 'Luz de prueba').click();
-  await editor.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
-  expect(Object.keys((await draft(page)).actions).length).toBe(actions);
-  // Editing only executes nothing.
   expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
-});
-
-test('a control left without its actions is reported instead of being saved half done', async ({ page }) => {
-  await openCardMenu(page);
-  await button(page, 'Editar plano').click();
-  await button(page, 'Luz de prueba').click();
-  const editor = card(page).locator('homemanager-editor');
-  for (const id of ['device-binding', 'device-controls-section', 'device-remote', 'module-gestures']) {
-    const section = editor.locator('#' + id);
-    if ((await section.isVisible()) && !(await section.evaluate(node => node.open)))
-      await section.locator(':scope > summary').click();
-  }
-  await editor.getByRole('button', { name: 'Selector', exact: true }).click();
-  await editor.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
-  await expect(editor.locator('.status')).toContainText('Completá las acciones de: Selector');
-  expect((await draft(page)).catalog.devices[0].bindings.controls).toBeUndefined();
 });
 
 test('icon and entity choosers offer suggestions with nothing typed, filter while typing and scroll', async ({
@@ -303,7 +230,7 @@ test('icon and entity choosers offer suggestions with nothing typed, filter whil
       await section.locator(':scope > summary').click();
   }
   // Entity: focusing shows every entity, the current one first.
-  await editor.getByRole('button', { name: 'Vincular dispositivo', exact: true }).click();
+  await editor.getByRole('button', { name: /^(Vincular dispositivo|Cambiar dispositivo)$/ }).click();
   await picker(page).getByRole('button', { name: 'Buscar cualquier entidad', exact: true }).click();
   expect(await picker(page).locator('[data-action=entity]').count()).toBeGreaterThan(2);
   await picker(page).getByRole('searchbox').fill('spare');

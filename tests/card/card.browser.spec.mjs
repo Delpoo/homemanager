@@ -185,22 +185,17 @@ test('entity, action, source and native panel bindings are edited as drafts with
   await page.getByText('Más opciones', { exact: true }).click();
   await chooseAnyEntity(page, 'light.synthetic_spare');
   const sheet = page.locator('homemanager-editor');
-  await sheet.getByRole('button', { name: 'Pulsador', exact: true }).click();
-  await sheet.getByLabel('Acción de Pulsador', { exact: true }).selectOption('synthetic-spare-toggle');
-  // 0.15 (F4): «Use a control» is a tile among the gestures; F6: no advanced panel module.
-  if (!(await sheet.locator('#module-gestures').evaluate(d => d.open))) await sheet.locator('#module-gestures > summary').click();
-  await sheet.locator('[data-gesture-key=tap][aria-label="Pulsador"]').click();
+  // 0.15 (mockup v18): a light has its full control; the old «Home Assistant buttons» are gone.
+  await expect(sheet.getByRole('button', { name: 'Pulsador', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
   // Saving closed the sheet; "Más opciones" stays open when it is opened again.
   await select(page);
   await page.getByText('Fuente de estado', { exact: true }).click();
   await page.getByLabel('Entidad de estado', { exact: true }).fill('light.synthetic_spare');
-  await page.getByLabel('Tipo de lectura', { exact: true }).selectOption('optimistic');
+  await page.getByRole('radio', { name: 'Lo que informa Home Assistant', exact: true }).check();
   await page.getByRole('button', { name: 'Aplicar fuente', exact: true }).click();
   const d = (await draft(page)).catalog.devices[0];
   expect(d.bindings.entityId).toBe('light.synthetic_spare');
-  expect(d.bindings.primaryAction).toBe('synthetic-spare-toggle');
-  expect((await draft(page)).actions[d.bindings.primaryAction].target.entity_id).toBe('light.synthetic_spare');
   expect((await draft(page)).stateSources[d.id].entityId).toBe('light.synthetic_spare');
   // Defining another action does not silently retarget the reusable original.
   expect((await draft(page)).actions['synthetic-light-toggle'].target.entity_id).toBe('light.synthetic_light');
@@ -487,7 +482,8 @@ test('normal and editing layouts fit the viewport without horizontal page overfl
   await page.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).scrollIntoViewIfNeeded();
   expect(await fits()).toBe(true);
   const field = await page.getByRole('button', { name: 'Vincular dispositivo', exact: true }).boundingBox();
-  expect(field.width).toBeGreaterThan(100);
+  // 0.15 (mockup v18): the device card's pencil.
+  expect(field.width).toBeGreaterThan(20);
   expect(field.x).toBeGreaterThanOrEqual(0);
   expect(field.x + field.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth + 1));
 });

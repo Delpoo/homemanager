@@ -3,7 +3,7 @@
  * the TV its power, sources and volume; the robot its battery and keys; a sensor its big numbers
  * and the last 24 hours. Every key carries `data-control` / `data-value`, the same commands the
  * screen always sent, so permissions, availability and the activity log stay as they were. */
-import { t } from '../i18n/index.js';
+import { getLanguage, t } from '../i18n/index.js';
 import { escapeHTML as e } from '../card/types.js';
 import { lineIcon } from './line-icons.js';
 import type { Control } from '../model/control-capabilities.js';
@@ -16,7 +16,7 @@ const num = (value: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 const fmt = (value: number, digits = 1) =>
-  new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
+  new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: digits }).format(value);
 const control = <K extends Control['kind']>(screen: DeviceScreen, id: string, kind?: K) =>
   screen.controls.find(item => item.id === id && (!kind || item.kind === kind)) as
     | Extract<Control, { kind: K }>

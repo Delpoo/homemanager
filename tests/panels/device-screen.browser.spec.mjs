@@ -52,8 +52,9 @@ test('six-channel screen, live values, folds, admin link and readable text on de
   await start(page);
   await cleanText(page);
   await openMeter(page);
-  await expect(view(page).getByRole('rowheader')).toHaveCount(6);
-  await expect(view(page).getByRole('cell', { name: '640 W', exact: true })).toHaveCount(1);
+  // 0.15 (mockup v18): the energy screen — a chip per channel and who uses the most.
+  await expect(view(page).locator('[data-energy-chip]')).toHaveCount(7);
+  await expect(view(page).locator('.ks-rank')).toHaveCount(6);
   await expect(view(page).getByRole('link', { name: 'Abrir en Home Assistant' })).toHaveAttribute(
     'href',
     '/config/devices/device/meter-six',
@@ -70,8 +71,7 @@ test('six-channel screen, live values, folds, admin link and readable text on de
     hass.states['sensor.energy_meter_6ch_channel_6_power'].state = '50';
     card.hass = { ...hass };
   });
-  await expect(view(page).locator('.device-value strong').first()).toHaveText('2,15 kW');
-  await expect(view(page).getByRole('cell', { name: '50 W', exact: true })).toHaveCount(1);
+  await expect(view(page).locator('.ks-hero .ks-big')).toHaveText('2,15 kW');
   await expect(view(page).locator('details').filter({ hasText: 'Diagnóstico' })).toHaveAttribute('open', '');
   await cleanText(page);
   await page.evaluate(() => {
@@ -119,14 +119,14 @@ test('climate controls send supported commands and keep the measured setpoint un
   await start(page);
   await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
-  await expect(view(page).locator('.device-stepper output')).toHaveText('22°C');
-  for (const mode of ['Frío', 'Calor', 'Seco', 'Ventilar'])
-    await expect(view(page).getByRole('button', { name: mode, exact: true })).toBeVisible();
+  // 0.15 (mockup v18): the air conditioner's own screen — a dial and its modes.
+  await expect(view(page).locator('.ks-dial b')).toHaveText('22°');
+  await expect(view(page).locator('[data-control=hvac]')).not.toHaveCount(0);
   await view(page).getByRole('button', { name: 'Subir temperatura', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
     .toMatchObject({ domain: 'climate', service: 'set_temperature', data: { temperature: 22.5 } });
-  await expect(view(page).locator('.device-stepper output')).toHaveText('22°C');
+  await expect(view(page).locator('.ks-dial b')).toHaveText('22°');
   await expect(view(page).locator('.insights-feedback')).toContainText('Enviado');
   await view(page).getByRole('button', { name: 'Calor', exact: true }).click();
   await expect
@@ -138,7 +138,7 @@ test('climate controls send supported commands and keep the measured setpoint un
     hass.states['climate.synthetic_air'].last_updated = new Date().toISOString();
     card.hass = { ...hass };
   });
-  await expect(view(page).locator('.device-stepper output')).toHaveText('22.5°C');
+  await expect(view(page).locator('.ks-dial b')).toHaveText('22,5°');
   await cleanText(page);
 });
 test('0.15 (P11): Now shows its cards for the whole home and follows the framed space', async ({ page }) => {
@@ -306,9 +306,15 @@ test('Power 1 channels use summary cards, preserve folded readings and let an ad
 }) => {
   await start(page);
   await openMeter(page);
-  await expect(view(page).locator('.device-value > span')).toHaveText(['Ahora', 'Hoy', 'Tensión']);
-  await expect(view(page).getByRole('rowheader')).toHaveCount(6);
-  await expect(view(page).locator('.device-channels .channel-bar')).toHaveCount(6);
+  // 0.15 (mockup v18): what it uses now and today on top; a ranking with a bar per channel.
+  await expect(view(page).locator('.ks-hero')).toContainText('Usando ahora');
+  await expect(view(page).locator('.ks-hero')).toContainText('Hoy');
+  await expect(view(page).locator('.ks-rank .ks-rbar')).toHaveCount(6);
+  // A chip charts that channel; the period changes what the chart covers.
+  await view(page).locator('[data-energy-chip]').nth(1).click();
+  await expect(view(page).locator('[data-energy-chip]').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await view(page).locator('[data-energy-period="7d"]').click();
+  await expect(view(page).locator('svg[data-energy-chart]')).toHaveAttribute('data-period', '7d');
   const other = view(page)
     .locator('details')
     .filter({ has: page.locator('summary', { hasText: 'Otras lecturas' }) });

@@ -27,7 +27,7 @@ async function section(page, title) {
         .evaluate(el => el.open))
     )
       await editor(page).locator('#device-options > summary').click();
-    await editor(page).locator('summary').filter({ hasText: title }).click();
+    // 0.15 (mockup v18): the state source is a part of More options, not a fold of its own.
     return;
   } else if (!(await editor(page).getByRole('region', { name: 'Configuración' }).isVisible())) {
     await button(page, 'Configuración').click();
@@ -81,7 +81,7 @@ test('add/edit a complete device emits a persistent draft without calling HA', a
   await editor(page).getByRole('searchbox', { name: 'Buscar icono' }).fill('purificador');
   await editor(page).getByRole('option', { name: 'air-purifier', exact: true }).click();
   await field(page, 'Habitación del dispositivo').selectOption('office');
-  await field(page, 'Movilidad del dispositivo').selectOption('portable');
+  await editor(page).getByRole('radio', { name: 'Portátil', exact: true }).check();
   await field(page, 'Posición X').fill('0.61');
   await field(page, 'Posición Y').fill('0.73');
   await chooseAnyEntity(page, 'fan.not_configured_yet');
@@ -204,7 +204,7 @@ test('fixed location stays locked until explicit correction and bindings survive
   const originalBindings = (await current(page)).catalog.devices.find(device => device.id === 'synthetic-fan').bindings;
   await expect(field(page, 'Posición X')).toBeDisabled();
   await expect(field(page, 'Habitación del dispositivo')).toBeEnabled();
-  await field(page, 'Movilidad del dispositivo').selectOption('portable');
+  await editor(page).getByRole('radio', { name: 'Portátil', exact: true }).check();
   await expect(field(page, 'Posición X')).toBeDisabled();
   await button(page, 'Corregir ubicación fija').click();
   await field(page, 'Habitación del dispositivo').selectOption('living');
@@ -259,12 +259,11 @@ test('native panel rows preserve typed metadata when adding/removing controls', 
 });
 test('measured feedback is explained by its info button and stays configuration only', async ({ page }) => {
   await section(page, 'Fuente de estado');
-  // What "measured" means is one tap away, not a checkbox in the way.
-  await button(page, 'Ayuda: Tipo de lectura').click();
-  await expect(editor(page).getByText(/sensor que observa el equipo por su cuenta/)).toBeVisible();
-  await page.keyboard.press('Escape');
+  // What "measured" means is one tap away: the «?» of More options (mockup v18).
+  await editor(page).locator('#device-options > summary .hq').click();
+  await expect(editor(page).getByText(/sensor aparte lo observa/)).toBeVisible();
   await field(page, 'Entidad de estado').fill('sensor.test_feedback');
-  await field(page, 'Tipo de lectura').selectOption('measured');
+  await editor(page).getByRole('radio', { name: 'Medido por un sensor independiente', exact: true }).check();
   await button(page, 'Aplicar fuente').click();
   expect((await current(page)).stateSources['synthetic-light']).toEqual({
     entityId: 'sensor.test_feedback',

@@ -108,7 +108,7 @@ test('Spanish and English visits use readable names, states, activity and layer 
   await revealSymbol(page, 'Aire Dormitorio');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   await expect(view.getByRole('button', { name: 'Heat', exact: true })).toBeVisible();
-  await expect(view.getByRole('button', { name: 'Fan only', exact: true })).toBeVisible();
+  await expect(view.getByRole('button', { name: 'Fan', exact: true }).first()).toBeVisible();
   await view.getByRole('button', { name: 'Back', exact: true }).click();
   await card(page).getByRole('button', { name: 'Layers', exact: true }).click();
   await expect(card(page).getByRole('switch', { name: 'Show Sensors', exact: true })).toBeVisible();

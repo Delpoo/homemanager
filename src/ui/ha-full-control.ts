@@ -3,7 +3,7 @@
  * reading, dial, modes, fan and swing bars and programs; a light its lamp, brightness and tone; a
  * curtain its window; the TV and the robot their keys. Each key says which of the screen's controls
  * it uses; the screen sends it, with the same checks as always. */
-import { t } from '../i18n/index.js';
+import { getLanguage, t } from '../i18n/index.js';
 import { escapeHTML as e } from '../card/types.js';
 import { lineIcon } from './line-icons.js';
 import { keyStyles, bodyVars } from './remote-keys.js';
@@ -17,7 +17,7 @@ const num = (value: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 const fmt = (value: number, digits = 1) =>
-  new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
+  new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: digits }).format(value);
 const find = <K extends Control['kind']>(controls: Control[], id: string, kind: K) =>
   controls.find(item => item.id === id && item.kind === kind) as Extract<Control, { kind: K }> | undefined;
 const FN = {
