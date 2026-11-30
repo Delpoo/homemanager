@@ -1096,7 +1096,7 @@ const FORMS = {
   button: ['round', 'square', 'pill', 'icon'],
   preset: ['round', 'square', 'pill', 'icon'],
   toggle: ['switch', 'lamp', 'round', 'pill'],
-  updown: ['pair', 'bars'],
+  updown: ['pair', 'bars', 'thermo'],
   slider: ['fader', 'bars', 'thermo', 'window'],
   steps: ['bars'],
   knob: ['thermo'],

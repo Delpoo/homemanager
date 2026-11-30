@@ -469,7 +469,7 @@ export const settingsPageStyles = `
 @keyframes hm-nb-in-left{from{transform:translateX(-28%);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.settings-page.nb-fwd,.settings-page.nb-back{animation:none}}
 .task-crumb{display:block;font-size:11.5px;font-weight:400;color:var(--hm-muted)}
-.settings-section{display:grid;gap:14px;min-width:0;max-width:720px}/* #66: a reading width on wide monitors */.settings-section>h3{margin:0;font-size:18px}
+.settings-section{display:grid;gap:14px;min-width:0;max-width:720px}.settings-section#designer-section{max-width:none}/* #66: a reading width on wide monitors */.settings-section>h3{margin:0;font-size:18px}
 .plan-card{display:flex;gap:16px;align-items:center;padding:14px;border:1px solid var(--hm-line);border-radius:16px;background:var(--hm-surface)}
 .plan-thumb{flex:none;width:160px;height:110px;border-radius:12px;overflow:hidden;background:var(--hm-bg);display:grid;place-items:center}.plan-thumb svg{width:100%;height:100%}
 .plan-info{display:grid;gap:6px;min-width:0}.plan-actions{display:flex;gap:8px;flex-wrap:wrap}

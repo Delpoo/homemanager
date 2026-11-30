@@ -8,7 +8,7 @@ import { layoutOf, type DrawableRemote } from '../rf/layout.js';
 import { MAX_ATTACHED, attachedLook, type AttachedPiece } from '../model/control-layout.js';
 import { newAttached } from '../editor/attached-editor.js';
 import { designRemote } from '../ui/control-design-adapter.js';
-import { haCommand, haPieces, haReadings } from '../ui/ha-remote.js';
+import { haCommand, haPieces, haReadings, isHaKey } from '../ui/ha-remote.js';
 import { reasonText } from '../panels/native-panel.js';
 import { controlsOf } from './device-controls.js';
 import { irRemoteSource, rfRemoteSource } from './commands.js';
@@ -38,9 +38,12 @@ export function attachedSource(card: HomeManagerCard, d: Device): Source | null 
   const remote = designRemote(d, card.draft, controlsOf(d));
   if (!layoutOf(remote).length) return haSource(card, d);
   const host = card.controlHost(d);
+  const ha = d.bindings.entityId ? haSource(card, d) : null;
   return {
-    load: async () => remote,
+    load: async () => withHaButtons(card, d, remote),
+    values: ha?.values,
     press: async actionId => {
+      if (ha && isHaKey(actionId)) return ha.press(actionId);
       if (card.editing) throw new Error(t('Salí del modo edición para controlar dispositivos.'));
       const message = await host.run(
         { id: `design-${actionId}`, type: 'button', label: d.display.label, steps: [{ actionId }] },
@@ -65,6 +68,15 @@ function haSource(card: HomeManagerCard, d: Device): Source | null {
       if (!result.ok) throw new Error(reasonText(result.reason));
     },
   };
+}
+
+/** A designed control that uses a Home Assistant full control's keys also knows their names. */
+export function withHaButtons(card: HomeManagerCard, d: Device, remote: DrawableRemote): DrawableRemote {
+  const entityId = d.bindings.entityId;
+  const ha = entityId ? haPieces(entityId, card._hass?.states[entityId]) : null;
+  if (!ha) return remote;
+  const known = new Set(remote.buttons.map(button => button.id));
+  return { ...remote, buttons: [...remote.buttons, ...ha.remote.buttons.filter(button => !known.has(button.id))] };
 }
 
 function load(card: HomeManagerCard, d: Device, source: Source): Promise<DrawableRemote | undefined> {

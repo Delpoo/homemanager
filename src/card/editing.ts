@@ -350,7 +350,8 @@ export function positionEditor(this: HomeManagerCard) {
   host.dataset.expanded = String(this.editor?.sheetExpanded ?? false);
   host.dataset.task = this.editor?.shadowRoot?.querySelector('homemanager-device-picker')
     ? 'link'
-    : this.editor?.shadowRoot?.querySelector('homemanager-task-screen[open]:not(.settings-dialog)')
+    : this.editor?.shadowRoot?.querySelector('homemanager-task-screen[open]:not(.settings-dialog)') ||
+        this.editor?.designing
       ? 'page'
       : '';
   this.editor?.setNarrow(this.getBoundingClientRect().width <= 650);

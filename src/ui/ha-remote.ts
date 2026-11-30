@@ -4,154 +4,210 @@ import type { ControlPiece } from '../model/control-layout.js';
 import { commandFor, entityControls, type Command, type Control } from '../model/control-capabilities.js';
 import type { ModelEntity } from '../model/types.js';
 
-/** 0.15 (mockup v18): a Home Assistant device's full control as pieces of a control, so they
- * go on the plan next to its symbol like a learned remote's. Each key names the control and the
- * value it sends («ha|mode|cool»); what is sent is worked out again from the live entity when it
- * is pressed, and the adapter checks it like any other command. */
+/** 0.15 (mockup v18): a Home Assistant device's full control as pieces of a control, so it can be
+ * designed like a learned remote and its pieces go on the plan next to the symbol. Each key names
+ * the control and the choice it sends, as a plain identifier («ha-hvac-o2», «ha-temperature-l8»);
+ * what is sent is worked out again from the live entity when it is pressed, and the adapter checks
+ * it like any other command. Nothing here is stored but the identifiers. */
 
-const REF = 'ha|';
+const PREFIX = 'ha-';
 /** Readings of the pieces: one made-up entity per control, never sent anywhere. */
 const READ = 'homemanager_ha.';
-const MAX_LEVELS = 31;
+/** The same limit as a designed level piece (validation.mjs). */
+const MAX_LEVELS = 24;
 
 type Reading = { state: string; attributes?: Record<string, unknown> };
 
-const ref = (control: string, value: string | number) => `${REF}${control}|${value}`;
+/** A control's id as a plain identifier («fan_mode» → «fan-mode»). */
+const safe = (id: string) => id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const key = (control: string, suffix: string) => `${PREFIX}${safe(control)}-${suffix}`;
+const readingOf = (control: string) => `${READ}${control.replace(/-/g, '_')}`;
 const round = (value: number) => Number(value.toFixed(2));
 
 /** The levels of a range: its own step, or a coarser one when there would be too many keys. */
-function levels(control: { min: number; max: number; step: number }): { min: number; max: number; step: number } {
+function levels(control: { min: number; max: number; step: number }): { min: number; max: number; step: number; count: number } {
   let step = control.step > 0 ? control.step : 1;
-  if ((control.max - control.min) / step + 1 > MAX_LEVELS) step = Math.ceil((control.max - control.min) / (MAX_LEVELS - 1));
-  return { min: control.min, max: round(control.min + Math.floor((control.max - control.min) / step) * step), step };
+  const span = control.max - control.min;
+  if (span / step + 1 > MAX_LEVELS) step = Math.ceil(span / (MAX_LEVELS - 1));
+  const count = Math.floor(span / step + 1e-9) + 1;
+  return { min: control.min, max: round(control.min + (count - 1) * step), step, count };
+}
+/** The fan levels a steps piece offers: every level, or evenly spread ones when there are too many. */
+function stepLevels(control: { count: number; off: boolean }): number[] {
+  const first = control.off ? 0 : 1;
+  const all = control.count - first + 1;
+  if (all <= MAX_LEVELS) return Array.from({ length: all }, (_, i) => first + i);
+  return Array.from({ length: MAX_LEVELS }, (_, i) => first + Math.round((i * (control.count - first)) / (MAX_LEVELS - 1)));
 }
 
 const ICONS: Record<string, string> = {
   power: 'mdi:power',
   temperature: 'mdi:thermometer',
-  hvac_mode: 'mdi:snowflake',
-  fan_mode: 'mdi:fan',
-  swing_mode: 'mdi:arrow-oscillating',
-  preset_mode: 'mdi:star-outline',
+  hvac: 'mdi:snowflake',
+  speed: 'mdi:fan',
+  preset: 'mdi:star-outline',
+  oscillate: 'mdi:arrow-oscillating',
+  direction: 'mdi:swap-horizontal',
   brightness: 'mdi:brightness-6',
   'color-temp': 'mdi:thermometer',
   colors: 'mdi:palette-outline',
   scenes: 'mdi:palette-swatch-outline',
   position: 'mdi:window-shutter',
+  movement: 'mdi:swap-vertical',
   volume: 'mdi:volume-high',
   source: 'mdi:import',
-  percentage: 'mdi:fan',
+  media: 'mdi:play-pause',
+  robot: 'mdi:robot-vacuum',
+  suction: 'mdi:fan',
+  'fan-mode': 'mdi:fan',
+  'swing-mode': 'mdi:arrow-oscillating',
+  'preset-mode': 'mdi:star-outline',
 };
-const iconOf = (control: Control) => ICONS[control.id] ?? (control.kind === 'toggle' ? 'mdi:power' : 'mdi:tune-variant');
+const iconOf = (control: Control) => ICONS[safe(control.id)] ?? (control.kind === 'toggle' ? 'mdi:power' : 'mdi:tune-variant');
 
+/** The pieces of an entity's full control, laid out on a grid of four columns like the mockup's. */
 export function haPieces(entityId: string, entity: ModelEntity | undefined): { remote: DrawableRemote; controls: Control[] } | null {
   if (!entity) return null;
   const controls = entityControls(entityId, entity).filter(control => control.kind !== 'script');
+  const climate = entityId.startsWith('climate.');
   const layout: ControlPiece[] = [];
   const buttons: DrawableRemote['buttons'] = [];
   const add = (id: string, name: string, icon: string | null = null) => {
     buttons.push({ id, name, icon, fingerprint: '' } as DrawableRemote['buttons'][number]);
     return id;
   };
-  let y = 0;
-  const piece = (fields: Partial<ControlPiece> & Pick<ControlPiece, 'id' | 'type' | 'buttons'>) => {
-    const h = fields.h ?? 1;
-    layout.push({ x: 0, y, w: 4, h, label: null, icon: null, ...fields });
-    y += h;
+  let x = 0,
+    y = 0,
+    rowH = 1;
+  const place = (fields: Partial<ControlPiece> & Pick<ControlPiece, 'id' | 'type' | 'buttons'>) => {
+    const w = fields.w ?? 4,
+      h = fields.h ?? 1;
+    if (x + w > 4) {
+      x = 0;
+      y += rowH;
+      rowH = 1;
+    }
+    layout.push({ label: null, icon: null, ...fields, x, y, w, h });
+    x += w;
+    rowH = Math.max(rowH, h);
+    if (x >= 4) {
+      x = 0;
+      y += rowH;
+      rowH = 1;
+    }
   };
+  const current = typeof entity.attributes?.current_temperature === 'number';
   for (const control of controls) {
-    const reading = `${READ}${control.id}`;
+    const reading = readingOf(control.id);
     const label = control.kind === 'toggle' && control.id === 'power' ? t('Prender y apagar') : t(control.label);
+    const id = `${PREFIX}${safe(control.id)}`;
     switch (control.kind) {
       case 'toggle':
-        piece({
-          id: `ha-${control.id}`,
+        place({
+          id,
           type: 'toggle',
-          buttons: [add(ref(control.id, 'on'), t('Encender'), 'mdi:power'), add(ref(control.id, 'off'), t('Apagar'), 'mdi:power')],
+          buttons: [add(key(control.id, 'on'), t('Encender'), 'mdi:power'), add(key(control.id, 'off'), t('Apagar'), 'mdi:power')],
           label,
           icon: iconOf(control),
           reading,
+          form: control.id === 'power' ? (climate ? 'round' : 'switch') : 'lamp',
+          w: control.id === 'power' && !climate ? 2 : 1,
         });
+        // The room's temperature sits next to the climate's power key.
+        if (control.id === 'power' && climate && current)
+          place({
+            id: 'ha-current',
+            type: 'indicator',
+            buttons: [],
+            label: t('Temperatura del ambiente'),
+            icon: 'mdi:thermometer',
+            reading: entityId,
+            attribute: 'current_temperature',
+            chart: { unit: '°' },
+            w: 3,
+          });
         break;
       case 'range':
       case 'stepper': {
         const values = levels(control);
         const unit = control.unit === '°C' || control.unit === '°F' ? '°' : control.unit;
-        const keys = Array.from({ length: Math.round((values.max - values.min) / values.step) + 1 }, (_, i) => {
-          const value = round(values.min + i * values.step);
-          return add(ref(control.id, value), `${label} ${value}${unit}`);
-        });
-        piece({
-          id: `ha-${control.id}`,
+        const keys = Array.from({ length: values.count }, (_, i) =>
+          add(key(control.id, `l${i}`), `${label} ${round(values.min + i * values.step)}${unit}`),
+        );
+        const thermostat = control.id === 'temperature';
+        place({
+          id,
           type: control.kind === 'range' && control.unit === '%' ? 'slider' : 'updown',
           buttons: keys,
           label,
           icon: iconOf(control),
-          values: { ...values, unit },
+          values: { min: values.min, max: values.max, step: values.step, unit },
           sendBy: 'level',
           display: 'value',
           reading,
+          ...(thermostat ? { form: 'thermo' as const, h: 3 } : control.unit === '%' ? { form: 'fader' as const } : {}),
         });
         break;
       }
       case 'steps': {
-        const first = control.off ? 0 : 1;
-        piece({
-          id: `ha-${control.id}`,
+        const stops = stepLevels(control);
+        place({
+          id,
           type: 'steps',
-          buttons: Array.from({ length: control.count - first + 1 }, (_, i) =>
-            add(ref(control.id, first + i), `${label} ${first + i}`),
-          ),
+          buttons: stops.map((level, i) => add(key(control.id, `l${i}`), `${label} ${level}`)),
           label,
           icon: iconOf(control),
-          values: { min: first, max: control.count, step: 1 },
+          names: stops.map(String),
           sendBy: 'level',
           reading,
+          form: 'bars',
         });
         break;
       }
       case 'select':
-        piece({
-          id: `ha-${control.id}`,
+        place({
+          id,
           type: 'modes',
-          buttons: control.options.map(option => add(ref(control.id, option.value), t(option.label))),
+          buttons: control.options.map((option, i) => add(key(control.id, `o${i}`), t(option.label))),
           options: control.options.map(option => ({ label: t(option.label) })),
           label,
           icon: iconOf(control),
-          display: control.options.length > 5 ? 'list' : undefined,
+          ...(control.options.length > 5 ? { display: 'list' as const } : { form: 'segment' as const }),
           reading,
         });
         break;
       case 'buttons':
-        piece({
-          id: `ha-${control.id}`,
+        place({
+          id,
           type: 'modes',
-          buttons: control.buttons.map(button =>
-            add(ref(control.id, button.id), t(button.label), button.icon.startsWith('mdi:') ? button.icon : null),
+          buttons: control.buttons.map((button, i) =>
+            add(key(control.id, `b${i}`), t(button.label), button.icon.startsWith('mdi:') ? button.icon : null),
           ),
           options: control.buttons.map(button => ({ label: t(button.label) })),
           label,
           icon: iconOf(control),
+          form: 'segment',
         });
         break;
       case 'reading':
-        piece({ id: `ha-${control.id}`, type: 'indicator', buttons: [], label, icon: null, reading });
+        place({ id, type: 'indicator', buttons: [], label, icon: null, reading, w: 2 });
         break;
     }
   }
-  // A climate device also shows the room's temperature, as a value and as a chart.
-  if (typeof entity.attributes?.current_temperature === 'number') {
-    piece({
-      id: 'ha-current',
-      type: 'indicator',
-      buttons: [],
-      label: t('Temperatura del ambiente'),
-      icon: 'mdi:thermometer',
-      reading: entityId,
-      attribute: 'current_temperature',
-      chart: { unit: '°' },
-    });
-    piece({
+  // A climate device also shows how the room's temperature went, as a chart.
+  if (current) {
+    if (!layout.some(piece => piece.id === 'ha-current'))
+      place({
+        id: 'ha-current',
+        type: 'indicator',
+        buttons: [],
+        label: t('Temperatura del ambiente'),
+        icon: 'mdi:thermometer',
+        reading: entityId,
+        attribute: 'current_temperature',
+        chart: { unit: '°' },
+      });
+    place({
       id: 'ha-chart',
       type: 'graph',
       buttons: [],
@@ -171,30 +227,95 @@ export function haPieces(entityId: string, entity: ModelEntity | undefined): { r
 export function haReadings(controls: Control[]): Record<string, Reading> {
   const out: Record<string, Reading> = {};
   for (const control of controls) {
-    const key = `${READ}${control.id}`;
-    if (control.kind === 'toggle') out[key] = { state: control.value === null ? 'unknown' : control.value ? 'on' : 'off' };
-    else if (control.kind === 'range' || control.kind === 'stepper' || control.kind === 'steps')
-      out[key] = { state: control.value === null ? '' : String(control.value) };
-    else if (control.kind === 'select') {
+    const id = readingOf(control.id);
+    if (control.kind === 'toggle') out[id] = { state: control.value === null ? 'unknown' : control.value ? 'on' : 'off' };
+    else if (control.kind === 'range' || control.kind === 'stepper') out[id] = { state: control.value === null ? '' : String(control.value) };
+    else if (control.kind === 'steps') {
+      // The stop shown is the nearest one offered.
+      const stops = stepLevels(control);
+      const value = control.value;
+      const near =
+        value === null ? -1 : stops.reduce((best, level, i) => (Math.abs(level - value) < Math.abs(stops[best] - value) ? i : best), 0);
+      out[id] = { state: near < 0 ? '' : String(stops[near]) };
+    } else if (control.kind === 'select') {
       const chosen = control.options.find(option => option.value === control.value);
-      out[key] = { state: chosen ? t(chosen.label) : '' };
-    } else if (control.kind === 'reading') out[key] = { state: control.value, attributes: { unit_of_measurement: control.unit } };
+      out[id] = { state: chosen ? t(chosen.label) : '' };
+    } else if (control.kind === 'reading') out[id] = { state: control.value, attributes: { unit_of_measurement: control.unit } };
   }
   return out;
 }
 
+/** Whether a key belongs to a Home Assistant full control. */
+export const isHaKey = (ref: string): boolean => ref.startsWith(PREFIX) && /-(?:on|off|[lob]\d+)$/.test(ref);
+
 /** The command a key of these pieces sends now, from the entity as it is now. */
-export function haCommand(key: string, entityId: string, entity: ModelEntity | undefined): Command {
-  if (!key.startsWith(REF) || !entity) throw new Error(t('Este control ya no está disponible.'));
-  const [, id, value = ''] = key.split('|');
-  const control = entityControls(entityId, entity).find(item => item.id === id);
-  if (!control) throw new Error(t('Este control ya no está disponible.'));
-  if (control.kind === 'buttons') {
-    const command = control.buttons.find(button => button.id === value)?.command;
-    if (!command) throw new Error(t('Este control ya no está disponible.'));
-    return command;
+export function haCommand(ref: string, entityId: string, entity: ModelEntity | undefined): Command {
+  const gone = () => new Error(t('Este control ya no está disponible.'));
+  if (!isHaKey(ref) || !entity) throw gone();
+  const body = ref.slice(PREFIX.length);
+  const cut = body.lastIndexOf('-');
+  const id = body.slice(0, cut),
+    suffix = body.slice(cut + 1);
+  const control = entityControls(entityId, entity).find(item => safe(item.id) === id);
+  if (!control) throw gone();
+  const index = Number(suffix.slice(1));
+  switch (control.kind) {
+    case 'toggle':
+      if (suffix !== 'on' && suffix !== 'off') throw gone();
+      return commandFor(control, suffix === 'on');
+    case 'buttons': {
+      const command = suffix.startsWith('b') ? control.buttons[index]?.command : undefined;
+      if (!command) throw gone();
+      return command;
+    }
+    case 'select': {
+      const option = suffix.startsWith('o') ? control.options[index] : undefined;
+      if (!option) throw gone();
+      return commandFor(control, option.value);
+    }
+    case 'range':
+    case 'stepper': {
+      const values = levels(control);
+      if (!suffix.startsWith('l') || index >= values.count) throw gone();
+      return commandFor(control, round(values.min + index * values.step));
+    }
+    case 'steps': {
+      const level = suffix.startsWith('l') ? stepLevels(control)[index] : undefined;
+      if (level === undefined) throw gone();
+      return commandFor(control, level);
+    }
+    default:
+      throw gone();
   }
-  if (control.kind === 'toggle') return commandFor(control, value === 'on');
-  if (control.kind === 'select') return commandFor(control, value);
-  return commandFor(control, Number(value));
+}
+
+/** 0.15 (mockup v18): the three starting designs of a full control. Modern is its own drawing;
+ * Classic is the same keys as plain buttons, like a physical remote; Advanced shows options as
+ * level bars and gives the chart more room. The keys are the same in all three. */
+export function haDesigns(layout: readonly ControlPiece[]): Record<'classic' | 'modern' | 'advanced', ControlPiece[]> {
+  const copy = () => layout.map(piece => ({ ...piece }));
+  const classic = copy().map(piece => {
+    const plain = { ...piece };
+    delete plain.form;
+    if (plain.type === 'updown' && plain.h > 1) plain.h = 1;
+    return plain;
+  });
+  // Rows that became shorter close up.
+  let shift = 0;
+  const tall = new Map(layout.map(piece => [piece.id, piece.h]));
+  const rows = [...new Set(classic.map(piece => piece.y))].sort((a, b) => a - b);
+  const moved = new Map<number, number>();
+  for (const row of rows) {
+    moved.set(row, row - shift);
+    const lost = Math.max(0, ...classic.filter(piece => piece.y === row).map(piece => (tall.get(piece.id) ?? 1) - piece.h));
+    shift += lost;
+  }
+  for (const piece of classic) piece.y = moved.get(piece.y) ?? piece.y;
+  const advanced = copy().map(piece => {
+    if (piece.type === 'modes' && piece.display !== 'list') return { ...piece, form: 'bars' as const };
+    return piece;
+  });
+  const chart = advanced.find(piece => piece.type === 'graph');
+  if (chart) chart.h = 3;
+  return { classic, modern: copy(), advanced };
 }

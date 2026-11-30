@@ -88,7 +88,7 @@ import { autoIndicators, lookKind } from '../model/symbol-look.js';
 import { symbolStyles } from '../ui/symbol-styles.js';
 import { haFullControl, hasHaFullControl, type HomeManagerHaControl } from '../ui/ha-full-control.js';
 import { entityControls } from '../model/control-capabilities.js';
-import { haPieces, haReadings } from '../ui/ha-remote.js';
+import { haDesigns, haPieces, haReadings } from '../ui/ha-remote.js';
 import { MODULE_HELP } from './module-help.js';
 import { renderSymbol } from '../card/markers.js';
 import { symbolSpec } from '../model/symbol-spec.js';
@@ -602,6 +602,10 @@ export class HomeManagerEditor extends HTMLElement {
   }
   get surfaceMode(): 'device' | 'add' | 'settings' | null {
     return this.surface;
+  }
+  /** 0.15 (mockup v18): the control editor takes the whole work area, its control in the middle. */
+  get designing(): boolean {
+    return this.surface === 'settings' && this.settingsView === 'section' && this.settingsSection === 'designer-section';
   }
   get sheetExpanded(): boolean {
     return this.expanded;
@@ -1629,15 +1633,33 @@ export class HomeManagerEditor extends HTMLElement {
             }))
         : [];
       designHost.append(this.controlDesigner);
+      const haEntity = designDevice.bindings.entityId;
+      const ha = haEntity ? haPieces(haEntity, this._hass?.states[haEntity]) : null;
+      const drawn = designRemote(designDevice, this.configuration, controls);
+      const known = new Set(drawn.buttons.map(button => button.id));
+      const remote = ha
+        ? {
+            ...drawn,
+            buttons: [...drawn.buttons, ...ha.remote.buttons.filter(button => !known.has(button.id))],
+            layout: drawn.layout?.length ? drawn.layout : ha.remote.layout,
+          }
+        : drawn;
       this.controlDesigner.configure({
         key: designDevice.id,
-        remote: designRemote(designDevice, this.configuration, controls),
+        remote: remote as typeof drawn,
+        ...(ha && !controls.length
+          ? { notice: t('Lo controla Home Assistant: no tiene botones aprendidos.'), designs: haDesigns(ha.remote.layout ?? []) }
+          : {}),
         name: designDevice.display.label,
         controls,
         estimated: false,
         trayTitle: t('Acciones'),
         routines: routines.map(({ id, name }) => ({ id, name })),
-        readValues: () => this._hass?.states ?? {},
+        readValues: () => {
+          const states = this._hass?.states ?? {};
+          const live = haEntity ? haPieces(haEntity, states[haEntity]) : null;
+          return live ? Object.assign(Object.create(states), haReadings(live.controls)) : states;
+        },
         history: (entity, period, attribute) => historySeries(this._hass, entity, period, attribute),
         renderContent: p => renderDesignPiece(p, controls, host),
         save: layout => {
@@ -3462,8 +3484,9 @@ export class HomeManagerEditor extends HTMLElement {
               break;
             }
             // Opening the visual designer explicitly materializes the read migration.
-            // A legacy primary action must remain a visible, executable piece.
-            if (device && device.bindings.controls === undefined) {
+            // A legacy primary action must remain a visible, executable piece. A device with a
+            // Home Assistant full control starts from that control instead (mockup v18).
+            if (device && device.bindings.controls === undefined && !this.fullControlCount(device)) {
               const next = clone(this.configuration);
               next.catalog.devices.find(d => d.id === device.id)!.bindings.controls = sheetFromDevice(
                 device,
