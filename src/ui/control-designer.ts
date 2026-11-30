@@ -80,6 +80,10 @@ export interface DesignerOptions {
   learn?: (name?: string) => void;
   /** What the tray lists: learned buttons (remotes) or actions (a plan symbol). */
   trayTitle?: string;
+  /** 0.15 (mockup v18): a control run by Home Assistant has no learned buttons; this line says so. */
+  notice?: string;
+  /** 0.15: starting designs of its own (a Home Assistant full control), instead of the appliance's. */
+  designs?: Record<StartDesign, RfWidget[]>;
   /** 0.13: pins a piece next to the symbol that uses this control. */
   pinTo?: (pieceId: string) => void;
   /** 0.13: the same control for another appliance (a copy with its own emitter). */
@@ -1084,13 +1088,18 @@ export class ControlDesigner extends HTMLElement {
         : '',
     ].join('');
     const title = this.options?.trayTitle ?? t('Botones aprendidos');
-    return `<div class="ihead"><span class="tile">${glyph('mdi:pencil')}</span><b>${e(t('Editar control'))}<small>${e(personName(this.options?.name, t('Control')))} · ${e(t('{count} botones', { count: pieces.length }))}</small></b></div><div class="insp-body">${this.module(
-      'learned',
-      'mdi:access-point',
-      title,
-      `${learned.length ? t('{count} · {unused} sin usar', { count: learned.length, unused }) : '—'}${this.wanted().length ? ` · ${t('{count} sin aprender', { count: this.wanted().length })}` : ''}`,
-      `<div class="mlist">${waitRows}${learnedRows}</div>${learnFoot}`,
-    )}${this.module(
+    const notice = this.options?.notice;
+    return `<div class="ihead"><span class="tile">${glyph('mdi:pencil')}</span><b>${e(t('Editar control'))}<small>${e(personName(this.options?.name, t('Control')))} · ${e(t('{count} botones', { count: pieces.length }))}</small></b></div><div class="insp-body">${
+      notice
+        ? `<div class="dnotice">${glyph('mdi:home-outline')}<span>${e(notice)}</span></div>`
+        : this.module(
+            'learned',
+            'mdi:access-point',
+            title,
+            `${learned.length ? t('{count} · {unused} sin usar', { count: learned.length, unused }) : '—'}${this.wanted().length ? ` · ${t('{count} sin aprender', { count: this.wanted().length })}` : ''}`,
+            `<div class="mlist">${waitRows}${learnedRows}</div>${learnFoot}`,
+          )
+    }${this.module(
       'pieces',
       'mdi:view-grid-outline',
       t('Botones de este control'),
@@ -1107,7 +1116,7 @@ export class ControlDesigner extends HTMLElement {
   /** 0.14 · «Diseño»: the three starting designs of the appliance; the learned buttons go with any of them. */
   private designModule(): string {
     const kind = this.options?.appliance;
-    if (!kind) return '';
+    if (!kind && !this.options?.designs) return '';
     // As in the mockup, the module says which design is in use.
     const current = this.currentDesign();
     const name = (design: StartDesign) => t(DESIGNS.find(([id]) => id === design)?.[1] ?? '');
@@ -1127,15 +1136,21 @@ export class ControlDesigner extends HTMLElement {
   }
   /** The starting design this control still is: the one whose pieces (kind, place and size) it keeps.
    * Nothing is stored for it, so a control edited far from all three is «A medida». */
+  /** A starting design: the control's own, or the appliance's with the learned buttons. */
+  private startLayout(design: StartDesign): RfWidget[] {
+    const own = this.options?.designs?.[design];
+    if (own) return own.map(piece => ({ ...piece }));
+    return this.options?.appliance ? applyTemplate(this.options.appliance, design, this.learned()) : [];
+  }
   private currentDesign(): { design: StartDesign; changed: boolean } | null {
     const kind = this.options?.appliance;
-    if (!kind) return null;
+    if (!kind && !this.options?.designs) return null;
     const shape = (pieces: RfWidget[]) =>
       new Set(pieces.filter(piece => piece.type !== 'canvas').map(piece => `${piece.type}@${piece.x},${piece.y},${piece.w},${piece.h}`));
     const now = shape(this.layout());
     let best: { design: StartDesign; score: number } | null = null;
     for (const [design] of DESIGNS) {
-      const start = shape(applyTemplate(kind, design, this.learned()));
+      const start = shape(this.startLayout(design));
       const same = [...start].filter(key => now.has(key)).length;
       const score = same / Math.max(start.size, now.size, 1);
       if (!best || score > best.score) best = { design, score };
@@ -1144,15 +1159,17 @@ export class ControlDesigner extends HTMLElement {
   }
   private mountDesignPreviews(): void {
     const kind = this.options?.appliance;
-    if (!kind || !this.mods.has('design') || this.selected.length || this.adding) return;
+    if ((!kind && !this.options?.designs) || !this.mods.has('design') || this.selected.length || this.adding) return;
     DESIGNS.forEach(([design], i) => {
       const slot = this.root.querySelector(`[data-dprev="${i}"]`);
       if (!slot) return;
       this.designPreviews[i].remote = {
         id: `design-${design}`,
-        buttons: this.learned().map(button => ({ ...button, fingerprint: '' })),
+        buttons: this.options?.designs
+          ? this.options.remote.buttons
+          : this.learned().map(button => ({ ...button, fingerprint: '' })),
         parts: [],
-        layout: applyTemplate(kind, design, this.learned()),
+        layout: this.startLayout(design),
       };
       slot.append(this.designPreviews[i]);
     });
@@ -1186,10 +1203,12 @@ export class ControlDesigner extends HTMLElement {
   /** Swaps the arrangement for a starting design; asks first, and it can be undone. */
   private async useDesign(design: StartDesign): Promise<void> {
     const kind = this.options?.appliance;
-    if (!kind) return;
+    if (!kind && !this.options?.designs) return;
     const label = t(DESIGNS.find(([id]) => id === design)?.[1] ?? '');
     const names = new Set(this.learned().map(button => button.name.trim().toLowerCase()));
-    const missing = learnOrder(kind, design).filter(item => !names.has(item.name.trim().toLowerCase())).length;
+    const missing = kind && !this.options?.designs
+      ? learnOrder(kind, design).filter(item => !names.has(item.name.trim().toLowerCase())).length
+      : 0;
     if (
       !(await confirmDialog(this.root, {
         title: t('¿Usar el diseño {name}?', { name: label }),
@@ -1201,7 +1220,7 @@ export class ControlDesigner extends HTMLElement {
     )
       return;
     this.selected = [];
-    void this.commit(applyTemplate(kind, design, this.learned()));
+    void this.commit(this.startLayout(design));
   }
   /** The catalogue: five tabs, each entry with how many the control already has. */
   private catalog(current?: Entry): string {
@@ -2719,6 +2738,7 @@ const designerStyles = `
 .theme-arena .tbody{background:linear-gradient(160deg,#f4ede1,#e2d5bf);border-color:transparent}.theme-arena .tbody i{background:#fcf8f1}
 .theme-vidrio .tbody{background:linear-gradient(160deg,#6f9fc9,#b38bc0);border-color:transparent}.theme-vidrio .tbody i{background:rgba(255,255,255,.4)}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font-size:12.5px;color:var(--hm-ink)}
+.dnotice{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#E89A2C 14%,var(--hm-surface));color:var(--hm-ink);font-size:12.5px}.dnotice hm-icon{--mdc-icon-size:16px;color:#B26A12;flex:none}
 .chip.wide{width:100%}.chip.wide span{flex:1;text-align:left}.chip hm-icon{--mdc-icon-size:16px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .ipop{max-height:260px;overflow:auto;padding:8px;border:1px solid var(--hm-line);border-radius:12px;display:flex;flex-direction:column;gap:10px}

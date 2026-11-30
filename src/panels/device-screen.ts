@@ -33,6 +33,8 @@ import { personName } from '../model/names.js';
 import { controlsOf } from '../card/device-controls.js';
 import type { HomeManagerCard } from '../card/home-manager-card.js';
 import { reasonText } from './native-panel.js';
+import { haCommand, haPieces, haReadings, isHaKey } from '../ui/ha-remote.js';
+import { withHaButtons } from '../card/attached.js';
 import { automationEntity, runAutomation } from '../integration/automations.js';
 import { useComponents, uiGroup, uiRow, uiFold, uiNotice, uiEmpty, uiEscape as e, uiIcon } from '../ui/components.js';
 import { uiValues, uiChannels, uiEntityControl, deviceComponentStyles } from '../ui/device-components.js';
@@ -272,17 +274,28 @@ export class DeviceScreenView extends HTMLElement {
     if (device.bindings.layout?.length) {
       const view = document.createElement('homemanager-rf-remote') as HomeManagerRfRemote;
       view.estimated = false;
-      view.readValues = () => source.hass()?.states ?? {};
+      const entityId = device.bindings.entityId;
+      view.readValues = () => {
+        const states = source.hass()?.states ?? {};
+        const ha = entityId ? haPieces(entityId, states[entityId]) : null;
+        return ha ? Object.assign(Object.create(states), haReadings(ha.controls)) : states;
+      };
       view.history = (entity, period, attribute) => historySeries(source.hass(), entity, period, attribute);
       view.renderContent = piece => renderDesignPiece(piece, controls, wrapped, this.fullViews);
       view.onPress = async actionId => {
+        if (entityId && isHaKey(actionId)) {
+          const result = await card.sendEntityCommand(device.id, haCommand(actionId, entityId, card._hass?.states[entityId]));
+          say(result.ok ? null : reasonText(result.reason));
+          if (!result.ok) throw new Error(reasonText(result.reason));
+          return;
+        }
         const message = await wrapped.run(
           { id: `design-${actionId}`, type: 'button', label: t('Control'), steps: [{ actionId }] },
           0,
         );
         if (message) throw new Error(message);
       };
-      view.remote = designRemote(device, source.configuration, controls);
+      view.remote = withHaButtons(card, device, designRemote(device, source.configuration, controls));
       host.append(view);
       return;
     }

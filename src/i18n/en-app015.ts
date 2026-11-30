@@ -322,4 +322,5 @@ export const enApp: Record<string, string> = {
   "Entidad": "Entity",
   "Atributo": "Attribute",
   "Estado principal": "Main state",
+  'Lo controla Home Assistant: no tiene botones aprendidos.': 'Controlled by Home Assistant. It has no learned buttons.',
 };

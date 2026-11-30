@@ -147,7 +147,7 @@ export const PIECE_FORMS: Partial<Record<PieceType, PieceForm[]>> = {
   button: ['round', 'square', 'pill', 'icon'],
   preset: ['round', 'square', 'pill', 'icon'],
   toggle: ['switch', 'lamp', 'round', 'pill'],
-  updown: ['pair', 'bars'],
+  updown: ['pair', 'bars', 'thermo'],
   slider: ['fader', 'bars', 'thermo', 'window'],
   steps: ['bars'],
   knob: ['thermo'],
@@ -402,7 +402,9 @@ export function attachedLook(piece: ControlPiece, attached: AttachedPiece): Cont
   if (look.relief === 'raised') delete merged.relief;
   else if (look.relief) merged.relief = look.relief;
   if (look.style) merged.style = look.style;
+  // On the plan a piece takes the form chosen for the plan, else its plain drawing (mockup v18).
   if (attached.form && formsFor(piece).includes(attached.form)) merged.form = attached.form;
+  else delete merged.form;
   if (attached.vertical) merged.orientation = 'vertical';
   else delete merged.orientation;
   const show = attached.show ?? (LEVEL_TYPES.includes(piece.type) ? 'iconValue' : undefined);

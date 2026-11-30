@@ -4,6 +4,7 @@ export const editorDockStyles = `
 .workspace>.editor[hidden]{display:none}
  .workspace>.editor[data-task=page]{position:absolute;inset:0!important;width:100%;max-width:none;height:100%;max-height:100%;border:0;overflow:hidden;border-radius:0}
  .workspace>.editor[data-surface=settings]{flex-basis:420px;width:420px;max-width:440px}
+ .workspace>.editor[data-task=page][data-surface]{width:100%;max-width:none;flex-basis:auto}
 .workspace>.editor>homemanager-editor{height:100%;width:100%;min-height:0}
 @container homemanager (max-width:650px){
  .workspace>.editor{position:absolute;inset:auto 0 0!important;width:100%;max-width:100%;height:55%;max-height:calc(100% - 80px);border-left:0;border-top:1px solid var(--hm-line);border-radius:18px 18px 0 0}
