@@ -522,6 +522,10 @@ test('a file that is not a drawing changes nothing, says so, and stays closed', 
 
 test('nobody but an administrator looks at the file, and never while editing', async ({ page }) => {
   await openHome(page);
+  // Only the looks this test asks for: the card's own periodic look waits.
+  await page.evaluate(() => {
+    window.testHarness.card.linkedAt = Date.now();
+  });
   await putFile(page, SHA_A, DECORATE);
   await page.evaluate(() => {
     window.homeServer.calls.length = 0;
@@ -536,8 +540,14 @@ test('nobody but an administrator looks at the file, and never while editing', a
   });
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
   await card(page).getByRole('button', { name: 'Guardar cambios', exact: true }).waitFor();
+  // An administrator may have looked before editing started (the app checks on its own); while
+  // editing, nobody looks.
+  await expect.poll(() => page.evaluate(() => window.testHarness.card.editing)).toBe(true);
+  await page.evaluate(() => {
+    window.homeServer.calls.length = 0;
+  });
   await look(page);
-  expect(await linkedCalls()).toBe(0);
+  expect(await page.evaluate(() => window.homeServer.calls.map(call => call.type))).toEqual([]);
   expect((await stored(page)).revision).toBe(1);
 });
 
