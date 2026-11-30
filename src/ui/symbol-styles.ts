@@ -60,4 +60,19 @@ export const symbolStyles = `
 @keyframes hm-soft{0%{opacity:.3}100%{opacity:1}}
 @keyframes hm-pop{0%{scale:.7}100%{scale:1}}
 @keyframes hm-pulse{40%{scale:1.18}}
+
+/* 0.15 (mockup v18): the symbols take the general style. */
+.shell[data-cstyle=digital] .marker .symbol-body{background:#0B1012;color:#7DF9EA;box-shadow:0 0 0 1.5px #3FE0D0,0 0 10px rgba(63,224,208,.4);border-radius:10px}
+.shell[data-cstyle=digital] .marker[data-off] .symbol-body{color:#4FB8AE}
+.shell[data-cstyle=digital] .marker .cnum{color:#7DF9EA;font-family:'Share Tech Mono',ui-monospace,monospace}
+.shell[data-cstyle=retro] .marker .symbol-body{background:#EFE5CC;color:#4A3524;box-shadow:0 3px 0 #A8956C;border:1.5px solid #8C6E4A}
+.shell[data-cstyle=color] .marker .symbol-body{--uc:#5B8DEF;background:var(--uc);color:#fff}
+.shell[data-cstyle=color] .marker[data-kind=ac] .symbol-body{--uc:#5B8DEF}
+.shell[data-cstyle=color] .marker[data-kind=tv] .symbol-body{--uc:#8E6FD8}
+.shell[data-cstyle=color] .marker[data-kind=light] .symbol-body{--uc:#F2A93B}
+.shell[data-cstyle=color] .marker:is([data-kind=fan],[data-kind=purifier]) .symbol-body{--uc:#2FB5A5}
+.shell[data-cstyle=color] .marker[data-kind=robot] .symbol-body{--uc:#45A86E}
+.shell[data-cstyle=color] .marker[data-kind=cover] .symbol-body{--uc:#F07A57}
+.shell[data-cstyle=color] .marker .cnum,.shell[data-cstyle=color] .marker .cnum.warm{color:#fff}
+.shell[data-cstyle=glass] .marker .symbol-body{background:rgba(255,255,255,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(40,60,90,.2)}
 `;

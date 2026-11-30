@@ -51,6 +51,7 @@ import { applyInitialView } from './initial-view.js';
 import { applyShowLink } from '../shell/show-link.js';
 import { partsMapStyles } from './parts-map.js';
 import { scheduleLive } from './live.js';
+import { globalControlStyle } from '../ui/control-style.js';
 import { lineIcon } from '../ui/line-icons.js';
 import * as gestures from './gestures.js';
 import * as planView from './plan-view.js';
@@ -322,6 +323,8 @@ export class HomeManagerCard extends HTMLElement {
   private fullscreenChanged = () => syncFullscreen(this);
   private showLinkChanged = () => applyShowLink(this.root.querySelector('.shell'));
   private animationsChanged = () => applyAnimations(this.root.querySelector('.shell'));
+  /** 0.15 (mockup v18): the symbols take the general style of symbols and controls. */
+  private styleChanged = () => this.root.querySelector('.shell')?.setAttribute('data-cstyle', globalControlStyle());
   private planThemeChanged = () => {
     void renderPlanChoice(this);
   };
@@ -333,6 +336,7 @@ export class HomeManagerCard extends HTMLElement {
     document.addEventListener('homemanager-layers-change', this.syncLayerChoice);
     document.addEventListener('homemanager-show-link', this.showLinkChanged);
     document.addEventListener('homemanager-animations-change', this.animationsChanged);
+    document.addEventListener('homemanager-control-style-change', this.styleChanged);
     this.layerNamesCleanup?.();
     this.layerNamesCleanup = layerView.bindLayerNames(this.root);
     this.activityUnsubscribe ??= this.activity.subscribe(() => this.updateShell());
@@ -366,6 +370,7 @@ export class HomeManagerCard extends HTMLElement {
     document.removeEventListener('homemanager-layers-change', this.syncLayerChoice);
     document.removeEventListener('homemanager-show-link', this.showLinkChanged);
     document.removeEventListener('homemanager-animations-change', this.animationsChanged);
+    document.removeEventListener('homemanager-control-style-change', this.styleChanged);
     this.layerNamesCleanup?.();
     clearInterval(this.activityTimer);
     this.activityTimer = undefined;
@@ -404,7 +409,7 @@ export class HomeManagerCard extends HTMLElement {
     this.observer?.disconnect();
     this.panel?.close();
     this.shellUnsubscribe?.();
-    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}${animationStyles}${partsMapStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
+    this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}${animationStyles}${partsMapStyles}</style><section class="shell" data-cstyle="${globalControlStyle()}">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
       <div class="editor-wrap" hidden><div class="editband"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon><span class="edit-title" role="status">${e(t('Editando el plano'))}<span class="edit-count sr"></span></span><span class="grow"></span><button type="button" data-command="undo">${e(t('Deshacer'))}</button><button type="button" data-command="redo">${e(t('Rehacer'))}</button><button type="button" data-command="discard">${e(t('Descartar cambios'))}</button><button type="button" class="save" data-command="save" data-dirty="false">${e(t('Guardar'))}</button></div></div>
       <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="room-labels"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><span class="stage-hint" aria-hidden="true">${e(t('Tocá un símbolo: su pantalla · mantenelo apretado: su control'))}</span>${renderPlanNav()}<button type="button" class="mapbtn" data-command="parts-map" disabled aria-label="${e(t('Qué es cada parte del símbolo'))}" title="${e(t('Tocá un símbolo y después ⓘ para ver qué es cada parte.'))}">${lineIcon('mapIc', 18, 2)}</button>${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><div class="modebar" role="group" aria-label="${e(t('Editar o usar'))}" title="${e(t('En «Usar» los controles del plano funcionan: tocá, deslizá o mantené apretado.'))}"><button type="button" class="mb" data-command="mode-edit" aria-pressed="true"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon>${e(t('Editar'))}</button><button type="button" class="mb" data-command="mode-use" aria-pressed="false"><hm-icon icon="mdi:gesture-tap" aria-hidden="true"></hm-icon>${e(t('Usar'))}</button></div><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar dispositivo'))}" title="${e(t('Agregar aparato'))}"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
     this.insights = this.root.querySelector<DeviceScreenView>('homemanager-insights') ?? undefined;
