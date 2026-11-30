@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await card(page).getByRole('button', { name: 'Editar plano', exact: true }).click();
 });
 
-test('the menu has no Advanced; a symbol lists its actions and opens one to edit it', async ({ page }) => {
+test('the menu has no Advanced; a light with its full control has no old action list', async ({ page }) => {
   await openSettings(page);
   await expect(editor(page).locator('.nb-row[data-settings="actions-section"]')).toHaveCount(0);
   await expect(editor(page).locator('.nb-row[data-settings="panels-section"]')).toHaveCount(0);
@@ -19,10 +19,8 @@ test('the menu has no Advanced; a symbol lists its actions and opens one to edit
   await card(page).locator('[data-id=synthetic-light] .primary').click();
   const control = editor(page).locator('#device-controls-section');
   if (!(await control.evaluate(node => node.open))) await control.locator('summary').click();
-  const first = control.locator('[data-command=action-edit]').first();
-  await expect(first).toBeVisible();
-  const id = await first.getAttribute('data-action');
-  await first.click();
-  await expect(editor(page).locator('#action-select')).toHaveValue(id);
+  // 0.15 (mockup v18): Home Assistant's own full control replaces the old buttons and actions.
+  await expect(control.locator('[data-cm-ha]')).toBeVisible();
+  await expect(control.locator('[data-command=action-edit]')).toHaveCount(0);
 });
 
