@@ -819,7 +819,7 @@ export class HomeManagerEditor extends HTMLElement {
     const irRemote = !rfRemote && irId ? this.irRemotes?.find(item => item.id === irId) : undefined;
     let remote: Parameters<typeof layoutOf>[0] = rfRemote ?? (irRemote ? drawIr(irRemote) : designRemote(device, this.configuration));
     let values: (() => Record<string, { state: string; attributes?: Record<string, unknown> }>) | undefined;
-    if (!rfRemote && !irRemote && !layoutOf(remote).length && device.bindings.entityId) {
+    if (!rfRemote && !irRemote && !device.bindings.layout?.length && device.bindings.entityId) {
       const entityId = device.bindings.entityId;
       const ha = haPieces(entityId, entity);
       if (ha) {
@@ -1641,13 +1641,13 @@ export class HomeManagerEditor extends HTMLElement {
         ? {
             ...drawn,
             buttons: [...drawn.buttons, ...ha.remote.buttons.filter(button => !known.has(button.id))],
-            layout: drawn.layout?.length ? drawn.layout : ha.remote.layout,
+            layout: designDevice.bindings.layout?.length ? drawn.layout : ha.remote.layout,
           }
         : drawn;
       this.controlDesigner.configure({
         key: designDevice.id,
         remote: remote as typeof drawn,
-        ...(ha && !controls.length
+        ...(ha
           ? { notice: t('Lo controla Home Assistant: no tiene botones aprendidos.'), designs: haDesigns(ha.remote.layout ?? []) }
           : {}),
         name: designDevice.display.label,
@@ -2334,7 +2334,8 @@ export class HomeManagerEditor extends HTMLElement {
     const entityId = device?.bindings.entityId ?? '';
     const haControls = entityId ? entityControls(entityId, this._hass?.states[entityId] as never) : [];
     const haKind = device ? lookKind(device, this._hass) : 'plain';
-    const haReady = empty && via === 'ha' && hasHaFullControl(haKind, haControls);
+    // It wins over old «Home Assistant buttons» too: those are from before (no migrations).
+    const haReady = via === 'ha' && !rfRemote && !irRemote && !device?.bindings.layout?.length && hasHaFullControl(haKind, haControls);
     this.haPreview = haReady ? haFullControl(haKind, haControls, this._hass?.states[entityId]) : undefined;
     if (haReady) {
       this.controlPreview = undefined;

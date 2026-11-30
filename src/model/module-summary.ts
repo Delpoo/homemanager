@@ -103,8 +103,9 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
       ];
     case 'control': {
       // 0.14 · N: the learned remotes and Home Assistant's own buttons all count, and the pieces on the plan.
+      // A Home Assistant full control counts its own controls (it wins over old buttons).
       const count =
-        (b.controls?.length ?? 0) + (b.remoteId ? 1 : 0) + (b.irRemoteId ? 1 : 0) || (context.fullControl ?? 0);
+        context.fullControl || (b.controls?.length ?? 0) + (b.remoteId ? 1 : 0) + (b.irRemoteId ? 1 : 0);
       const pinned = device.display.attached?.length ?? 0;
       const first: Summary =
         count === 1
