@@ -1,3 +1,4 @@
+import { ANIM_ON, ANIM_WHILE, animOf } from './animations.js';
 import type { ModuleId } from './modules.js';
 import type { ModelDevice } from './types.js';
 import type { GestureBinding } from './gestures.js';
@@ -20,6 +21,7 @@ export const MODULE_PURPOSE: Record<ModuleId, string> = {
   device: 'Lo conecta a un dispositivo de Home Assistant y a sus lecturas.',
   indicators: 'Muestra valores en el símbolo, como temperatura o batería.',
   gestures: 'Decide qué pasa al tocarlo y al mantenerlo pulsado.',
+  anim: 'Cómo se mueve el símbolo cuando el aparato se prende.',
   control: 'Arma los botones y deslizadores de su control completo.',
   pinned: 'Pone atajos de su control junto al símbolo.',
   native: 'Abre un panel propio de Home Assistant.',
@@ -29,6 +31,7 @@ export const MODULE_ICONS: Record<ModuleId, string> = {
   device: 'mdi:link-variant',
   indicators: 'mdi:gauge',
   gestures: 'mdi:gesture-tap',
+  anim: 'mdi:creation',
   control: 'mdi:tune-variant',
   pinned: 'mdi:pin-outline',
   native: 'mdi:view-list-outline',
@@ -36,8 +39,9 @@ export const MODULE_ICONS: Record<ModuleId, string> = {
 };
 
 function gestureName(binding: GestureBinding | undefined, context: SummaryContext, fallback: string): Summary {
-  if (binding === undefined) return { key: fallback };
-  if (binding === null) return { key: 'control completo' };
+  // 0.15 (mockup v18): nothing chosen (or an old «null») reads «Automatic».
+  void fallback;
+  if (binding === undefined || binding === null) return { key: 'Automático' };
   if (typeof binding === 'string') return { key: '{name}', vars: { name: context.controlLabel(binding) ?? binding } };
   switch (binding.action) {
     case 'control':
@@ -61,15 +65,23 @@ export function moduleSummary(id: ModuleId, device: ModelDevice, context: Summar
       const readings = new Set([...(b.entityId ? [b.entityId] : []), ...(b.readings ?? [])]).size;
       return readings === 1 ? { key: '1 lectura' } : { key: '{count} lecturas', vars: { count: readings } };
     }
-    case 'indicators':
-      return {
-        key:
-          device.display.show === 'value'
-            ? 'Muestra el valor'
-            : device.display.show === 'both'
-              ? 'Muestra icono y valor'
-              : 'Muestra el icono',
+    case 'indicators': {
+      // F2: the kinds of data on the symbol, in order («Ring · Text · LED»), or Automatic.
+      const list = ((device.display as { indicators?: { type: string; hidden?: boolean }[] }).indicators ?? []).filter(
+        item => !item.hidden,
+      );
+      if (!list.length) return { key: 'Automático' };
+      const names: Record<string, string> = {
+        text: 'Texto', number: 'Texto', badge: 'Globo con número', ring: 'Anillo', fill: 'Relleno', border: 'Borde', led: 'LED', icon: 'Color del ícono',
       };
+      return list.flatMap((item, index) => [...(index ? [{ key: '·' }] : []), { key: names[item.type] ?? item.type }]);
+    }
+    case 'anim': {
+      const anim = animOf(device);
+      const on = ANIM_ON.find(item => item[0] === anim.on)?.[1] ?? 'Nada';
+      const during = ANIM_WHILE.find(item => item[0] === anim.while)?.[1] ?? 'Nada';
+      return [{ key: on }, { key: '·' }, { key: during }];
+    }
     case 'gestures':
       return [
         { key: 'Tocar:' },

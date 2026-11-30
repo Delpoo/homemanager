@@ -69,7 +69,7 @@ const option = (value: string, title: string, selected?: string) =>
 const label = (title: string, field: string) => '<label><span>' + e(t(title)) + '</span>' + field + '</label>';
 const input = (name: string, value = '', attrs = '') =>
   '<input name="' + name + '" value="' + e(value) + '" ' + attrs + '>';
-const glyph = (icon: string) => '<ha-icon icon="' + e(icon) + '" aria-hidden="true"></ha-icon>';
+const glyph = (icon: string) => '<hm-icon icon="' + e(icon) + '" aria-hidden="true"></hm-icon>';
 /** 0.13 design: actions are icons; their name shows on hover and is read aloud. */
 const ICONS: Record<string, string> = {
   directory: 'mdi:arrow-left',
@@ -115,11 +115,11 @@ const primary = (title: string, icon = 'mdi:check') =>
   '</button>';
 /** What used to be a line of explanation is now on hover. */
 const info = (text: string) =>
-  '<ha-icon class="info" icon="mdi:information-outline" title="' +
+  '<hm-icon class="info" icon="mdi:information-outline" title="' +
   e(t(text)) +
   '" aria-label="' +
   e(t(text)) +
-  '" role="img"></ha-icon>';
+  '" role="img"></hm-icon>';
 const when = (iso: string, timeZone?: string) => {
   const date = new Date(iso);
   return Number.isFinite(date.getTime())
@@ -148,7 +148,7 @@ label :is(input,select,textarea){font-size:14px;color:var(--hm-ink)}
 .library-row .info{color:var(--hm-warn)}
 [hidden]{display:none!important}
 .ib{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:11px;background:transparent;color:var(--hm-ink);cursor:pointer;flex:none}
-.ib:hover:not(:disabled){background:var(--hm-surface-2)}.ib ha-icon{--mdc-icon-size:21px}.ib:disabled{opacity:.4;cursor:default}
+.ib:hover:not(:disabled){background:var(--hm-surface-2)}.ib hm-icon{--mdc-icon-size:21px}.ib:disabled{opacity:.4;cursor:default}
 .ib.primary{background:var(--hm-brand);color:var(--hm-on-accent,#fff);border-radius:50%;width:44px;height:44px}
 .ib.danger{color:var(--hm-alert)}.ib[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,transparent);color:var(--hm-brand)}
 .ib .count{position:absolute;margin:-26px -26px 0 0;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--hm-ink);color:var(--hm-surface);font-size:11px;line-height:18px}
@@ -168,9 +168,9 @@ input[type=checkbox]:checked{background:var(--hm-brand)}input[type=checkbox]:che
 .days label:has(input:checked){background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));border-color:var(--hm-brand);color:var(--hm-brand)}
 .days input{position:absolute;opacity:0;width:1px;height:1px}
 .drop{position:relative;display:flex;align-items:center;gap:12px;padding:10px 14px;border:1.5px dashed var(--hm-line);border-radius:14px;cursor:pointer;color:var(--hm-ink)}
-.drop:hover{border-color:var(--hm-brand)}.drop ha-icon{--mdc-icon-size:24px;color:var(--hm-brand)}.drop span{display:grid;font-size:12.5px;color:var(--hm-muted)}.drop b{font-size:14px;font-weight:500;color:var(--hm-ink)}
+.drop:hover{border-color:var(--hm-brand)}.drop hm-icon{--mdc-icon-size:24px;color:var(--hm-brand)}.drop span{display:grid;font-size:12.5px;color:var(--hm-muted)}.drop b{font-size:14px;font-weight:500;color:var(--hm-ink)}
 .drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.requested{display:flex;align-items:center;gap:8px;font-size:13px}.requested>ha-icon{color:var(--hm-brand)}
+.requested{display:flex;align-items:center;gap:8px;font-size:13px}.requested>hm-icon{color:var(--hm-brand)}
 .state{padding:2px 8px;border-radius:999px;font-size:11.5px;color:var(--hm-accent,#3f7fbf);background:color-mix(in srgb,var(--hm-accent,#3f7fbf) 12%,transparent);white-space:nowrap}
 .schedule{display:flex;align-items:center;gap:8px}.schedule .when{flex:1;min-width:0;display:grid;gap:2px}.schedule .when small{color:var(--hm-muted)}
 .schedule.paused .when{opacity:.55}
@@ -188,7 +188,7 @@ const pieceStyles = `
 .absolute-widget input[type=checkbox]::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--hm-surface);box-shadow:var(--hm-shadow);transition:left .15s}
 .absolute-widget input[type=checkbox]:checked{background:var(--hm-brand)}.absolute-widget input[type=checkbox]:checked::after{left:21px}.absolute-widget input[type=checkbox]:disabled{opacity:.45}
 .absolute-widget .ib{display:grid;place-items:center;width:40px;height:40px;margin:auto;padding:0;border:0;border-radius:50%;background:var(--hm-brand);color:var(--hm-on-accent,#fff);cursor:pointer}
-.absolute-widget .ib ha-icon{--mdc-icon-size:21px}`;
+.absolute-widget .ib hm-icon{--mdc-icon-size:21px}`;
 
 export class HomeManagerRemoteResources extends HTMLElement {
   private readonly root = this.attachShadow({ mode: 'open' });

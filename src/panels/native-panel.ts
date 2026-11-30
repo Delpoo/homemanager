@@ -125,7 +125,7 @@ dialog{color:var(--hm-text);background:var(--hm-bg);border:1px solid var(--hm-li
 dialog::backdrop{background:rgba(10,20,15,.42);backdrop-filter:blur(3px)}
 .head{display:flex;align-items:center;gap:12px;padding:18px 18px 6px}
 .glyph{width:44px;height:44px;flex:0 0 44px;border-radius:14px;display:grid;place-items:center;background:var(--hm-surface);color:var(--hm-accent);font-size:22px}
-.glyph ha-icon{--mdc-icon-size:24px}
+.glyph hm-icon{--mdc-icon-size:24px}
 .titles{flex:1;min-width:0}
 h2{font-size:18px;line-height:1.3;font-weight:600;margin:0;overflow-wrap:anywhere}
 .device{font-size:13px;color:var(--hm-muted);margin:2px 0 0;overflow-wrap:anywhere}
@@ -246,8 +246,8 @@ export class HomeManagerPanel extends HTMLElement {
     const subtitle = [this.panel ? this.device.display.label : null, this.options?.roomLabel]
       .filter(Boolean)
       .join(' · ');
-    const glyph = customElements.get('ha-icon')
-      ? `<ha-icon icon="${escapeHTML(this.device.display.icon)}"></ha-icon>`
+    const glyph = customElements.get('hm-icon')
+      ? `<hm-icon icon="${escapeHTML(this.device.display.icon)}"></hm-icon>`
       : '◉';
     this.root.innerHTML = `<style>${css}</style><homemanager-task-screen aria-labelledby="panel-title" aria-describedby="panel-device"><div class="head"><span class="glyph" aria-hidden="true">${glyph}</span><div class="titles"><h2 id="panel-title">${escapeHTML(title)}</h2><p class="device" id="panel-device">${escapeHTML(subtitle || this.device.display.label)}</p></div><button type="button" class="close" aria-label="${escapeHTML(t('Cerrar panel'))}">×</button></div><div class="body"><div class="remote group" hidden></div><div class="own group" hidden></div><details class="additional-controls"${this.device?.bindings.layout || this.options?.controls?.length || this.device.bindings.remoteId ? '' : ' open'}><summary>${escapeHTML(t('Lecturas y más controles'))}</summary><div class="state"><div class="value"></div><div class="confidence"></div><p class="hint"></p></div><div class="auto group" hidden></div><div class="custom group" hidden></div></details><p class="status" role="status" aria-live="polite"></p></div></homemanager-task-screen>`;
     this.renderCustom();

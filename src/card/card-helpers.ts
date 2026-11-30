@@ -15,7 +15,8 @@ export const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Screen distance under which two markers would overlap: they are grouped instead. */
 // 44 px marker + its detail badge overhang (7 px) + a little air.
-export const GROUP_DISTANCE = 54;
+/** 0.15 (mockup v18): symbols are not grouped; only two drawn almost on top of each other are. */
+export const GROUP_DISTANCE = 26;
 export const LONG_PRESS_MS = 480;
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** The dashboard this card is shown in, from the URL, when it is a Lovelace panel.

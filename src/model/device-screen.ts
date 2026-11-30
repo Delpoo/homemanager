@@ -63,7 +63,7 @@ export function deviceScreen(
     primary && usefulEntity(primary, hass) && (!device.bindings.deviceId || inferred === device.bindings.deviceId)
       ? rawEntity
       : undefined;
-  const catalog = deviceCatalog(hass).find(entry => entry.deviceId === registryId);
+  const catalog = registryId ? deviceCatalog(hass, [], undefined, registryId)[0] : undefined;
   const reading = (id: string): CatalogReading => ({
     entityId: id,
     name: readingName(id, hass),

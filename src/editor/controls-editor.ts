@@ -215,12 +215,12 @@ export function renderControlsEditor(
         control.type === 'slider'
           ? `<div class="ctl-options"><div class="seg" role="group" aria-label="${esc(t('Qué recorre'))}"><button type="button" data-command="ctl-mode" data-mode="value" ${at} aria-pressed="${valueMode}">${esc(t('Valor de una entidad'))}</button><button type="button" data-command="ctl-mode" data-mode="steps" ${at} aria-pressed="${!valueMode}">${esc(t('Pasos'))}</button></div><div class="seg" role="group" aria-label="${esc(t('Orientación'))}"><button type="button" data-command="ctl-orientation" data-orientation="vertical" ${at} aria-pressed="${(control.orientation ?? 'vertical') === 'vertical'}" aria-label="${esc(t('Vertical'))}" title="${esc(t('Vertical'))}">↕</button><button type="button" data-command="ctl-orientation" data-orientation="horizontal" ${at} aria-pressed="${control.orientation === 'horizontal'}" aria-label="${esc(t('Horizontal'))}" title="${esc(t('Horizontal'))}">↔</button></div></div>`
           : '';
-      return `<div class="ctl" ${at}><div class="ctl-bar"><ha-icon icon="${TYPE_ICONS[control.type]}" title="${esc(typeLabel(control.type))}"></ha-icon><input ${at} data-field="label" maxlength="80" required value="${esc(control.label)}" aria-label="${esc(t('Nombre del control ({type})', { type: typeLabel(control.type) }))}">${model.tap === control.id ? `<span class="ctl-badge">${esc(t('Al tocar'))}</span>` : ''}${iconButton('ctl-pin', pinned ? t('Quitar del plano') : t('Mostrar en el plano'), 'pin', `${at} aria-pressed="${pinned}" class="hm-icon-button small"${!pinned && model.pinned.length >= MAX_PINNED ? ' disabled' : ''}`)}${iconButton('ctl-remove', t('Quitar control {name}', { name: control.label }), 'trash', `${at} data-danger="true" class="hm-icon-button small"`)}</div><p class="note ctl-hint">${esc(typeHint(control.type))}</p>${slider}<div class="ctl-steps">${rows}</div>${more}</div>`;
+      return `<div class="ctl" ${at}><div class="ctl-bar"><hm-icon icon="${TYPE_ICONS[control.type]}" title="${esc(typeLabel(control.type))}"></hm-icon><input ${at} data-field="label" maxlength="80" required value="${esc(control.label)}" aria-label="${esc(t('Nombre del control ({type})', { type: typeLabel(control.type) }))}">${model.tap === control.id ? `<span class="ctl-badge">${esc(t('Al tocar'))}</span>` : ''}${iconButton('ctl-pin', pinned ? t('Quitar del plano') : t('Mostrar en el plano'), 'pin', `${at} aria-pressed="${pinned}" class="hm-icon-button small"${!pinned && model.pinned.length >= MAX_PINNED ? ' disabled' : ''}`)}${iconButton('ctl-remove', t('Quitar control {name}', { name: control.label }), 'trash', `${at} data-danger="true" class="hm-icon-button small"`)}</div><p class="note ctl-hint">${esc(typeHint(control.type))}</p>${slider}<div class="ctl-steps">${rows}</div>${more}</div>`;
     })
     .join('');
   const add = CONTROL_TYPES.map(
     type =>
-      `<button type="button" data-command="ctl-add" data-type="${type}" title="${esc(typeHint(type))}"${model.controls.length >= MAX_CONTROLS ? ' disabled' : ''}><ha-icon icon="${TYPE_ICONS[type]}"></ha-icon>${esc(typeLabel(type))}</button>`,
+      `<button type="button" data-command="ctl-add" data-type="${type}" title="${esc(typeHint(type))}"${model.controls.length >= MAX_CONTROLS ? ' disabled' : ''}><hm-icon icon="${TYPE_ICONS[type]}"></hm-icon>${esc(typeLabel(type))}</button>`,
   ).join('');
   return `<section class="ctl-section" id="device-controls" aria-labelledby="ctl-title">
 
@@ -247,7 +247,7 @@ export const controlsEditorStyles = `
 .seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 auto;min-height:40px;padding:6px 10px}
 .seg button[aria-pressed=true]{background:var(--hm-accent);border-color:var(--hm-accent);color:var(--hm-on-accent)}
 .ctl{display:grid;gap:8px;padding:10px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface)}
-.ctl-bar{display:flex;align-items:center;gap:6px}.ctl-bar ha-icon{flex:0 0 24px;color:var(--hm-muted)}.ctl-bar input{flex:1;min-width:0}
+.ctl-bar{display:flex;align-items:center;gap:6px}.ctl-bar hm-icon{flex:0 0 24px;color:var(--hm-muted)}.ctl-bar input{flex:1;min-width:0}
 .ctl-badge{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--hm-accent);color:var(--hm-on-accent);white-space:nowrap}
 .ctl-hint{margin:0}
 .ctl-steps{display:grid;gap:6px}
@@ -255,7 +255,7 @@ export const controlsEditorStyles = `
 .ctl-step-name{flex:0 0 52px;font-size:12px;color:var(--hm-muted)}
 .ctl-options{display:flex;gap:8px;flex-wrap:wrap}.ctl-options .seg:first-child{flex:1}
 .ctl-add{display:flex;flex-wrap:wrap;gap:6px}.ctl-add button{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto}
-.ctl-add ha-icon{--mdc-icon-size:20px}
+.ctl-add hm-icon{--mdc-icon-size:20px}
 .ctl-add-step{justify-self:start}
 @media(max-width:420px){.ctl-step{flex-wrap:wrap}.ctl-step select{flex-basis:calc(100% - 50px)}}`;
 

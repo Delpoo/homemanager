@@ -44,11 +44,11 @@ export class NowPanelEditor extends HTMLElement {
   }
   private settings(block: NowBlock): string {
     const field = (icon: string, label: string, body: string, top = false) =>
-      `<div class="v-field${top ? ' vtop' : ''}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span>${e(label)}</span>${body}</div>`;
+      `<div class="v-field${top ? ' vtop' : ''}"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon><span>${e(label)}</span>${body}</div>`;
     const seg = (key: string, value: string, options: [string, string][]) =>
       `<div class="seg small" role="radiogroup">${options.map(([v, l]) => `<button type="button" class="sg${v === value ? ' on' : ''}" role="radio" aria-checked="${v === value}" data-set="${key}" data-value="${e(v)}">${e(l)}</button>`).join('')}</div>`;
     const chips = (key: string, items: { id: string; name: string; icon?: string }[], on: (id: string) => boolean) =>
-      `<div class="chipwrap">${items.map(item => `<button type="button" class="chip" aria-pressed="${on(item.id)}" data-chip="${key}" data-value="${e(item.id)}">${item.icon ? `<ha-icon icon="${e(item.icon)}" aria-hidden="true"></ha-icon>` : ''}${e(item.name)}</button>`).join('')}</div>`;
+      `<div class="chipwrap">${items.map(item => `<button type="button" class="chip" aria-pressed="${on(item.id)}" data-chip="${key}" data-value="${e(item.id)}">${item.icon ? `<hm-icon icon="${e(item.icon)}" aria-hidden="true"></hm-icon>` : ''}${e(item.name)}</button>`).join('')}</div>`;
     const states = Object.entries(this.hass?.states ?? {});
     const readings = states
       .filter(([id]) => /^(sensor|binary_sensor)\.[a-z0-9_]+$/.test(id))
@@ -99,26 +99,26 @@ export class NowPanelEditor extends HTMLElement {
     const sections = nowSections(this.config.catalog.devices, this.config.rooms, this.hass, Date.now(), null, {}, {}, this.config.baseRules);
     const bodies = new Map(nowBlockBodies(this.hass, this.config, sections, [], false, blocks).map(item => [item.block.id, item.body]));
     const tool = (label: string, icon: string, attributes: string) =>
-      `<button type="button" class="ib sm" aria-label="${e(label)}" title="${e(label)}" ${attributes}><ha-icon icon="${icon}" aria-hidden="true"></ha-icon></button>`;
+      `<button type="button" class="ib sm" aria-label="${e(label)}" title="${e(label)}" ${attributes}><hm-icon icon="${icon}" aria-hidden="true"></hm-icon></button>`;
     const name = (block: NowBlock) => block.title?.trim() || blockName(block.type);
     const confirm = (text: string, yes: string, attr: string) =>
       `<div class="confirm"><span>${e(text)}</span><button type="button" class="cbtn" data-cancel>${e(t('Cancelar'))}</button><button type="button" class="cbtn danger" ${attr}>${e(yes)}</button></div>`;
     const cards = blocks
       .map(
         (block, index) =>
-          `<section class="ncard${this.open === block.id ? ' open' : ''}" data-block="${e(block.id)}"><div class="ncard-h"><ha-icon icon="${BLOCK_ICONS[block.type]}" aria-hidden="true"></ha-icon><span class="ell">${e(name(block))}</span><span class="grow"></span>${tool(`${t('Subir')} ${name(block)}`, 'mdi:chevron-up', `data-move="${e(block.id)}" data-offset="-1"${index === 0 ? ' disabled' : ''}`)}${tool(`${t('Bajar')} ${name(block)}`, 'mdi:chevron-down', `data-move="${e(block.id)}" data-offset="1"${index === blocks.length - 1 ? ' disabled' : ''}`)}${tool(`${t('Ajustar')} ${name(block)}`, 'mdi:tune-variant', `data-edit="${e(block.id)}" aria-expanded="${this.open === block.id}"`)}${tool(`${t('Quitar')} ${name(block)}`, 'mdi:close', `data-ask="${e(block.id)}"`)}</div>${this.ask === block.id ? confirm(t('¿Quitar «{name}»?', { name: name(block) }), t('Quitar'), `data-remove="${e(block.id)}"`) : ''}${this.open === block.id ? this.settings(block) : ''}<div class="nprev" aria-hidden="true">${bodies.get(block.id) ?? `<span class="nempty">${e(t('Sin filas ahora'))}</span>`}</div></section>`,
+          `<section class="ncard${this.open === block.id ? ' open' : ''}" data-block="${e(block.id)}"><div class="ncard-h"><hm-icon icon="${BLOCK_ICONS[block.type]}" aria-hidden="true"></hm-icon><span class="ell">${e(name(block))}</span><span class="grow"></span>${tool(`${t('Subir')} ${name(block)}`, 'mdi:chevron-up', `data-move="${e(block.id)}" data-offset="-1"${index === 0 ? ' disabled' : ''}`)}${tool(`${t('Bajar')} ${name(block)}`, 'mdi:chevron-down', `data-move="${e(block.id)}" data-offset="1"${index === blocks.length - 1 ? ' disabled' : ''}`)}${tool(`${t('Ajustar')} ${name(block)}`, 'mdi:tune-variant', `data-edit="${e(block.id)}" aria-expanded="${this.open === block.id}"`)}${tool(`${t('Quitar')} ${name(block)}`, 'mdi:close', `data-ask="${e(block.id)}"`)}</div>${this.ask === block.id ? confirm(t('¿Quitar «{name}»?', { name: name(block) }), t('Quitar'), `data-remove="${e(block.id)}"`) : ''}${this.open === block.id ? this.settings(block) : ''}<div class="nprev" aria-hidden="true">${bodies.get(block.id) ?? `<span class="nempty">${e(t('Sin filas ahora'))}</span>`}</div></section>`,
       )
       .join('');
     const add = this.adding
       ? `<div class="v-step"><div class="v-sec">${e(t('Agregar bloque'))}<span class="grow"></span>${tool(t('Cancelar'), 'mdi:close', 'data-adding')}</div><div class="v-tiles">${(Object.keys(BLOCK_NAMES) as NowBlockType[])
-          .map(type => `<button type="button" class="v-tile" data-add-type="${type}"><ha-icon icon="${BLOCK_ICONS[type]}" aria-hidden="true"></ha-icon><span>${e(blockName(type))}</span></button>`)
+          .map(type => `<button type="button" class="v-tile" data-add-type="${type}"><hm-icon icon="${BLOCK_ICONS[type]}" aria-hidden="true"></hm-icon><span>${e(blockName(type))}</span></button>`)
           .join('')}</div></div>`
-      : `<button type="button" class="v-btn" data-adding><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Agregar bloque'))}</button>`;
+      : `<button type="button" class="v-btn" data-adding><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon>${e(t('Agregar bloque'))}</button>`;
     const reset =
       this.ask === '@reset'
         ? confirm(t('¿Volver al panel automático? Se pierden los bloques que armaste.'), t('Volver'), 'data-reset')
         : this.config.nowPanels?.home
-          ? `<button type="button" class="lnk" data-ask="@reset"><ha-icon icon="mdi:restore" aria-hidden="true"></ha-icon>${e(t('Volver al panel automático'))}</button>`
+          ? `<button type="button" class="lnk" data-ask="@reset"><hm-icon icon="mdi:restore" aria-hidden="true"></hm-icon>${e(t('Volver al panel automático'))}</button>`
           : '';
     this.root.innerHTML = `<style>${tokens}${nowCardStyles}${nowEditorStyles}</style><div class="nowp">${cards || `<span class="nempty">${e(t('El panel Ahora está vacío.'))}</span>`}</div>${add}${reset}`;
   }
@@ -231,25 +231,25 @@ export class NowPanelEditor extends HTMLElement {
 }
 const nowEditorStyles = `:host{display:block;min-width:0;max-width:100%;font:14px var(--hm-font);color:var(--hm-ink)}
 .ncard-h .grow,.v-sec .grow{flex:1}
-.ib.sm{width:28px;height:28px;min-height:28px;border-radius:8px}.ib.sm ha-icon{--mdc-icon-size:16px}.ib:disabled{opacity:.35}.ib[aria-expanded=true]{background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface));color:var(--hm-brand)}
+.ib.sm{width:28px;height:28px;min-height:28px;border-radius:8px}.ib.sm hm-icon{--mdc-icon-size:16px}.ib:disabled{opacity:.35}.ib[aria-expanded=true]{background:color-mix(in srgb,var(--hm-brand) 14%,var(--hm-surface));color:var(--hm-brand)}
 .ncard.open{border-color:color-mix(in srgb,var(--hm-brand) 30%,var(--hm-line));box-shadow:0 1px 4px rgba(31,42,36,.06)}
 .nset{border-top:1px solid var(--hm-line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
-.v-field{display:grid;grid-template-columns:20px 90px minmax(0,1fr);align-items:center;gap:8px;min-height:38px;font-size:13px}.v-field.vtop{align-items:start}.v-field.vtop>ha-icon,.v-field.vtop>span{margin-top:7px}
-.v-field ha-icon{--mdc-icon-size:16px;color:var(--hm-muted)}
+.v-field{display:grid;grid-template-columns:20px 90px minmax(0,1fr);align-items:center;gap:8px;min-height:38px;font-size:13px}.v-field.vtop{align-items:start}.v-field.vtop>hm-icon,.v-field.vtop>span{margin-top:7px}
+.v-field hm-icon{--mdc-icon-size:16px;color:var(--hm-muted)}
 .v-field input,.v-field select{min-width:0;height:34px;min-height:34px;border:1px solid var(--hm-line);border-radius:8px;padding:0 8px;background:var(--hm-surface);font:inherit;font-size:13px;color:var(--hm-ink)}
 .seg{display:inline-grid;grid-auto-flow:column;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--hm-ink) 6%,transparent);justify-self:start}
 .sg{min-height:28px;height:28px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12px;color:color-mix(in srgb,var(--hm-ink) 70%,var(--hm-muted));padding:0 10px;cursor:pointer}.sg.on{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
 .chipwrap{display:flex;flex-wrap:wrap;gap:4px}
-.chip{display:inline-flex;align-items:center;gap:4px;height:28px;min-height:28px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font:inherit;font-size:12px;color:var(--hm-ink);cursor:pointer}.chip ha-icon{--mdc-icon-size:14px}
+.chip{display:inline-flex;align-items:center;gap:4px;height:28px;min-height:28px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font:inherit;font-size:12px;color:var(--hm-ink);cursor:pointer}.chip hm-icon{--mdc-icon-size:14px}
 .chip[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));border-color:var(--hm-brand);color:var(--hm-brand)}
 .nprev{pointer-events:none;display:grid;gap:6px}
 .confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--hm-alert) 9%,var(--hm-surface));font-size:13px}.confirm span{flex:1;min-width:120px}
 .cbtn{height:30px;min-height:30px;padding:0 12px;border:1px solid var(--hm-line);border-radius:8px;background:var(--hm-surface);font:inherit;font-size:12.5px;cursor:pointer}.cbtn.danger{background:var(--hm-alert);border-color:var(--hm-alert);color:#fff}
-.v-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.v-btn ha-icon{--mdc-icon-size:16px}
+.v-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.v-btn hm-icon{--mdc-icon-size:16px}
 .v-step{margin-top:10px;padding:10px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
 .v-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
-.v-tile{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:8px 4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:11.5px;text-align:center;color:var(--hm-ink);cursor:pointer}.v-tile ha-icon{--mdc-icon-size:20px;color:var(--hm-brand)}.v-tile:hover{border-color:var(--hm-brand)}
-.lnk{display:inline-flex;align-items:center;gap:6px;margin-top:12px;border:0;background:transparent;color:var(--hm-brand);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;min-height:0}.lnk ha-icon{--mdc-icon-size:15px}
+.v-tile{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:72px;padding:8px 4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:11.5px;text-align:center;color:var(--hm-ink);cursor:pointer}.v-tile hm-icon{--mdc-icon-size:20px;color:var(--hm-brand)}.v-tile:hover{border-color:var(--hm-brand)}
+.lnk{display:inline-flex;align-items:center;gap:6px;margin-top:12px;border:0;background:transparent;color:var(--hm-brand);font:inherit;font-size:13px;cursor:pointer;padding:4px 0;min-height:0}.lnk hm-icon{--mdc-icon-size:15px}
 @media(max-width:650px){.v-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.v-field{grid-template-columns:20px 74px minmax(0,1fr)}}
 `;
 if (!customElements.get('homemanager-now-panel-editor'))

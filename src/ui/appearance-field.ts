@@ -12,7 +12,7 @@ import { tokens } from './theme.js';
 /** Settings › Appearance (mockup v18, A5): each choice in one row of icons, with ? for what it does.
  * Theme, the style of symbols and controls, animations, layers, the link mark and the grid. All of it
  * is kept in this browser. */
-const glyph = (icon: string) => `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${icon}" aria-hidden="true"></hm-icon>`;
 type Option = [string, string, string?];
 function seg(name: string, options: Option[], value: string, wide = false): string {
   return `<div class="seg${wide ? ' wide' : ''}" role="radiogroup" aria-label="${e(name)}" style="grid-template-columns:repeat(${options.length},minmax(0,1fr))">${options
@@ -142,15 +142,15 @@ const appearanceStyles = `
 .aps{display:flex;flex-direction:column;gap:4px}
 .ar{display:grid;grid-template-columns:20px minmax(0,1fr) auto 26px;align-items:center;column-gap:10px;min-height:44px}
 .ar.stack{grid-template-columns:20px minmax(0,1fr);row-gap:6px;padding:4px 0}.ar.stack .seg{grid-column:1/-1}
-.ar>ha-icon{--mdc-icon-size:17px;color:var(--hm-muted)}
+.ar>hm-icon{--mdc-icon-size:17px;color:var(--hm-muted)}
 .ar>span{display:flex;flex-direction:column;line-height:1.25}.ar small{font-size:12px;color:var(--hm-muted)}
 .seg{display:inline-grid;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--hm-ink) 6%,transparent);min-width:0}
 .seg.wide{display:grid}
 .sg{min-height:30px;height:30px;min-width:42px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:12.5px;color:color-mix(in srgb,var(--hm-ink) 70%,var(--hm-muted));cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;white-space:nowrap}
-.sg:hover{color:var(--hm-ink)}.sg.on{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}.sg ha-icon{--mdc-icon-size:17px}
+.sg:hover{color:var(--hm-ink)}.sg.on{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}.sg hm-icon{--mdc-icon-size:17px}
 .tog{width:38px;height:22px;min-height:22px;border:0;border-radius:11px;background:color-mix(in srgb,var(--hm-ink) 22%,transparent);position:relative;cursor:pointer;padding:0;justify-self:end}
 .tog i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
 .tog[aria-checked=true]{background:var(--hm-brand)}.tog[aria-checked=true] i{left:19px}
-.hb{width:26px;height:26px;min-height:26px;border:0;border-radius:50%;background:transparent;color:var(--hm-muted);display:grid;place-items:center;padding:0;cursor:pointer}.hb ha-icon{--mdc-icon-size:17px}.hb[data-open]{color:var(--hm-brand)}
+.hb{width:26px;height:26px;min-height:26px;border:0;border-radius:50%;background:transparent;color:var(--hm-muted);display:grid;place-items:center;padding:0;cursor:pointer}.hb hm-icon{--mdc-icon-size:17px}.hb[data-open]{color:var(--hm-brand)}
 .helpbox{margin:0 0 6px 30px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--hm-brand) 9%,var(--hm-surface));font-size:12.5px;line-height:1.45;color:var(--hm-ink)}
 `;

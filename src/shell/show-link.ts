@@ -1,17 +1,18 @@
-/** "Show link" (#95), per browser: never, only unlinked symbols (default) or always. */
+/** "Show link" (#95), per browser: never (default, as mockup v17: the plan shows no «not linked» dots
+ * outside editing), only unlinked symbols, or always. */
 export type ShowLink = 'never' | 'unlinked' | 'always';
 const KEY = 'homemanager:show-link';
 export function showLink(): ShowLink {
   try {
     const value = localStorage.getItem(KEY);
-    return value === 'never' || value === 'always' ? value : 'unlinked';
+    return value === 'unlinked' || value === 'always' ? value : 'never';
   } catch {
-    return 'unlinked';
+    return 'never';
   }
 }
 export function setShowLink(value: string): void {
   try {
-    localStorage.setItem(KEY, value === 'never' || value === 'always' ? value : 'unlinked');
+    localStorage.setItem(KEY, value === 'unlinked' || value === 'always' ? value : 'never');
   } catch {
     /* The default stays. */
   }

@@ -32,7 +32,8 @@ export function resolveGesture(device: ModelDevice, gesture: 'tap' | 'hold', has
     void archetypeOf(device, hass);
     return gesture === 'hold' ? { action: 'panel' } : { action: 'screen' };
   }
-  if (binding === null) return { action: 'panel' };
+  // 0.15 (mockup v18): an old «nothing chosen» (null) follows the mockup: tap opens the screen.
+  if (binding === null) return gesture === 'hold' ? { action: 'panel' } : { action: 'screen' };
   const choice: GestureAction = typeof binding === 'string' ? { action: 'control', controlId: binding } : binding;
   if (choice.action === 'control')
     return device.bindings.controls?.some(c => c.id === choice.controlId)

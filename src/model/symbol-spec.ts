@@ -1,4 +1,5 @@
 import { effectsOf, type Effects } from './indicator.js';
+import { symbolLook, type SymbolLook } from './symbol-look.js';
 import { validColor, symbolTones, readableColor } from './color.js';
 import type { VisualResult } from './visual-rules.js';
 import { activeStateOf, presentationOf } from './archetype.js';
@@ -43,6 +44,8 @@ export interface SymbolSpec {
   link: 'linked' | 'unlinked' | null;
   /** 0.13 indicators: what the readings paint on the symbol now. */
   effects: Effects;
+  /** 0.15 (mockup v18): the symbol as the mockup draws it. */
+  look: SymbolLook;
 }
 
 const SENSOR_ICONS: Record<string, [string, string]> = {
@@ -117,7 +120,7 @@ export function symbolSpec(
   return {
     archetype,
     ...(validColor(device.display.color) ? { color: symbolTones(device.display.color) } : {}),
-    body: { show, icon: show === 'value' ? null : icon, value: bodyValue, fullValue },
+    body: { show, icon, value: bodyValue, fullValue },
     ring: ringAllowed && active ? { active: true, level, tone: cool ? 'cool' : 'active' } : null,
     highlight: presenceHighlightOf(device, hass) || effects.some(result => result.rule.highlight === true),
     badge: alerts.length
@@ -150,6 +153,7 @@ export function symbolSpec(
         ? 'linked'
         : 'unlinked',
     effects: effectsOf(device, hass),
+    look: symbolLook(device, hass, runtime),
   };
 }
 

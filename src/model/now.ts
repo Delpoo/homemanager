@@ -2,7 +2,8 @@ import { alertsOf, type AlertContext, type DeviceAlert } from './alerts.js';
 import { archetypeOf, activeStateOf } from './archetype.js';
 import { deviceScreen, friendlyState } from './device-screen.js';
 import { personName } from './names.js';
-import { entityOf, type ModelDevice, type ModelHass, type ModelRuntime } from './types.js';
+import { entityOf, finiteNumber, type ModelDevice, type ModelHass, type ModelRuntime } from './types.js';
+import { wattsText } from './symbol-look.js';
 import { entityControls, type Command } from './control-capabilities.js';
 
 export interface NowRow {
@@ -71,15 +72,28 @@ export function nowSections(
     const temp = screen.values.concat(screen.readings).find(item => item.deviceClass === 'temperature');
     const humidity = screen.values.concat(screen.readings).find(item => item.deviceClass === 'humidity');
     const roomKey = device.roomId ?? device.id;
-    if (temp && !climate.has(roomKey))
+    // 0.15 (mockup v18): short and rounded, «23.5°» and «48 %»; «—» when it cannot be read.
+    const short = (entityId: string, digits: number, unit: string) => {
+      const number = finiteNumber(hass?.states[entityId]?.state);
+      if (number === null) return '—';
+      try {
+        return `${new Intl.NumberFormat(hass?.locale?.language ?? hass?.language ?? 'en', { maximumFractionDigits: digits }).format(number)}${unit}`;
+      } catch {
+        return `${number.toFixed(digits)}${unit}`;
+      }
+    };
+    if (temp && !climate.has(roomKey)) {
+      const t = short(temp.entityId, 1, '°');
+      const h = humidity ? short(humidity.entityId, 0, ' %') : '';
       climate.set(roomKey, {
         ...base,
         name: room || screen.name,
-        value: [temp.value, humidity?.value].filter(Boolean).join(' · '),
+        value: [t, h].filter(Boolean).join(' · '),
         icon: 'mdi:thermometer',
-        temp: temp.value,
-        ...(humidity ? { humidity: humidity.value } : {}),
+        temp: t,
+        ...(humidity ? { humidity: h } : {}),
       });
+    }
     const entity = entityOf(device, hass);
     const archetype = archetypeOf(device, hass);
     // Read the adapter's runtime source when it exists: sender activity is never substituted for measured state.
@@ -108,7 +122,10 @@ export function nowSections(
       sections[3].rows.push({
         ...base,
         detail: room,
-        value: power.value,
+        value: (() => {
+          const watts = wattsOf(hass?.states[power.entityId], power.deviceClass);
+          return watts === null ? power.value : wattsText(hass, watts);
+        })(),
         watts: wattsOf(hass?.states[power.entityId], power.deviceClass),
         entityId: power.entityId,
         roomless: !device.roomId,

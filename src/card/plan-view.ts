@@ -5,7 +5,8 @@ import { getLanguage, t } from '../i18n/index.js';
 import { isActiveValue } from '../panels/controls.js';
 import { stateText } from '../panels/native-panel.js';
 import { GROUP_DISTANCE, confidenceLabel, layer, reducedMotion } from './card-helpers.js';
-import { controlsOf, pinnedControls, stepLabel, tapControl } from './device-controls.js';
+import { controlsOf, stepLabel, tapControl } from './device-controls.js';
+import { animOf, animates } from '../model/animations.js';
 import {
   createSpaceHighlight,
   fitCamera,
@@ -230,7 +231,7 @@ export function renderMarkers(this: HomeManagerCard) {
     .filter(d => this.editing || this.enabledLayers.has(layer(d, this._hass)))
     .map(
       d =>
-        `<div class="marker size-${e(d.display.size ?? 'm')} ${d.id === this.selected ? 'selected' : ''} ${this.editing && (d.mobility !== 'fixed' || this.fixedPermit === d.id) ? 'editable' : ''}${this.editing && !this.enabledLayers.has(layer(d, this._hass)) ? ' layer-hidden' : ''}" data-id="${e(d.id)}"><button type="button" class="primary" aria-label="${e(d.display.label)}" aria-keyshortcuts="Shift+Enter" title="${e(d.display.label)}"></button>${pinnedControls(d).length ? '<div class="pins"></div>' : ''}</div>`,
+        `<div class="marker size-${e(d.display.size ?? 'm')} ${d.id === this.selected ? 'selected' : ''} ${this.editing && (d.mobility !== 'fixed' || this.fixedPermit === d.id) ? 'editable' : ''}${this.editing && !this.enabledLayers.has(layer(d, this._hass)) ? ' layer-hidden' : ''}" data-id="${e(d.id)}"><button type="button" class="primary" aria-label="${e(d.display.label)}" aria-keyshortcuts="Shift+Enter" title="${e(d.display.label)}"></button></div>`,
     )
     .join('');
   this.mountPins();
@@ -377,6 +378,36 @@ export function refreshState(this: HomeManagerCard) {
     else m.style.removeProperty('--hm-symbol-opacity');
     m.toggleAttribute('data-opacity', spec.opacity !== null);
     m.dataset.highlight = String(spec.highlight);
+    // 0.15 (mockup v18): what the look says about the device now.
+    m.toggleAttribute('data-off', spec.look.off);
+    m.toggleAttribute('data-glow', spec.look.glow);
+    m.toggleAttribute('data-small', spec.look.small);
+    m.toggleAttribute('data-offline', spec.look.offline);
+    m.toggleAttribute('data-icon-color', !!spec.look.iconColor);
+    // Animations module (mockup v18): an effect when it turns on, another while it is on, a pulse
+    // when its number changes. Settings › Appearance can stop them all (data-anim on the shell).
+    const anim = animOf(d, this._hass);
+    const on = animates(d, this._hass) && !spec.look.off && !spec.look.offline && !!this._hass;
+    const wasOn = m.dataset.animState === 'on';
+    m.dataset.animState = on ? 'on' : 'off';
+    if (on && anim.while !== 'none') m.dataset.animWhile = anim.while;
+    else delete m.dataset.animWhile;
+    if (on && !wasOn && m.dataset.animSeen && anim.on !== 'none') {
+      m.dataset.animOn = anim.on;
+      setTimeout(() => delete m.dataset.animOn, 1200);
+    }
+    m.dataset.animSeen = '1';
+    m.dataset.animSpeed = anim.speed;
+    if (/^#[0-9a-fA-F]{6}$/.test(anim.color)) m.style.setProperty('--anim-c', anim.color);
+    else m.style.removeProperty('--anim-c');
+    const shownNumber = `${spec.look.inner?.text ?? ''}|${spec.look.tag?.text ?? ''}`;
+    if (anim.change === 'pulse' && m.dataset.shown !== undefined && m.dataset.shown !== shownNumber) {
+      m.setAttribute('data-pulse', '');
+      setTimeout(() => m.removeAttribute('data-pulse'), 700);
+    }
+    m.dataset.shown = shownNumber;
+    if (spec.look.iconColor) m.style.setProperty('--fx-icon', spec.look.iconColor);
+    else m.style.removeProperty('--fx-icon');
     const visualColor = this.feed.ruleResults.find(
       result =>
         result.rule.symbols.includes(d.id) &&
@@ -394,7 +425,7 @@ export function refreshState(this: HomeManagerCard) {
     m.dataset.alertAnim = look.anim ?? 'halo';
     m.dataset.alertBorder = look.border === false ? 'off' : 'on';
     m.dataset.alertMark = look.mark ?? 'number';
-    m.dataset.alertPlace = look.place ?? 'ne';
+    m.dataset.alertPlace = look.place ?? 'nw';
     for (const [key, name] of [
       ['crit', '--al-crit'],
       ['warn', '--al-warn'],
@@ -436,10 +467,10 @@ export function refreshState(this: HomeManagerCard) {
     };
     const action = gestureLabel('tap'),
       holdAction = gestureLabel('hold');
-    main.setAttribute(
-      'title',
-      `${d.display.label} · ${stateText(state?.value ?? 'unknown')} · ${confidenceLabel(confidence)}${this.editing ? '' : tap && !availability?.available ? ` · ${t('Acción pendiente o no disponible')}` : ` · ${t('Tocar: {action}', { action })}`}`,
-    );
+    // 0.15 (mockup v18): hovering says its name, and its state when Home Assistant knows it.
+    const known = state?.value && !['unknown', 'unavailable'].includes(state.value);
+    main.setAttribute('title', known ? `${d.display.label} · ${stateText(state.value)}` : d.display.label);
+    void availability;
     main.setAttribute(
       'aria-description',
       `${confidenceLabel(confidence)}: ${stateText(state?.value ?? 'unknown')}. ${t('Tocar: {action}. Mantener: {hold}. Menú contextual: control completo.', { action, hold: holdAction })}${spec.link === 'unlinked' ? ` ${t('Sin vincular.')}` : ''}`,
@@ -448,7 +479,13 @@ export function refreshState(this: HomeManagerCard) {
     const current = tap?.type === 'cycle' ? this.cycleCurrent(d, tap) : -1;
     const glyph = current >= 0 ? tap?.steps[current]?.icon : undefined;
     if (glyph && spec.body.icon) spec.body.icon = glyph;
-    main.innerHTML = renderSymbol(spec);
+    // Redraw only what changed: a plan with many symbols updates several times a second.
+    const html = renderSymbol(spec);
+    if (main.getAttribute('data-html-key') !== String(html.length) || (main as HTMLElement & { hmHtml?: string }).hmHtml !== html) {
+      main.innerHTML = html;
+      (main as HTMLElement & { hmHtml?: string }).hmHtml = html;
+      main.setAttribute('data-html-key', String(html.length));
+    }
     (main as HTMLElement).dataset.icon = spec.body.icon ?? '';
     // Keep selection reachable in edit mode; a tap that cannot run still opens the panel by holding.
     (main as HTMLButtonElement).disabled = false;

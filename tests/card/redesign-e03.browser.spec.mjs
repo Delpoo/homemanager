@@ -64,17 +64,18 @@ test('healthy and intentionally unlinked symbols stay clean; unavailable and bro
   page,
 }) => {
   await start(page);
-  await expect(card(page).locator('[data-id=lamp] .symbol-health')).toHaveCount(0);
-  await expect(card(page).locator('[data-id=fan] .symbol-health')).toHaveCount(0);
-  await expect(card(page).locator('[data-id=remote] .symbol-health')).toHaveCount(0);
+  // 0.15 (mockup v18): an offline device gets dashes around it and «Offline» under it; the rest stay clean.
+  for (const id of ['lamp', 'fan', 'remote'])
+    await expect(card(page).locator(`.marker[data-id=${id}][data-offline]`)).toHaveCount(0);
   await page.evaluate(() => window.testHarness.updateState('light.synthetic_light', 'unavailable'));
-  await expect(card(page).locator('[data-id=lamp] [data-health=unavailable]')).toHaveCount(1);
+  await expect(card(page).locator('.marker[data-id=lamp][data-offline]')).toHaveCount(1);
+  await expect(card(page).locator('.marker[data-id=lamp] .utag')).toHaveText('Sin conexión');
   await page.evaluate(() => {
     const { card, hass } = window.testHarness;
     delete hass.states['sensor.synthetic_temperature'];
     card.hass = { ...hass };
   });
-  await expect(card(page).locator('[data-id=temperature] [data-health=unknown]')).toHaveCount(1);
+  await expect(card(page).locator('.marker[data-id=temperature][data-offline]')).toHaveCount(1);
 });
 test('Spanish and English visits use readable names, states, activity and layer labels', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/device-screen.html');

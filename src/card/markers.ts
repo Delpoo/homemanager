@@ -1,6 +1,8 @@
 /** Marker layout in screen space. Pure and deterministic, so the same plan and
  * zoom always produce the same groups (no flicker while panning). */
 import type { SymbolSpec } from '../model/symbol-spec.js';
+import { t } from '../i18n/index.js';
+import { lineIcon, symbolIconHtml } from '../ui/line-icons.js';
 
 const escape = (value: string) =>
   value.replace(
@@ -8,56 +10,33 @@ const escape = (value: string) =>
     character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!,
   );
 /** The renderer consumes presentation semantics only; it knows no device kinds. */
-const HEX = /^#[0-9a-fA-F]{6}$/;
-const safe = (color: string | undefined) => (color && HEX.test(color) ? color : '');
-/** 0.13 indicators: a ring that fills, a border, the icon's colour, a LED and a number. */
-function effectMarks(spec: SymbolSpec): { ring: string; extra: string; style: string } {
-  const fx = spec.effects ?? {};
-  const ring = fx.ring
-    ? `<span class="fx-ring" style="--p:${fx.ring.percent};--fa:${safe(fx.ring.color)};--fb:${safe(fx.ring.empty)};--fw:${fx.ring.width}px" aria-hidden="true"></span>`
-    : '';
-  const led = fx.led ? `<span class="fx-led" style="--fc:${safe(fx.led)}" aria-hidden="true"></span>` : '';
-  const number = fx.number
-    ? `<span class="fx-num" data-position="${fx.number.position}">${escape(fx.number.text)}</span>`
-    : '';
-  const style = `${fx.border ? `--fx-border:${safe(fx.border)};` : ''}${fx.icon ? `--fx-icon:${safe(fx.icon)};` : ''}`;
-  return { ring, extra: led + number, style };
-}
+const SAFE_CSS = /^(conic-gradient|repeating-conic-gradient)\([#0-9a-zA-Z%., ]+\)$/;
+const HEX = /^#[0-9a-fA-F]{3,8}$/;
+
+/** 0.15 (mockup v18): ring › white body with the line icon or a number › light › badge › text. */
 export function renderSymbol(spec: SymbolSpec): string {
-  const marks = effectMarks(spec);
-  const ring = marks.ring
-    ? marks.ring
-    : spec.ring
-      ? `<span class="symbol-ring" data-tone="${spec.ring.tone}" style="--level:${spec.ring.level ?? 1}" aria-hidden="true"></span>`
-      : '';
-  const icon = spec.body.icon ? `<ha-icon icon="${escape(spec.body.icon)}" aria-hidden="true"></ha-icon>` : '';
-  const value = spec.values?.length
-    ? ''
-    : spec.body.value
-      ? `<span class="value" title="${escape(spec.body.fullValue ?? spec.body.value)}">${escape(spec.body.value)}</span>`
-      : '';
-  // Chosen readings (#92): each says what it is, never cut without its full text at hand.
-  const values = spec.values?.length
-    ? `<span class="values" data-place="${spec.place}">${spec.values
-        .map(
-          item =>
-            `<span class="value" data-size="${item.size}" title="${escape(item.full)}"${item.color && /^#[0-9a-fA-F]{6}$/.test(item.color) ? ` style="color:${item.color}"` : ''}>${item.dot && /^#[0-9a-fA-F]{6}$/.test(item.dot) ? `<span class="value-dot" style="background:${item.dot}" aria-hidden="true"></span>` : ''}${item.label ? `<span class="value-label">${escape(item.label)}</span>` : ''}${escape(item.text)}</span>`,
-        )
-        .join('')}</span>`
-    : '';
+  const look = spec.look;
+  const word = (tag: { text: string; key?: boolean }) => (tag.key ? t(tag.text) : tag.text);
+  const icon = symbolIconHtml(spec.body.icon, look.small ? 11 : 17);
   const badge = spec.badge
-    ? `<span class="symbol-badge" data-level="${spec.badge.level}"${spec.badge.color && /^#[0-9a-fA-F]{6}$/.test(spec.badge.color) ? ` style="background:${spec.badge.color}"` : ''}>${spec.badge.count}</span>`
+    ? `<i class="symbol-badge" data-level="${spec.badge.level}"${spec.badge.color && HEX.test(spec.badge.color) ? ` style="background:${spec.badge.color}"` : ''}>${spec.badge.count}</i>`
     : '';
-  const health = spec.health
-    ? `<span class="symbol-health" data-health="${spec.health}" aria-hidden="true">${spec.health === 'unavailable' ? '<ha-icon icon="mdi:minus" aria-hidden="true"></ha-icon>' : ''}</span>`
+  const led = look.led
+    ? `<i class="uled" style="background:${HEX.test(look.led.color) ? look.led.color : '#9AA59F'}">${escape(look.led.text ?? '')}</i>`
     : '';
-  // #95: a small chain in the free lower-left corner; whether it shows is the card's call.
-  const link = spec.link
-    ? `<span class="symbol-link" data-link="${spec.link}" aria-hidden="true"><ha-icon icon="${spec.link === 'linked' ? 'mdi:link-variant' : 'mdi:link-variant-off'}"></ha-icon></span>`
+  // The orange dot of «not linked yet»: whether it shows is the card's call (Appearance).
+  const link = spec.link ? `<i class="symbol-link" data-link="${spec.link}" aria-hidden="true"></i>` : '';
+  if (look.small) return `<span class="symbol-body">${icon}</span>${led}${badge}${link}`;
+  const ring = look.ring && SAFE_CSS.test(look.ring) ? ` style="background:${look.ring}"` : '';
+  const border = look.border && HEX.test(look.border) ? ` data-border style="--fx-border:${look.border}${ring ? `;background:${look.ring}` : ''}"` : '';
+  const inner = look.inner ? `<b class="cnum${look.inner.warm ? ' warm' : ''}">${escape(look.inner.text)}</b>` : icon;
+  const fill = look.fill !== null ? `<i class="cfill" style="height:${Math.round(look.fill)}%"></i>` : '';
+  const dock = look.dock ? `<i class="cdock" aria-hidden="true">${lineIcon('home', 10, 2.2)}</i>` : '';
+  const bubble = look.badge
+    ? `<i class="fbadge" style="background:${HEX.test(look.badge.color) ? look.badge.color : '#1F2A24'}">${escape(look.badge.text)}</i>`
     : '';
-  const inside = spec.place === 'inside' ? values : '';
-  const outside = spec.place === 'inside' ? '' : values;
-  return `${ring}<span class="symbol-body"${marks.style ? ` style="${marks.style}"` : ''}${spec.effects?.border ? ' data-fx-border' : ''}${spec.effects?.icon ? ' data-fx-icon' : ''}>${icon}${value}${inside}</span>${outside}${marks.extra}${link}${badge}${health}${spec.archetype === 'remote' ? '<span class="remote-mark" aria-hidden="true"></span>' : ''}${spec.tag ? `<span class="symbol-tag">${escape(spec.tag)}</span>` : ''}`;
+  const tag = look.tag ? `<span class="utag${look.tag.side ? ' side' : ''}">${escape(word(look.tag))}</span>` : '';
+  return `<span class="usym-ring"${border || ring}><span class="symbol-body">${inner}${fill}</span></span>${led}${bubble}${badge}${dock}${link}${tag}`;
 }
 
 export interface ScreenPoint {

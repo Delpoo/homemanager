@@ -22,7 +22,7 @@ interface Row {
   legacy?: { device: string; index: number };
   base?: { kind: BaseKind };
 }
-const glyph = (icon: string) => `<ha-icon icon="${e(icon)}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${e(icon)}" aria-hidden="true"></hm-icon>`;
 const ib = (label: string, icon: string, attributes = '', variant = '') =>
   `<button type="button" class="ib${variant ? ` ${variant}` : ''}" aria-label="${e(label)}" title="${e(label)}" ${attributes}>${glyph(icon)}</button>`;
 const LEVELS: [VisualRule['level'], string, string][] = [
@@ -384,7 +384,7 @@ export class RulesEditor extends HTMLElement {
       .filter(item => item.kind !== 'highlight' || rows.some(row => row.key === 'base:highlight'))
       .map(
         item =>
-          `<div class="wrow"><span class="wtile"><ha-icon icon="${item.icon}" aria-hidden="true"></ha-icon></span><span class="wtx"><b>${e(item.name)}</b><span>${e(item.sub)}</span></span>${rows.some(row => row.key === `base:${item.kind}`) ? ib(t('Símbolos que cubre'), 'mdi:shape-outline', `data-open="base:${item.kind}"`) : ''}<button type="button" class="tog" role="switch" aria-checked="${item.on}" data-base-toggle="${item.kind}" aria-label="${e(item.name)}"><i></i></button></div>${item.on && item.limit ? `<div class="wlim">${item.limit}</div>` : ''}`,
+          `<div class="wrow"><span class="wtile"><hm-icon icon="${item.icon}" aria-hidden="true"></hm-icon></span><span class="wtx"><b>${e(item.name)}</b><span>${e(item.sub)}</span></span>${rows.some(row => row.key === `base:${item.kind}`) ? ib(t('Símbolos que cubre'), 'mdi:shape-outline', `data-open="base:${item.kind}"`) : ''}<button type="button" class="tog" role="switch" aria-checked="${item.on}" data-base-toggle="${item.kind}" aria-label="${e(item.name)}"><i></i></button></div>${item.on && item.limit ? `<div class="wlim">${item.limit}</div>` : ''}`,
       )
       .join('');
     const mine = rows.filter(row => !row.base);
@@ -399,10 +399,10 @@ export class RulesEditor extends HTMLElement {
       .map(([id, list]) => {
         const device = config.catalog.devices.find(d => d.id === id);
         const room = config.rooms.find(r => r.id === device?.roomId)?.label ?? '';
-        return `<div class="dgroup"><div class="dhead"><ha-icon icon="${e(device?.display.icon ?? 'mdi:bell-outline')}" aria-hidden="true"></ha-icon><span class="wtx"><b>${e(device?.display.label ?? t('Sin aparato'))}</b>${room ? `<span>${e(room)}</span>` : ''}</span><span class="cnt">${list.length}</span></div>${list.map(rowHtml).join('')}</div>`;
+        return `<div class="dgroup"><div class="dhead"><hm-icon icon="${e(device?.display.icon ?? 'mdi:bell-outline')}" aria-hidden="true"></hm-icon><span class="wtx"><b>${e(device?.display.label ?? t('Sin aparato'))}</b>${room ? `<span>${e(room)}</span>` : ''}</span><span class="cnt">${list.length}</span></div>${list.map(rowHtml).join('')}</div>`;
       })
       .join('');
-    return `<div class="lbl"><span>${e(t('Para toda la casa'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}</div><div class="wcard">${whole}</div><div class="lbl"><span>${e(t('Por aparato · {count}', { count: mine.length }))}</span></div>${deviceGroups || `<p class="empty">${e(t('Todavía no hay alertas de aparatos.'))}</p>`}<button type="button" class="newbtn" data-new aria-label="${e(t('Nueva alerta'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${e(t('Alerta nueva'))}</button>`;
+    return `<div class="lbl"><span>${e(t('Para toda la casa'))}</span><span class="grow"></span>${this.undo ? ib(t('Deshacer'), 'mdi:undo', 'data-undo') : ''}</div><div class="wcard">${whole}</div><div class="lbl"><span>${e(t('Por aparato · {count}', { count: mine.length }))}</span></div>${deviceGroups || `<p class="empty">${e(t('Todavía no hay alertas de aparatos.'))}</p>`}<button type="button" class="newbtn" data-new aria-label="${e(t('Nueva alerta'))}"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon>${e(t('Alerta nueva'))}</button>`;
   }
 
   private editor(rule: VisualRule): string {
@@ -833,9 +833,9 @@ const styles = `
 button,input{font:inherit;color:inherit}
 [hidden]{display:none!important}
 .lbl{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--hm-muted)}
-.lbl:first-child{margin-top:2px}.lbl ha-icon{--mdc-icon-size:16px}.grow{flex:1}
+.lbl:first-child{margin-top:2px}.lbl hm-icon{--mdc-icon-size:16px}.grow{flex:1}
 .ib{display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);cursor:pointer;flex:none}
-.ib:hover{background:var(--hm-surface-2)}.ib ha-icon{--mdc-icon-size:20px}.ib.danger{color:var(--hm-alert)}
+.ib:hover{background:var(--hm-surface-2)}.ib hm-icon{--mdc-icon-size:20px}.ib.danger{color:var(--hm-alert)}
 .ib.primary{background:var(--hm-brand);color:var(--hm-on-accent);width:44px;height:44px;border-radius:50%}
 .list{display:grid;gap:2px}
 .li{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px;border-radius:12px}
@@ -856,24 +856,24 @@ input[role=switch]:checked{background:var(--hm-brand)}input[role=switch]:checked
 .dbody{display:flex;flex-direction:column;gap:4px;padding:6px 0 10px}
 .sentence{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .pill{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font-size:13px}
-button.pill{cursor:pointer}.pill ha-icon{--mdc-icon-size:17px;color:var(--hm-brand)}
+button.pill{cursor:pointer}.pill hm-icon{--mdc-icon-size:17px;color:var(--hm-brand)}
 .pill input{width:64px;min-height:32px;border:0;background:transparent;padding:0;text-align:right}
 .pill input:focus{outline:none}.pill .u{color:var(--hm-muted)}
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface-2)}
 .seg button{display:grid;place-items:center;width:34px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);cursor:pointer}
 .seg button[aria-checked=true],.seg button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:var(--hm-shadow)}
-.seg ha-icon{--mdc-icon-size:18px}
+.seg hm-icon{--mdc-icon-size:18px}
 .then{display:flex;flex-direction:column;gap:10px}.then .row{display:flex;align-items:center;gap:8px}
 .sev{display:flex;gap:6px;flex-wrap:wrap}
 .sev button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);cursor:pointer}
 .sev button[data-level=warning]{--c:var(--hm-warn)}.sev button[data-level=alert]{--c:var(--hm-alert)}.sev button[data-level=indicator]{--c:var(--hm-accent,var(--hm-brand))}
-.sev button ha-icon{--mdc-icon-size:17px;color:var(--c)}
+.sev button hm-icon{--mdc-icon-size:17px;color:var(--c)}
 .sev button[aria-checked=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--hm-surface))}
 .swc{position:relative;display:block;width:30px;height:30px;border-radius:50%;overflow:hidden;border:1px solid var(--hm-line)}
 .swc input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);border:0;padding:0;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 4px 0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font-size:13px}
-.chip ha-icon{--mdc-icon-size:16px}.chip button{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;color:var(--hm-muted)}
+.chip hm-icon{--mdc-icon-size:16px}.chip button{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;color:var(--hm-muted)}
 .chip.add{padding:0 10px;cursor:pointer;color:var(--hm-brand)}
 .pop{padding:8px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);margin:4px 0}
 .pop input[type=search]{min-height:36px;padding:4px 10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-bg)}
@@ -883,7 +883,7 @@ button.pill{cursor:pointer}.pill ha-icon{--mdc-icon-size:17px;color:var(--hm-bra
 .psym{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--hm-surface);color:var(--c,var(--hm-brand));box-shadow:var(--hm-shadow);flex:none}
 .preview.on[data-level=warning] .psym{box-shadow:0 0 0 3px var(--hm-warn)}.preview.on[data-level=alert] .psym{box-shadow:0 0 0 3px var(--hm-alert)}.preview.on[data-level=indicator] .psym{box-shadow:0 0 0 3px var(--hm-accent,var(--hm-brand))}
 .bdg{position:absolute;top:-4px;right:-4px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--hm-warn);color:#fff}
-.preview[data-level=alert] .bdg{background:var(--hm-alert)}.bdg ha-icon{--mdc-icon-size:13px}
+.preview[data-level=alert] .bdg{background:var(--hm-alert)}.bdg hm-icon{--mdc-icon-size:13px}
 .error{margin:6px 0 0;color:var(--hm-alert);font-size:13px}.error:empty{display:none}
 .dfoot{display:flex;align-items:center;gap:6px;padding-top:10px;border-top:1px solid var(--hm-line)}
 .gfocus{position:relative;z-index:2;box-shadow:0 0 0 3px var(--hm-brand)!important;border-radius:12px}
@@ -894,18 +894,18 @@ button.pill{cursor:pointer}.pill ha-icon{--mdc-icon-size:17px;color:var(--hm-bra
 .guide .primary{background:var(--hm-brand);color:var(--hm-on-accent)}.guide .ghost{background:transparent;color:inherit;opacity:.85}
 .wcard{border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);overflow:hidden;margin-bottom:6px}
 .wrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;min-height:52px;padding:6px 12px;border-top:1px solid var(--hm-line)}.wcard>.wrow:first-child{border-top:0}
-.wtile{width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface));display:grid;place-items:center}.wtile ha-icon{--mdc-icon-size:17px}
+.wtile{width:32px;height:32px;border-radius:9px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface));display:grid;place-items:center}.wtile hm-icon{--mdc-icon-size:17px}
 .wtx{display:flex;flex-direction:column;gap:1px;min-width:0}.wtx b{font-weight:500;font-size:14px}.wtx span{font-size:12px;color:var(--hm-muted)}
 .wlim{padding:6px 12px 10px 56px;border-top:1px solid color-mix(in srgb,var(--hm-line) 60%,transparent)}
-.lim{display:flex;align-items:center;gap:6px}.lim input{width:64px;height:34px;min-height:34px;text-align:right}.lim .spin{display:flex;flex-direction:column}.lim .spin .ib{width:24px;height:17px;min-height:17px;border:1px solid var(--hm-line);border-radius:5px}.lim .spin ha-icon{--mdc-icon-size:14px}.lim .unit{font-size:13px;color:var(--hm-muted)}
+.lim{display:flex;align-items:center;gap:6px}.lim input{width:64px;height:34px;min-height:34px;text-align:right}.lim .spin{display:flex;flex-direction:column}.lim .spin .ib{width:24px;height:17px;min-height:17px;border:1px solid var(--hm-line);border-radius:5px}.lim .spin hm-icon{--mdc-icon-size:14px}.lim .unit{font-size:13px;color:var(--hm-muted)}
 .tog{width:38px;height:22px;min-height:22px;border:0;border-radius:11px;background:color-mix(in srgb,var(--hm-ink) 22%,transparent);position:relative;cursor:pointer;padding:0;flex:none}
 .tog i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
 .tog[aria-checked=true]{background:var(--hm-brand)}.tog[aria-checked=true] i{left:19px}
 .dgroup{border:1px solid var(--hm-line);border-radius:12px;overflow:hidden;margin-bottom:10px;background:var(--hm-surface)}
-.dhead{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface))}.dhead ha-icon{--mdc-icon-size:17px}.dhead .cnt{font-size:12px;color:var(--hm-muted)}
+.dhead{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;background:color-mix(in srgb,var(--hm-ink) 6%,var(--hm-surface))}.dhead hm-icon{--mdc-icon-size:17px}.dhead .cnt{font-size:12px;color:var(--hm-muted)}
 .arow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;padding:4px 12px;border-top:1px solid var(--hm-line)}
 .arow .dot{width:9px;height:9px;border-radius:50%;background:var(--hm-warn)}.arow[data-level=alert] .dot{background:var(--hm-alert)}.arow[data-level=indicator] .dot{background:var(--hm-cool)}
 .arow .t{display:flex;flex-direction:column;gap:1px;min-width:0;border:0;background:transparent;text-align:left;padding:4px 0;min-height:0;font:inherit;color:var(--hm-ink);cursor:pointer}.arow .t b{font-weight:500;font-size:14px;display:flex;align-items:center;gap:6px}.arow .t span{font-size:12px;color:var(--hm-muted)}
 .act{font-style:normal;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:#FBEBD3;color:#8A520B}
-.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn ha-icon{--mdc-icon-size:16px}
+.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn hm-icon{--mdc-icon-size:16px}
 `;

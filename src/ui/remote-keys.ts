@@ -36,7 +36,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const color = (value: string | undefined) => (value && HEX.test(value) ? value : '');
 const text = pieceLabel;
 export const glyph = (name: string | null | undefined): string =>
-  name && /^mdi:[a-z0-9-]+$/.test(name) ? `<ha-icon icon="${name}" aria-hidden="true"></ha-icon>` : '';
+  name && /^mdi:[a-z0-9-]+$/.test(name) ? `<hm-icon icon="${name}" aria-hidden="true"></hm-icon>` : '';
 
 /** 0.14 · a key without a symbol of its own takes one from its name («Speed 1» → fan speed,
  * «Timer 4H» → timer); with nothing to go on it has none: the same hand on every key said nothing. */
@@ -395,13 +395,13 @@ export const keyStyles =
 .k.outline{background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--kfg) 42%,transparent)}
 .k.bd{outline:2px solid var(--kbd);outline-offset:-2px}
 .k.on{--kbg:var(--kon);--kfg:#fff}
-.k ha-icon{--mdc-icon-size:var(--isz);color:inherit;flex:none}
+.k hm-icon{--mdc-icon-size:var(--isz);color:inherit;flex:none}
 .k button,.k select{border:0;background:transparent;color:inherit;font:inherit;padding:0;min-width:0;min-height:0;border-radius:0;box-shadow:none}
 .k button:disabled{opacity:.35;cursor:default}
 .kface{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px}
 .kface.col{flex-direction:column;gap:2px}
 .kt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.01em}
-.kface>ha-icon,.kface>.sa{min-width:var(--isz);min-height:var(--isz)}.kface>.kt{max-width:100%}.kface.stack{flex-direction:column;gap:2px}.kface.bare>.kt{display:none}
+.kface>hm-icon,.kface>.sa{min-width:var(--isz);min-height:var(--isz)}.kface>.kt{max-width:100%}.kface.stack{flex-direction:column;gap:2px}.kface.bare>.kt{display:none}
 .kt.wrap{white-space:normal;text-align:center;line-height:1.1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:break-word}
 .live-keys .k button:not(:disabled):active,.live-keys .k:has(>.kface:active){transform:scale(.94)}
 .k.press{animation:hm-kpress .2s ease}.k.flash{animation:hm-kflash .55s ease}.k.failed{box-shadow:inset 0 0 0 2px var(--hm-alert)}
@@ -479,8 +479,8 @@ export const keyStyles =
 .kcolors{flex:1;display:flex;gap:8px;padding:12px}
 .kcolors button{flex:1;border-radius:99px!important;background:var(--cc)!important;box-shadow:inset 0 -3px 0 rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.3)!important}
 .brandmark{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:var(--bc);flex:none;letter-spacing:-.02em}
-.brandmark ha-icon{--mdc-icon-size:18px}
-.brandmark.inkey{width:auto;height:auto;background:transparent;font-size:calc(var(--isz) * .7)}.brandmark.inkey ha-icon{--mdc-icon-size:var(--isz)}
+.brandmark hm-icon{--mdc-icon-size:18px}
+.brandmark.inkey{width:auto;height:auto;background:transparent;font-size:calc(var(--isz) * .7)}.brandmark.inkey hm-icon{--mdc-icon-size:var(--isz)}
 @media(prefers-reduced-motion:reduce){.k.press,.k.flash{animation:none}}
 .widget.waiting>.content{opacity:.42;filter:grayscale(.7)}
 :host{position:relative}
@@ -547,7 +547,7 @@ export const remoteViewStyles = (row: number, gap: number) => `
 :host([data-designer]) .widget:not(.alone) .resize{display:none}
 .mini{position:absolute;top:-36px;right:-6px;display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface);box-shadow:var(--hm-shadow);z-index:5}
 .mini button{display:grid;place-items:center;width:26px;height:26px;min-height:26px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--hm-ink)}@media(pointer:coarse){.mini{top:-44px}.mini button{width:36px;height:36px;min-height:36px}}
-.mini button:hover{background:var(--hm-surface-2)}.mini .danger{color:var(--hm-alert)}.mini ha-icon{--mdc-icon-size:18px}
+.mini button:hover{background:var(--hm-surface-2)}.mini .danger{color:var(--hm-alert)}.mini hm-icon{--mdc-icon-size:18px}
 @keyframes hm-preset{to{box-shadow:0 0 0 4px color-mix(in srgb,var(--kon) 45%,transparent)}}
 .widget.lit{z-index:2;box-shadow:0 0 0 3px var(--hm-brand),0 0 22px color-mix(in srgb,var(--hm-brand) 60%,transparent);animation:hm-lit 1.1s ease-in-out infinite alternate}
 .widget.lit.k{--kbg:color-mix(in srgb,var(--hm-brand) 22%,var(--rkey))}.widget.lit.waiting>.content{opacity:1;filter:none}.widget.lit button.lit{background:var(--hm-brand)!important;color:var(--hm-on-accent,#fff)!important;border-radius:999px}

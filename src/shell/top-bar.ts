@@ -19,7 +19,7 @@ export interface TopBarOptions {
   /** A page opened from Settings (RF controls, a new home) returns with ← (#70). */
   back?: string;
 }
-const glyph = (name: string) => `<ha-icon icon="mdi:${name}" aria-hidden="true"></ha-icon>`;
+const glyph = (name: string) => `<hm-icon icon="mdi:${name}" aria-hidden="true"></hm-icon>`;
 const tool = (command: string, label: string, icon: string, extra = '') =>
   `<button type="button" class="hm-tool" data-command="${command}" aria-label="${e(label)}" title="${e(label)}"${extra}>${glyph(icon)}</button>`;
 /** 0.15 (mockup v18): the top bar holds only editing and Settings. Light or dark is
@@ -175,21 +175,21 @@ function syncThemeButton(header: HTMLElement): void {
   const label = dark ? t('Modo claro') : t('Modo oscuro');
   button.setAttribute('aria-label', label);
   button.title = label;
-  button.querySelector('ha-icon')?.setAttribute('icon', dark ? 'mdi:weather-sunny' : 'mdi:weather-night');
+  button.querySelector('hm-icon')?.setAttribute('icon', dark ? 'mdi:weather-sunny' : 'mdi:weather-night');
 }
 export const topBarStyles = `
 .header{grid-area:header;display:flex;align-items:center;gap:6px;padding:0 12px 0 16px;height:52px;min-width:0;background:var(--hm-surface);border-bottom:1px solid var(--hm-line);position:relative;z-index:10}
 .header .grow{flex:1;min-width:0}
 .header h1:not(.home-title){font-size:14px;line-height:1.3;font-weight:500;margin:0;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .header .logo{display:flex;align-items:center;flex:none;color:var(--hm-brand)}.header .hm-logo{width:24px;height:24px}
-.header .alert-pill{display:inline-flex;align-items:center;gap:5px;height:30px;min-height:30px;border:0;border-radius:999px;padding:0 11px;margin-right:6px;background:#FBEBD3;color:#8A520B;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.header .alert-pill:hover{background:#F6DDB8}.header .alert-pill[data-level=critical]{background:#F8DEDA;color:#A3291E}.header .alert-pill[data-level=critical]:hover{background:#F2CBC5}.alert-pill ha-icon{--mdc-icon-size:16px}
+.header .alert-pill{display:inline-flex;align-items:center;gap:5px;height:30px;min-height:30px;border:0;border-radius:999px;padding:0 11px;margin-right:6px;background:#FBEBD3;color:#8A520B;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}.header .alert-pill:hover{background:#F6DDB8}.header .alert-pill[data-level=critical]{background:#F8DEDA;color:#A3291E}.header .alert-pill[data-level=critical]:hover{background:#F2CBC5}.alert-pill hm-icon{--mdc-icon-size:16px}
 :host([data-theme=dark]) .header .alert-pill{background:color-mix(in srgb,var(--hm-warn) 22%,var(--hm-surface));color:var(--hm-warn)}:host([data-theme=dark]) .header .alert-pill[data-level=critical]{background:color-mix(in srgb,var(--hm-alert) 22%,var(--hm-surface));color:var(--hm-alert)}
 .clock{font-size:12px;color:var(--hm-muted);font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:4px}
 .hm-tools{flex:none;display:flex;align-items:center;gap:2px}
-.home-title{margin:0;min-width:0}.home-pick{display:flex;align-items:center;gap:8px;max-width:280px;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;font-size:15px;font-weight:500;padding:0 8px 0 4px;cursor:pointer}.home-pick:hover{background:var(--hm-surface-2)}.home-pick .hm-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home-pick ha-icon{--mdc-icon-size:18px;color:var(--hm-muted)}.home-pick ha-icon:first-child{--mdc-icon-size:21px;color:var(--hm-ink)}
+.home-title{margin:0;min-width:0}.home-pick{display:flex;align-items:center;gap:8px;max-width:280px;min-height:38px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;font-size:15px;font-weight:500;padding:0 8px 0 4px;cursor:pointer}.home-pick:hover{background:var(--hm-surface-2)}.home-pick .hm-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.home-pick hm-icon{--mdc-icon-size:18px;color:var(--hm-muted)}.home-pick hm-icon:first-child{--mdc-icon-size:21px;color:var(--hm-ink)}
 .home-menu{position:absolute;left:12px;top:48px;z-index:30;min-width:240px;display:grid;gap:2px;padding:6px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface);box-shadow:0 10px 40px rgba(0,0,0,.22)}.home-menu[hidden]{display:none}
-.home-menu button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;text-align:left;cursor:pointer}.home-menu button span{flex:1}.home-menu button:hover{background:var(--hm-surface-2)}.home-menu ha-icon{--mdc-icon-size:20px;color:var(--hm-muted)}.home-menu hr{border:0;border-top:1px solid var(--hm-line);margin:4px 0}
-.hm-tool{display:grid;place-items:center;flex:none;width:38px;height:38px;min-height:38px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);cursor:pointer}.hm-tool:hover{background:var(--hm-surface-2)}.hm-tool ha-icon{--mdc-icon-size:20px}
+.home-menu button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);font:inherit;text-align:left;cursor:pointer}.home-menu button span{flex:1}.home-menu button:hover{background:var(--hm-surface-2)}.home-menu hm-icon{--mdc-icon-size:20px;color:var(--hm-muted)}.home-menu hr{border:0;border-top:1px solid var(--hm-line);margin:4px 0}
+.hm-tool{display:grid;place-items:center;flex:none;width:38px;height:38px;min-height:38px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);cursor:pointer}.hm-tool:hover{background:var(--hm-surface-2)}.hm-tool hm-icon{--mdc-icon-size:20px}
 .hm-tool[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-brand)}
 @media(max-width:650px){.header{height:48px;gap:4px;padding:0 8px}.header .clock{display:none}.header .hm-logo{width:22px;height:22px}.header .alert-pill{padding:0 9px;margin-right:2px}.hm-tool{width:36px;height:36px;min-height:36px}.hm-tools{gap:0}.home-pick{font-size:14px;max-width:180px}}
 `;

@@ -34,7 +34,7 @@ export const navMenuStyles = `
 .nav-group{display:grid;padding:6px 0}
 .nav-heading{padding:8px 18px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--hm-muted)}
 .nav-item{display:flex;align-items:center;gap:14px;min-height:42px;padding:0 18px;border:0;border-radius:0;background:transparent;color:var(--hm-ink);font-size:14px;text-align:left}
-.nav-item:hover,.nav-item:focus-visible{background:var(--hm-surface-2)}.nav-item ha-icon{--mdc-icon-size:20px;color:var(--hm-muted)}
+.nav-item:hover,.nav-item:focus-visible{background:var(--hm-surface-2)}.nav-item hm-icon{--mdc-icon-size:20px;color:var(--hm-muted)}
 .rooms .nav-menu{color:var(--hm-ink)}.rail-sep{flex:none;width:28px;height:1px;background:var(--hm-line)}
 @media(max-width:1099px){.rail-sep{width:1px;height:28px}}
 @keyframes hm-slide-in{from{transform:translateX(-100%)}}@keyframes hm-fade{from{opacity:0}}

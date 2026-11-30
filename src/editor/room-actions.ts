@@ -159,7 +159,7 @@ export const roomActionsStyles = `
 .room-section{display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--hm-line)}.room-section h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--hm-muted);font-weight:600}
 .room-arrows{border:0;margin:0;padding:0;display:grid;gap:0;border:1px solid var(--hm-line);border-radius:14px;overflow:hidden}.room-arrows legend{font-size:13px;color:var(--hm-muted);padding:0;margin-bottom:6px}
 .room-arrow{cursor:pointer;min-height:48px}.room-arrows .room-arrow:first-of-type{border-top:0}
-.room-direction{display:grid;place-items:center;width:28px;height:28px;color:var(--hm-brand)}.room-direction ha-icon{--mdc-icon-size:20px}
+.room-direction{display:grid;place-items:center;width:28px;height:28px;color:var(--hm-brand)}.room-direction hm-icon{--mdc-icon-size:20px}
 .room-shape{display:flex;gap:8px;flex-wrap:wrap}
 .room-error{margin:0;color:var(--hm-alert);font-size:13px}.room-error:empty{display:none}
 .room-actions .k-dialog-foot .room-spacer{flex:1}

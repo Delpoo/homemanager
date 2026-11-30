@@ -41,7 +41,7 @@ function saveNavModes(modes: NavModes): void {
 
 export function navModesMarkup(modes: NavModes): string {
   const button = (command: string, label: string, icon: string, on: boolean) =>
-    `<button type="button" data-command="${command}" aria-pressed="${on}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${e(label)}</button>`;
+    `<button type="button" data-command="${command}" aria-pressed="${on}"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon>${e(label)}</button>`;
   return `<div class="navmodes" role="group" aria-label="${e(t('Navegación por espacios'))}" hidden>${button('nav-arrows', t('Flechas'), 'mdi:chevron-right', modes.arrows)}${button('nav-swipe', t('Deslizar'), 'mdi:gesture-swipe-horizontal', modes.swipe)}</div>`;
 }
 
@@ -285,13 +285,13 @@ export function keyNav(this: HomeManagerCard, key: string): boolean {
 
 export const navStyles = `
 .nav-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
-.nav-arrow{position:absolute;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:grab;color:var(--hm-ink)}@media(hover:hover) and (min-width:651px){.nav-arrow{background:var(--hm-surface);border:1px solid var(--hm-line);box-shadow:var(--hm-shadow);min-width:44px}.nav-arrow ha-icon{--mdc-icon-size:26px}.nav-arrow{opacity:max(var(--nav-opacity,1),.72)!important}}
+.nav-arrow{position:absolute;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:grab;color:var(--hm-ink)}@media(hover:hover) and (min-width:651px){.nav-arrow{background:var(--hm-surface);border:1px solid var(--hm-line);box-shadow:var(--hm-shadow);min-width:44px}.nav-arrow hm-icon{--mdc-icon-size:26px}.nav-arrow{opacity:max(var(--nav-opacity,1),.72)!important}}
 .nav-arrow:focus-visible{outline:2px solid var(--hm-brand);outline-offset:2px}
 .nav-glyph{position:absolute;inset:0;display:grid;place-items:center;transform:rotate(var(--angle)) translateX(calc(-1 * var(--pull, 0px))) scale(var(--size, 1));transition:transform .12s}
 .nav-glyph svg{width:26px;height:26px;overflow:visible}.nav-glyph path{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.nav-glyph .halo{stroke:var(--hm-bg);stroke-width:7;stroke-opacity:.85}
 .nav-name{position:absolute;left:50%;bottom:calc(100% + 2px);transform:translateX(-50%);white-space:nowrap;padding:3px 10px;border-radius:12px;background:var(--hm-surface);border:1px solid var(--hm-line);box-shadow:var(--hm-shadow);font-size:12px;font-weight:600;color:var(--hm-ink)}
 .navmodes{position:absolute;right:14px;bottom:14px;display:flex;gap:4px;padding:4px;background:var(--hm-surface);border:1px solid var(--hm-line);border-radius:12px;z-index:3}
-.navmodes button{display:flex;align-items:center;gap:6px;min-height:32px;padding:5px 10px;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);font-size:12px;white-space:nowrap}.navmodes button ha-icon{--mdc-icon-size:16px}
+.navmodes button{display:flex;align-items:center;gap:6px;min-height:32px;padding:5px 10px;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);font-size:12px;white-space:nowrap}.navmodes button hm-icon{--mdc-icon-size:16px}
 .navmodes button[aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 14%,transparent);color:var(--hm-ink)}
 .zoom [data-command=room-view][aria-pressed=true]{background:color-mix(in srgb,var(--hm-brand) 16%,transparent);color:var(--hm-brand)}
 @media(prefers-reduced-motion:reduce){.nav-glyph{transition:none}}

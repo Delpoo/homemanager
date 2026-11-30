@@ -1,3 +1,4 @@
+import '../ui/hm-icon.js';
 import { HomeManagerCard } from './home-manager-card.js';
 import { VERSION } from '../version.js';
 import '../editor/index.js';

@@ -19,9 +19,10 @@ test('shell is compact, branded, accessible, and reserves health marks for probl
   await expect(host.locator('.header')).toBeVisible();
   // One tap away since #70.
   await expect(host.getByRole('button', { name: 'Editar plano', exact: true })).toBeVisible();
-  await expect(host.locator('[data-id=temperature] .value')).toHaveText('23,4°');
-  await expect(host.locator('[data-id=lamp] .symbol-ring')).toHaveCount(1);
-  await expect(host.locator('[data-id=lamp] .symbol-health')).toHaveCount(0);
+  // 0.15 (mockup v18): the temperature inside the circle; a light that is on glows.
+  await expect(host.locator('[data-id=temperature] .cnum')).toHaveText('23,4°');
+  await expect(host.locator('.marker[data-id=lamp][data-glow]')).toHaveCount(1);
+  await expect(host.locator('.marker[data-id=lamp][data-offline]')).toHaveCount(0);
   await expect(host.locator('.state-dot')).toHaveCount(0);
   await expect(host.locator('[data-id=hub]')).toHaveCount(0);
   const boxes = await host.evaluate(node => {
@@ -137,7 +138,7 @@ test('capture activity and height evidence next to the mockup', async ({ page },
   for (const theme of ['light', 'dark']) {
     await open(theme);
     await shot(theme, 'plan');
-    await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+    await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
     // A click during the camera's move would scroll the clipped viewport to reach the symbol.
     await page.waitForTimeout(500);
     await runFan(page);
@@ -181,7 +182,7 @@ test('critical alerts propagate to the symbol, room and pill, and the pill frame
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'on', { device_class: 'moisture' }),
   );
   await expect(card(page).locator('[data-id=leak] .symbol-badge')).toHaveText('1');
-  await expect(card(page).locator('[data-room=kitchen] .room-alerts')).toHaveText('1');
+  await expect(card(page).locator('[data-room=kitchen] .rcount')).toHaveText('1');
   await expect(card(page).locator('.alert-pill')).toBeVisible();
   await card(page).getByRole('button', { name: 'Alertas', exact: true }).click();
   // 0.15 (mockup v18): the pill opens Now, with the alert on top, and shows the whole home.
@@ -195,7 +196,7 @@ test('critical alerts propagate to the symbol, room and pill, and the pill frame
 });
 
 test('activity shows exact send/air/error vocabulary and retains one row per command', async ({ page }) => {
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await runFan(page);
   await expect(screenLog(page)).toContainText('Enviado');
   await page.evaluate(() =>
@@ -230,7 +231,7 @@ test('capture the five requested visual scenarios and the import review', async 
     expect(bytes.readUInt32BE(20)).toBe(size.height);
   };
   await shot('plan');
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await expect(card(page).locator('.room-highlight')).toHaveCount(1);
   await shot('room');
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
@@ -239,7 +240,7 @@ test('capture the five requested visual scenarios and the import review', async 
   );
   await expect(card(page).locator('.alert-pill')).toBeVisible();
   await shot('alert');
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).click();
+  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await runFan(page);
   await expect(screenLog(page)).toContainText('Enviado');
   await shot('activity');

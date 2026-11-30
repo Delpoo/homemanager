@@ -61,7 +61,7 @@ export function runOutside(
         `<div class="choices">${choice.options
           .map(
             (option, index) =>
-              `<button type="button" data-choice="${index}">${option.icon ? `<ha-icon icon="${e(option.icon)}" aria-hidden="true"></ha-icon> ` : ''}${e(option.label)}</button>`,
+              `<button type="button" data-choice="${index}">${option.icon ? `<hm-icon icon="${e(option.icon)}" aria-hidden="true"></hm-icon> ` : ''}${e(option.label)}</button>`,
           )
           .join('')}</div>`,
         [],

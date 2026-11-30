@@ -20,7 +20,7 @@ async function now(page) {
 }
 async function openMeter(page) {
   await now(page);
-  await view(page).locator('[data-action=device][data-key=power]').click();
+  await view(page).locator('[data-action^=device][data-key=power]').first().click();
   await expect(view(page).getByRole('heading', { name: 'Medidor de energía', exact: true })).toBeVisible();
 }
 async function cleanText(page) {
@@ -360,7 +360,7 @@ test('device activity translates each result before joining its user label', asy
   });
   const handle = view(page).getByRole('button', { name: 'Show Now', exact: true });
   if (await handle.isVisible()) await handle.click();
-  await view(page).locator('[data-action=device][data-key=power]').click();
+  await view(page).locator('[data-action^=device][data-key=power]').first().click();
   // 0.15: today's activity is always visible on the screen.
   await expect(view(page).locator('.dex-log')).toContainText('Sent · Example action');
   await expect(view(page)).not.toContainText('Enviado');

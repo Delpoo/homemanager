@@ -157,7 +157,13 @@ export class DeviceScreenView extends HTMLElement {
       if (device) {
         const host = this.root.querySelector('.device-custom');
         if (host)
-          for (const control of controlsOf(device))
+          for (const control of controlsOf(device).filter(
+            control =>
+              !control.steps.length ||
+              control.steps.some(
+                step => card.adapter?.getActionAvailability(step.actionId)?.reason !== 'entity_missing',
+              ),
+          ))
             host.append(new ControlView(control, card.controlHost(device), false).element);
       }
       if (focus) this.root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
@@ -367,6 +373,9 @@ export class DeviceScreenView extends HTMLElement {
         !!device.bindings.irRemoteId ||
         controlsOf(device).length > 0 ||
         !!device.bindings.layout?.length);
+    // 0.15: an old action whose device is gone from Home Assistant is not offered.
+    const gone = (id: string) => this.card?.adapter?.getActionAvailability(id)?.reason === 'entity_missing';
+    const live = screen.actions.filter(action => !gone(action.id));
     return (
       `<div class="device-content">` +
       (linked
@@ -387,10 +396,10 @@ export class DeviceScreenView extends HTMLElement {
         .map(alert => uiNotice(alertText(alert), alert.level === 'critical' ? 'alert' : 'warning'))
         .join('') +
       screen.controls.map(uiEntityControl).join('') +
-      (screen.actions.length
+      (live.length
         ? uiGroup(
             t('Controles'),
-            screen.actions
+            live
               .map(action =>
                 uiRow({ name: action.tap ? t('Ejecutar acción') : action.label, action: 'configured', key: action.id }),
               )

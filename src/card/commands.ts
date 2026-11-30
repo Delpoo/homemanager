@@ -215,8 +215,10 @@ export function runGesture(
   if (choice.action === 'control') {
     const controlId = choice.controlId;
     const control = controlsOf(device).find(c => c.id === controlId);
-    if (!control || control.steps.some(s => !this.draft?.actions[s.actionId]))
-      choice = { action: 'screen', missing: true };
+    // 0.15: an old control whose device is gone opens the screen, without an error.
+    const gone = (actionId: string) =>
+      !this.draft?.actions[actionId] || this.adapter?.getActionAvailability(actionId)?.reason === 'entity_missing';
+    if (!control || control.steps.some(s => gone(s.actionId))) choice = { action: 'screen' };
     else if (['button', 'cycle'].includes(control.type)) {
       void this.runStep(device, control, this.tapStep(device, control), anchor);
       return;
@@ -256,6 +258,10 @@ export function showDetails(this: HomeManagerCard, id: string, returnFocus: HTML
   const d = this.draft?.catalog.devices.find(d => d.id === id);
   if (!d || !this.draft) return;
   this.selected = id;
+  // The tapped symbol is marked and its pieces appear (mockup v18).
+  this.root.querySelectorAll('.marker.selected').forEach(marker => marker.classList.remove('selected'));
+  this.root.querySelector(`.marker[data-id="${CSS.escape(id)}"]`)?.classList.add('selected');
+  this.positionAttached();
   this.panel?.close();
   if (this.insights) {
     const full = held && this.insights.hasFullControl(d);

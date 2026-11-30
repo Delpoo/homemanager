@@ -284,17 +284,17 @@ class IconPicker extends HTMLElement {
 button{font:inherit;color:inherit;cursor:pointer;background:var(--hm-bg);border:1px solid var(--hm-line);border-radius:9px;min-height:44px}
 .trigger{display:flex;align-items:center;gap:8px;width:100%;padding:0 10px;text-align:left}
 .trigger.small{width:44px;padding:0;justify-content:center}
-.trigger ha-icon{--mdc-icon-size:22px}.trigger .name{flex:1;font-size:13px;color:var(--hm-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trigger hm-icon{--mdc-icon-size:22px}.trigger .name{flex:1;font-size:13px;color:var(--hm-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [popover]{position:fixed;margin:0;width:min(340px,calc(100vw - 24px));max-height:min(380px,calc(100dvh - 24px));display:none;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-bg);color:var(--hm-text);box-shadow:var(--hm-shadow)}
 [popover]:popover-open{display:flex}
 input{font:inherit;color:inherit;width:100%;min-height:44px;border:1px solid var(--hm-line);border-radius:8px;background:var(--hm-bg);padding:8px;box-sizing:border-box}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:4px;overflow:auto;min-height:0}
 .grid button{min-height:48px;display:grid;place-items:center;padding:0}
 .grid button[aria-selected=true]{border-color:var(--hm-accent);box-shadow:0 0 0 2px var(--hm-accent) inset}
-.grid ha-icon{--mdc-icon-size:24px}
+.grid hm-icon{--mdc-icon-size:24px}
 .none{font-size:13px;color:var(--hm-muted);padding:8px}
 button:focus-visible,input:focus-visible{outline:3px solid var(--hm-accent);outline-offset:2px}</style>
-<button type="button" class="trigger${wide ? '' : ' small'}" aria-haspopup="dialog" aria-label="${e(label)}" title="${e(label)}"><ha-icon></ha-icon>${wide ? '<span class="name"></span>' : ''}</button>
+<button type="button" class="trigger${wide ? '' : ' small'}" aria-haspopup="dialog" aria-label="${e(label)}" title="${e(label)}"><hm-icon></hm-icon>${wide ? '<span class="name"></span>' : ''}</button>
 <div popover="auto" role="dialog" aria-label="${e(label)}"><input type="search" aria-label="${e(t('Buscar icono'))}" placeholder="${e(t('Buscar: luz, ventilador, mdi:…'))}"><div class="grid" role="listbox" aria-label="${e(t('Iconos'))}"></div><button type="button" class="more">${e(t('Mostrar más iconos'))}</button><small class="count" role="status"></small>${this.hasAttribute('clearable') ? `<button type="button" class="clear">${e(t('Sin icono'))}</button>` : ''}</div>`;
     const trigger = this.root.querySelector<HTMLButtonElement>('.trigger')!;
     const panel = this.root.querySelector<HTMLElement>('[popover]')!;
@@ -341,7 +341,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--hm-accent);outl
     this.update();
   }
   private update(): void {
-    this.root.querySelector('.trigger ha-icon')?.setAttribute('icon', this.value || 'mdi:shape');
+    this.root.querySelector('.trigger hm-icon')?.setAttribute('icon', this.value || 'mdi:shape');
     // The icon itself is the value people see; its mdi: name is technical.
     const name = this.root.querySelector('.name');
     if (name) name.textContent = t('Cambiar icono');
@@ -357,7 +357,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--hm-accent);outl
           .slice(0, this.limit)
           .map(
             icon =>
-              `<button type="button" role="option" data-icon="${e(icon)}" aria-selected="${icon === this.value}" aria-label="${e(icon.replace(/^[^:]+:/, ''))}" title="${e(icon.replace(/^[^:]+:/, ''))}"><ha-icon icon="${e(icon)}"></ha-icon></button>`,
+              `<button type="button" role="option" data-icon="${e(icon)}" aria-selected="${icon === this.value}" aria-label="${e(icon.replace(/^[^:]+:/, ''))}" title="${e(icon.replace(/^[^:]+:/, ''))}"><hm-icon icon="${e(icon)}"></hm-icon></button>`,
           )
           .join('')
       : `<p class="none">${e(t('Sin coincidencias. Escribí otro nombre.'))}</p>`;
