@@ -20,7 +20,7 @@ test('wrapped level keys keep their send direction; direct selection sends every
 test('level forms are offered only to pieces that have levels to show', () => {
   const plain = { type: 'updown', buttons: ['down', 'up'], w: 1, h: 4 };
   assert.deepEqual(formsFor(plain), ['pair']);
-  assert.deepEqual(formsFor({ ...plain, values: { min: 1, max: 6, step: 1 } }), ['pair', 'bars']);
+  assert.deepEqual(formsFor({ ...plain, values: { min: 1, max: 6, step: 1 } }), ['pair', 'bars', 'thermo']);
   assert.deepEqual(formsFor({ type: 'slider', buttons: ['a', 'b'] }), ['fader', 'bars', 'thermo', 'window']);
   assert.deepEqual(formsFor({ type: 'slider', buttons: ['down', 'up'], sendBy: 'updown' }), ['fader']);
   assert.deepEqual(formsFor({ type: 'steps', buttons: ['a', 'b', 'c'] }), ['bars']);
