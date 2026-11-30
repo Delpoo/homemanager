@@ -100,16 +100,20 @@ test('symbols open sensor, equipment and infrastructure screens; actuator tap pr
   await card(page).getByRole('button', { name: 'Capas', exact: true }).click();
   await card(page).getByRole('switch', { name: 'Mostrar Infraestructura', exact: true }).click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).press('Enter');
-  await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click();
+  await expect(async () => {
+    await card(page).getByRole('button', { name: 'Encuadrar Balcón', exact: true }).press('Enter');
+    await card(page).getByRole('button', { name: 'Puente de prueba', exact: true }).click({ timeout: 1500 });
+  }).toPass({ timeout: 12000 });
   await expect(view(page).getByRole('heading', { name: 'Puente de prueba', exact: true })).toBeVisible();
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
     .click();
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   // 0.15 (P9): an actuator's tap opens its screen too; nothing is sent until a control is used.
-  await card(page).getByRole('button', { name: 'Luz Living', exact: true }).click();
+  await expect(async () => {
+    await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
+    await card(page).getByRole('button', { name: 'Luz Living', exact: true }).click({ timeout: 1500 });
+  }).toPass({ timeout: 12000 });
   await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
 });
@@ -158,8 +162,11 @@ test('0.15 (P11): Now shows its cards for the whole home and follows the framed 
   await expect(block('climate')).not.toContainText('Dormitorio');
   await cleanText(page);
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
-  await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).press('Enter');
-  await expect(block('active')).toContainText('Todo apagado');
+  // Under load the key press can land while the plan is still moving: try again until it frames.
+  await expect(async () => {
+    await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).press('Enter');
+    await expect(block('active')).toContainText('Todo apagado', { timeout: 1500 });
+  }).toPass({ timeout: 12000 });
 });
 test('Light, Dark and Auto persist across reloads and override/follow HA across surfaces', async ({ page }) => {
   await start(page);

@@ -59,7 +59,11 @@ export function reportForPlan(configuration: Configuration): PlanReview {
   });
 }
 /** What is saved in this home and what is wrong with it, measured on the real drawing. */
-export function healthOfPlan(configuration: Configuration, entities?: ReadonlySet<string>): PlanHealth {
+export function healthOfPlan(
+  configuration: Configuration,
+  entities?: ReadonlySet<string>,
+  fullControl?: ReadonlySet<string>,
+): PlanHealth {
   return mounted(configuration, ({ svg, box }) => {
     const title = [...svg.children].find(child => child.localName === 'title')?.textContent ?? null;
     return planHealth(configuration, {
@@ -72,6 +76,7 @@ export function healthOfPlan(configuration: Configuration, entities?: ReadonlySe
       ),
       title,
       ...(entities ? { entities } : {}),
+      ...(fullControl ? { fullControl } : {}),
     });
   });
 }

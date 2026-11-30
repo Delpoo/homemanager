@@ -266,19 +266,34 @@ function doorScreen(entity: Entity, kind: LookKind): string {
 /** 0.15 (mockup v18): the energy screen. What it uses now, today and its peak; a chip per channel
  * to chart it; the period; and who uses the most today. Read-only: an energy meter sends nothing. */
 const CHANNEL_COLORS = ['#5B8DEF', '#E89A2C', '#8E6FD8', '#D0453A', '#2FB5A5', '#45A86E', '#C2477F', '#6B7A72'];
+/** Power as the plan says it, in the app's language («1,39 kW», «926 W»). */
+const watts = (value: number) => (Math.abs(value) >= 1000 ? `${fmt(value / 1000, 2)} kW` : `${fmt(Math.round(value), 0)} W`);
+/** A number written by the app in its own language («1.386,4 kWh» or «1,386.4 kWh»), in W or Wh. */
 const amount = (text: string): number | null => {
   const match = /(-?[\d.,]+)\s*(k?W|kWh|Wh|MWh)?/i.exec(text.replace(/\s/g, ' '));
   if (!match) return null;
-  const number = Number(match[1].replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+  const comma = new Intl.NumberFormat(getLanguage()).format(1.5).includes(',');
+  const digits = comma ? match[1].replace(/\./g, '').replace(',', '.') : match[1].replace(/,/g, '');
+  const number = Number(digits);
   if (!Number.isFinite(number)) return null;
   const unit = (match[2] ?? '').toLowerCase();
   return unit === 'kw' || unit === 'kwh' ? number * 1000 : unit === 'mwh' ? number * 1e6 : number;
 };
-function energyScreen(screen: DeviceScreen, entityId: string): string {
+function energyScreen(screen: DeviceScreen, entity: Entity, entityId: string): string {
   const now = screen.values.find(item => item.summaryLabel === 'Ahora') ?? screen.readings.find(item => item.deviceClass === 'power');
   const today = screen.values.find(item => item.summaryLabel === 'Hoy') ?? screen.readings.find(item => item.deviceClass === 'energy');
   const channels = screen.channels.slice(0, 7);
   const totalEntity = now?.entityId ?? entityId;
+  // Power reads as the plan does («1,39 kW», «926 W»), whatever precision the sensor reports.
+  const power = (text: string | undefined) => {
+    const read = text ? amount(text) : null;
+    return read === null || !/w\b/i.test(text ?? '') || /wh\b/i.test(text ?? '') ? (text ?? '—') : watts(read);
+  };
+  // What it uses now, from the meter itself when it is a power reading (no rounding problems).
+  const raw = Number(entity?.state);
+  const unit = String(entity?.attributes?.unit_of_measurement ?? '');
+  const nowText =
+    Number.isFinite(raw) && (unit === 'W' || unit === 'kW') ? watts(unit === 'kW' ? raw * 1000 : raw) : power(now?.value);
   const chips = [
     `<button type="button" class="ks-chip on" data-energy-chip="${e(totalEntity)}" aria-pressed="true"><i style="--c:#1F2421"></i>${e(t('Total'))}</button>`,
     ...channels.map((channel, i) => {
@@ -301,8 +316,14 @@ function energyScreen(screen: DeviceScreen, entityId: string): string {
   const use = channels.map((channel, i) => ({
     channel,
     color: CHANNEL_COLORS[i % CHANNEL_COLORS.length],
-    amount: amount(channel.today) ?? channel.watts ?? amount(channel.now) ?? 0,
-    text: channel.today && channel.today !== '—' ? channel.today : channel.now,
+    amount: (channel.today && channel.today !== '—' ? amount(channel.today) : null) ?? channel.watts ?? 0,
+    text:
+      channel.today && channel.today !== '—'
+        ? channel.today
+        : channel.watts !== null
+          ? watts(channel.watts)
+          : channel.now,
+    watts: channel.watts,
   }));
   const sum = use.reduce((total, item) => total + item.amount, 0);
   const top = Math.max(1, ...use.map(item => item.amount));
@@ -310,10 +331,10 @@ function energyScreen(screen: DeviceScreen, entityId: string): string {
     .sort((a, b) => b.amount - a.amount)
     .map(
       item =>
-        `<div class="ks-rank"><span class="ks-rtile">${lineIcon('flash', 15)}</span><span class="ks-rbody"><span class="ks-rtop"><b>${e(item.channel.name)}</b><span>${e(item.text)}</span></span><span class="ks-rbar"><i style="width:${((item.amount / top) * 100).toFixed(1)}%;background:${item.color}"></i></span></span><span class="ks-rpct">${sum ? Math.round((item.amount / sum) * 100) : 0} %</span></div>`,
+        `<div class="ks-rank"><span class="ks-rtile">${lineIcon('flash', 15)}</span><span class="ks-rbody"><span class="ks-rtop"><b>${e(item.channel.name)}</b><span>${e(power(item.text))}</span></span><span class="ks-rbar"><i style="width:${((item.amount / top) * 100).toFixed(1)}%;background:${item.color}"></i></span></span><span class="ks-rpct">${sum ? Math.round((item.amount / sum) * 100) : 0} %</span></div>`,
     )
     .join('');
-  return `<div class="ks-dev ks-energy"><div class="ks-hero"><div><span class="sub">${e(t('Usando ahora'))}</span><b class="ks-big">${e(now?.value ?? '—')}</b></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b>${e(today?.value ?? '—')}</b><span class="sub">${e(t('Pico'))}</span><b data-energy-peak>—</b></div></div>${
+  return `<div class="ks-dev ks-energy"><div class="ks-hero"><div><span class="sub">${e(t('Usando ahora'))}</span><b class="ks-big">${e(nowText)}</b></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b>${e(today?.value ?? '—')}</b><span class="sub">${e(t('Pico'))}</span><b data-energy-peak>—</b></div></div>${
     channels.length ? `<div class="ks-chips" role="group" aria-label="${e(t('Qué se grafica'))}">${chips}</div>` : ''
   }<div class="ks-ehead"><b data-energy-name>${e(t('Toda la casa'))}</b><div class="ks-seg2" role="group" aria-label="${e(t('Período'))}">${periods}</div></div><div class="ks-chart big"><svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(totalEntity)}" data-period="24h" data-energy-chart></svg></div><span class="sub" data-energy-high></span>${
     ranking ? `${sec(t('Quién usa más'))}<div class="ks-ranks">${ranking}</div>` : ''
@@ -345,7 +366,7 @@ export function kindScreen(kind: LookKind, screen: DeviceScreen, entity: Entity,
     case 'leak':
       return doorScreen(entity, kind);
     case 'energy':
-      return screen.values.length || screen.channels.length ? energyScreen(screen, entityId) : '';
+      return screen.values.length || screen.channels.length ? energyScreen(screen, entity, entityId) : '';
   }
   return '';
 }
