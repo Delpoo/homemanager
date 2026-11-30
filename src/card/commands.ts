@@ -262,6 +262,11 @@ export function showDetails(this: HomeManagerCard, id: string, returnFocus: HTML
   this.root.querySelectorAll('.marker.selected').forEach(marker => marker.classList.remove('selected'));
   this.root.querySelector(`.marker[data-id="${CSS.escape(id)}"]`)?.classList.add('selected');
   this.positionAttached();
+  const map = this.root.querySelector<HTMLButtonElement>('.mapbtn');
+  if (map) {
+    map.disabled = false;
+    map.title = t('Qué es cada parte de {name}', { name: d.display.label });
+  }
   this.panel?.close();
   if (this.insights) {
     const full = held && this.insights.hasFullControl(d);

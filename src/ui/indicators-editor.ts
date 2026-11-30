@@ -103,7 +103,7 @@ function preview(draft: IndicatorDraft, device: Device | undefined, hass: Hass |
   const items = itemsOf(draft);
   const kindLook = symbolLook(device, shown);
   const look = items.length
-    ? { ...lookFromIndicators(items, shown, lookKind(device, shown)), glow: kindLook.glow, off: kindLook.off, dock: kindLook.dock }
+    ? { ...lookFromIndicators(items, shown, lookKind(device, shown)), glow: kindLook.glow, off: kindLook.off, dock: kindLook.dock, active: kindLook.active }
     : kindLook;
   const spec = { look, body: { icon: device.display.icon }, badge: null, link: null } as unknown as SymbolSpec;
   return `<div class="marker dos-sym"${look.off ? ' data-off' : ''}${look.glow ? ' data-glow' : ''}${look.iconColor ? ` data-icon-color style="--fx-icon:${look.iconColor}"` : ''}><span class="primary">${renderSymbol(spec)}</span></div>`;

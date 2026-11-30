@@ -3,6 +3,7 @@ import { openConfiguration } from './settings-screen.js';
 import { closeNavMenu, toggleNavMenu } from '../shell/nav-menu.js';
 import type { SettingsSection } from '../editor/settings-page.js';
 import { applyInitialView } from './initial-view.js';
+import { openPartsMap } from './parts-map.js';
 import * as layerView from '../shell/layers.js';
 import { syncPlanTools, toggleLayerPop } from '../shell/plan-tools.js';
 import { t } from '../i18n/index.js';
@@ -122,6 +123,9 @@ export function onCardClick(this: HomeManagerCard, event: Event): void {
         break;
       }
       void openConfiguration(this, target.dataset.section as SettingsSection);
+      break;
+    case 'parts-map':
+      openPartsMap(this);
       break;
     case 'all':
       // ⌂ returns to the saved initial view, or the whole plan without one (#94).

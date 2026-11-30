@@ -61,6 +61,11 @@ export function positionRoomLabels(card: HomeManagerCard): void {
   const layer = card.root.querySelector<HTMLElement>('.room-labels');
   if (!layer || !card.draft) return;
   const rooms = card.svg ? card.navRooms() : [];
+  // 0.15 (mockup v18): on a phone the whole home shows only its spaces, each with its name, climate
+  // and alerts in the middle; tapping one zooms in and its symbols appear.
+  const width = card.viewport?.getBoundingClientRect().width ?? 0;
+  const overview = !card.editing && !card.currentRoom && width > 0 && width <= 650;
+  card.root.querySelector('.shell')?.toggleAttribute('data-overview', overview);
   renderRoomLabels(
     layer,
     rooms.flatMap(nav => {
@@ -71,11 +76,12 @@ export function positionRoomLabels(card: HomeManagerCard): void {
         {
           id: room.id,
           label: room.label,
-          x: card.camera.x + nav.bounds.x * card.camera.scale + 8,
-          y: card.camera.y + nav.bounds.y * card.camera.scale + 8,
+          x: card.camera.x + nav.bounds.x * card.camera.scale + (overview ? 0 : 8),
+          y: card.camera.y + nav.bounds.y * card.camera.scale + (overview ? 0 : 8),
+          ...(overview ? { w: nav.bounds.width * card.camera.scale, h: nav.bounds.height * card.camera.scale } : {}),
           alerts: alerts.length,
           critical: alerts.some(alert => alert.level === 'critical'),
-          ...(climateOf(card, room.id) ? { climate: climateOf(card, room.id)! } : {}),
+          ...(climateOf(card, room.id, overview) ? { climate: climateOf(card, room.id, overview)! } : {}),
         },
       ];
     }),
@@ -83,7 +89,7 @@ export function positionRoomLabels(card: HomeManagerCard): void {
 }
 /** Mockup v16, proposal 2: a space's name shows its climate only when its sensor is not in view
  * (its layer is off). Read straight from Home Assistant: temperature, and humidity when there is one. */
-function climateOf(card: HomeManagerCard, roomId: string): string | null {
+function climateOf(card: HomeManagerCard, roomId: string, always = false): string | null {
   const hass = card._hass;
   if (!hass || !card.draft) return null;
   for (const device of card.draft.catalog.devices) {
@@ -93,7 +99,7 @@ function climateOf(card: HomeManagerCard, roomId: string): string | null {
       ids.map(id => hass.states[id]).find(state => state?.attributes?.device_class === kind && Number.isFinite(Number(state.state)));
     const temp = of('temperature');
     if (!temp) continue;
-    if (card.enabledLayers.has(layer(device, hass))) return null;
+    if (!always && card.enabledLayers.has(layer(device, hass))) return null;
     const humidity = of('humidity');
     const number = (value: number, digits: number) =>
       new Intl.NumberFormat(getLanguage() === 'es' ? 'es' : 'en', { maximumFractionDigits: digits }).format(value);
@@ -387,7 +393,7 @@ export function refreshState(this: HomeManagerCard) {
     // Animations module (mockup v18): an effect when it turns on, another while it is on, a pulse
     // when its number changes. Settings › Appearance can stop them all (data-anim on the shell).
     const anim = animOf(d, this._hass);
-    const on = animates(d, this._hass) && !spec.look.off && !spec.look.offline && !!this._hass;
+    const on = animates(d, this._hass) && spec.look.active && !spec.look.offline;
     const wasOn = m.dataset.animState === 'on';
     m.dataset.animState = on ? 'on' : 'off';
     if (on && anim.while !== 'none') m.dataset.animWhile = anim.while;
