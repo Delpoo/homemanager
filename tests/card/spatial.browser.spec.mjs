@@ -95,7 +95,8 @@ test('panels show controls for the real capabilities and only report commands as
   await card(page).getByRole('button', { name: 'Luz de prueba', exact: true }).click({ button: 'right' });
   // 0.15 (P10): the screen beside the plan has the controls the light really has.
   const dialog = card(page).locator('homemanager-insights');
-  await expect(dialog.getByRole('button', { name: 'Apagar', exact: true })).toBeVisible();
+  // 0.15 (mockup v18): its full control is Home Assistant's own (a switch and a brightness bar).
+  await expect(dialog.getByRole('switch', { name: 'Apagar', exact: true })).toBeVisible();
   const brightness = dialog.getByRole('slider', { name: 'Brillo' });
   await expect(brightness).toHaveValue('50');
   // fill() on a range input fires input and change, like releasing the thumb.
@@ -110,8 +111,6 @@ test('panels show controls for the real capabilities and only report commands as
     });
   // HA accepted the call; the symbol must not claim a physical result.
   await expect(card(page).locator('[data-id=synthetic-light]')).toHaveAttribute('data-confidence', 'sent');
-  // The configured native actions remain available next to the derived controls.
-  await expect(dialog.getByRole('button', { name: 'Alternar luz de prueba', exact: true })).toBeVisible();
 });
 
 test('a sensor without a primary action opens its device screen on tap', async ({ page }) => {

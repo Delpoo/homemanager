@@ -88,23 +88,20 @@ test('a template previews on the named control, and a partial catalog import rea
   await expect(player.locator('[data-spark=graph] svg')).toBeVisible();
   await expect(player.locator('[data-op=track]')).toHaveAttribute('aria-orientation', 'vertical');
   await shot(page, info, 'grafica-severity');
-  // 0.14: templates are in «Estilo y lienzo»; «Guardar» keeps what was applied.
+  // 0.15 (mockup v18): «Estilo y lienzo» starts with the style; «Guardar» keeps it.
   await designer.locator('[data-mod=canvas]').click();
-  await designer.getByLabel('Vista previa de plantilla').selectOption('arena');
-  await expect(designer.locator('.theme-arena.body')).toBeVisible();
-  await expect(designer.getByRole('button', { name: 'Aplicar a Techo', exact: true })).toBeVisible();
-  await shot(page, info, 'plantilla');
-  await designer.getByRole('button', { name: 'Aplicar a Techo', exact: true }).click();
+  await designer.locator('[data-cstyle=retro]').click();
+  await shot(page, info, 'estilo');
   await designer.locator('[data-draft=save]').click();
   await expect
     .poll(async () =>
       page.evaluate(
         () =>
           window.rfServer.library.find(remote => remote.id === 'techo').layout.find(piece => piece.type === 'canvas')
-            ?.theme,
+            ?.style,
       ),
     )
-    .toBe('arena');
+    .toBe('retro');
   await rf.locator('.dh [data-command=back]').press('Enter');
   await rf.locator('.dh [data-command=back]').press('Enter');
   await rf.getByRole('button', { name: 'Biblioteca IR / RF', exact: true }).click();

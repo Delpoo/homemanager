@@ -56,10 +56,11 @@ test.beforeEach(async ({ page }) => {
 test('a pinned piece works on the plan like in its control, and sends', async ({ page }) => {
   const card = page.locator('homemanager-card');
   const box = card.locator('.attached[data-att=w1]');
-  // 0.15 (mockup v18): on the whole home a symbol shows only itself; its pieces appear when it is tapped.
-  await expect(box).toBeHidden();
+  // 0.15 (mockup v18): a piece is seen always unless it says otherwise («Se ve»); a level shows its value.
+  // On a phone's whole home only the tapped symbol's pieces show.
+  if ((page.viewportSize()?.width ?? 1000) > 650) await expect(box).toBeVisible();
   await card.locator('.marker[data-id=synthetic-light] button.primary').click();
-  await expect(box.locator('homemanager-rf-remote')).toContainText('Vel');
+  await expect(box.getByRole('button', { name: 'Subir Vel', exact: true })).toBeVisible();
   const size = await box.boundingBox();
   expect(Math.round(size.width)).toBe(120);
   await box.getByRole('button', { name: 'Subir Vel', exact: true }).click();
@@ -70,13 +71,11 @@ test('in edit mode it is dragged, resized with the same numbers as the panel, an
   const card = page.locator('homemanager-card');
   await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
   const box = card.locator('.attached[data-att=w1]');
-  await expect(box.locator('homemanager-rf-remote')).toContainText('Vel');
+  await expect(box.getByRole('button', { name: 'Subir Vel', exact: true })).toBeVisible();
   // The first tap chooses it and opens its symbol's sheet on "On the plan".
   await box.click();
   await expect(box).toHaveClass(/chosen/);
   const editor = card.locator('homemanager-editor');
-  const width = editor.locator('[data-att-num=w]');
-  await expect(width).toHaveValue('120');
   // Dragging moves it; the offset is saved. Choosing it moves the plan to its symbol first: wait until it is still.
   let last = null;
   await expect
@@ -94,7 +93,7 @@ test('in edit mode it is dragged, resized with the same numbers as the panel, an
   await page.mouse.up();
   await expect.poll(async () => (await attached(page))[0].dy).toBeGreaterThan(20);
   expect((await attached(page))[0].dx).toBeLessThan(0);
-  // Its corner resizes it; the panel shows the same width.
+  // Its corner resizes it.
   at = await box.boundingBox();
   const grip = await box.locator('[data-agrip]').boundingBox();
   await page.mouse.move(grip.x + 7, grip.y + 7);
@@ -102,21 +101,14 @@ test('in edit mode it is dragged, resized with the same numbers as the panel, an
   await page.mouse.move(grip.x + 47, grip.y + 7, { steps: 6 });
   await page.mouse.up();
   await expect.poll(async () => (await attached(page))[0].w).toBe(160);
-  await expect(editor.locator('[data-att-num=w]')).toHaveValue('160');
-  // The panel's slider resizes it too.
-  await editor.locator('[data-att-num=w]').evaluate(input => {
-    input.value = '200';
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  // While it slides, the plan follows before anything is saved.
-  await expect.poll(async () => Math.round((await box.boundingBox()).width)).toBe(200);
-  expect((await attached(page))[0].w).toBe(160);
-  await editor.locator('[data-att-num=w]').dispatchEvent('change');
-  await expect.poll(async () => (await attached(page))[0].w).toBe(200);
+  // 0.15 (mockup v18): the panel's size steps resize it too (L is 1.2 times its own size, 128 px).
+  await editor.getByRole('radiogroup', { name: 'Tamaño', exact: true }).getByRole('radio', { name: 'L', exact: true }).click();
+  await expect.poll(async () => (await attached(page))[0].w).toBe(154);
+  await expect.poll(async () => Math.round((await box.boundingBox()).width)).toBe(154);
   // Locked, it stays where it is.
   // Locked from its row in the panel (the plan has the same lock above the piece).
   await expect(card.locator('.attached[data-att=w1] [data-alock]')).toHaveCount(1);
-  await editor.getByRole('button', { name: 'Fijar en su lugar', exact: true }).click();
+  await editor.getByRole('switch', { name: 'Fijo en su lugar', exact: true }).click();
   await expect.poll(async () => (await attached(page))[0].locked).toBe(true);
   const dx = (await attached(page))[0].dx;
   at = await box.boundingBox();
@@ -125,7 +117,8 @@ test('in edit mode it is dragged, resized with the same numbers as the panel, an
   await page.mouse.move(at.x + 90, at.y + 20, { steps: 6 });
   await page.mouse.up();
   expect((await attached(page))[0].dx).toBe(dx);
-  // A look of its own on the plan: background colour.
+  // A look of its own on the plan: background colour, from its colour button.
+  await editor.locator('.att-cbtn summary[aria-label="Fondo"]').click();
   await editor.getByRole('button', { name: 'Fondo #3F7FBF', exact: true }).click();
   await expect.poll(async () => (await attached(page))[0].look?.bg).toBe('#3F7FBF');
   expect(await calls(page, 'homemanager/rf/press')).toEqual([]);
@@ -139,10 +132,10 @@ test('the panel pins another piece of the control and removes it', async ({ page
   await editor.getByRole('button', { name: 'Pegar un elemento del control', exact: true }).click();
   await editor.getByRole('group', { name: 'Elementos del control' }).getByRole('button', { name: 'Vel' }).click();
   await expect.poll(async () => (await attached(page)).map(item => item.id)).toEqual(['w1', 'w2']);
-  await expect(card.locator('.attached[data-att=w2] homemanager-rf-remote')).toContainText('Vel');
-  // 0.14 · N: the piece just pinned is the chosen one; «Quitar del plano» removes it.
-  await editor.getByRole('button', { name: 'Quitar del plano', exact: true }).first().click();
-  await expect.poll(async () => (await attached(page)).map(item => item.id)).toEqual(['w1']);
+  await expect(card.locator('.attached[data-att=w2]').getByRole('button', { name: 'Subir Vel', exact: true })).toBeVisible();
+  // 0.15 (mockup v18): its switch «On the plan» takes it off the plan.
+  await editor.getByRole('switch', { name: 'En el plano: Vel', exact: true }).click();
+  await expect.poll(async () => (await attached(page)) ?? []).toEqual([]);
 });
 
 test('a ring around the symbol shows how far up its pinned level is', async ({ page }) => {

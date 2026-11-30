@@ -146,7 +146,8 @@ test('a level takes the form of a thermostat and grows to fit it; the panel list
   await designer.locator('[data-shape="f:thermo"]').click();
   await expect.poll(async () => (await lastDraft(designer))?.form).toBe('thermo');
   const piece = await lastDraft(designer);
-  expect(piece.type).toBe('slider');
+  // 0.15: a thermostat can be a slider or an up/down level.
+  expect(['slider', 'updown']).toContain(piece.type);
   expect(piece.w).toBeGreaterThanOrEqual(2);
   expect(piece.h).toBeGreaterThanOrEqual(2);
   await expect(designer.locator('homemanager-rf-remote').locator('svg[data-op=ring]')).toBeVisible();
@@ -321,7 +322,8 @@ test('HA uses the same editor, keeps the layout with «Guardar» and opens the d
   // 0.15 (P10): the designed control is the Control tab of its screen; readings stay on the Screen tab.
   const panel = card.locator('homemanager-insights');
   await expect(panel.locator('.full-control homemanager-rf-remote')).toContainText('Mi control');
-  await expect(panel.getByRole('button', { name: 'Alternar', exact: true })).toBeVisible();
+  // 0.15 (mockup v18): the light's design starts from its full control (its switch is there).
+  await expect(panel.locator('.full-control homemanager-rf-remote [data-widget="ha-power"]')).toBeVisible();
   await panel.getByRole('tab', { name: 'Pantalla' }).click();
   await expect(panel.locator('.device-content')).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
@@ -359,7 +361,7 @@ test('Copy this layout gives it to another learned remote, button by button name
   const designer = rf.locator('homemanager-control-designer');
   // «Estilo y lienzo»: a first change makes the current drawing a design of its own.
   await designer.locator('[data-mod=canvas]').click();
-  await designer.getByRole('button', { name: 'Grafito', exact: true }).click();
+  await designer.locator('[data-cstyle=digital]').click();
   await designer.locator('[data-mod=more]').click();
   await designer.locator('[data-command=copy-design]').click();
   await designer.locator('dialog[open]').getByRole('button', { name: 'Guardar', exact: true }).click();
@@ -373,5 +375,5 @@ test('Copy this layout gives it to another learned remote, button by button name
   const layout = await page.evaluate(() => window.rfServer.library.find(item => item.id === 'dormitorio').layout);
   const refs = layout.flatMap(piece => piece.buttons);
   expect(refs.sort()).toEqual(['apagar-d', 'vel1-d']);
-  expect(layout.find(piece => piece.type === 'canvas')?.theme).toBe('grafito');
+  expect(layout.find(piece => piece.type === 'canvas')?.style).toBe('digital');
 });

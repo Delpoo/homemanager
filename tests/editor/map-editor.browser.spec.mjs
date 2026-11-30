@@ -225,13 +225,9 @@ test('plan settings and field help open without cluttering the map, and Move use
   await page.keyboard.press('Escape');
   await select(page);
   await openDeviceSections(page, ['device-binding']);
-  await editor(page).getByRole('button', { name: 'Ayuda: Dispositivo de Home Assistant', exact: true }).click();
-  await expect(
-    editor(page).getByText(
-      'Elegí el dispositivo y las lecturas que querés mostrar. Los controles actuales se conservan.',
-      { exact: true },
-    ),
-  ).toBeVisible();
+  // 0.15 (mockup v18): each module has its «?».
+  await editor(page).locator('#device-binding > summary .hq').click();
+  await expect(editor(page).getByText(/Une el símbolo con un dispositivo de Home Assistant/)).toBeVisible();
   await page.keyboard.press('Escape');
   // 0.15 (mockup v18): a symbol moves by dragging it on the plan, and its space follows.
   const marker = await card(page).locator('[data-id="synthetic-light"] .primary').boundingBox();

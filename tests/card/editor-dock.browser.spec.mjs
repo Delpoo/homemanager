@@ -109,7 +109,7 @@ test('valid previews survive switching, undo together and discard without saving
 test('advanced fields stay available and invalid drafts cannot overwrite the plan', async ({ page }) => {
   const editor = await edit(page);
   await editor.locator('details.advanced > summary').click();
-  for (const name of ['id', 'mobility', 'x', 'y']) await expect(editor.locator(`[name=${name}]`)).toBeVisible();
+  for (const name of ['id', 'mobility', 'x', 'y']) await expect(editor.locator(`[name=${name}]`).first()).toBeVisible();
   await editor.locator('[name=x]').fill('0.4');
   await expect
     .poll(() =>
@@ -137,7 +137,8 @@ test('live controls, icons, category and HA updates retain the unsaved device', 
   const editor = await edit(page, 'lamp');
   const card = page.locator('homemanager-card');
   await editor.locator('#device-controls-section > summary').click();
-  await expect(editor.locator('.ctl-host')).toBeVisible();
+  // 0.15 (mockup v18): the light's full control, as a card.
+  await expect(editor.locator('[data-cm-ha]')).toBeVisible();
   await editor.getByRole('button', { name: 'Icono del dispositivo', exact: true }).click();
   await editor.getByRole('searchbox', { name: 'Buscar icono' }).fill('purificador');
   await editor.getByRole('option', { name: 'air-purifier', exact: true }).click();
@@ -154,7 +155,7 @@ test('live controls, icons, category and HA updates retain the unsaved device', 
     await editor.locator('#device-controls-section > summary').click();
   await editor.locator('#device-controls-section').getByRole('button', { name: 'Quitar módulo', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Quitar módulo', exact: true }).click();
-  await expect(editor.locator('.ctl-host')).toBeHidden();
+  await expect(editor.locator('[data-cm-ha]')).toBeHidden();
   await openLook(editor);
   await expect(editor.locator('#device-form [name=scale]')).toBeVisible();
   await editor.locator('[data-mirror=scale]').fill('125');
