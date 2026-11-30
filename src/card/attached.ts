@@ -35,8 +35,13 @@ export function attachedSource(card: HomeManagerCard, d: Device): Source | null 
   const ir = irRemoteSource.call(card, d);
   if (ir) return ir;
   if (!card.draft) return null;
+  // 0.15 (mockup v18): with no design of its own, a Home Assistant device uses its full control.
+  if (!d.bindings.layout?.length) {
+    const full = haSource(card, d);
+    if (full) return full;
+  }
   const remote = designRemote(d, card.draft, controlsOf(d));
-  if (!layoutOf(remote).length) return haSource(card, d);
+  if (!layoutOf(remote).length) return null;
   const host = card.controlHost(d);
   const ha = d.bindings.entityId ? haSource(card, d) : null;
   return {
