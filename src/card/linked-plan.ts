@@ -75,6 +75,9 @@ export async function checkLinkedPlan(this: HomeManagerCard, force = false): Pro
       return;
     }
     if (this.linkedNotice?.key === status.sha256 || this.linkedClosed === status.sha256) return;
+    // Editing may have started (or the person changed) while the first answer was on its way:
+    // only an administrator looks, and never while editing.
+    if (home !== this.home || this.editing || this.saving || this._hass?.user?.is_admin !== true) return;
     const { content: source } = await fetchLinkedPlan(hass, home.homeId, true);
     if (source === undefined || home !== this.home || this.editing || this.saving || !this.saved) return;
     let incoming: ReturnType<typeof sanitizeArchitecture>;
