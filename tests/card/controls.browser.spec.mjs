@@ -167,55 +167,6 @@ test('0.15 (P9): a tap opens the screen even in a 0.5 plan; its quick actions ar
   await expect.poll(() => calls(page)).toEqual(['light.toggle']);
 });
 
-test('pinned controls work next to the symbol: a button and a slider of the entity value', async ({ page }) => {
-  await configure(page, config => {
-    const configuration = config.configuration;
-    configuration.actions['techo-1h'] = {
-      domain: 'button',
-      service: 'press',
-      target: { entity_id: 'button.techo_1h' },
-    };
-    Object.assign(configuration.catalog.devices[0].bindings, {
-      controls: [
-        { id: 'timer', type: 'button', label: '1H', steps: [{ actionId: 'techo-1h' }] },
-        { id: 'level', type: 'slider', label: 'Intensidad', steps: [], orientation: 'vertical' },
-      ],
-    });
-    configuration.catalog.devices[0].display.pinned = ['timer', 'level'];
-  });
-  await page.evaluate(() => {
-    const { hass } = window.testHarness;
-    hass.states['light.synthetic_light'] = {
-      state: 'on',
-      attributes: { friendly_name: 'Synthetic light', supported_color_modes: ['brightness'], brightness: 128 },
-      last_updated: new Date().toISOString(),
-    };
-    window.testHarness.card.hass = { ...hass };
-  });
-  const pins = card(page).locator('.marker[data-id="synthetic-light"] .pins');
-  await pins.getByRole('button', { name: '1H' }).click();
-  await expect.poll(() => calls(page)).toEqual(['button.press']);
-  const slider = pins.getByRole('slider', { name: 'Intensidad' });
-  await expect(slider).toHaveAttribute('aria-valuenow', '50');
-  const box = await slider.boundingBox();
-  // Drag to the top: one call on release, at the maximum.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y - 20, { steps: 5 });
-  await page.mouse.up();
-  await expect
-    .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
-    .toEqual({
-      domain: 'light',
-      service: 'turn_on',
-      data: { brightness_pct: 100 },
-      target: { entity_id: 'light.synthetic_light' },
-    });
-  expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(2);
-  // Dragging a pinned slider never pans the plan or moves the device.
-  expect((await draft(page)).catalog.devices[0].position).toEqual({ x: 0.25, y: 0.33 });
-});
-
 test('the note says when the RF signal was heard on air, without claiming the device changed', async ({ page }) => {
   await configure(page, config => {
     const configuration = config.configuration;

@@ -27,7 +27,7 @@ import { diagnostics, type DeviceResponse } from '../integration/diagnostics.js'
 type Candidate = Extract<IrCaptureEvent, { candidate_id: string }>;
 type Capture = { batch: boolean; unsubscribe?: () => void; timeout?: ReturnType<typeof setTimeout> };
 const SENT = 'Solicitud IR enviada. Confirmá la reacción en el equipo.';
-const glyph = (name: string) => `<ha-icon icon="${name}" aria-hidden="true"></ha-icon>`;
+const glyph = (name: string) => `<hm-icon icon="${name}" aria-hidden="true"></hm-icon>`;
 
 /** Manual capture and replay. The browser only sees opaque candidate and button IDs. */
 export class HomeManagerIr extends HTMLElement {

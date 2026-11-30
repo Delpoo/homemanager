@@ -25,7 +25,7 @@ export function helpBody(options: { tips?: boolean; guide?: boolean } = {}): str
     `<details class="help-part" id="${slug(title)}" data-help-text="${e(
       [t(title), ...lines.map(line => t(line))].join(' ').toLowerCase(),
     )}"><summary>${e(t(title))}</summary>${lines.map(line => `<p>${e(t(line))}</p>`).join('')}</details>`;
-  const glyph = (icon: string) => `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`;
+  const glyph = (icon: string) => `<hm-icon icon="${icon}" aria-hidden="true"></hm-icon>`;
   const head =
     `<label class="help-search">${glyph('mdi:magnify')}<input type="search" data-help-search placeholder="${e(t('Buscar en la ayuda'))}" aria-label="${e(t('Buscar en la ayuda'))}"></label>` +
     (options.tips !== undefined
@@ -83,15 +83,15 @@ export function helpBody(options: { tips?: boolean; guide?: boolean } = {}): str
 
 export const helpStyles = `
 .help-search{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 12px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
-.help-search ha-icon{--mdc-icon-size:20px;color:var(--hm-muted)}.help-search input{flex:1;min-width:0;border:0;background:transparent;min-height:38px;padding:0}
+.help-search hm-icon{--mdc-icon-size:20px;color:var(--hm-muted)}.help-search input{flex:1;min-width:0;border:0;background:transparent;min-height:38px;padding:0}
 .help-search input:focus{outline:none}
-.help-row{display:flex;align-items:center;gap:10px;min-height:44px}.help-row ha-icon{--mdc-icon-size:20px;color:var(--hm-brand)}.help-row span{flex:1}
+.help-row{display:flex;align-items:center;gap:10px;min-height:44px}.help-row hm-icon{--mdc-icon-size:20px;color:var(--hm-brand)}.help-row span{flex:1}
 .help-row input[role=switch]{appearance:none;-webkit-appearance:none;width:42px;min-width:42px;height:24px;min-height:24px;margin:0;padding:0;border:0;border-radius:12px;background:var(--hm-line);position:relative;cursor:pointer}
 .help-row input[role=switch]::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--hm-surface);box-shadow:var(--hm-shadow);transition:left .15s}
 .help-row input[role=switch]:checked{background:var(--hm-brand)}.help-row input[role=switch]:checked::after{left:21px}
 .help-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .help-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:84px;padding:12px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface);color:var(--hm-ink);text-align:left;cursor:pointer}
-.help-card:hover{border-color:var(--hm-brand)}.help-card ha-icon{--mdc-icon-size:24px;color:var(--hm-brand)}.help-card b{font-weight:500;font-size:13.5px}
+.help-card:hover{border-color:var(--hm-brand)}.help-card hm-icon{--mdc-icon-size:24px;color:var(--hm-brand)}.help-card b{font-weight:500;font-size:13.5px}
 .help-part[hidden]{display:none}
 /* The cards are the index: a topic shows once opened or found. */
 .help-grid~.help-part:not([open]){display:none}

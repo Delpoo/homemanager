@@ -10,7 +10,7 @@ import { personName } from '../model/names.js';
  * plan changes; both always agree. */
 
 const SWATCHES = ['#4F7A5A', '#3F7FBF', '#6F6BB8', '#D98B1F', '#D0453A', '#1F2421', '#FFFFFF'];
-const glyph = (icon: string) => `<ha-icon icon="${esc(icon)}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${esc(icon)}" aria-hidden="true"></hm-icon>`;
 const iconBtn = (label: string, icon: string, attributes: string, variant = '') =>
   `<button type="button" class="att-ib${variant ? ` ${variant}` : ''}" aria-label="${esc(label)}" title="${esc(label)}" ${attributes}>${glyph(icon)}</button>`;
 
@@ -214,27 +214,27 @@ export const attachedEditorStyles = `
 .att-head{display:flex;align-items:center;justify-content:space-between}.att-head h4,.att-block>h4{margin:0;font-size:11.5px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
 .att-ib{display:grid;place-items:center;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink)}
 .att-ib:hover:not(:disabled){background:var(--hm-surface-2)}.att-ib.danger{color:var(--hm-alert)}.att-ib[aria-pressed=true]{color:var(--hm-brand)}
-.att-ib ha-icon{--mdc-icon-size:19px}
+.att-ib hm-icon{--mdc-icon-size:19px}
 .att-list{display:grid;gap:2px}
 .att-row{display:flex;align-items:center;gap:4px;border-radius:10px}.att-row.on{background:color-mix(in srgb,var(--hm-brand) 10%,transparent)}
 .att-row.gone .att-name{color:var(--hm-alert)}
 .att-name{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:38px;padding:0 8px;border:0;background:transparent;color:inherit;text-align:left}
-.att-name>span{display:grid;min-width:0}.att-name b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.att-name small{justify-self:start;padding:0 6px;border-radius:6px;background:var(--hm-surface-2);font-size:11px;color:var(--hm-muted)}.att-name ha-icon{--mdc-icon-size:18px;color:var(--hm-brand)}
+.att-name>span{display:grid;min-width:0}.att-name b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.att-name small{justify-self:start;padding:0 6px;border-radius:6px;background:var(--hm-surface-2);font-size:11px;color:var(--hm-muted)}.att-name hm-icon{--mdc-icon-size:18px;color:var(--hm-brand)}
 .att-row{min-height:48px;padding-right:2px;border:1px solid var(--hm-line);background:var(--hm-surface)}.att-gap{width:34px;flex:none}
 .att-sw-on{appearance:none;-webkit-appearance:none;flex:none;width:42px;min-width:42px;height:24px;min-height:24px;margin:0 4px;padding:0;border:0;border-radius:12px;background:var(--hm-line);position:relative;cursor:pointer;transition:background .15s}.att-sw-on::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--hm-surface);box-shadow:var(--hm-shadow);transition:left .15s}.att-sw-on:checked{background:var(--hm-brand)}.att-sw-on:checked::after{left:21px}.att-sw-on:disabled{opacity:.4;cursor:default}
-.att-chosen{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--hm-brand);border-radius:12px}.att-ch-head{display:flex;align-items:center;gap:8px}.att-ch-head>ha-icon{--mdc-icon-size:16px;color:var(--hm-brand)}.att-ch-head .grow{flex:1}
+.att-chosen{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--hm-brand);border-radius:12px}.att-ch-head{display:flex;align-items:center;gap:8px}.att-ch-head>hm-icon{--mdc-icon-size:16px;color:var(--hm-brand)}.att-ch-head .grow{flex:1}
 .att-pick{display:grid;gap:2px;padding:6px;border:1px solid var(--hm-line);border-radius:12px;max-height:240px;overflow:auto}
 .att-pick button{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left}
-.att-pick button:hover{background:var(--hm-surface-2)}.att-pick ha-icon{--mdc-icon-size:18px;color:var(--hm-brand)}
+.att-pick button:hover{background:var(--hm-surface-2)}.att-pick hm-icon{--mdc-icon-size:18px;color:var(--hm-brand)}
 .att-props{display:grid;gap:4px}
-.att-prop{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--hm-muted)}.att-prop>ha-icon{--mdc-icon-size:18px;flex:none}
+.att-prop{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--hm-muted)}.att-prop>hm-icon{--mdc-icon-size:18px;flex:none}
 .att-ctl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .att-ctl input[type=range]{flex:1;min-width:0;accent-color:var(--hm-brand)}.att-ctl output{min-width:40px;text-align:right;font-size:12px;color:var(--hm-ink);font-variant-numeric:tabular-nums}
 .att-sw{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .att-sw button{width:19px;height:19px;min-height:19px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--hm-ink) 18%,transparent);background:var(--c)}
 .att-sw button.auto{background:conic-gradient(var(--hm-surface-2) 0 25%,var(--hm-surface) 0 50%,var(--hm-surface-2) 0 75%,var(--hm-surface) 0)}
 .att-sw button[aria-pressed=true]{box-shadow:0 0 0 2px var(--hm-surface),0 0 0 4px var(--hm-brand)}
-.att-swc{position:relative;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--hm-surface-2);cursor:pointer}.att-swc ha-icon{--mdc-icon-size:13px}
+.att-swc{position:relative;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--hm-surface-2);cursor:pointer}.att-swc hm-icon{--mdc-icon-size:13px}
 .att-swc input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;min-height:0;padding:0}
 .att-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--hm-surface-2)}
 .att-seg button{min-height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--hm-muted);font-size:12px}

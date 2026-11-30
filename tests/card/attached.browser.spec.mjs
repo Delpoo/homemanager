@@ -56,6 +56,9 @@ test.beforeEach(async ({ page }) => {
 test('a pinned piece works on the plan like in its control, and sends', async ({ page }) => {
   const card = page.locator('homemanager-card');
   const box = card.locator('.attached[data-att=w1]');
+  // 0.15 (mockup v18): on the whole home a symbol shows only itself; its pieces appear when it is tapped.
+  await expect(box).toBeHidden();
+  await card.locator('.marker[data-id=synthetic-light] button.primary').click();
   await expect(box.locator('homemanager-rf-remote')).toContainText('Vel');
   const size = await box.boundingBox();
   expect(Math.round(size.width)).toBe(120);
@@ -154,6 +157,7 @@ test('a ring around the symbol shows how far up its pinned level is', async ({ p
   const card = page.locator('homemanager-card');
   const marker = card.locator('.marker[data-id=synthetic-light]');
   const box = card.locator('.attached[data-att=w1]');
+  await marker.locator('button.primary').click();
   await expect(box.getByRole('button', { name: 'Media', exact: true })).toBeVisible();
   await expect(marker).not.toHaveClass(/has-level/);
   await box.getByRole('button', { name: 'Media', exact: true }).click();

@@ -29,7 +29,7 @@ import {
  * switch; each one edits in four steps, When → Do → Check → If it fails. They are saved
  * as Home Assistant automations; the ★ lives in the plan (`pinnedAutomations`). */
 
-const glyph = (icon: string) => `<ha-icon icon="${e(icon)}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${e(icon)}" aria-hidden="true"></hm-icon>`;
 const ib = (label: string, icon: string, attributes = '', variant = '') =>
   `<button type="button" class="ib${variant ? ` ${variant}` : ''}" aria-label="${e(label)}" title="${e(label)}" ${attributes}>${glyph(icon)}</button>`;
 const ENTITY_DOMAINS = /^(light|switch|fan|climate|media_player|cover|input_boolean|humidifier|water_heater|vacuum)\./;
@@ -741,8 +741,8 @@ button,input,select{font:inherit;color:inherit}
 .lbl{display:flex;align-items:center;gap:6px;margin:14px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--hm-muted)}
 .lbl:first-child{margin-top:2px}.grow{flex:1}
 .ib{display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hm-ink);cursor:pointer;flex:none}
-.ib:hover{background:var(--hm-surface-2)}.ib ha-icon{--mdc-icon-size:20px}.ib.danger{color:var(--hm-alert)}
-.ib.on{color:var(--hm-warn)}.ib.small{width:28px;height:28px;min-height:28px}.ib.small ha-icon{--mdc-icon-size:16px}
+.ib:hover{background:var(--hm-surface-2)}.ib hm-icon{--mdc-icon-size:20px}.ib.danger{color:var(--hm-alert)}
+.ib.on{color:var(--hm-warn)}.ib.small{width:28px;height:28px;min-height:28px}.ib.small hm-icon{--mdc-icon-size:16px}
 .ib.primary{background:var(--hm-brand);color:var(--hm-on-accent);width:44px;height:44px;border-radius:50%}
 .ib[disabled]{opacity:.5;cursor:default}
 .list{display:grid;gap:2px}
@@ -753,8 +753,8 @@ button,input,select{font:inherit;color:inherit}
 .li .t b{font-weight:500;font-size:14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);font-size:12.5px}
-.chip ha-icon{--mdc-icon-size:15px;color:var(--hm-muted)}
-.chip.add{min-height:32px;cursor:pointer;color:var(--hm-brand)}.chip.add ha-icon{color:inherit}
+.chip hm-icon{--mdc-icon-size:15px;color:var(--hm-muted)}
+.chip.add{min-height:32px;cursor:pointer;color:var(--hm-brand)}.chip.add hm-icon{color:inherit}
 .empty{margin:4px 10px;color:var(--hm-muted)}
 input[role=switch]{appearance:none;-webkit-appearance:none;width:42px;min-width:42px;height:24px;margin:8px 0 0;border-radius:12px;background:var(--hm-line);position:relative;cursor:pointer;flex:none}
 input[role=switch]::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--hm-surface);box-shadow:var(--hm-shadow);transition:left .15s}
@@ -766,18 +766,18 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 .dbody{display:flex;flex-direction:column;gap:4px;padding:10px 0}
 .flow{display:flex;flex-direction:column}
 .step{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 12px 12px;border:1px solid var(--hm-line);border-left:4px solid var(--c);border-radius:14px;background:var(--hm-surface)}
-.step header{position:relative;display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}.step header ha-icon{--mdc-icon-size:18px;color:var(--c)}
+.step header{position:relative;display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px}.step header hm-icon{--mdc-icon-size:18px;color:var(--c)}
 .ln{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:34px;font-size:13.5px}
-.ln>ha-icon{--mdc-icon-size:18px;color:var(--hm-muted);flex:none}
+.ln>hm-icon{--mdc-icon-size:18px;color:var(--hm-muted);flex:none}
 .ln b{font-weight:500}.u,.muted{color:var(--hm-muted)}
 .ln input,.ln select,.meter select{min-height:32px;padding:2px 8px;border:1px solid var(--hm-line);border-radius:9px;background:var(--hm-bg)}
 .ln input[type=number]{width:72px;text-align:right}.ln input.wide{flex:1;min-width:140px}
 .seg{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface-2)}
 .seg button{display:grid;place-items:center;width:32px;height:28px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:var(--hm-shadow)}
-.seg ha-icon{--mdc-icon-size:17px}
+.seg hm-icon{--mdc-icon-size:17px}
 .meters{display:grid;gap:4px;margin-top:2px}
-.meter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.meter>ha-icon{--mdc-icon-size:17px;color:var(--hm-muted)}.meter>span{flex:1;min-width:120px}
+.meter{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.meter>hm-icon{--mdc-icon-size:17px;color:var(--hm-muted)}.meter>span{flex:1;min-width:120px}
 .conn{width:2px;height:14px;margin:0 0 0 22px;background:var(--hm-line)}
 .pop{padding:8px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);margin:4px 0;box-shadow:var(--hm-shadow)}
 .pop.menu{display:grid;gap:2px}.pop.right{position:absolute;right:0;top:32px;z-index:3;min-width:160px}
@@ -785,11 +785,11 @@ input[role=switch]:disabled{opacity:.5;cursor:default}
 .pop.menu button:hover{background:var(--hm-surface-2)}
 .pop input[type=search]{min-height:36px;padding:4px 10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-bg)}
 .pop legend{display:none}
-.runs{display:grid;gap:4px}.run{display:flex;align-items:center;gap:8px;font-size:13px}.run.ok ha-icon{color:var(--hm-ok,#2e7d4f)}.run.bad ha-icon{color:var(--hm-alert)}.run small{color:var(--hm-muted)}
+.runs{display:grid;gap:4px}.run{display:flex;align-items:center;gap:8px;font-size:13px}.run.ok hm-icon{color:var(--hm-ok,#2e7d4f)}.run.bad hm-icon{color:var(--hm-alert)}.run small{color:var(--hm-muted)}
 .error{margin:6px 0 0;color:var(--hm-alert);font-size:13px}.error:empty{display:none}
 .dfoot{display:flex;align-items:center;gap:6px;padding-top:10px;border-top:1px solid var(--hm-line)}
 .acards{display:grid;gap:10px;border:0;background:none}
 .acard{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
 .acard .t{display:flex;flex-direction:column;gap:1px;min-width:0;text-align:left}.acard .t b{font-weight:500}.acard .sum{font-size:12px;color:var(--hm-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn ha-icon{--mdc-icon-size:16px}
+.newbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;min-height:40px;margin-top:10px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);font:inherit;font-size:13.5px;color:var(--hm-ink);cursor:pointer}.newbtn hm-icon{--mdc-icon-size:16px}
 `;

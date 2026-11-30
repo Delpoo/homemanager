@@ -110,7 +110,7 @@ function keepKeys(card: HomeManagerCard): void {
 const zoneOf = (edit: ZoneEdit, id: string) => edit.draft.zones.find(zone => zone.id === id);
 const chosenZones = (edit: ZoneEdit) =>
   edit.chosen.map(id => zoneOf(edit, id)).filter(zone => zone?.geom.length) as EditZone[];
-const glyph = (name: string) => `<ha-icon icon="${name}" aria-hidden="true"></ha-icon>`;
+const glyph = (name: string) => `<hm-icon icon="${name}" aria-hidden="true"></hm-icon>`;
 const tool = (command: string, label: string, icon: string, extra = '', cls = '') =>
   `<button type="button" class="ztool${cls}" data-command="${command}" aria-label="${e(label)}" title="${e(label)}"${extra}>${glyph(icon)}</button>`;
 const SPACE_COLORS = ['#7fa37a', '#d9a35f', '#6f9fc9', '#b38bc0', '#c9c06f', '#6fb8ad', '#d98a8a', '#9a8fd1'];
@@ -1180,7 +1180,7 @@ polyline.zdraft{fill:none}
 .zalign{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--hm-ink)}
 .zfoot{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:4px;border-radius:14px;background:var(--hm-surface);box-shadow:var(--hm-shadow);pointer-events:auto;z-index:3}
 .ztool{flex:none;display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:11px;background:transparent;color:var(--hm-ink);cursor:pointer}
-.ztool ha-icon{--mdc-icon-size:21px}.ztool:hover:not(:disabled){background:var(--hm-surface-2)}
+.ztool hm-icon{--mdc-icon-size:21px}.ztool:hover:not(:disabled){background:var(--hm-surface-2)}
 .ztool:disabled{opacity:.32;cursor:default}
 .ztool[aria-pressed=true],.ztool[aria-expanded=true]{background:color-mix(in srgb,var(--hm-brand) 16%,transparent);color:var(--hm-brand)}
 .ztool.danger{color:var(--hm-alert)}.ztool.primary{background:var(--hm-brand);color:var(--hm-on-accent,#fff)}

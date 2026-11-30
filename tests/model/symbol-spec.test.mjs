@@ -25,7 +25,9 @@ test('temperature meters use HA formatting, fallback numeric unit, and show over
   let spec = symbolSpec(device, hass, now);
   assert.equal(spec.archetype, 'meter');
   assert.equal(spec.body.value, '23,4°');
-  assert.equal(spec.body.icon, null);
+  // 0.15 (mockup v18): the icon stays; the look puts the temperature inside the circle.
+  assert.equal(spec.body.icon, 'mdi:thermometer');
+  assert.equal(spec.look.kind, 'clima');
   assert.equal(spec.ring, null);
   delete hass.formatEntityState;
   assert.equal(formattedValue(entity, hass), '23,4 °C');

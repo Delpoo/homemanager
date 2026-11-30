@@ -23,7 +23,7 @@ export const pieceLabel = (value: unknown, fallback = ''): string => {
 };
 const text = pieceLabel;
 const icon = (name: string | null | undefined): string =>
-  name && /^mdi:[a-z0-9-]+$/.test(name) ? `<ha-icon icon="${name}" aria-hidden="true"></ha-icon>` : '';
+  name && /^mdi:[a-z0-9-]+$/.test(name) ? `<hm-icon icon="${name}" aria-hidden="true"></hm-icon>` : '';
 const HEX = /^#[0-9a-fA-F]{6}$/;
 /** A symbol that moves (chosen in the designer), while on or always. */
 export const moving = (piece: ControlPiece, html: string, on: boolean): string =>
@@ -259,12 +259,12 @@ export const formStyles = `
 .popc{display:none;position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:20;width:max(100%,190px);min-height:150px;padding:6px;border-radius:16px;background:var(--rbody,#2b322e);box-shadow:0 14px 34px rgba(0,0,0,.42)}
 .widget.popopen{overflow:visible;z-index:30}.widget.popopen .content{overflow:visible}.widget.popopen .popc{display:flex}
 .popk b{font-size:15px;letter-spacing:.04em}
-.sa{display:inline-flex}.sa ha-icon{display:block}
-.sa.go.an-spin ha-icon{animation:hm-spin 1.3s linear infinite}.sa.go.an-spinslow ha-icon{animation:hm-spin 7s linear infinite}
-.sa.go.an-flicker ha-icon{transform-origin:50% 90%;animation:hm-flick 1.1s ease-in-out infinite}.sa.go.an-bob ha-icon{animation:hm-bob 1.6s ease-in-out infinite}
-.sa.go.an-pulse ha-icon{animation:hm-pulse 1.8s ease-in-out infinite}.sa.go.an-rock ha-icon{animation:hm-rock 3s ease-in-out infinite}
+.sa{display:inline-flex}.sa hm-icon{display:block}
+.sa.go.an-spin hm-icon{animation:hm-spin 1.3s linear infinite}.sa.go.an-spinslow hm-icon{animation:hm-spin 7s linear infinite}
+.sa.go.an-flicker hm-icon{transform-origin:50% 90%;animation:hm-flick 1.1s ease-in-out infinite}.sa.go.an-bob hm-icon{animation:hm-bob 1.6s ease-in-out infinite}
+.sa.go.an-pulse hm-icon{animation:hm-pulse 1.8s ease-in-out infinite}.sa.go.an-rock hm-icon{animation:hm-rock 3s ease-in-out infinite}
 @keyframes hm-spin{to{transform:rotate(360deg)}}@keyframes hm-flick{0%,100%{transform:scale(1,1)}30%{transform:scale(.94,1.12)}60%{transform:scale(1.05,.95)}}
 @keyframes hm-bob{50%{transform:translateY(2px)}}@keyframes hm-pulse{50%{opacity:.55;transform:scale(.9)}}@keyframes hm-rock{50%{transform:rotate(-14deg)}}
 @keyframes hm-cloud{to{left:110%}}@keyframes hm-bird{0%{left:-14%;top:38%}50%{top:30%}100%{left:112%;top:34%}}
-@media(prefers-reduced-motion:reduce){.sa.go ha-icon,.fwin .cloud,.fwin .bird,.sind{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.sa.go hm-icon,.fwin .cloud,.fwin .bird,.sind{animation:none!important;transition:none!important}}
 `;

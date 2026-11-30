@@ -19,7 +19,7 @@ export function paintFullscreenButton(card: HomeManagerCard): void {
     button.setAttribute('aria-pressed', String(on));
     button.setAttribute('aria-label', label);
     button.title = label;
-    button.querySelector('ha-icon')?.setAttribute('icon', on ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
+    button.querySelector('hm-icon')?.setAttribute('icon', on ? 'mdi:fullscreen-exit' : 'mdi:fullscreen');
   }
 }
 

@@ -121,14 +121,33 @@ export function deviceCatalog(
   hass: ModelHass | undefined,
   plan: readonly ModelDevice[] = [],
   archetype?: Archetype,
+  /** 0.15: one Home Assistant device only (a symbol's screen): the rest of the house is not read. */
+  only?: string,
 ): CatalogDevice[] {
   if (!hass) return [];
+  return buildCatalog(hass, plan, archetype, only);
+}
+function buildCatalog(
+  hass: ModelHass,
+  plan: readonly ModelDevice[],
+  archetype?: Archetype,
+  only?: string,
+): CatalogDevice[] {
   const grouped = new Map<string, string[]>();
   for (const [id, entry] of Object.entries(hass.entities ?? {})) {
-    if (entry.device_id) grouped.set(entry.device_id, [...(grouped.get(entry.device_id) ?? []), id]);
+    if (!entry.device_id || (only !== undefined && entry.device_id !== only)) continue;
+    const list = grouped.get(entry.device_id);
+    if (list) list.push(id);
+    else grouped.set(entry.device_id, [id]);
   }
   const result: CatalogDevice[] = [];
-  for (const [deviceId, device] of Object.entries(hass.devices ?? {})) {
+  const devices =
+    only !== undefined
+      ? hass.devices?.[only]
+        ? ([[only, hass.devices[only]]] as [string, NonNullable<ModelHass['devices']>[string]][])
+        : []
+      : Object.entries(hass.devices ?? {});
+  for (const [deviceId, device] of devices) {
     const all = grouped.get(deviceId) ?? [];
     const useful = all
       .filter(id => usefulEntity(id, hass))

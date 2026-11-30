@@ -20,7 +20,7 @@ export const planLayers = (): PlanLayer[] => [
 /** Infrastructure stays out of everyday use (mockup v16, proposal 1). */
 export const defaultLayers = (): Set<string> => new Set(['controls', 'sensors', 'energy']);
 
-const glyph = (icon: string) => `<ha-icon icon="${e(icon)}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${e(icon)}" aria-hidden="true"></hm-icon>`;
 const ub = (command: string, label: string, icon: string, extra = '') =>
   `<button type="button" class="ub" data-command="${e(command)}" aria-label="${e(label)}" title="${e(label)}"${extra}>${glyph(icon)}</button>`;
 
@@ -90,7 +90,7 @@ export function renderRoomLabels(layer: HTMLElement, labels: readonly RoomLabel[
   const html = labels
     .map(
       room =>
-        `<button type="button" class="rbtn" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t('{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount room-alerts${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
+        `<button type="button" class="rbtn" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t(room.alerts === 1 ? '{count} alerta' : '{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
     )
     .join('');
   if (layer.dataset.html === html) return;
@@ -103,7 +103,7 @@ export const planToolStyles = `
 .unav{left:16px;top:16px}.uzoom{right:16px;bottom:14px;flex-direction:column}
 .ub{height:34px;min-height:34px;min-width:34px;display:grid;place-items:center;border:0;border-radius:9px;background:transparent;color:var(--hm-ink);cursor:pointer;padding:0 6px;font:inherit;font-size:13px}
 .ub:hover:not(:disabled){background:color-mix(in srgb,var(--hm-ink) 6%,transparent)}.ub[aria-pressed=true],.ub.on{background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-brand)}
-.ub ha-icon{--mdc-icon-size:18px}
+.ub hm-icon{--mdc-icon-size:18px}
 .unav .uname{min-width:104px;max-width:220px;text-align:center;font-size:13px;font-weight:500;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rcount{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:var(--hm-warn);color:#fff;font-size:10.5px;font-weight:700;font-style:normal;letter-spacing:0;line-height:1;font-variant-numeric:tabular-nums;vertical-align:1px;margin-left:6px}.rcount.crit{background:var(--hm-alert)}
 .ulayers{position:absolute;right:66px;bottom:14px;z-index:5}
@@ -111,7 +111,7 @@ export const planToolStyles = `
 .ulayers>.ub i{position:absolute;right:6px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--hm-edit)}
 .ulpop{position:absolute;right:0;bottom:48px;width:236px;padding:6px;border-radius:12px;background:var(--hm-surface);box-shadow:0 8px 24px rgba(0,0,0,.18);display:grid;gap:2px}
 .ulpop .lr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:38px;padding:0 6px;font-size:13px;color:var(--hm-ink)}
-.ulpop .lr ha-icon{--mdc-icon-size:16px;color:var(--hm-muted)}.ulpop .lr.off{color:var(--hm-unknown)}
+.ulpop .lr hm-icon{--mdc-icon-size:16px;color:var(--hm-muted)}.ulpop .lr.off{color:var(--hm-unknown)}
 .tog{width:38px;height:22px;min-height:22px;border:0;border-radius:11px;background:color-mix(in srgb,var(--hm-ink) 22%,transparent);position:relative;cursor:pointer;padding:0;flex:none}
 .tog i{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
 .tog[aria-checked=true]{background:var(--hm-brand)}.tog[aria-checked=true] i{left:19px}

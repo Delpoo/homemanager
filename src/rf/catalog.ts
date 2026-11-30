@@ -92,8 +92,8 @@ export function widgetHelp(type: WidgetType): string {
 }
 
 export function icon(name: string | null | undefined): string {
-  if (!name || !customElements.get('ha-icon')) return '';
-  return `<ha-icon icon="${name.replace(/[^a-z0-9:-]/g, '')}" aria-hidden="true"></ha-icon>`;
+  if (!name || !customElements.get('hm-icon')) return '';
+  return `<hm-icon icon="${name.replace(/[^a-z0-9:-]/g, '')}" aria-hidden="true"></hm-icon>`;
 }
 
 export function iconLabel(glyph: string): string {

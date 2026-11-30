@@ -84,6 +84,12 @@ import {
 } from '../model/connect-home.js';
 import { connectBody, connectStyles } from './connect-home.js';
 import { bindingIssues, deviceCatalog, pickerReadings, type DeviceSelection } from '../model/device-catalog.js';
+import { autoIndicators } from '../model/symbol-look.js';
+import { symbolStyles } from '../ui/symbol-styles.js';
+import { renderSymbol } from '../card/markers.js';
+import { symbolSpec } from '../model/symbol-spec.js';
+import { animChange, animModule, animModuleStyles } from '../ui/anim-module.js';
+import { animOf, type SymbolAnim } from '../model/animations.js';
 import {
   uiBinding,
   uiButton,
@@ -182,16 +188,16 @@ import {
 export * from './model.js';
 
 const cssBase = `${tokens}${helpStyles}${attachedEditorStyles}${pickerStyles}${iconButtonStyles}${controlsEditorStyles}${settingsPageStyles}${connectStyles}
-:host([embedded]){width:372px;max-width:100%;background:var(--hm-bg);border:1px solid var(--hm-line);border-radius:18px;box-shadow:var(--hm-shadow)}.sheet-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.sheet-header h2{flex:1;margin:0;overflow-wrap:anywhere}.basic{display:grid;gap:12px}.field-title{display:flex;align-items:center;justify-content:flex-start;gap:2px;min-height:32px}.icon-field{display:flex;gap:8px;align-items:center}.icon-field ha-icon{flex:0 0 28px}.sheet-tools{display:flex;align-items:center;gap:8px;position:sticky;bottom:0;margin:12px 0 0;padding:10px 0;background:var(--hm-bg);border-top:1px solid var(--hm-line);z-index:2}.sheet-tools .spacer{flex:1}.sheet-tools .primary{padding:8px 12px}.sheet-header{position:sticky;top:-14px;background:var(--hm-bg);z-index:3}.add-menu{display:grid;gap:10px}.settings-dialog{width:min(820px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;padding:18px;border:1px solid var(--hm-line);border-radius:20px;background:var(--hm-bg);color:var(--hm-text)}.settings-dialog::backdrop{background:#10251d77}${foldStyles('.advanced')}${foldStyles('.advanced>details.section')}.editor{overflow-wrap:anywhere}.icon-field input{min-width:0}.sheet-header .hm-icon-button{flex-shrink:0}
+:host([embedded]){width:372px;max-width:100%;background:var(--hm-bg);border:1px solid var(--hm-line);border-radius:18px;box-shadow:var(--hm-shadow)}.sheet-header{display:flex;align-items:center;gap:8px;margin-bottom:8px}.sheet-header h2{flex:1;margin:0;overflow-wrap:anywhere}.basic{display:grid;gap:12px}.field-title{display:flex;align-items:center;justify-content:flex-start;gap:2px;min-height:32px}.icon-field{display:flex;gap:8px;align-items:center}.icon-field hm-icon{flex:0 0 28px}.sheet-tools{display:flex;align-items:center;gap:8px;position:sticky;bottom:0;margin:12px 0 0;padding:10px 0;background:var(--hm-bg);border-top:1px solid var(--hm-line);z-index:2}.sheet-tools .spacer{flex:1}.sheet-tools .primary{padding:8px 12px}.sheet-header{position:sticky;top:-14px;background:var(--hm-bg);z-index:3}.add-menu{display:grid;gap:10px}.settings-dialog{width:min(820px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;padding:18px;border:1px solid var(--hm-line);border-radius:20px;background:var(--hm-bg);color:var(--hm-text)}.settings-dialog::backdrop{background:#10251d77}${foldStyles('.advanced')}${foldStyles('.advanced>details.section')}.editor{overflow-wrap:anywhere}.icon-field input{min-width:0}.sheet-header .hm-icon-button{flex-shrink:0}
 
 .quick{margin:12px 0 4px;padding:12px;border-radius:14px;background:var(--hm-surface)}.quick .note{margin:6px 0 0}.plans{display:grid;gap:6px;margin-top:10px}.plans .plan{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--hm-line);border-radius:10px}
 .palette{display:flex;flex-wrap:wrap;gap:4px}.palette button{padding:0 8px}.symbol-color>summary{min-height:44px;line-height:44px;cursor:pointer}.symbol-color small{font-size:12px;color:var(--hm-muted)}
 :host{display:block;font:14px var(--hm-font);color:var(--hm-text)}*{box-sizing:border-box}[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:var(--hm-bg);border:1px solid var(--hm-line);border-radius:9px;padding:9px 12px;min-height:44px}button:hover{background:var(--hm-surface-2)}button:disabled{opacity:.5;cursor:default}input,select,textarea{width:100%;min-height:44px;border:1px solid var(--hm-line);border-radius:8px;background:var(--hm-bg);padding:8px}input[type=checkbox]{width:20px;min-height:20px}textarea{font:12px ui-monospace,monospace;min-height:85px;resize:vertical}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--hm-accent);outline-offset:2px}.editor{padding:14px;max-width:980px;margin:auto}h2{font-size:18px;margin:0 0 15px}h3{font-size:14px;margin:0}.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.toolbar select{flex:1;min-width:160px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.field{display:flex;flex-direction:column;gap:6px;font-size:12px}.full{grid-column:1/-1}.actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}.primary{background:var(--hm-accent);color:var(--hm-on-accent);border-color:var(--hm-accent)}.danger{color:var(--hm-error)}.section{margin-top:15px;border:1px solid var(--hm-line);border-radius:10px;padding:12px}.section>summary{cursor:pointer;font-weight:600;min-height:30px;line-height:30px}.section-body{margin-top:10px}.note{font-size:12px;line-height:1.6;color:var(--hm-muted)}.pending{color:var(--hm-estimated)}.plan-conflicts{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid color-mix(in srgb,var(--hm-estimated) 45%,var(--hm-line));border-radius:10px}.status{font-size:12px;line-height:1.6;padding:10px;margin-top:10px;background:color-mix(in srgb,var(--hm-estimated) 14%,var(--hm-bg));border-radius:9px}.status:empty{display:none}.check{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.6;margin-top:10px}.controls{display:flex;flex-direction:column;gap:9px;margin-top:10px}.control-row{display:grid;grid-template-columns:1fr 1fr 1.2fr auto;gap:7px;align-items:end;padding:9px;background:var(--hm-surface);border-radius:8px}.room-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;gap:7px;align-items:end;padding:9px;background:var(--hm-surface);border-radius:8px;margin-bottom:6px}.room-row .note{align-self:center}fieldset.mode{border:1px solid var(--hm-line);border-radius:8px;margin:10px 0;padding:8px 12px}.control-row button{padding:8px}.preview{padding:12px;margin-top:12px;border:1px solid var(--hm-line);border-radius:9px;background:var(--hm-surface)}.preview ul{padding-left:20px;font-size:12px;line-height:1.7}.file{font-size:12px}.readonly{font-size:11px;color:var(--hm-muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}@media(max-width:580px){.editor{padding:10px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.control-row{grid-template-columns:1fr 1fr}.room-row{grid-template-columns:1fr auto auto auto}.room-row .note{grid-column:1/-1}.control-row label:nth-child(3){grid-column:1/-1}.control-row button{grid-column:2;justify-self:end}.toolbar button{flex:1}.actions button{flex:1}.section{padding:10px}}`;
 /** 0.14 · the controls of a symbol and «Agregar un control». */
 const controlPickerStyles = `.ctl-list{display:grid;gap:6px}.ctl-row{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);color:var(--hm-ink);font:inherit;text-align:left}
-.ctl-row>ha-icon{--mdc-icon-size:20px;color:var(--hm-brand);flex:none}.ctl-name{flex:1;min-width:0;display:grid}.ctl-name b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctl-name small{font-size:12px;color:var(--hm-muted)}
+.ctl-row>hm-icon{--mdc-icon-size:20px;color:var(--hm-brand);flex:none}.ctl-name{flex:1;min-width:0;display:grid}.ctl-name b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ctl-name small{font-size:12px;color:var(--hm-muted)}
 .ctl-row.on{border-color:var(--hm-brand);background:color-mix(in srgb,var(--hm-brand) 8%,var(--hm-surface))}
-.ctl-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:1px dashed var(--hm-line);border-radius:12px;background:transparent;color:var(--hm-brand);font:inherit;font-weight:500}.ctl-add ha-icon{--mdc-icon-size:18px}
+.ctl-add{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:1px dashed var(--hm-line);border-radius:12px;background:transparent;color:var(--hm-brand);font:inherit;font-weight:500}.ctl-add hm-icon{--mdc-icon-size:18px}
 .ctl-pick{display:grid;gap:8px;padding:10px;border:1px solid var(--hm-line);border-radius:14px;background:var(--hm-surface-2)}.ctl-pick-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.ctl-pick-head b{font-weight:500}.ctl-mark{--mdc-icon-size:18px;color:var(--hm-brand);flex:none}.ctl-row:not(.on) .ctl-mark{color:var(--hm-muted)}.ctl-search{width:100%;min-height:40px;padding:0 12px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);color:var(--hm-ink);font:inherit}
 .ctl-tabs{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--hm-surface-2)}.ctl-tabs button{flex:1;min-height:34px;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);font:inherit}.ctl-tabs button[aria-selected=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:var(--hm-shadow)}
 .ctl-results{display:grid;gap:6px;max-height:min(420px,55vh);overflow:auto}.ctl-group{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--hm-muted);padding-top:6px}`;
@@ -201,6 +207,8 @@ const css =
   symbolSheetStyles +
   symbolAlertStyles +
   indicatorsEditorStyles +
+  animModuleStyles +
+  symbolStyles +
   editorSheetStyles +
   fieldErrorStyles +
   sheetStyles +
@@ -610,7 +618,7 @@ export class HomeManagerEditor extends HTMLElement {
   }
   /** 0.13: an icon button drawn with the full icon set; its name is the tooltip. */
   private ib(command: string, label: string, icon: string, extra = ''): string {
-    return `<button type="button" class="ib" data-command="${esc(command)}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}><ha-icon icon="${esc(icon)}" aria-hidden="true"></ha-icon></button>`;
+    return `<button type="button" class="ib" data-command="${esc(command)}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}><hm-icon icon="${esc(icon)}" aria-hidden="true"></hm-icon></button>`;
   }
   /** Colour (0.13): a palette of ten, another colour, and the person's own palette. */
   private colorFields(device?: Device): string {
@@ -625,7 +633,7 @@ export class HomeManagerEditor extends HTMLElement {
     const names = PALETTE_NAMES.map(([id, label]) => option(id, t(label), name)).join('');
     const mine =
       name === 'mine' ? this.ib('palette-remove', t('Quitar este color de Mi paleta'), 'mdi:minus-circle-outline') : '';
-    return `<div class="look-row top" title="${esc(t('Color'))}"><ha-icon icon="mdi:palette-outline" aria-hidden="true"></ha-icon><details class="colpick"${this.openSections.has('colpick') ? ' open' : ''}><summary class="colbtn" title="${esc(t('Abrir los colores'))}"><span class="cdot${current ? '' : ' auto'}" style="${current ? `background:${esc(current)}` : ''}"></span><span>${esc(current || t('Automático'))}</span><ha-icon icon="mdi:chevron-down" aria-hidden="true"></ha-icon></summary><div class="subpanel"><div class="palsel"><select data-palette aria-label="${esc(t('Paleta'))}">${names}</select>${this.ib('palette-add', t('Agregar este color a Mi paleta'), 'mdi:plus-circle-outline')}${mine}</div><div class="swatches" role="group" aria-label="${esc(t('Paleta'))}">${swatches}<label class="sw custom" title="${esc(t('Otro color'))}"><input type="color" data-color value="${esc(current || paletteColors(name)[0])}" aria-label="${esc(t('Otro color'))}"></label>${this.ib('color-auto', t('Automático'), 'mdi:auto-fix', `aria-pressed="${!current}"`)}</div></div></details><input type="hidden" name="color" value="${esc(current)}"></div>`;
+    return `<div class="look-row top" title="${esc(t('Color'))}"><hm-icon icon="mdi:palette-outline" aria-hidden="true"></hm-icon><details class="colpick"${this.openSections.has('colpick') ? ' open' : ''}><summary class="colbtn" title="${esc(t('Abrir los colores'))}"><span class="cdot${current ? '' : ' auto'}" style="${current ? `background:${esc(current)}` : ''}"></span><span>${esc(current || t('Automático'))}</span><hm-icon icon="mdi:chevron-down" aria-hidden="true"></hm-icon></summary><div class="subpanel"><div class="palsel"><select data-palette aria-label="${esc(t('Paleta'))}">${names}</select>${this.ib('palette-add', t('Agregar este color a Mi paleta'), 'mdi:plus-circle-outline')}${mine}</div><div class="swatches" role="group" aria-label="${esc(t('Paleta'))}">${swatches}<label class="sw custom" title="${esc(t('Otro color'))}"><input type="color" data-color value="${esc(current || paletteColors(name)[0])}" aria-label="${esc(t('Otro color'))}"></label>${this.ib('color-auto', t('Automático'), 'mdi:auto-fix', `aria-pressed="${!current}"`)}</div></div></details><input type="hidden" name="color" value="${esc(current)}"></div>`;
   }
   /** Free size, transparency and shape (#93). Written only when touched: old plans stay the same.
    * 0.13: a slider and its % side by side; shapes as drawings. */
@@ -651,7 +659,7 @@ export class HomeManagerEditor extends HTMLElement {
       percent: boolean,
       touched: boolean,
     ) =>
-      `<div class="look-row" title="${esc(label)}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(label)}"${touched ? ' data-touched' : ''}><label class="num"><input type="number" data-mirror="${name}" min="${percent ? min * 100 : min}" max="${percent ? max * 100 : max}" step="${percent ? step * 100 : step}" value="${Math.round(percent ? value * 100 : value)}" aria-label="${esc(t('{name} en %', { name: label }))}"><span>%</span></label></div>`;
+      `<div class="look-row" title="${esc(label)}"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${esc(label)}"${touched ? ' data-touched' : ''}><label class="num"><input type="number" data-mirror="${name}" min="${percent ? min * 100 : min}" max="${percent ? max * 100 : max}" step="${percent ? step * 100 : step}" value="${Math.round(percent ? value * 100 : value)}" aria-label="${esc(t('{name} en %', { name: label }))}"><span>%</span></label></div>`;
     const room = this.configuration.symbolSizes
       ? row(
           'roomScale',
@@ -682,7 +690,7 @@ export class HomeManagerEditor extends HTMLElement {
         ),
       )
       .join('');
-    return `<div class="look-fields">${row('scale', 'mdi:resize', t('Tamaño'), 0.5, 2.5, 0.05, scale, true, device?.display.scale !== undefined)}${room}${row('opacity', 'mdi:circle-opacity', t('Opacidad del fondo'), 0, 100, 5, opacity, false, device?.display.opacity !== undefined)}<div class="look-row"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon><div class="seg" role="radiogroup" aria-label="${esc(t('Forma'))}">${shapeButtons}</div><input type="hidden" name="shape" value="${esc(shape)}"></div></div>`;
+    return `<div class="look-fields">${row('scale', 'mdi:resize', t('Tamaño'), 0.5, 2.5, 0.05, scale, true, device?.display.scale !== undefined)}${room}${row('opacity', 'mdi:circle-opacity', t('Opacidad del fondo'), 0, 100, 5, opacity, false, device?.display.opacity !== undefined)}<div class="look-row"><hm-icon icon="mdi:shape-outline" aria-hidden="true"></hm-icon><div class="seg" role="radiogroup" aria-label="${esc(t('Forma'))}">${shapeButtons}</div><input type="hidden" name="shape" value="${esc(shape)}"></div></div>`;
   }
   /** F1 (mockup v18): Look as a module: size, size per space, opacity, shape, style and colour. */
   private lookModule(device?: Device): string {
@@ -696,7 +704,7 @@ export class HomeManagerEditor extends HTMLElement {
     };
     const style = device?.display.style;
     const summary = `${Math.round(scale * 100)} % · ${shapes[device?.display.shape ?? '']} · ${t(STYLE_NAMES[style ?? globalControlStyle()])}${style ? '' : ` (${t('general')})`}`;
-    const title = `<ha-icon class="module-icon" icon="mdi:palette-outline" aria-hidden="true"></ha-icon><span class="module-text"><span class="module-name">${esc(t('Aspecto'))}</span><span class="module-sum">${esc(summary)}</span></span>`;
+    const title = `<hm-icon class="module-icon" icon="mdi:palette-outline" aria-hidden="true"></hm-icon><span class="module-text"><span class="module-name">${esc(t('Aspecto'))}</span><span class="module-sum">${esc(summary)}</span></span>`;
     return `<div class="module-card look-card">${this.section('module-look', title, this.lookFields(device) + this.styleField(device) + this.colorFields(device))}</div>`;
   }
   private styleField(device?: Device): string {
@@ -706,13 +714,13 @@ export class HomeManagerEditor extends HTMLElement {
     const choices = ['', ...CONTROL_STYLES]
       .map(style => {
         const name = style ? t(STYLE_NAMES[style as keyof typeof STYLE_NAMES]) : t('Como el general');
-        return `<button type="button" class="stp2${style ? '' : ' inh'}" data-command="style-pick" data-style-value="${style}" role="radio" aria-checked="${style === value}" aria-label="${esc(name)}" title="${esc(name)}">${swatch(style || globalControlStyle())}${style ? '' : '<i class="inh-mark"><ha-icon icon="mdi:link-variant" aria-hidden="true"></ha-icon></i>'}</button>`;
+        return `<button type="button" class="stp2${style ? '' : ' inh'}" data-command="style-pick" data-style-value="${style}" role="radio" aria-checked="${style === value}" aria-label="${esc(name)}" title="${esc(name)}">${swatch(style || globalControlStyle())}${style ? '' : '<i class="inh-mark"><hm-icon icon="mdi:link-variant" aria-hidden="true"></hm-icon></i>'}</button>`;
       })
       .join('');
     const name = value
       ? t(STYLE_NAMES[value as keyof typeof STYLE_NAMES])
       : `${t('Como el general')} · ${t(STYLE_NAMES[globalControlStyle()])}`;
-    return `<div class="look-row" title="${esc(t('Estilo'))}"><ha-icon icon="mdi:format-paint" aria-hidden="true"></ha-icon><div class="stpick2" role="radiogroup" aria-label="${esc(t('Estilo'))}">${choices}<span class="stp2-n">${esc(name)}</span></div><input type="hidden" name="symStyle" value="${esc(value)}"></div>`;
+    return `<div class="look-row" title="${esc(t('Estilo'))}"><hm-icon icon="mdi:format-paint" aria-hidden="true"></hm-icon><div class="stpick2" role="radiogroup" aria-label="${esc(t('Estilo'))}">${choices}<span class="stp2-n">${esc(name)}</span></div><input type="hidden" name="symStyle" value="${esc(value)}"></div>`;
   }
   private lookChange(data: FormData, previous?: Device): Partial<Device['display']> {
     const touched = (name: string) =>
@@ -741,16 +749,16 @@ export class HomeManagerEditor extends HTMLElement {
     const sizes = this.configuration.symbolSizes;
     const shown = sizes ?? DEFAULT_SIZES;
     const slider = (key: keyof typeof shown, label: string, icon: string) =>
-      `<div class="look-row size-row" title="${esc(label)}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="rl">${esc(label)}</span><input type="range" min="0.5" max="2.5" step="0.05" data-size-key="${key}" value="${shown[key]}" aria-label="${esc(label)}"${sizes ? '' : ' disabled'}><output>${Math.round(shown[key] * 100)} %</output></div>`;
+      `<div class="look-row size-row" title="${esc(label)}"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon><span class="rl">${esc(label)}</span><input type="range" min="0.5" max="2.5" step="0.05" data-size-key="${key}" value="${shown[key]}" aria-label="${esc(label)}"${sizes ? '' : ' disabled'}><output>${Math.round(shown[key] * 100)} %</output></div>`;
     const initial = this.configuration.initialView;
     const local = this.localInitial;
-    const growth = `<label class="switch-row" title="${esc(t('Apagado, todos los símbolos tienen siempre el mismo tamaño, como hasta ahora. Cada símbolo puede tener sus propios valores en su ficha.'))}"><ha-icon icon="mdi:magnify-plus-outline" aria-hidden="true"></ha-icon><span>${esc(t('Que los símbolos cambien de tamaño con el zoom'))}</span><input type="checkbox" role="switch" data-sizes-on${sizes ? ' checked' : ''}></label>`;
+    const growth = `<label class="switch-row" title="${esc(t('Apagado, todos los símbolos tienen siempre el mismo tamaño, como hasta ahora. Cada símbolo puede tener sus propios valores en su ficha.'))}"><hm-icon icon="mdi:magnify-plus-outline" aria-hidden="true"></hm-icon><span>${esc(t('Que los símbolos cambien de tamaño con el zoom'))}</span><input type="checkbox" role="switch" data-sizes-on${sizes ? ' checked' : ''}></label>`;
     const help = (text: string) => helpTip(t('Ayuda'), text);
     const state = initial ? t('El plano abre en la vista guardada') : t('El plano abre entero');
     const device = local ? t('Este equipo usa su propia vista') : t('Este equipo usa la misma vista');
     const tool = (command: string, label: string, icon: string, disabled = false) =>
-      `<button type="button" class="vbtn" data-command="${command}" aria-label="${esc(label)}" title="${esc(label)}"${disabled ? ' disabled' : ''}><ha-icon icon="${icon}" aria-hidden="true"></ha-icon></button>`;
-    const view = `<div class="sec">${esc(t('Vista inicial'))}<span class="grow"></span>${help(t('Guardá la vista que tenés ahora en el plano para que siempre abra así. «Sólo en este equipo» sirve para una tableta fija en la pared.'))}</div><div class="viewcard"><span class="vtile"><ha-icon icon="${initial || local ? 'mdi:image-filter-center-focus' : 'mdi:fit-to-screen-outline'}" aria-hidden="true"></ha-icon></span><span class="vtx"><b>${esc(state)}</b><span>${esc(device)}</span></span></div><div class="vtools">${tool('view-save', t('Guardar la vista actual como inicial'), 'mdi:content-save-outline')}${tool('view-save-local', t('Sólo en este equipo'), 'mdi:monitor')}${tool('view-clear', t('Quitar vista inicial'), 'mdi:delete-outline', !initial)}${tool('view-clear-local', t('Olvidar la de este equipo'), 'mdi:monitor-off', !local)}</div>`;
+      `<button type="button" class="vbtn" data-command="${command}" aria-label="${esc(label)}" title="${esc(label)}"${disabled ? ' disabled' : ''}><hm-icon icon="${icon}" aria-hidden="true"></hm-icon></button>`;
+    const view = `<div class="sec">${esc(t('Vista inicial'))}<span class="grow"></span>${help(t('Guardá la vista que tenés ahora en el plano para que siempre abra así. «Sólo en este equipo» sirve para una tableta fija en la pared.'))}</div><div class="viewcard"><span class="vtile"><hm-icon icon="${initial || local ? 'mdi:image-filter-center-focus' : 'mdi:fit-to-screen-outline'}" aria-hidden="true"></hm-icon></span><span class="vtx"><b>${esc(state)}</b><span>${esc(device)}</span></span></div><div class="vtools">${tool('view-save', t('Guardar la vista actual como inicial'), 'mdi:content-save-outline')}${tool('view-save-local', t('Sólo en este equipo'), 'mdi:monitor')}${tool('view-clear', t('Quitar vista inicial'), 'mdi:delete-outline', !initial)}${tool('view-clear-local', t('Olvidar la de este equipo'), 'mdi:monitor-off', !local)}</div>`;
     return `<div class="sec">${esc(t('Tamaño de los símbolos'))}<span class="grow"></span>${help(t('Cuánto crecen los símbolos al acercar el plano: en la casa entera, en la vista de un espacio, y sus límites.'))}</div>${growth}<div class="look-fields">${slider('house', t('Casa entera'), 'mdi:home-outline')}${slider('room', t('Vista por espacio'), 'mdi:crop-free')}${slider('min', t('Mínimo'), 'mdi:arrow-collapse')}${slider('max', t('Máximo'), 'mdi:arrow-expand')}</div>${view}`;
   }
   /** Set by the card: which image of the plan shows in this browser ('' = the original). */
@@ -910,7 +918,7 @@ export class HomeManagerEditor extends HTMLElement {
             .map(action => {
               const on = pinned.has(shortcutId(action));
               const name = action.translate ? t(action.name) : action.name;
-              return `<div class="shortcut-row"><ha-icon icon="${esc(action.icon)}" aria-hidden="true"></ha-icon><span>${esc(name)}</span><button type="button" data-command="shortcut-toggle" data-shortcut-key="${esc(action.key)}" aria-pressed="${on}"${!on && pinned.size >= MAX_SHORTCUTS ? ' disabled' : ''}>${esc(on ? t('Quitar atajo') : t('Atajo'))}</button></div>`;
+              return `<div class="shortcut-row"><hm-icon icon="${esc(action.icon)}" aria-hidden="true"></hm-icon><span>${esc(name)}</span><button type="button" data-command="shortcut-toggle" data-shortcut-key="${esc(action.key)}" aria-pressed="${on}"${!on && pinned.size >= MAX_SHORTCUTS ? ' disabled' : ''}>${esc(on ? t('Quitar atajo') : t('Atajo'))}</button></div>`;
             })
             .join('')}</div>`;
         })
@@ -1086,7 +1094,7 @@ export class HomeManagerEditor extends HTMLElement {
         this.previewFingerprint = fingerprint;
         const title = this.root.querySelector('.sheet-header h2');
         if (title) title.textContent = device.display.label;
-        this.root.querySelector('.sheet-glyph ha-icon')?.setAttribute('icon', device.display.icon);
+        this.root.querySelector('.sheet-glyph hm-icon')?.setAttribute('icon', device.display.icon);
         this.dispatchEvent(
           new CustomEvent('homemanager-device-preview', {
             bubbles: true,
@@ -1295,10 +1303,10 @@ export class HomeManagerEditor extends HTMLElement {
   private homesBody(): string {
     const app = this.appContext;
     if (!app) return '';
-    return `<label class="field">${esc(t('Hogar que se muestra'))}<select data-app-select="home" aria-label="${esc(t('Hogar que se muestra'))}">${app.homes.map(home => option(home.home_id, home.title ?? home.home_id, app.selected ?? '')).join('')}</select></label><p class="note">${esc(t('Cada hogar tiene su propio plano, sus dispositivos y su historial.'))}</p><div class="rooms-actions"><button type="button" data-app-command="new"><ha-icon icon="mdi:home-plus-outline" aria-hidden="true"></ha-icon>${esc(t('Nuevo hogar'))}</button></div>`;
+    return `<label class="field">${esc(t('Hogar que se muestra'))}<select data-app-select="home" aria-label="${esc(t('Hogar que se muestra'))}">${app.homes.map(home => option(home.home_id, home.title ?? home.home_id, app.selected ?? '')).join('')}</select></label><p class="note">${esc(t('Cada hogar tiene su propio plano, sus dispositivos y su historial.'))}</p><div class="rooms-actions"><button type="button" data-app-command="new"><hm-icon icon="mdi:home-plus-outline" aria-hidden="true"></hm-icon>${esc(t('Nuevo hogar'))}</button></div>`;
   }
   private controlsBody(): string {
-    return `<p class="note">${esc(t('Aprendé los botones de tus controles infrarrojos y de radio, armá sus controles y administrá los equipos que los envían.'))}</p><div class="rooms-actions"><button type="button" class="primary" data-app-command="rf"><ha-icon icon="mdi:remote" aria-hidden="true"></ha-icon>${esc(t('Abrir controles RF'))}</button></div>`;
+    return `<p class="note">${esc(t('Aprendé los botones de tus controles infrarrojos y de radio, armá sus controles y administrá los equipos que los envían.'))}</p><div class="rooms-actions"><button type="button" class="primary" data-app-command="rf"><hm-icon icon="mdi:remote" aria-hidden="true"></hm-icon>${esc(t('Abrir controles RF'))}</button></div>`;
   }
   openRoom(id: string, view?: RoomViewChoices): void {
     if (this.surface !== 'settings') this.openSettings('rooms-section');
@@ -1537,14 +1545,19 @@ export class HomeManagerEditor extends HTMLElement {
       };
       this.moduleUndo = undefined;
       this.alertDraft = alertSettingsDraft(selected);
-      this.fxDraft = { list: structuredClone(selected?.display.indicators ?? []), selected: 0 };
+      // F2: with no list of its own, the sheet shows the look the symbol's kind starts with.
+      this.fxDraft = {
+        list: structuredClone(selected?.display.indicators ?? []),
+        selected: 0,
+        auto: selected ? autoIndicators(selected, this._hass) : [],
+      };
     }
     const quick = uiButton(t('Agregar dispositivo desde Home Assistant'), 'pick-new', 'secondary', 'mdi:plus');
     const toolbar = this._embedded
       ? ''
       : `<div class="toolbar"><select id="device-select" aria-label="${esc(t('Dispositivo'))}"><option value="">${esc(t('Seleccionar icono'))}</option>${configuration.catalog.devices.map(device => option(device.id, device.display.label, selected?.id ?? '')).join('')}</select>${iconButton('add', t('Agregar dispositivo'), 'plus')}${iconButton('settings', t('Configuración'), 'settings')}</div>`;
     const header = (title: string, glyph?: string) =>
-      `<div class="sheet-header">${glyph ? `<span class="sheet-glyph" aria-hidden="true"><ha-icon icon="${esc(glyph)}"></ha-icon></span>` : ''}<h2>${esc(title)}</h2>${iconButton('close', t('Cerrar'), 'close')}</div>`;
+      `<div class="sheet-header">${glyph ? `<span class="sheet-glyph" aria-hidden="true"><hm-icon icon="${esc(glyph)}"></hm-icon></span>` : ''}<h2>${esc(title)}</h2>${iconButton('close', t('Cerrar'), 'close')}</div>`;
     const handle = this._embedded
       ? `<button class="sheet-handle" type="button" data-command="sheet-expand" aria-label="${esc(this.expanded ? t('Reducir ficha') : t('Ampliar ficha'))}" aria-expanded="${this.expanded}"><span aria-hidden="true"></span></button>`
       : '';
@@ -1762,7 +1775,7 @@ export class HomeManagerEditor extends HTMLElement {
     const rf = this.remotes.find(remote => remote.id === remoteId);
     const ir = infrared.find(remote => remote.id === irRemoteId);
     const controlRow = (field: 'remoteId' | 'irRemoteId', name: string, icon: string, count: number, tag: string) =>
-      `<div class="ctl-row"><ha-icon icon="${esc(icon)}" aria-hidden="true"></ha-icon><span class="ctl-name"><b>${esc(name)}</b><small>${esc(t('{count} botones', { count }))} · ${tag}</small></span><button type="button" class="hm-icon-button small" data-command="control-unlink" data-field="${field}" aria-label="${esc(t('Quitar {name} de este símbolo', { name }))}" title="${esc(t('Quitar {name} de este símbolo', { name }))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div>`;
+      `<div class="ctl-row"><hm-icon icon="${esc(icon)}" aria-hidden="true"></hm-icon><span class="ctl-name"><b>${esc(name)}</b><small>${esc(t('{count} botones', { count }))} · ${tag}</small></span><button type="button" class="hm-icon-button small" data-command="control-unlink" data-field="${field}" aria-label="${esc(t('Quitar {name} de este símbolo', { name }))}" title="${esc(t('Quitar {name} de este símbolo', { name }))}"><hm-icon icon="mdi:close" aria-hidden="true"></hm-icon></button></div>`;
     // 0.14 · N: the rows of before became «Sends via», «Learned remote» and the card (controlModule).
     void rf;
     void ir;
@@ -1801,10 +1814,10 @@ export class HomeManagerEditor extends HTMLElement {
     // Unticking an automatic infrastructure symbol needs an explicit other layer.
     const otherLayer =
       presented?.archetype === 'meter' ? 'energy' : presented?.archetype === 'sensor' ? 'sensors' : 'controls';
-    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><ha-icon icon="mdi:map-marker-outline" aria-hidden="true"></ha-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Eliminar dispositivo'), 'trash') : ''}${iconButton('close', this._embedded && device ? t('Listo') : t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
-      <label class="switch-row" title="${esc(t('Se oculta con el filtro de infraestructura'))}"><ha-icon icon="mdi:lan" aria-hidden="true"></ha-icon><span>${esc(t('Infraestructura'))}</span><input type="checkbox" role="switch" data-infra${infra ? ' checked' : ''} aria-label="${esc(t('Infraestructura'))}"><input type="hidden" name="layer" value="${esc(device?.display.layer ?? '')}" data-other-layer="${otherLayer}"></label>
+    return `<form id="device-form" novalidate><div class="symhead">${iconPicker(icon, t('Icono del dispositivo'), 'large data-device-icon')}<input type="hidden" name="icon" value="${esc(icon)}"><div class="titlebox"><input class="title-in" name="label" value="${esc(device?.display.label ?? '')}" required maxlength="240" aria-label="${esc(t('Nombre del dispositivo'))}" title="${esc(t('Nombre del dispositivo'))}" placeholder="${esc(t('Nombre'))}"><label class="spacepick" title="${esc(t('Habitación del dispositivo'))}"><hm-icon icon="mdi:map-marker-outline" aria-hidden="true"></hm-icon><select name="roomId" aria-label="${esc(t('Habitación del dispositivo'))}">${this.roomOptions(device ? (device.roomId ?? '') : '')}</select></label></div><span class="hbtns">${device ? iconButton('delete', t('Eliminar dispositivo'), 'trash') : ''}${iconButton('close', this._embedded && device ? t('Listo') : t('Cerrar'), 'close')}</span></div><div class="basic"><input type="hidden" name="kind" value="${esc(device?.kind ?? '')}">
+      <label class="switch-row" title="${esc(t('Se oculta con el filtro de infraestructura'))}"><hm-icon icon="mdi:lan" aria-hidden="true"></hm-icon><span>${esc(t('Infraestructura'))}</span><input type="checkbox" role="switch" data-infra${infra ? ' checked' : ''} aria-label="${esc(t('Infraestructura'))}"><input type="hidden" name="layer" value="${esc(device?.display.layer ?? '')}" data-other-layer="${otherLayer}"></label>
 </div>${this.lookModule(device)}<div class="sec">${esc(t('Módulos'))}</div>
-      ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div><div class="lbl">${esc(t('Valores'))}<span class="grow"></span></div>${show}<div class="values-host">${valuesEditor(this.valuesDraft ?? { values: [], place: 'inside' }, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}</form>
+      ${this.moduleBlock('device', binding, device)}${this.moduleBlock('indicators', `<div class="fx-host">${indicatorsEditor(this.fxDraft ?? { list: [], selected: 0 }, device, this.valueCandidates(device), this._hass)}</div>`, device)}${this.moduleBlock('rules', `<div class="sa-host">${this.alertsBody(device)}</div><input type="hidden" name="alertLook" value="${esc(JSON.stringify((device?.display as { alertLook?: AlertLook } | undefined)?.alertLook ?? {}))}">`, device)}${this.moduleBlock('gestures', `<div class="gestures-host">${this.gesturesForm()}</div>`, device)}${this.moduleBlock('anim', `<div class="anim-host">${this.animBody(device)}</div><input type="hidden" name="anim" value="${esc(JSON.stringify((device?.display as { anim?: SymbolAnim } | undefined)?.anim ?? {}))}">`, device)}</form>
       ${this.moduleBlock('control', this.controlModule(device, remotes + irField), device)}${this.moduleMenu(device)}
       <details class="advanced" id="device-options"${this.openSections.has('device-options') ? ' open' : ''}><summary>${esc(t('Más opciones'))}</summary><div class="grid">${advanced}</div>${fixed ? `<button type="button" data-command="correct-fixed">${esc(t('Corregir ubicación fija'))}</button>` : ''}${device ? this.section('state-section', t('Fuente de estado'), this.stateForm(device)) : ''}${iconButton('reset', t('Restablecer valores sugeridos'), 'reset')}</details>`;
   }
@@ -1816,19 +1829,19 @@ export class HomeManagerEditor extends HTMLElement {
     for (const device of catalog) groups.set(device.area || '', [...(groups.get(device.area || '') ?? []), device]);
     const ordered = [...groups.entries()].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : 1));
     const plus = (attrs: string, label: string) =>
-      `<button type="button" class="ib" ${attrs} aria-label="${esc(label)}" title="${esc(t('Agregar al plano'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button>`;
+      `<button type="button" class="ib" ${attrs} aria-label="${esc(label)}" title="${esc(t('Agregar al plano'))}"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon></button>`;
     const lists = ordered
       .map(
         ([area, devices]) =>
           `<div class="adg"><div class="sec">${esc(area || t('Sin espacio'))}</div><div class="adlist">${devices
             .map(
               device =>
-                `<div class="adrow" data-add-name="${esc(device.name.toLowerCase())}"><span class="adic"><ha-icon icon="${esc(device.icon)}" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(device.name)}</b><small>${esc(device.primaryEntityId.split('.')[0])}</small></span>${device.inPlan ? `<span class="adtag">${esc(t('En el plano'))}</span>` : plus(`data-command="add-ha" data-device-id="${esc(device.deviceId)}"`, t('Agregar {name}', { name: device.name }))}</div>`,
+                `<div class="adrow" data-add-name="${esc(device.name.toLowerCase())}"><span class="adic"><hm-icon icon="${esc(device.icon)}" aria-hidden="true"></hm-icon></span><span class="adtx"><b>${esc(device.name)}</b><small>${esc(device.primaryEntityId.split('.')[0])}</small></span>${device.inPlan ? `<span class="adtag">${esc(t('En el plano'))}</span>` : plus(`data-command="add-ha" data-device-id="${esc(device.deviceId)}"`, t('Agregar {name}', { name: device.name }))}</div>`,
             )
             .join('')}</div></div>`,
       )
       .join('');
-    return `<div class="sheet-head addhead"><span class="sym-icon-btn"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></span><div class="col"><h2>${esc(t('Agregar aparato'))}</h2><span class="sub">${esc(t('De Home Assistant o sin vincular'))}</span></div><button type="button" class="ib" data-command="close" aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div><div class="sheet-body addbody"><label class="adsearch"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon><input type="search" data-add-search placeholder="${esc(t('Buscar en Home Assistant'))}" aria-label="${esc(t('Buscar en Home Assistant'))}"></label>${lists || `<p class="nempty">${esc(t('Home Assistant no informó sus dispositivos en esta sesión.'))}</p>`}<p class="nempty" data-add-none hidden>${esc(t('Ningún aparato se llama así.'))}</p><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:magnify" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Otra entidad de Home Assistant'))}</b><small>${esc(t('Buscar cualquier entidad'))}</small></span>${plus('data-command="from-entity"', t('Desde Home Assistant'))}</div></div><div class="sec">${esc(t('Sin vincular'))}</div><div class="adlist"><div class="adrow"><span class="adic"><ha-icon icon="mdi:shape-outline" aria-hidden="true"></ha-icon></span><span class="adtx"><b>${esc(t('Un dibujo o recordatorio'))}</b><small>${esc(t('No necesita aparato'))}</small></span>${plus('data-command="add"', t('Dispositivo vacío'))}</div></div></div>`;
+    return `<div class="sheet-head addhead"><span class="sym-icon-btn"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon></span><div class="col"><h2>${esc(t('Agregar aparato'))}</h2><span class="sub">${esc(t('De Home Assistant o sin vincular'))}</span></div><button type="button" class="ib" data-command="close" aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><hm-icon icon="mdi:close" aria-hidden="true"></hm-icon></button></div><div class="sheet-body addbody"><label class="adsearch"><hm-icon icon="mdi:magnify" aria-hidden="true"></hm-icon><input type="search" data-add-search placeholder="${esc(t('Buscar en Home Assistant'))}" aria-label="${esc(t('Buscar en Home Assistant'))}"></label>${lists || `<p class="nempty">${esc(t('Home Assistant no informó sus dispositivos en esta sesión.'))}</p>`}<p class="nempty" data-add-none hidden>${esc(t('Ningún aparato se llama así.'))}</p><div class="adlist"><div class="adrow"><span class="adic"><hm-icon icon="mdi:magnify" aria-hidden="true"></hm-icon></span><span class="adtx"><b>${esc(t('Otra entidad de Home Assistant'))}</b><small>${esc(t('Buscar cualquier entidad'))}</small></span>${plus('data-command="from-entity"', t('Desde Home Assistant'))}</div></div><div class="sec">${esc(t('Sin vincular'))}</div><div class="adlist"><div class="adrow"><span class="adic"><hm-icon icon="mdi:shape-outline" aria-hidden="true"></hm-icon></span><span class="adtx"><b>${esc(t('Un dibujo o recordatorio'))}</b><small>${esc(t('No necesita aparato'))}</small></span>${plus('data-command="add"', t('Dispositivo vacío'))}</div></div></div>`;
   }
   /** v17 (mockup): what this symbol reads or sends in Home Assistant, and how it is today. */
   private connectionRows(device?: Device): string {
@@ -1867,7 +1880,7 @@ export class HomeManagerEditor extends HTMLElement {
     return `<div class="conn"><div class="sec">${esc(t('Conexión'))}</div>${rows
       .map(
         row =>
-          `<div class="crow"><ha-icon icon="${row.icon}" aria-hidden="true"></ha-icon><span class="ctx"><b>${esc(row.name)}</b>${row.detail ? `<small>${esc(row.detail)}</small>` : ''}</span><span class="ctag ${row.tone}">${esc(row.tag)}</span></div>`,
+          `<div class="crow"><hm-icon icon="${row.icon}" aria-hidden="true"></hm-icon><span class="ctx"><b>${esc(row.name)}</b>${row.detail ? `<small>${esc(row.detail)}</small>` : ''}</span><span class="ctag ${row.tone}">${esc(row.tag)}</span></div>`,
       )
       .join('')}</div>`;
   }
@@ -1920,6 +1933,72 @@ export class HomeManagerEditor extends HTMLElement {
     }
   }
   /** Clicks and changes of the alerts part (F3). True when handled. */
+  /** Animations module (mockup v18): «Turn on» in its preview plays what was chosen. */
+  private animTry = false;
+  private animBody(device?: Device): string {
+    if (!device) return '';
+    const input = this.root.querySelector<HTMLInputElement>('#device-form [name=anim]');
+    let own: SymbolAnim = (device.display as { anim?: SymbolAnim }).anim ?? {};
+    try {
+      if (input) own = JSON.parse(input.value || '{}') as SymbolAnim;
+    } catch {
+      /* The saved one stays. */
+    }
+    const shown = { ...device, display: { ...device.display, anim: own } } as Device;
+    const anim = animOf(shown, this._hass);
+    const spec = symbolSpec(shown, this._hass, Date.now());
+    const attrs = this.animTry
+      ? ` data-anim-while="${anim.while}" data-anim-speed="${anim.speed}"${/^#[0-9a-fA-F]{6}$/.test(anim.color) ? ` style="--anim-c:${anim.color}"` : ''}`
+      : '';
+    const preview = `<div class="marker"${attrs}><span class="primary">${renderSymbol({ ...spec, look: { ...spec.look, off: !this.animTry } })}</span></div>`;
+    return animModule(anim, preview, this.animTry);
+  }
+  private animEvent(target: HTMLElement): boolean {
+    const host = this.root.querySelector<HTMLElement>('.anim-host');
+    const input = this.root.querySelector<HTMLInputElement>('#device-form [name=anim]');
+    if (!host || !input) return false;
+    if (target.hasAttribute('data-anim-settings')) {
+      this.openSettings('appearance-section');
+      return true;
+    }
+    if (target.hasAttribute('data-anim-try')) {
+      this.animTry = !this.animTry;
+      host.innerHTML = this.animBody(this.device());
+      if (this.animTry) this.replayAnim(host);
+      return true;
+    }
+    let own: SymbolAnim = {};
+    try {
+      own = JSON.parse(input.value || '{}') as SymbolAnim;
+    } catch {
+      own = {};
+    }
+    const next = animChange(own, target);
+    if (!next) return false;
+    input.value = JSON.stringify(next);
+    host.innerHTML = this.animBody(this.device());
+    if (target.dataset.animField === 'on') this.replayAnim(host, true);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+  /** Plays «when it turns on» once in the preview. */
+  private replayAnim(host: HTMLElement, force = false): void {
+    const marker = host.querySelector<HTMLElement>('.an-prev .marker');
+    const input = this.root.querySelector<HTMLInputElement>('#device-form [name=anim]');
+    const device = this.device();
+    if (!marker || !device || (!this.animTry && !force)) return;
+    let own: SymbolAnim = {};
+    try {
+      own = JSON.parse(input?.value || '{}') as SymbolAnim;
+    } catch {
+      own = {};
+    }
+    const anim = animOf({ ...device, display: { ...device.display, anim: own } } as Device, this._hass);
+    if (anim.on === 'none') return;
+    marker.dataset.animOn = anim.on;
+    marker.dataset.animSpeed = anim.speed;
+    setTimeout(() => delete marker.dataset.animOn, 1200);
+  }
   private alertsEvent(target: HTMLElement): boolean {
     const device = this.device();
     // An old alert's row opens Settings › Alerts through its own command.
@@ -2003,7 +2082,7 @@ export class HomeManagerEditor extends HTMLElement {
           Record<ModuleId, string>
         >
       )[id] ?? 'module-' + id;
-    const title = `<ha-icon class="module-icon" icon="${MODULE_ICONS[id]}" aria-hidden="true"></ha-icon><span class="module-text"><span class="module-name">${esc(t(MODULE_LABELS[id]))}</span><span class="module-sum">${esc(this.moduleLine(id, device))}</span></span>`;
+    const title = `<hm-icon class="module-icon" icon="${MODULE_ICONS[id]}" aria-hidden="true"></hm-icon><span class="module-text"><span class="module-name">${esc(t(MODULE_LABELS[id]))}</span><span class="module-sum">${esc(this.moduleLine(id, device))}</span></span>`;
     return `<div data-module="${id}" class="module-card"${active ? '' : ' hidden'}>${this.section(sectionId, title, `${body}<div class="module-foot">${this.ib('module-remove', t('Quitar módulo'), 'mdi:trash-can-outline', `data-module-id="${id}"`)}</div>`)}</div>`;
   }
   private moduleMenu(device?: Device): string {
@@ -2014,7 +2093,7 @@ export class HomeManagerEditor extends HTMLElement {
       .filter(choice => choice.id !== 'native' || Object.keys(this.configuration.panels).length > 0)
       .map(
         choice =>
-          `<button type="button" class="module-add-row" data-command="module-add" data-module-id="${choice.id}" title="${esc(t(choice.reason ?? MODULE_PURPOSE[choice.id]))}" aria-label="${esc(t(MODULE_LABELS[choice.id]))}"${choice.reason ? ' disabled' : ''}><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon><ha-icon icon="${MODULE_ICONS[choice.id]}" aria-hidden="true"></ha-icon><span>${esc(t(MODULE_LABELS[choice.id]))}</span></button>`,
+          `<button type="button" class="module-add-row" data-command="module-add" data-module-id="${choice.id}" title="${esc(t(choice.reason ?? MODULE_PURPOSE[choice.id]))}" aria-label="${esc(t(MODULE_LABELS[choice.id]))}"${choice.reason ? ' disabled' : ''}><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon><hm-icon icon="${MODULE_ICONS[choice.id]}" aria-hidden="true"></hm-icon><span>${esc(t(MODULE_LABELS[choice.id]))}</span></button>`,
       )
       .join('');
     return `${chips ? `<div class="lbl">${esc(t('Agregar'))}<span class="grow"></span></div><div class="addmods module-menu" role="group" aria-label="${esc(t('Agregar'))}">${chips}</div>` : ''}${this.ib('module-undo', t('Deshacer cambio de módulo'), 'mdi:undo', this.moduleUndo ? '' : 'hidden')}`;
@@ -2043,8 +2122,8 @@ export class HomeManagerEditor extends HTMLElement {
     // 0.13 Alerts: the ones that use this symbol, each opens to be edited; ＋ makes a new one for it.
     const rules = device ? rulesForSymbol(this.configuration.rules ?? [], device.id) : [];
     const row = (level: string, name: string, key: string, on: boolean) =>
-      `<div class="symbol-rule${on ? '' : ' off'}" data-level="${esc(level)}"><span class="rule-dot" aria-hidden="true"></span><span class="rule-name">${esc(name)}</span><button type="button" class="hm-icon-button small" data-command="rules-open" data-rule="${esc(key)}" aria-label="${esc(t('Editar alerta'))}" title="${esc(t('Editar alerta'))}"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button></div>`;
-    return `<div class="symbol-rules">${rules.map(r => row(r.level, r.name, r.id, r.enabled)).join('')}${(device?.display.alerts ?? []).map((r, index) => row(r.level, readingName(r.reading, this._hass), `legacy:${device!.id}:${index}`, r.enabled !== false)).join('')}</div><button type="button" class="hm-icon-button small" data-command="rules-create" aria-label="${esc(t('Nueva alerta para este símbolo'))}" title="${esc(t('Nueva alerta para este símbolo'))}"><ha-icon icon="mdi:bell-plus-outline" aria-hidden="true"></ha-icon></button>`;
+      `<div class="symbol-rule${on ? '' : ' off'}" data-level="${esc(level)}"><span class="rule-dot" aria-hidden="true"></span><span class="rule-name">${esc(name)}</span><button type="button" class="hm-icon-button small" data-command="rules-open" data-rule="${esc(key)}" aria-label="${esc(t('Editar alerta'))}" title="${esc(t('Editar alerta'))}"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon></button></div>`;
+    return `<div class="symbol-rules">${rules.map(r => row(r.level, r.name, r.id, r.enabled)).join('')}${(device?.display.alerts ?? []).map((r, index) => row(r.level, readingName(r.reading, this._hass), `legacy:${device!.id}:${index}`, r.enabled !== false)).join('')}</div><button type="button" class="hm-icon-button small" data-command="rules-create" aria-label="${esc(t('Nueva alerta para este símbolo'))}" title="${esc(t('Nueva alerta para este símbolo'))}"><hm-icon icon="mdi:bell-plus-outline" aria-hidden="true"></hm-icon></button>`;
   }
   openRules(createFor?: string, rule?: string): void {
     if (!this.flushDevice()) return;
@@ -2101,14 +2180,14 @@ export class HomeManagerEditor extends HTMLElement {
       const all = groups.flatMap(([, options]) => options);
       const chosen = all.find(([id]) => id === current) ?? all[0];
       const name = chosen[0] === '' ? this.automaticGesture(gesture) : chosen[2];
-      return `<div class="gsub"><div class="gsub-h"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><b>${esc(t(label))}</b><span class="sub">${esc(name)}</span></div>${groups
+      return `<div class="gsub"><div class="gsub-h"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon><b>${esc(t(label))}</b><span class="sub">${esc(name)}</span></div>${groups
         .filter(([, options]) => options.length)
         .map(
           ([group, options]) =>
             `<div class="gsub-g"><span class="mini">${esc(group)}</span><div class="tiles" role="radiogroup" aria-label="${esc(group)}">${options
               .map(
                 ([id, ic, text]) =>
-                  `<button type="button" class="tl" role="radio" data-command="gesture-pick" data-gesture-key="${gesture}" data-gesture-value="${esc(id)}" aria-checked="${id === current}" aria-label="${esc(text)}" title="${esc(text)}"><ha-icon icon="${esc(ic)}" aria-hidden="true"></ha-icon></button>`,
+                  `<button type="button" class="tl" role="radio" data-command="gesture-pick" data-gesture-key="${gesture}" data-gesture-value="${esc(id)}" aria-checked="${id === current}" aria-label="${esc(text)}" title="${esc(text)}"><hm-icon icon="${esc(ic)}" aria-hidden="true"></hm-icon></button>`,
               )
               .join('')}</div></div>`,
         )
@@ -2144,14 +2223,14 @@ export class HomeManagerEditor extends HTMLElement {
       ['rf', 'mdi:access-point', t('Radio (RF)')],
     ] as const;
     const row = (glyph: string, label: string, control: string) =>
-      `<div class="cm-row"><ha-icon icon="${glyph}" aria-hidden="true"></ha-icon><span class="cm-lbl">${esc(label)}</span><div class="cm-ctl">${control}</div></div>`;
+      `<div class="cm-row"><hm-icon icon="${glyph}" aria-hidden="true"></hm-icon><span class="cm-lbl">${esc(label)}</span><div class="cm-ctl">${control}</div></div>`;
     let html = row(
       'mdi:send-outline',
       t('Envía por'),
       `<div class="cm-via" role="group" aria-label="${esc(t('Envía por'))}">${ways
         .map(
           ([id, glyph, label]) =>
-            `<button type="button" data-command="control-via" data-via="${id}" aria-pressed="${via === id}" aria-label="${esc(label)}" title="${esc(label)}"><ha-icon icon="${glyph}" aria-hidden="true"></ha-icon></button>`,
+            `<button type="button" data-command="control-via" data-via="${id}" aria-pressed="${via === id}" aria-label="${esc(label)}" title="${esc(label)}"><hm-icon icon="${glyph}" aria-hidden="true"></hm-icon></button>`,
         )
         .join('')}</div>`,
     );
@@ -2176,7 +2255,7 @@ export class HomeManagerEditor extends HTMLElement {
     html +=
       this.controlPicking && this.controlPicking === device?.id
         ? '<div class="ctl-pick" data-ctl-pick></div>'
-        : `<button type="button" class="ctl-add cm-add" data-command="control-pick"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${esc(t('Agregar otro control a este símbolo'))}</button>`;
+        : `<button type="button" class="ctl-add cm-add" data-command="control-pick"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon>${esc(t('Agregar otro control a este símbolo'))}</button>`;
     // The chosen control, as a card with its preview.
     const rfRemote = via === 'rf' ? this.remotes.find(item => item.id === remoteId) : undefined;
     const irRemote = via === 'ir' ? infrared.find(item => item.id === irRemoteId) : undefined;
@@ -2191,7 +2270,7 @@ export class HomeManagerEditor extends HTMLElement {
     if (empty) {
       // 0.14 · a symbol with no control yet: one door to create it, not a «Full control · 0 pieces» card.
       this.controlPreview = undefined;
-      html += `<div class="cm-card cm-empty"><ha-icon icon="mdi:remote" aria-hidden="true"></ha-icon><div class="cm-info"><b>${esc(t('Todavía no tiene un control'))}</b><button type="button" class="primary" data-command="design-open" data-via="ha"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon>${esc(t('Crear el control'))}</button></div></div>`;
+      html += `<div class="cm-card cm-empty"><hm-icon icon="mdi:remote" aria-hidden="true"></hm-icon><div class="cm-info"><b>${esc(t('Todavía no tiene un control'))}</b><button type="button" class="primary" data-command="design-open" data-via="ha"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon>${esc(t('Crear el control'))}</button></div></div>`;
     } else if (drawn) {
       const canvas = layoutOf(drawn).find(piece => piece.type === 'canvas');
       const style = t(STYLE_NAMES[canvas?.style ?? globalControlStyle()]);
@@ -2206,9 +2285,9 @@ export class HomeManagerEditor extends HTMLElement {
           ? t('1 pieza')
           : t('{count} piezas', { count: pieces });
       this.controlPreview = drawn;
-      html += `<div class="cm-card"><div class="cm-prev" data-cm-preview aria-hidden="true"></div><div class="cm-info"><b>${esc(name)}</b><small>${esc(count)} · ${esc(style)}</small><button type="button" class="primary" data-command="${learned ? 'control-edit' : 'design-open'}" data-via="${via}"><ha-icon icon="mdi:pencil" aria-hidden="true"></ha-icon>${esc(t('Editar'))}</button>${
+      html += `<div class="cm-card"><div class="cm-prev" data-cm-preview aria-hidden="true"></div><div class="cm-info"><b>${esc(name)}</b><small>${esc(count)} · ${esc(style)}</small><button type="button" class="primary" data-command="${learned ? 'control-edit' : 'design-open'}" data-via="${via}"><hm-icon icon="mdi:pencil" aria-hidden="true"></hm-icon>${esc(t('Editar'))}</button>${
         learned
-          ? `<button type="button" data-command="control-open" data-via="${via}"><ha-icon icon="mdi:remote" aria-hidden="true"></ha-icon>${esc(t('Abrir en Controles'))}</button>`
+          ? `<button type="button" data-command="control-open" data-via="${via}"><hm-icon icon="mdi:remote" aria-hidden="true"></hm-icon>${esc(t('Abrir en Controles'))}</button>`
           : ''
       }</div></div>`;
     } else this.controlPreview = undefined;
@@ -2232,8 +2311,8 @@ export class HomeManagerEditor extends HTMLElement {
     const text = JSON.stringify({ device, sheet: this.sheet });
     const choices = this.actionChoices().filter(choice => text.includes(JSON.stringify(choice.id)));
     const row = (choice: { id: string; label: string }) =>
-      `<div class="symbol-action"><ha-icon icon="mdi:flash-outline" aria-hidden="true"></ha-icon><span class="txt"><b>${esc(choice.label)}</b></span><button type="button" class="hm-icon-button small" data-command="action-edit" data-action="${esc(choice.id)}" aria-label="${esc(t('Editar acción {name}', { name: choice.label }))}" title="${esc(t('Editar acción'))}"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon></button></div>`;
-    return `<div class="lbl">${esc(t('Acciones'))}<span class="grow"></span><button type="button" class="hm-icon-button small" data-command="action-new" aria-label="${esc(t('Nueva acción'))}" title="${esc(t('Nueva acción'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button></div><div class="symbol-actions">${choices.map(row).join('')}</div>`;
+      `<div class="symbol-action"><hm-icon icon="mdi:flash-outline" aria-hidden="true"></hm-icon><span class="txt"><b>${esc(choice.label)}</b></span><button type="button" class="hm-icon-button small" data-command="action-edit" data-action="${esc(choice.id)}" aria-label="${esc(t('Editar acción {name}', { name: choice.label }))}" title="${esc(t('Editar acción'))}"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon></button></div>`;
+    return `<div class="lbl">${esc(t('Acciones'))}<span class="grow"></span><button type="button" class="hm-icon-button small" data-command="action-new" aria-label="${esc(t('Nueva acción'))}" title="${esc(t('Nueva acción'))}"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon></button></div><div class="symbol-actions">${choices.map(row).join('')}</div>`;
   }
   private controlsSection(inside = false): string {
     return renderControlsEditor(this.sheet!, this.suggestions(), this.actionChoices(), inside);
@@ -2524,7 +2603,7 @@ export class HomeManagerEditor extends HTMLElement {
     const about = t(
       'Guardá el dibujo en este archivo de Home Assistant. Si no afecta espacios ni dispositivos se aplica solo, y si los afecta te pregunta.',
     );
-    return `<div class="lbl">${esc(t('Plano vinculado'))}<span class="grow"></span></div><div class="k-row linked-box"><span class="ico-tile"><ha-icon icon="mdi:file-link-outline" aria-hidden="true"></ha-icon></span><span class="txt"><code>${esc(linked.path)}</code><span>${esc(text)}</span></span>${pending ? `<button type="button" class="hm-icon-button small" data-command="linked-review" aria-label="${esc(t('Revisar'))}" title="${esc(t('Revisar'))}"><ha-icon icon="mdi:file-compare" aria-hidden="true"></ha-icon></button>` : ''}<span class="hm-icon-button small info" role="img" aria-label="${esc(about)}" title="${esc(about)}"><ha-icon icon="mdi:information-outline" aria-hidden="true"></ha-icon></span></div>`;
+    return `<div class="lbl">${esc(t('Plano vinculado'))}<span class="grow"></span></div><div class="k-row linked-box"><span class="ico-tile"><hm-icon icon="mdi:file-link-outline" aria-hidden="true"></hm-icon></span><span class="txt"><code>${esc(linked.path)}</code><span>${esc(text)}</span></span>${pending ? `<button type="button" class="hm-icon-button small" data-command="linked-review" aria-label="${esc(t('Revisar'))}" title="${esc(t('Revisar'))}"><hm-icon icon="mdi:file-compare" aria-hidden="true"></hm-icon></button>` : ''}<span class="hm-icon-button small info" role="img" aria-label="${esc(about)}" title="${esc(about)}"><hm-icon icon="mdi:information-outline" aria-hidden="true"></hm-icon></span></div>`;
   }
   private async loadLinked(): Promise<void> {
     if (!this._hass || !this.homeId) return;
@@ -2646,9 +2725,9 @@ export class HomeManagerEditor extends HTMLElement {
     const imported = this.imported;
     const history =
       this.homeId && integrationAvailable(this._hass)
-        ? `<div class="lbl">${esc(t('Planos anteriores'))}<span class="grow"></span>${this.plans ? '' : `<button type="button" class="hm-icon-button small" data-command="plans" aria-label="${esc(t('Planos anteriores'))}" title="${esc(t('Ver planos anteriores'))}"><ha-icon icon="mdi:file-clock-outline" aria-hidden="true"></ha-icon></button>`}</div><div class="plans-box">${this.plans ? (this.plans.length ? `<div class="k-list plans">${this.plans.map(plan => `<div class="k-row plan"><span class="ico-tile"><ha-icon icon="mdi:file-clock-outline" aria-hidden="true"></ha-icon></span><span class="txt"><b>${esc(t('Revisión {n}', { n: plan.revision }))}</b><span>${esc(new Date(plan.created_at).toLocaleString(getLanguage()))} · ${Math.ceil(plan.bytes / 1024)} KiB</span></span><button type="button" class="hm-icon-button small" data-command="restore-plan" data-plan="${esc(plan.plan_id)}" aria-label="${esc(t('Restaurar'))}" title="${esc(t('Volver a este plano'))}"><ha-icon icon="mdi:restore" aria-hidden="true"></ha-icon></button></div>`).join('')}</div>` : `<p class="note">${esc(t('Todavía no hay planos anteriores.'))}</p>`) : ''}</div>`
+        ? `<div class="lbl">${esc(t('Planos anteriores'))}<span class="grow"></span>${this.plans ? '' : `<button type="button" class="hm-icon-button small" data-command="plans" aria-label="${esc(t('Planos anteriores'))}" title="${esc(t('Ver planos anteriores'))}"><hm-icon icon="mdi:file-clock-outline" aria-hidden="true"></hm-icon></button>`}</div><div class="plans-box">${this.plans ? (this.plans.length ? `<div class="k-list plans">${this.plans.map(plan => `<div class="k-row plan"><span class="ico-tile"><hm-icon icon="mdi:file-clock-outline" aria-hidden="true"></hm-icon></span><span class="txt"><b>${esc(t('Revisión {n}', { n: plan.revision }))}</b><span>${esc(new Date(plan.created_at).toLocaleString(getLanguage()))} · ${Math.ceil(plan.bytes / 1024)} KiB</span></span><button type="button" class="hm-icon-button small" data-command="restore-plan" data-plan="${esc(plan.plan_id)}" aria-label="${esc(t('Restaurar'))}" title="${esc(t('Volver a este plano'))}"><hm-icon icon="mdi:restore" aria-hidden="true"></hm-icon></button></div>`).join('')}</div>` : `<p class="note">${esc(t('Todavía no hay planos anteriores.'))}</p>`) : ''}</div>`
         : '';
-    return `<div class="copies"><button type="button" class="copy-tile" data-command="export" aria-label="${esc(t('Exportar JSON'))}" title="${esc(t('Exportar copia (JSON)'))}"><ha-icon icon="mdi:download" aria-hidden="true"></ha-icon></button><label class="drop"><ha-icon icon="mdi:upload" aria-hidden="true"></ha-icon><span><b>${esc(t('Importar'))}</b>JSON / SVG</span><input type="file" aria-label="${esc(t('Importar JSON o SVG'))}" accept=".json,.svg,application/json,image/svg+xml" id="import-file"></label></div>${history}${this.linkedBox()}${imported ? `<div class="preview"><h3>${esc(t('Resumen de importación'))}</h3><ul><li>Iconos nuevos: ${imported.summary.added.length}</li><li>Iconos eliminados: ${imported.summary.removed.length}</li><li>Iconos modificados: ${imported.summary.changed.length}</li><li>Acciones: ${imported.summary.actions}; paneles: ${imported.summary.panels}</li><li>Arquitectura: ${imported.summary.architectureChanged ? 'se reemplaza' : 'se conserva'}</li><li>Espacios nuevos: ${imported.summary.roomsAdded.length}; quitados: ${imported.summary.roomsRemoved.length}</li></ul>${importLossNote(imported.losses)}${imported.missingZones.length ? `<p class="note pending">Espacios sin zona en el nuevo plano: ${imported.missingZones.map(esc).join(', ')}. Sus dispositivos se conservan; el encuadre de esos espacios queda deshabilitado hasta agregar la zona.</p>` : ''}${imported.newZones.length ? `<p class="note">Zonas nuevas detectadas: ${imported.newZones.map(esc).join(', ')}. Podés agregarlas desde Espacios.</p>` : ''}${imported.viewBoxChanged ? `<fieldset class="mode"><legend>${esc(t('El viewBox cambió. ¿Cómo conservar las posiciones?'))}</legend><label class="check"><input type="radio" name="position-mode" value="drawing"${imported.positionMode === 'drawing' ? ' checked' : ''}><span>${esc(t('Mismo punto del dibujo (el plano se recortó o amplió)'))}</span></label><label class="check"><input type="radio" name="position-mode" value="relative"${imported.positionMode === 'relative' ? ' checked' : ''}><span>${esc(t('Misma proporción (el plano completo se reescaló)'))}</span></label></fieldset><p class="note pending">${esc(t('Exportá una copia actual antes de aplicar.'))}</p>` : ''}<div class="actions"><button type="button" data-command="cancel-import">${esc(t('Cancelar importación'))}</button><button type="button" data-command="backup">${esc(t('Exportar copia actual'))}</button><button type="button" class="primary" data-command="apply-import"${(imported.viewBoxChanged || losesData(imported.losses)) && !imported.backedUp ? ' disabled' : ''}>${esc(t('Aplicar importación al borrador'))}</button></div></div>` : ''}`;
+    return `<div class="copies"><button type="button" class="copy-tile" data-command="export" aria-label="${esc(t('Exportar JSON'))}" title="${esc(t('Exportar copia (JSON)'))}"><hm-icon icon="mdi:download" aria-hidden="true"></hm-icon></button><label class="drop"><hm-icon icon="mdi:upload" aria-hidden="true"></hm-icon><span><b>${esc(t('Importar'))}</b>JSON / SVG</span><input type="file" aria-label="${esc(t('Importar JSON o SVG'))}" accept=".json,.svg,application/json,image/svg+xml" id="import-file"></label></div>${history}${this.linkedBox()}${imported ? `<div class="preview"><h3>${esc(t('Resumen de importación'))}</h3><ul><li>Iconos nuevos: ${imported.summary.added.length}</li><li>Iconos eliminados: ${imported.summary.removed.length}</li><li>Iconos modificados: ${imported.summary.changed.length}</li><li>Acciones: ${imported.summary.actions}; paneles: ${imported.summary.panels}</li><li>Arquitectura: ${imported.summary.architectureChanged ? 'se reemplaza' : 'se conserva'}</li><li>Espacios nuevos: ${imported.summary.roomsAdded.length}; quitados: ${imported.summary.roomsRemoved.length}</li></ul>${importLossNote(imported.losses)}${imported.missingZones.length ? `<p class="note pending">Espacios sin zona en el nuevo plano: ${imported.missingZones.map(esc).join(', ')}. Sus dispositivos se conservan; el encuadre de esos espacios queda deshabilitado hasta agregar la zona.</p>` : ''}${imported.newZones.length ? `<p class="note">Zonas nuevas detectadas: ${imported.newZones.map(esc).join(', ')}. Podés agregarlas desde Espacios.</p>` : ''}${imported.viewBoxChanged ? `<fieldset class="mode"><legend>${esc(t('El viewBox cambió. ¿Cómo conservar las posiciones?'))}</legend><label class="check"><input type="radio" name="position-mode" value="drawing"${imported.positionMode === 'drawing' ? ' checked' : ''}><span>${esc(t('Mismo punto del dibujo (el plano se recortó o amplió)'))}</span></label><label class="check"><input type="radio" name="position-mode" value="relative"${imported.positionMode === 'relative' ? ' checked' : ''}><span>${esc(t('Misma proporción (el plano completo se reescaló)'))}</span></label></fieldset><p class="note pending">${esc(t('Exportá una copia actual antes de aplicar.'))}</p>` : ''}<div class="actions"><button type="button" data-command="cancel-import">${esc(t('Cancelar importación'))}</button><button type="button" data-command="backup">${esc(t('Exportar copia actual'))}</button><button type="button" class="primary" data-command="apply-import"${(imported.viewBoxChanged || losesData(imported.losses)) && !imported.backedUp ? ' disabled' : ''}>${esc(t('Aplicar importación al borrador'))}</button></div></div>` : ''}`;
   }
   private captureRows(): NativePanel['controls'] {
     const form = this.root.querySelector<HTMLFormElement>('#panel-form');
@@ -2716,7 +2795,7 @@ export class HomeManagerEditor extends HTMLElement {
         this.controlPickerTab === 'all' &&
         device?.bindings.entityId &&
         (!needle || device.display.label.toLowerCase().includes(needle))
-          ? `<div class="ctl-group">${esc(t('Home Assistant'))}</div><div class="ctl-row on"><ha-icon icon="${esc(device.display.icon)}" aria-hidden="true"></ha-icon><span class="ctl-name"><b>${esc(device.display.label)}</b><small>${esc(t('El aparato de este símbolo'))}</small></span><ha-icon class="ctl-mark" icon="mdi:check" aria-label="${esc(t('Ya está en el símbolo'))}"></ha-icon></div>`
+          ? `<div class="ctl-group">${esc(t('Home Assistant'))}</div><div class="ctl-row on"><hm-icon icon="${esc(device.display.icon)}" aria-hidden="true"></hm-icon><span class="ctl-name"><b>${esc(device.display.label)}</b><small>${esc(t('El aparato de este símbolo'))}</small></span><hm-icon class="ctl-mark" icon="mdi:check" aria-label="${esc(t('Ya está en el símbolo'))}"></hm-icon></div>`
           : '';
       const list = groups
         .map(
@@ -2726,12 +2805,12 @@ export class HomeManagerEditor extends HTMLElement {
               .map(row => {
                 const on = (row.field === 'remoteId' ? current.rf : current.ir) === row.id;
                 const what = on ? t('Ya está en el símbolo') : t('Agregar «{name}»', { name: row.name });
-                return `<button type="button" class="ctl-row${on ? ' on' : ''}" data-pick-field="${row.field}" data-pick="${esc(row.id)}"${on ? ' aria-pressed="true"' : ''} title="${esc(what)}"><ha-icon icon="${esc(row.icon)}" aria-hidden="true"></ha-icon><span class="ctl-name"><b>${esc(row.name)}</b><small>${esc(t('{count} botones', { count: row.count }))} · ${row.tag}</small></span><ha-icon class="ctl-mark" icon="${on ? 'mdi:check' : 'mdi:plus'}" aria-hidden="true"></ha-icon></button>`;
+                return `<button type="button" class="ctl-row${on ? ' on' : ''}" data-pick-field="${row.field}" data-pick="${esc(row.id)}"${on ? ' aria-pressed="true"' : ''} title="${esc(what)}"><hm-icon icon="${esc(row.icon)}" aria-hidden="true"></hm-icon><span class="ctl-name"><b>${esc(row.name)}</b><small>${esc(t('{count} botones', { count: row.count }))} · ${row.tag}</small></span><hm-icon class="ctl-mark" icon="${on ? 'mdi:check' : 'mdi:plus'}" aria-hidden="true"></hm-icon></button>`;
               })
               .join('')}`,
         )
         .join('');
-      host.innerHTML = `<div class="ctl-pick-head"><b>${esc(t('Agregar un control'))}</b><button type="button" class="hm-icon-button small" data-ctl-close aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><ha-icon icon="mdi:close" aria-hidden="true"></ha-icon></button></div><input type="search" class="ctl-search" placeholder="${esc(t('Buscar'))}" aria-label="${esc(t('Buscar'))}" value="${esc(query)}"><div class="ctl-tabs" role="tablist">${(
+      host.innerHTML = `<div class="ctl-pick-head"><b>${esc(t('Agregar un control'))}</b><button type="button" class="hm-icon-button small" data-ctl-close aria-label="${esc(t('Cerrar'))}" title="${esc(t('Cerrar'))}"><hm-icon icon="mdi:close" aria-hidden="true"></hm-icon></button></div><input type="search" class="ctl-search" placeholder="${esc(t('Buscar'))}" aria-label="${esc(t('Buscar'))}" value="${esc(query)}"><div class="ctl-tabs" role="tablist">${(
         [
           ['all', t('Todos')],
           ['learned', t('Controles aprendidos')],
@@ -2791,6 +2870,8 @@ export class HomeManagerEditor extends HTMLElement {
     if (saButton && saButton.tagName === 'BUTTON' && this.alertsEvent(saButton)) return;
     const fxButton = (event.target as Element).closest<HTMLElement>('.fx-host button');
     if (fxButton && this.fxEvent(fxButton)) return;
+    const animButton = (event.target as Element).closest<HTMLElement>('.anim-host button');
+    if (animButton && this.animEvent(animButton)) return;
     const valueButton = (event.target as Element).closest<HTMLElement>(
       '.values-host button[data-value-move], .values-host button[data-value-range-add], .values-host button[data-value-range-remove]',
     );
@@ -3408,6 +3489,7 @@ export class HomeManagerEditor extends HTMLElement {
   private onChange = (event: Event): void => {
     const target = event.target as HTMLInputElement | HTMLSelectElement;
     if (this.fxEvent(target)) return;
+    if (target.hasAttribute('data-anim-color') && this.animEvent(target)) return;
     if (this.valuesEvent(target)) return;
     if (
       (target as HTMLInputElement).type === 'range' &&
@@ -3636,6 +3718,14 @@ export class HomeManagerEditor extends HTMLElement {
           try {
             const look = JSON.parse(value(data, 'alertLook') || '{}') as AlertLook;
             return Object.keys(look).length ? { alertLook: look } : {};
+          } catch {
+            return {};
+          }
+        })() as object),
+        ...((() => {
+          try {
+            const anim = JSON.parse(value(data, 'anim') || '{}') as SymbolAnim;
+            return Object.keys(anim).length ? { anim } : {};
           } catch {
             return {};
           }

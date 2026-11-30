@@ -1,15 +1,17 @@
 import { categoryOf, sectionsOf } from './category.js';
 import { deviceActions } from './device-actions.js';
 import type { ModelDevice, ModelHass } from './types.js';
+import { animates } from './animations.js';
 
 /** 0.15 (mockup v18): Device, Indicators, Alerts, Gestures and Controls. «Beside the symbol» (P12)
  * and «Advanced panel» (F6) are gone; their ids stay only so old saved lists still read. */
-export type ModuleId = 'device' | 'indicators' | 'gestures' | 'control' | 'pinned' | 'native' | 'rules';
-export const MODULES: readonly ModuleId[] = ['device', 'indicators', 'rules', 'gestures', 'control'];
+export type ModuleId = 'device' | 'indicators' | 'gestures' | 'anim' | 'control' | 'pinned' | 'native' | 'rules';
+export const MODULES: readonly ModuleId[] = ['device', 'indicators', 'rules', 'gestures', 'anim', 'control'];
 export const MODULE_LABELS: Record<ModuleId, string> = {
   device: 'Dispositivo',
   indicators: 'Indicadores',
   gestures: 'Gestos',
+  anim: 'Animaciones',
   control: 'Control',
   pinned: 'Junto al símbolo',
   native: 'Panel avanzado',
@@ -20,8 +22,9 @@ export const MODULE_LABELS: Record<ModuleId, string> = {
 export function modulesOf(device: ModelDevice, hass?: ModelHass): ModuleId[] {
   if (device.display.modules) return device.display.modules.filter(id => MODULES.includes(id));
   const sections = sectionsOf(categoryOf(device, hass));
-  const found = new Set<ModuleId>(['device', 'gestures', 'rules']);
-  if (sections.show || device.display.show === 'value' || device.display.show === 'both') found.add('indicators');
+  const found = new Set<ModuleId>(['device', 'indicators', 'gestures', 'rules']);
+  void sections.show;
+  if (animates(device, hass)) found.add('anim');
   if (
     sections.controls ||
     device.bindings.controls?.length ||

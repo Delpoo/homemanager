@@ -27,7 +27,7 @@ const LEVELS: [VisualRule['level'], 'info' | 'warn' | 'crit', string][] = [
   ['warning', 'warn', 'Aviso'],
   ['alert', 'crit', 'Crítico'],
 ];
-const glyph = (icon: string) => `<ha-icon icon="${icon}" aria-hidden="true"></ha-icon>`;
+const glyph = (icon: string) => `<hm-icon icon="${icon}" aria-hidden="true"></hm-icon>`;
 function seg(name: string, value: string, options: [string, string, string?][]): string {
   return `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${options
     .map(
@@ -58,7 +58,7 @@ const PLACE_NAMES: Record<string, string> = {
   se: 'Abajo a la derecha',
 };
 const row = (icon: string, label: string, body: string, wide = false) =>
-  `<div class="look-row${wide ? ' wide' : ''}"><ha-icon icon="${icon}" aria-hidden="true"></ha-icon><span class="rl">${esc(label)}</span>${body}</div>`;
+  `<div class="look-row${wide ? ' wide' : ''}"><hm-icon icon="${icon}" aria-hidden="true"></hm-icon><span class="rl">${esc(label)}</span>${body}</div>`;
 
 /** The readings an alert of this symbol can watch: its entity and the readings linked to it. */
 export function alertReadings(device: Device, hass?: Hass): { id: string; name: string; binary: boolean; unit: string }[] {
@@ -315,7 +315,7 @@ export function alertLookChange(look: AlertLook, target: HTMLElement): AlertLook
 }
 
 export const symbolAlertStyles = `
-.sa-host .look-row{display:flex;align-items:center;gap:10px;min-height:40px}.sa-host .look-row>ha-icon{flex:none}.sa-host .look-row .rl{flex:1;min-width:0;font-size:13.5px}.sa-host .look-row.wide .rl{flex:0 0 96px}.sa-host .look-row.wide>:last-child{flex:1;min-width:0}
+.sa-host .look-row{display:flex;align-items:center;gap:10px;min-height:40px}.sa-host .look-row>hm-icon{flex:none}.sa-host .look-row .rl{flex:1;min-width:0;font-size:13.5px}.sa-host .look-row.wide .rl{flex:0 0 96px}.sa-host .look-row.wide>:last-child{flex:1;min-width:0}
 .seg .ib.txt{width:auto;padding:0 10px;font-size:12px;white-space:nowrap}.seg.sev3{display:flex}.seg.sev3 .ib{flex:1;padding:0 6px}
 .pos9{display:grid;grid-template-columns:repeat(3,14px);gap:3px;padding:4px;border:1px solid var(--hm-line);border-radius:8px;background:var(--hm-surface)}
 .p9{width:14px;height:14px;min-height:14px;padding:0;border:1px solid var(--hm-line);border-radius:4px;background:var(--hm-surface)}.p9[aria-checked=true]{background:var(--hm-brand);border-color:var(--hm-brand)}.p9c{width:14px;height:14px;border-radius:50%;background:color-mix(in srgb,var(--hm-ink) 12%,transparent)}

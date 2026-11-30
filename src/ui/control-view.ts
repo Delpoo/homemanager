@@ -31,7 +31,7 @@ export const controlViewStyles = `
 .cv-row{display:flex;flex-wrap:wrap;gap:6px}
 .cv-row>button{flex:1 1 auto;min-width:64px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .cv-row>button[aria-pressed=true]{background:var(--hm-accent);border-color:var(--hm-accent);color:var(--hm-on-accent)}
-.cv-row ha-icon{--mdc-icon-size:20px}
+.cv-row hm-icon{--mdc-icon-size:20px}
 .cv-updown{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cv-stops{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--hm-surface);touch-action:none;user-select:none}
 .cv-stops button{flex:1 1 0;min-width:0;min-height:40px;border:0;border-radius:999px;background:transparent;font-weight:600;color:var(--hm-muted);padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -41,7 +41,7 @@ export const controlViewStyles = `
 .cv.compact{display:flex;gap:4px;align-items:center}
 .cv.compact>button,.cv.compact .cv-updown button{width:34px;height:34px;min-height:34px;min-width:34px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:var(--hm-bg);border:1px solid var(--hm-line)}
 .cv.compact>button.text{width:auto;border-radius:999px;padding:0 10px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cv.compact ha-icon{--mdc-icon-size:18px}
+.cv.compact hm-icon{--mdc-icon-size:18px}
 .cv.compact .cv-updown{grid-template-columns:1fr;gap:2px}
 .cv.compact .cv-updown button{width:30px;height:24px;min-height:24px;border-radius:8px}
 .cv.compact .cv-row>button{min-width:0;min-height:30px;padding:0 8px;border-radius:999px;font-size:12px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -56,7 +56,7 @@ export const controlViewStyles = `
 `;
 
 const icon = (name?: string) =>
-  name && customElements.get('ha-icon') ? `<ha-icon icon="${esc(name)}"></ha-icon>` : '';
+  name && customElements.get('hm-icon') ? `<hm-icon icon="${esc(name)}"></hm-icon>` : '';
 
 export class ControlView {
   readonly element = document.createElement('div');

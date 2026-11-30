@@ -71,20 +71,21 @@ test('free size, opacity and shape are saved and drawn; a hidden layer is faded 
   expect(sensor.display.shape).toBeUndefined();
 });
 
-test('every symbol shows its link state while editing, and the mark opens the Device module (#95)', async ({
-  page,
-}) => {
+test('while editing, only a symbol still to link shows the orange dot (#95, mockup v17)', async ({ page }) => {
   await card(page).locator('[data-id="synthetic-fan"] .symbol-link').waitFor();
   await expect(card(page).locator('[data-id="synthetic-fan"]')).toHaveAttribute('data-link', 'unlinked');
   await expect(card(page).locator('[data-id="synthetic-light"]')).toHaveAttribute('data-link', 'linked');
-  await expect(card(page).locator('.marker .symbol-link:visible')).toHaveCount(3);
+  await expect(card(page).locator('.marker .symbol-link:visible')).toHaveCount(1);
 });
 
-test('outside editing the link mark follows Show link: unlinked by default, always, never (#95)', async ({ page }) => {
+test('outside editing the link mark follows Show link: none by default (mockup v17), unlinked, always (#95)', async ({
+  page,
+}) => {
   await card(page).getByRole('button', { name: 'Salir de edición', exact: true }).click();
   const visible = () => card(page).locator('.marker .symbol-link:visible');
-  await expect(visible()).toHaveCount(1);
+  await expect(visible()).toHaveCount(0);
   for (const [value, count] of [
+    ['unlinked', 1],
     ['always', 3],
     ['never', 0],
   ]) {

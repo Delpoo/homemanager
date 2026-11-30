@@ -95,8 +95,7 @@ export function setupAdapter(this: HomeManagerCard, configuration: Configuration
     this.unsubscribe = this.adapter.subscribe(s => {
       this.runtime = s;
       this.feed.update(this._hass, s, this.verifiedFeedbackEntities, Date.now());
-      this.refreshState();
-      this.updateShell();
+      this.scheduleLive();
     });
     this.adapter.setHass(this._hass ?? null);
     this.runtime = this.adapter.getSnapshot();

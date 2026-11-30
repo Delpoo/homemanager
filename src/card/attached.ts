@@ -140,7 +140,7 @@ export function mountAttached(this: HomeManagerCard): void {
       if (this.editingPlan && chosen)
         box.insertAdjacentHTML(
           'beforeend',
-          `<span class="agrip" data-agrip aria-hidden="true"></span><button type="button" class="alock" data-alock aria-pressed="${!!item.locked}" aria-label="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}" title="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}"><ha-icon icon="${item.locked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}" aria-hidden="true"></ha-icon></button>`,
+          `<span class="agrip" data-agrip aria-hidden="true"></span><button type="button" class="alock" data-alock aria-pressed="${!!item.locked}" aria-label="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}" title="${e(item.locked ? t('Soltar') : t('Fijar en su lugar'))}"><hm-icon icon="${item.locked ? 'mdi:lock-outline' : 'mdi:lock-open-variant-outline'}" aria-hidden="true"></hm-icon></button>`,
         );
       // In use its keys work; the plan behind does not pan or select.
       box.addEventListener('pointerdown', event => {
@@ -206,7 +206,14 @@ export function positionAttached(this: HomeManagerCard): void {
       this.attachedPreview?.att === stored.id && this.attachedPreview.device === d.id
         ? this.attachedPreview.item
         : stored;
-    box.hidden = marker.hidden && !this.editing;
+    // 0.15 (mockup v18): on the whole home a symbol shows only itself; its pieces appear when it
+    // is tapped or its space is zoomed in (on a phone, only when it is tapped). Always while editing.
+    const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 650px)').matches;
+    const shown =
+      this.editing ||
+      this.selected === d.id ||
+      (!phone && !!this.currentRoom && d.roomId === this.currentRoom);
+    box.hidden = (marker.hidden && !this.editing) || !shown || (box.classList.contains('missing') && !this.editing);
     const point = this.screen(d.position);
     const scale = scaleOf(this, d, item);
     box.style.left = `${point.x + item.dx * scale}px`;
@@ -309,5 +316,5 @@ export const attachedStyles = `
 .attached.chosen{outline:2px dashed var(--hm-edit);outline-offset:5px;border-radius:8px}
 .attached .agrip{position:absolute;right:-10px;bottom:-10px;width:14px;height:14px;border-radius:4px;background:var(--hm-edit);border:2px solid var(--hm-surface);cursor:nwse-resize;z-index:4}
 .attached .alock{position:absolute;top:-38px;right:-6px;display:grid;place-items:center;width:30px;height:30px;min-height:30px;padding:0;border:0;border-radius:9px;background:var(--hm-ink);color:var(--hm-bg);z-index:4}
-.attached .alock ha-icon{--mdc-icon-size:18px}
+.attached .alock hm-icon{--mdc-icon-size:18px}
 `;

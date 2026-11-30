@@ -3,8 +3,9 @@ import { finiteNumber, type ModelDevice, type ModelHass } from './types.js';
 /** Indicators (0.13): visual marks on a symbol driven by one Home Assistant reading.
  * Visual only — nothing here sends a command or decides an alert. A symbol has at
  * most one of each type. The reading is an entity's state or one of its attributes. */
-export type IndicatorType = 'ring' | 'border' | 'icon' | 'led' | 'number';
-export const INDICATOR_TYPES: IndicatorType[] = ['ring', 'border', 'icon', 'led', 'number'];
+export type IndicatorType = 'text' | 'badge' | 'ring' | 'fill' | 'border' | 'led' | 'icon' | 'number';
+/** 0.15 (mockup v18, F2 «Data on the symbol»): how a reading is shown. «number» is the 0.13 name of a text. */
+export const INDICATOR_TYPES: IndicatorType[] = ['text', 'badge', 'ring', 'fill', 'border', 'led', 'icon'];
 export interface IndicatorRange {
   from: number;
   to: number;
@@ -30,8 +31,8 @@ export interface Indicator {
   states?: Record<string, string>;
   /** No data (unknown, unavailable, missing). */
   none?: string;
-  /** Number: where it sits. */
-  position?: 'tr' | 'br' | 'b';
+  /** Text: inside (c), under (s) or beside (e) the symbol. Badge and LED: a corner. 0.13: tr, br, b. */
+  position?: 'c' | 's' | 'e' | 'ne' | 'nw' | 'se' | 'sw' | 'tr' | 'br' | 'b';
 }
 export const MAX_INDICATOR_RANGES = 8;
 export const MAX_INDICATOR_STATES = 16;
@@ -147,7 +148,7 @@ export interface Effects {
   border?: string;
   icon?: string;
   led?: string;
-  number?: { text: string; position: 'tr' | 'br' | 'b' };
+  number?: { text: string; position: NonNullable<Indicator['position']> };
 }
 export function effectsOf(device: ModelDevice, hass: ModelHass | undefined): Effects {
   const effects: Effects = {};

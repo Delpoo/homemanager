@@ -74,6 +74,60 @@ export class HomeManagerCard extends HTMLElement {
     this.updateShell();
   }
   updateShell = updateShell.bind(this);
+  /** 0.15: one redraw for a burst of changes, skipped when nothing the plan shows changed. */
+  private liveTimer = 0;
+  private liveAt = 0;
+  private liveKey = '';
+  private liveIds?: { draft: unknown; ids: string[] };
+  private stateTokens = new WeakMap<object, number>();
+  private tokenOf(value: object | undefined): number {
+    if (!value) return 0;
+    let token = this.stateTokens.get(value);
+    if (token === undefined) this.stateTokens.set(value, (token = ++this.stateTokenCount));
+    return token;
+  }
+  private lastAdmin?: boolean;
+  private stateTokenCount = 0;
+  scheduleLive(): void {
+    if (this.liveTimer) return;
+    const wait = Math.max(0, 300 - (performance.now() - this.liveAt));
+    this.liveTimer = window.setTimeout(() => {
+      this.liveTimer = 0;
+      this.liveAt = performance.now();
+      const key = this.currentLiveKey();
+      if (key === this.liveKey) return;
+      this.liveKey = key;
+      this.refreshState();
+    }, wait);
+  }
+  /** Forget the last redraw, so the next one happens (after the plan itself changed). */
+  invalidateLive(): void {
+    this.liveKey = '';
+  }
+  private currentLiveKey(): string {
+    const hass = this._hass;
+    if (!hass || !this.draft) return String(Math.random());
+    if (this.liveIds?.draft !== this.draft) {
+      // Every entity the plan mentions anywhere, plus the readings of the same devices.
+      const text = JSON.stringify(this.draft);
+      const ids = new Set<string>();
+      for (const match of text.matchAll(/[a-z_]+\.[a-z0-9_]+/g)) if (hass.states[match[0]]) ids.add(match[0]);
+      const devices = new Set([...ids].map(id => hass.entities?.[id]?.device_id).filter(Boolean));
+      if (devices.size)
+        for (const [id, entry] of Object.entries(hass.entities ?? {}))
+          if (entry?.device_id && devices.has(entry.device_id)) ids.add(id);
+      this.liveIds = { draft: this.draft, ids: [...ids] };
+    }
+    // Home Assistant replaces an entity's state object whenever it changes: its identity is enough.
+    let key = '';
+    for (const id of this.liveIds.ids) {
+      const state = hass.states[id];
+      if (!state) key += '-|';
+      else key += `${this.tokenOf(state)}.${this.tokenOf(state.attributes)}.${state.state}|`;
+    }
+    const alerts = this.feed.alerts.map(alert => `${alert.id}:${alert.level}`).join(',');
+    return `${key}#${JSON.stringify(this.runtime?.states ?? {})}#${alerts}#${Math.floor(Date.now() / 60000)}#${this.activity.latest?.updatedAt ?? ''}#${hass.connection?.connected !== false}#${hass.user?.is_admin === true}`;
+  }
   /** ⚙ menu (0.13 notebook): the list of sections. */
   openSettingsMenu(section?: SettingsSection): Promise<void> {
     return openConfiguration(this, section);
@@ -240,6 +294,9 @@ export class HomeManagerCard extends HTMLElement {
   // plan reads changes; unrelated HA churn costs a fingerprint comparison.
   set hass(value: Hass) {
     const planDarkChanged = this._hass?.themes?.darkMode !== value.themes?.darkMode;
+    const admin = value.user?.is_admin === true;
+    const adminChanged = admin !== this.lastAdmin;
+    this.lastAdmin = admin;
     this._hass = value;
     if (planDarkChanged) void renderPlanChoice(this);
     if (typeof value.themes?.darkMode === 'boolean') this.dataset.theme = value.themes.darkMode ? 'dark' : 'light';
@@ -252,8 +309,10 @@ export class HomeManagerCard extends HTMLElement {
     this.adapter?.setHass(value);
     if (this.editor) this.editor.hass = value;
     if (!this.adapter) this.refreshState();
-    this.updateControls();
-    this.updateShell();
+    // 0.15: Home Assistant reports every change in the house, several a second. The plan and Now
+    // are redrawn together, at most a few times a second, and only when something they show changed.
+    if (adminChanged || this.editing) this.updateControls();
+    this.scheduleLive();
     editing.noteDraftBackup(this);
     if (this.home && this.homeState === 'idle' && this.isConnected) void this.loadHome();
     if (!this.failureUnsubscribe && this.isConnected && value.connection?.subscribeMessage)
@@ -326,8 +385,7 @@ export class HomeManagerCard extends HTMLElement {
     this.activityTimer ??= setInterval(() => {
       if (this._hass) {
         this.feed.update(this._hass, this.runtime, this.verifiedFeedbackEntities, Date.now());
-        this.refreshState();
-        this.updateShell();
+        this.scheduleLive();
         void this.checkLinkedPlan();
       }
     }, 1000);
@@ -393,8 +451,8 @@ export class HomeManagerCard extends HTMLElement {
     this.panel?.close();
     this.shellUnsubscribe?.();
     this.root.innerHTML = `<style>${styles}${navMenuStyles}${roomView.navStyles}${zoneEditor.zoneEditStyles}${linkedPlan.linkedPlanStyles}${fullscreenStyles}${configurationStyles}${moveGridStyles}${attached.attachedStyles}${planToolStyles}${animationStyles}</style><section class="shell">${renderTopBar({ title: this.config.title ?? t('HomeManager'), admin: this._hass?.user?.is_admin === true, app: this.shellContext })}
-      <div class="editor-wrap" hidden><div class="editband"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon><span class="edit-title" role="status">${e(t('Editando el plano'))}<span class="edit-count sr"></span></span><span class="grow"></span><button type="button" data-command="undo">${e(t('Deshacer'))}</button><button type="button" data-command="redo">${e(t('Rehacer'))}</button><button type="button" data-command="discard">${e(t('Descartar cambios'))}</button><button type="button" class="save" data-command="save" data-dirty="false">${e(t('Guardar'))}</button></div></div>
-      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="room-labels"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><span class="stage-hint" aria-hidden="true">${e(t('Tocá un símbolo: su pantalla · mantenelo apretado: su control'))}</span>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><div class="modebar" role="group" aria-label="${e(t('Editar o usar'))}" title="${e(t('En «Usar» los controles del plano funcionan: tocá, deslizá o mantené apretado.'))}"><button type="button" class="mb" data-command="mode-edit" aria-pressed="true"><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>${e(t('Editar'))}</button><button type="button" class="mb" data-command="mode-use" aria-pressed="false"><ha-icon icon="mdi:gesture-tap" aria-hidden="true"></ha-icon>${e(t('Usar'))}</button></div><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar dispositivo'))}" title="${e(t('Agregar aparato'))}"><ha-icon icon="mdi:plus" aria-hidden="true"></ha-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
+      <div class="editor-wrap" hidden><div class="editband"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon><span class="edit-title" role="status">${e(t('Editando el plano'))}<span class="edit-count sr"></span></span><span class="grow"></span><button type="button" data-command="undo">${e(t('Deshacer'))}</button><button type="button" data-command="redo">${e(t('Rehacer'))}</button><button type="button" data-command="discard">${e(t('Descartar cambios'))}</button><button type="button" class="save" data-command="save" data-dirty="false">${e(t('Guardar'))}</button></div></div>
+      <div class="workspace"><div class="viewport" tabindex="0" role="group" aria-label="${e(t('Plano interactivo'))}"><div class="architecture"></div><div class="room-labels"></div><div class="overlay"></div><div class="empty" hidden>${e(t('Agregá una arquitectura SVG desde el editor.'))}</div><div class="placing-hint" hidden></div><span class="stage-hint" aria-hidden="true">${e(t('Tocá un símbolo: su pantalla · mantenelo apretado: su control'))}</span>${renderPlanNav()}${renderPlanTools(this.enabledLayers)}<div class="nav-layer"></div><div class="zones-layer"></div><div class="linked-note" hidden></div><div class="edit-add tooltop" hidden><div class="modebar" role="group" aria-label="${e(t('Editar o usar'))}" title="${e(t('En «Usar» los controles del plano funcionan: tocá, deslizá o mantené apretado.'))}"><button type="button" class="mb" data-command="mode-edit" aria-pressed="true"><hm-icon icon="mdi:pencil-outline" aria-hidden="true"></hm-icon>${e(t('Editar'))}</button><button type="button" class="mb" data-command="mode-use" aria-pressed="false"><hm-icon icon="mdi:gesture-tap" aria-hidden="true"></hm-icon>${e(t('Usar'))}</button></div><button type="button" class="addbtn" data-command="add-device" aria-label="${e(t('Agregar dispositivo'))}" title="${e(t('Agregar aparato'))}"><hm-icon icon="mdi:plus" aria-hidden="true"></hm-icon></button></div></div><homemanager-insights></homemanager-insights><div class="editor" hidden></div></div><div class="selection" hidden></div><div class="status" role="status" aria-live="polite"></div></section>`;
     this.insights = this.root.querySelector<DeviceScreenView>('homemanager-insights') ?? undefined;
     this.insights?.update(this);
     this.shellUnsubscribe = bindTopBar(this.root);

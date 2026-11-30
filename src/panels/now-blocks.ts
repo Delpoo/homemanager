@@ -61,7 +61,14 @@ return custom.flatMap(section => {
       }
       case 'energy': {
         const sorted = [...rows].sort((x, y) => (y.watts ?? -1) - (x.watts ?? -1));
-        const main = card.currentRoom ? undefined : sorted.find(row => row.roomless && row.watts !== null);
+        // The whole home's meter: one with no space, or else the biggest reading when it is at least
+        // the rest together (a meter in the kitchen's board reads the whole home).
+        const biggest = sorted[0];
+        const others = sorted.slice(1).reduce((sum, row) => sum + (row.watts ?? 0), 0);
+        const main = card.currentRoom
+          ? undefined
+          : (sorted.find(row => row.roomless && row.watts !== null) ??
+            (biggest?.watts != null && biggest.watts >= others ? biggest : undefined));
         const rest = sorted.filter(row => row !== main);
         const total = main?.watts ?? rest.reduce((sum, row) => sum + (row.watts ?? 0), 0);
         const top = block.top === 'all' ? rest : rest.slice(0, typeof block.top === 'number' ? block.top : 3);

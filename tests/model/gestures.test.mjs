@@ -8,14 +8,16 @@ const d = () => ({
   display: { label: 'Sample', icon: 'mdi:lightbulb' },
   bindings: { entityId: 'light.sample', primaryAction: 'legacy', controls: [{ id: 'power', type: 'cycle' }] },
 });
-test('0.15: an absent tap opens the screen (P9), an absent hold the control (P10), null keeps the panel', () => {
+test('0.15: an absent or old (null) tap opens the screen (P9), an absent hold the control (P10)', () => {
   const device = d(),
     before = structuredClone(device);
   assert.deepEqual(resolveGesture(device, 'tap'), { action: 'screen' });
   assert.deepEqual(resolveGesture(device, 'hold'), { action: 'panel' });
   assert.deepEqual(device, before);
   device.bindings.tap = null;
-  assert.deepEqual(resolveGesture(device, 'tap'), { action: 'panel' });
+  assert.deepEqual(resolveGesture(device, 'tap'), { action: 'screen' });
+  device.bindings.hold = null;
+  assert.deepEqual(resolveGesture(device, 'hold'), { action: 'panel' });
 });
 test('both gestures independently support screen, panel, native, none and controls', () => {
   for (const gesture of ['tap', 'hold']) {

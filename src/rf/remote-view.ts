@@ -138,7 +138,7 @@ export class HomeManagerRfRemote extends HTMLElement {
       for (const name of names) if (name.dataset.full !== undefined) name.textContent = name.dataset.full;
       const cut = () => names.some(name => name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight + 1);
       if (!buttons.length || !names.length || !cut()) continue;
-      if (buttons.every(button => button.querySelector('ha-icon'))) {
+      if (buttons.every(button => button.querySelector('hm-icon'))) {
         group.classList.add('tight');
         continue;
       }
@@ -593,7 +593,7 @@ export class HomeManagerRfRemote extends HTMLElement {
     const last = this.root.querySelector<HTMLElement>(`[data-widget="${CSS.escape(this._selected.at(-1)!)}"]`);
     last?.insertAdjacentHTML(
       'beforeend',
-      `<div class="mini"><button type="button" data-mini="duplicate" aria-label="${e(t('Duplicar'))}" title="${e(t('Duplicar'))} · Ctrl+D"><ha-icon icon="mdi:content-duplicate"></ha-icon></button><button type="button" class="danger" data-mini="remove" aria-label="${e(t('Quitar'))}" title="${e(t('Quitar'))} · Supr"><ha-icon icon="mdi:trash-can-outline"></ha-icon></button></div>`,
+      `<div class="mini"><button type="button" data-mini="duplicate" aria-label="${e(t('Duplicar'))}" title="${e(t('Duplicar'))} · Ctrl+D"><hm-icon icon="mdi:content-duplicate"></hm-icon></button><button type="button" class="danger" data-mini="remove" aria-label="${e(t('Quitar'))}" title="${e(t('Quitar'))} · Supr"><hm-icon icon="mdi:trash-can-outline"></hm-icon></button></div>`,
     );
     this.root.querySelectorAll<HTMLButtonElement>('[data-mini]').forEach(button => {
       button.addEventListener('pointerdown', event => event.stopPropagation());
