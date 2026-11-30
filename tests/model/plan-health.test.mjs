@@ -139,3 +139,20 @@ test('the fingerprint tells two drawings apart and is stable', () => {
   assert.notEqual(planFingerprint('<svg>a</svg>'), planFingerprint('<svg>b</svg>'));
   assert.match(planFingerprint(''), /^[0-9a-f]{8}$/);
 });
+
+test('0.15: the old buttons of a device with Home Assistant\'s own full control are from before, and go with one tap', () => {
+  const config = configuration();
+  const light = config.catalog.devices[0];
+  light.bindings.controls = [{ id: 'cycle', type: 'cycle', label: 'Luz', steps: [{ actionId: 'light-on' }] }];
+  light.bindings.tap = 'cycle';
+  config.actions = { 'light-on': { domain: 'light', service: 'turn_on', target: { entity_id: 'light.good' } } };
+  // Without the full control, a button whose device is still there is kept.
+  assert.equal(planHealth(config, input).issues.filter(issue => issue.kind === 'old-format').length, 0);
+  const health = planHealth(config, { ...input, fullControl: new Set(['good']) });
+  const issue = health.issues.find(item => item.kind === 'old-format');
+  assert.deepEqual([issue.deviceId, issue.parts, issue.controls], ['good', ['controls'], ['cycle']]);
+  assert.ok(canFix(issue));
+  const fixed = applyFixes(config, [issue]).catalog.devices[0].bindings;
+  assert.deepEqual(fixed.controls, []);
+  assert.equal(fixed.tap, undefined);
+});

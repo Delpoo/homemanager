@@ -1455,7 +1455,19 @@ export class HomeManagerEditor extends HTMLElement {
   private planHealth(): PlanHealth | null {
     try {
       const states = this._hass?.states;
-      return healthOfPlan(this.configuration, states ? new Set(Object.keys(states)) : undefined);
+      // Devices whose Home Assistant entity has a full control of its own (even while it is offline).
+      const full = new Set(
+        this.configuration.catalog.devices
+          .filter(device => {
+            const entityId = device.bindings.entityId;
+            if (!entityId || !states?.[entityId] || device.bindings.remoteId || device.bindings.irRemoteId) return false;
+            const kind = lookKind(device, this._hass);
+            return ['ac', 'light', 'cover', 'tv', 'robot', 'fan', 'purifier'].includes(kind) &&
+              /^(climate|light|cover|media_player|vacuum|fan)\./.test(entityId);
+          })
+          .map(device => device.id),
+      );
+      return healthOfPlan(this.configuration, states ? new Set(Object.keys(states)) : undefined, full);
     } catch {
       return null;
     }

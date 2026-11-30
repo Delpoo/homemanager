@@ -24,6 +24,8 @@ export interface HealthInput {
   title: string | null;
   /** Entities Home Assistant knows; without a session, bindings are not judged. */
   entities?: ReadonlySet<string>;
+  /** 0.15: devices that have Home Assistant's own full control; their old buttons are from before. */
+  fullControl?: ReadonlySet<string>;
 }
 export type HealthIssue =
   /** A space with no zone and no shape: it cannot be framed nor hit. */
@@ -83,7 +85,12 @@ export function planHealth(configuration: HealthConfiguration, input: HealthInpu
     const entityId = device.bindings.entityId;
     if (input.entities && entityId && !input.entities.has(entityId))
       issues.push({ kind: 'missing-entity', deviceId: device.id, label });
-    const old = oldParts(device as OldDevice, (configuration as { actions?: Actions }).actions ?? {}, input.entities);
+    const old = oldParts(
+      device as OldDevice,
+      (configuration as { actions?: Actions }).actions ?? {},
+      input.entities,
+      input.fullControl?.has(device.id) ?? false,
+    );
     if (old.parts.length) issues.push({ kind: 'old-format', deviceId: device.id, label, ...old });
   }
   const byName = new Map<string, HealthRoom[]>();
@@ -164,6 +171,7 @@ function oldParts(
   device: OldDevice,
   actions: Actions,
   entities?: ReadonlySet<string>,
+  fullControl = false,
 ): { parts: OldPart[]; controls: string[] } {
   const parts: OldPart[] = [];
   const { display, bindings } = device;
@@ -171,9 +179,12 @@ function oldParts(
   if (display.values?.length || display.valuePlace !== undefined) parts.push('values');
   if (display.pinned?.length) parts.push('pinned');
   if (bindings.tap === null || bindings.hold === null) parts.push('gestures');
+  // A device with Home Assistant's own full control: all its old buttons are from before.
   const controls = (bindings.controls ?? [])
     .filter(
-      control => control.steps?.length && control.steps.every(step => deadAction(actions, step.actionId, entities)),
+      control =>
+        fullControl ||
+        (control.steps?.length && control.steps.every(step => deadAction(actions, step.actionId, entities))),
     )
     .map(control => control.id);
   if (controls.length) parts.push('controls');

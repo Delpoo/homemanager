@@ -487,7 +487,9 @@ export function refreshState(this: HomeManagerCard) {
       holdAction = gestureLabel('hold');
     // 0.15 (mockup v18): hovering says its name, and its state when Home Assistant knows it.
     const known = state?.value && !['unknown', 'unavailable'].includes(state.value);
-    main.setAttribute('title', known ? `${d.display.label} · ${stateText(state.value)}` : d.display.label);
+    // What the symbol says under it («1,39 kW», «Cerrada») reads better than the raw state.
+    const said = spec.look.tag?.text || (known ? stateText(state.value) : '');
+    main.setAttribute('title', said ? `${d.display.label} · ${said}` : d.display.label);
     void availability;
     main.setAttribute(
       'aria-description',
