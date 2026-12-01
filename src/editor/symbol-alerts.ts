@@ -3,6 +3,7 @@ import { escapeHTML as esc, type Configuration, type Device, type Hass } from '.
 import { readingName } from '../model/names.js';
 import { rulesForSymbol, type VisualRule } from '../model/visual-rules.js';
 import { appliesTo } from '../model/base-rules.js';
+import { phonesOf } from '../model/alert-phone.js';
 
 /** The whole-home alerts a symbol can leave: same names and icons as Settings › Alerts. */
 const BASE: readonly ['unavailable' | 'battery' | 'safety', string, string][] = [
@@ -142,7 +143,11 @@ export function symbolAlertsBody(
           : rule.below !== undefined
             ? `< ${rule.below}${reading?.unit ? ` ${reading.unit}` : ''}`
             : '';
-      const summary = [`${reading?.name ?? readingName(rule.sources[0]?.reading ?? '', hass)} ${condition}`.trim(), rule.forMinutes ? `${rule.forMinutes} min` : '']
+      const summary = [
+        `${reading?.name ?? readingName(rule.sources[0]?.reading ?? '', hass)} ${condition}`.trim(),
+        rule.forMinutes ? `${rule.forMinutes} min` : '',
+        rule.phone ? t('al teléfono') : '',
+      ]
         .filter(Boolean)
         .join(' · ');
       const isOpen = open.has(rule.id);
@@ -170,6 +175,13 @@ export function symbolAlertsBody(
             'mdi:alert-circle-outline',
             t('Gravedad'),
             `<div class="seg sev3" role="radiogroup">${LEVELS.map(([id, key, label]) => `<button type="button" class="ib txt" role="radio" aria-checked="${rule.level === id}" data-sa-field="level" data-value="${id}"><i class="sevdot" style="background:${colors[key]}"></i>${esc(t(label))}</button>`).join('')}</div>`,
+            true,
+          )}${row(
+            'mdi:send',
+            t('Avisar al teléfono'),
+            `<select class="tx" data-sa-field="phone" aria-label="${esc(t('Avisar al teléfono'))}"><option value="">${esc(t('No avisar al teléfono'))}</option>${phonesOf(hass?.services as never)
+              .map(([name, label]) => `<option value="${esc(name)}"${rule.phone === name ? ' selected' : ''}>${esc(label)}</option>`)
+              .join('')}</select>`,
             true,
           )}${
             asking === rule.id
@@ -291,6 +303,10 @@ export function symbolAlertChange(
       }
       case 'level':
         rule.level = value === 'alert' || value === 'indicator' ? value : 'warning';
+        break;
+      case 'phone':
+        if (/^[a-z0-9_]{1,80}$/.test(value)) rule.phone = value;
+        else delete rule.phone;
         break;
       default:
         return null;

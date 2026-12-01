@@ -204,6 +204,10 @@
           },
           "now": {
             "type": "boolean"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,80}$"
           }
         }
       },

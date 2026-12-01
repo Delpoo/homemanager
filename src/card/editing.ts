@@ -1,3 +1,4 @@
+import { syncAlertPhones } from '../integration/alert-phone.js';
 import { HomeManagerEditor, LovelaceConfigurationStore } from '../editor/index.js';
 import { getLanguage, t } from '../i18n/index.js';
 import { VERSION } from '../version.js';
@@ -476,6 +477,9 @@ export async function save(this: HomeManagerCard, reviewed = false) {
     }
     this.status(t('Guardado en Home Assistant.'));
     void warnLowStorage(this);
+    void syncAlertPhones(this._hass, next.rules ?? []).then(failed => {
+      if (failed) this.status(t('Guardado. {count} avisos al teléfono no se pudieron preparar en Home Assistant.', { count: failed }));
+    });
     this.linkedSaved(next);
     this.activity.record({ type: 'saved', id: String(Date.now()), at: Date.now() });
     this.dispatchEvent(

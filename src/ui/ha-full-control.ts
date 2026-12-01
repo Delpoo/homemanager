@@ -227,14 +227,15 @@ function coverControl(controls: Control[], entity: Entity): string {
           k(
             lineIcon(button.id === 'open' ? 'chevUp' : button.id === 'close' ? 'chevDown' : 'stop', 22),
             `data-control="movement" data-value="${e(button.id)}" aria-label="${e(t(button.label))}"`,
-            { fa: FN.rel },
+            // Three keys fill the row: stop takes the middle two places.
+            { fa: FN.rel, span: movement.buttons.length === 3 && button.id === 'stop' ? 2 : 1 },
           ),
         )
         .join('')
     : '';
   html += `<div class="k raised hk hwin" style="grid-column:span 4;grid-row:span 2"><span class="sky"></span><span class="pl" style="width:${((100 - open) / 2).toFixed(1)}%"></span><span class="pr" style="width:${((100 - open) / 2).toFixed(1)}%"></span><b>${e(fmt(open, 0))} %</b></div>`;
   if (position)
-    html += `<label class="k raised hk hslider" style="grid-column:span 4;--fa:${FN.value}">${lineIcon('curtain', 16)}<span class="kt">${e(t('Posición'))}</span><input type="range" data-control="position" min="0" max="100" step="1" value="${open}" aria-label="${e(t('Posición'))}"></label>`;
+    html += `<label class="k raised hk hslider" style="grid-column:span 4;--fa:${FN.value}"><span class="hsl">${lineIcon('curtain', 16)}<span class="kt">${e(t('Posición'))}</span><span class="hsv">${e(fmt(open, 0))} %</span></span><input type="range" data-control="position" min="0" max="100" step="1" value="${open}" aria-label="${e(t('Posición'))}"></label>`;
   return html;
 }
 
@@ -242,7 +243,16 @@ function tvControl(controls: Control[], entity: Entity): string {
   const power = find(controls, 'power', 'toggle');
   const source = find(controls, 'source', 'select');
   const media = find(controls, 'media', 'buttons');
+  const volume = find(controls, 'volume', 'range');
   const on = !!entity && !['off', 'standby'].includes(entity.state);
+  const button = (id: string) => media?.buttons.find(item => item.id === id);
+  const mediaKey = (id: string, icon: string, span = 1, fa = FN.pad) => {
+    const found = button(id);
+    return found
+      ? k(lineIcon(icon, 20), `data-control="media" data-value="${e(id)}" aria-label="${e(t(found.label))}" title="${e(t(found.label))}"`, { span, fa })
+      : '';
+  };
+  // Row 1: power and what it shows now.
   let html = power
     ? k(
         lineIcon('power', 24, 2.2),
@@ -250,42 +260,32 @@ function tvControl(controls: Control[], entity: Entity): string {
         { fa: FN.toggle, on, cls: 'hround' },
       )
     : '';
+  const level = volume?.value;
   html += tile(
-    `<span class="hinfo"><small>${e(t('Entrada'))}</small><b class="sm">${e(typeof entity?.attributes?.source === 'string' ? entity.attributes.source : '—')}</b></span>`,
-    { span: 3 },
+    `<span class="hinfo"><small>${e(t('Entrada'))}</small><b class="sm">${e(typeof entity?.attributes?.source === 'string' ? entity.attributes.source : '—')}</b></span>${
+      level !== null && level !== undefined ? `<span class="hvol">${lineIcon('volume', 14)} ${e(fmt(level, 0))}</span>` : ''
+    }`,
+    { span: power ? 3 : 4 },
   );
+  // The inputs, four to a row.
   if (source)
     html += source.options
       .slice(0, 8)
       .map(option =>
         k(
-          label('input', option.label, 16),
+          label(/app|netflix|youtube|prime|disney|spotify/i.test(option.value) ? 'apps' : 'input', option.label, 16),
           `data-control="source" data-value="${e(option.value)}" aria-pressed="${option.value === source.value}"`,
           { fa: FN.options, on: option.value === source.value },
         ),
       )
       .join('');
-  if (media)
-    html += media.buttons
-      .map(button =>
-        k(
-          lineIcon(
-            (
-              {
-                'volume-down': 'minus',
-                'volume-up': 'plus',
-                previous: 'prev',
-                'play-pause': 'play',
-                next: 'next',
-              } as Record<string, string>
-            )[button.id] ?? 'tap',
-            20,
-          ),
-          `data-control="media" data-value="${e(button.id)}" aria-label="${e(t(button.label))}"`,
-          { fa: button.id.startsWith('volume') ? FN.rel : FN.pad },
-        ),
-      )
-      .join('');
+  // Volume as a rocker key, with mute beside it.
+  if (button('volume-down') && button('volume-up'))
+    html += `<div class="k raised hk hrock" style="grid-column:span ${button('mute') ? 3 : 4};--fa:${FN.rel}"><button type="button" data-control="media" data-value="volume-down" aria-label="${e(t('Bajar volumen'))}">${lineIcon('minus', 20)}</button><span class="hrv">${lineIcon('volume', 16)} ${level !== null && level !== undefined ? e(fmt(level, 0)) : ''}</span><button type="button" data-control="media" data-value="volume-up" aria-label="${e(t('Subir volumen'))}">${lineIcon('plus', 20)}</button></div>`;
+  html += mediaKey('mute', 'volumeOff', 1, FN.rel);
+  // Previous · play / pause · next.
+  if (button('previous') || button('play-pause') || button('next'))
+    html += mediaKey('previous', 'prev') + mediaKey('play-pause', 'play', button('previous') && button('next') ? 2 : 1) + mediaKey('next', 'next');
   return html;
 }
 
@@ -293,26 +293,23 @@ function robotControl(controls: Control[], entity: Entity): string {
   const keys = find(controls, 'robot', 'buttons');
   const suction = find(controls, 'suction', 'select');
   const battery = num(entity?.attributes?.battery_level);
-  let html = tile(
+  const has = (id: string) => keys?.buttons.some(button => button.id === id);
+  const cleaning = entity?.state === 'cleaning';
+  const main = cleaning ? (has('pause') ? 'pause' : '') : has('start') ? 'start' : '';
+  const robotKey = (id: string, inner: string, options: Parameters<typeof k>[2] = {}) =>
+    k(inner, `data-control="robot" data-value="${id}" aria-label="${e(t(keys?.buttons.find(button => button.id === id)?.label ?? id))}"`, options);
+  // Row 1: one big key that cleans or pauses, the battery and back to the dock.
+  let html = main
+    ? robotKey(main, lineIcon(main === 'pause' ? 'pause' : 'play', 24, 2.2), { fa: '#45A86E', on: cleaning, cls: 'hround' })
+    : '';
+  html += tile(
     `<span class="hinfo"><small>${e(t('Batería'))}</small><b>${battery === null ? '—' : `${fmt(battery, 0)} %`}</b></span>`,
-    { span: 4 },
+    { span: main ? 2 : 3 },
   );
-  if (keys)
-    html += keys.buttons
-      .map(button =>
-        k(
-          label(
-            ({ start: 'play', pause: 'pause', dock: 'home', locate: 'target' } as Record<string, string>)[button.id] ??
-              'tap',
-            t(button.label),
-            18,
-          ),
-          `data-control="robot" data-value="${e(button.id)}"`,
-          { fa: button.id === 'start' ? FN.toggle : FN.action },
-        ),
-      )
-      .join('');
+  if (has('dock')) html += robotKey('dock', label('home', t('A la base'), 18), { fa: FN.action });
   if (suction) html += segKey(suction, {}, FN.options);
+  if (has('locate')) html += robotKey('locate', label('target', t('Encontrar'), 18), { span: has('start') && cleaning ? 2 : 4, fa: FN.action });
+  if (has('start') && cleaning) html += robotKey('start', label('play', t('Limpiar'), 18), { span: 2, fa: FN.toggle });
   return html;
 }
 
@@ -443,6 +440,13 @@ export const haFullControlStyles =
 .hk.hwin .pl,.hk.hwin .pr{position:absolute;top:6px;bottom:6px;background:repeating-linear-gradient(90deg,#E9A9A0 0 8px,#DD958B 8px 10px);transition:width .25s}
 .hk.hwin .pl{left:6px}.hk.hwin .pr{right:6px}
 .hk.hwin b{position:relative;margin-top:auto;margin-bottom:10px;background:rgba(0,0,0,.4);color:#fff;padding:2px 8px;border-radius:999px;font-size:12px}
+.hvol{position:absolute;right:10px;top:8px;display:inline-flex;align-items:center;gap:4px;font-size:12px;opacity:.85}
+.hk.htile{position:relative}
+.hk.hrock{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.hk.hrock button{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:transparent!important;color:inherit;box-shadow:none!important}
+.hrv{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:700}
+.hsl{display:flex;align-items:center;gap:6px}.hsl .kt{font-size:12px}
+.hsv{margin-left:auto;font-size:12px;font-weight:700}
 `;
 
 /** The control in its own box, so its key styles never touch the screen around it. */

@@ -35,8 +35,15 @@ export function rowNumbers(rows: Row[], attribute?: string): number[] {
   return rows.map(row => rowNumber(row, attribute)).filter((value): value is number => value !== null);
 }
 
+/** 0.15: on and off read as 1 and 0, so «when was it on» can be drawn (a TV, a pump). */
+const ON_STATES = new Set(['on', 'playing', 'paused', 'idle', 'open', 'cleaning', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only']);
+const OFF_STATES = new Set(['off', 'standby', 'closed', 'docked']);
 function rowNumber(row: Row, attribute?: string): number | null {
   const raw = attribute ? (row.a ?? row.attributes)?.[attribute] : (row.s ?? row.state);
+  if (!attribute && typeof raw === 'string' && Number.isNaN(Number(raw))) {
+    if (ON_STATES.has(raw)) return 1;
+    if (OFF_STATES.has(raw)) return 0;
+  }
   if (typeof raw !== 'number' && (typeof raw !== 'string' || !raw.trim())) return null;
   const value = Number(raw);
   return Number.isFinite(value) ? value : null;

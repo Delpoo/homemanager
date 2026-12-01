@@ -357,9 +357,24 @@ export class DeviceScreenView extends HTMLElement {
           if (!svg.isConnected) return;
           svg.innerHTML = sparkPath(values);
           if (svg.hasAttribute('data-energy-chart')) this.energyHigh(series, svg.dataset.entity!);
+          if (svg.hasAttribute('data-ontime')) this.onTime(series);
         })
         .catch(() => (svg.hasAttribute('data-energy-chart') ? (svg.innerHTML = '') : svg.remove()));
     }
+  }
+  /** 0.15 (mockup v18): how long it was on today (a TV), from its chart of on and off. */
+  private onTime(series: { samples: { at: number; value: number | null }[]; from: number; to: number }): void {
+    const out = this.root.querySelector('[data-ontime]:not(svg)');
+    if (!out || !series.samples.length) return;
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    const slot = (series.to - series.from) / series.samples.length;
+    const minutes = Math.round(
+      series.samples
+        .filter(sample => sample.at >= midnight.getTime() && sample.value !== null)
+        .reduce((sum, sample) => sum + (sample.value ?? 0) * slot, 0) / 60000,
+    );
+    out.textContent = minutes >= 60 ? t('{h} h {m} min', { h: Math.floor(minutes / 60), m: minutes % 60 }) : t('{m} min', { m: minutes });
   }
   /** 0.15 (mockup v18): the energy screen's peak and highest moment, from what the chart shows. */
   private energyHigh(series: { samples: { at: number; value: number | null }[] }, entityId: string): void {
@@ -367,7 +382,17 @@ export class DeviceScreenView extends HTMLElement {
     for (const sample of series.samples)
       if (sample.value !== null && (!best || sample.value > best.value)) best = { at: sample.at, value: sample.value };
     const unit = String(this.card?._hass?.states[entityId]?.attributes?.unit_of_measurement ?? '');
-    const said = best ? `${new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: 2 }).format(best.value)} ${unit}`.trim() : '—';
+    const number = (value: number, digits: number) =>
+      new Intl.NumberFormat(getLanguage(), { maximumFractionDigits: digits }).format(value);
+    // Power as the plan says it («9,87 kW», «926 W»); anything else with its own unit.
+    const watts = best && (unit === 'W' || unit === 'kW') ? (unit === 'kW' ? best.value * 1000 : best.value) : null;
+    const said = !best
+      ? '—'
+      : watts !== null
+        ? Math.abs(watts) >= 1000
+          ? `${number(watts / 1000, 2)} kW`
+          : `${number(Math.round(watts), 0)} W`
+        : `${number(best.value, 1)} ${unit}`.trim();
     const high = this.root.querySelector('[data-energy-high]');
     if (high)
       high.textContent = best

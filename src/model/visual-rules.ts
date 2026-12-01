@@ -22,6 +22,8 @@ export interface VisualRule {
   color?: string;
   bar?: boolean;
   now?: boolean;
+  /** 0.15: «Avisar al teléfono»: the notify service of a phone (companion app), by its plain name. */
+  phone?: string;
 }
 export interface VisualResult {
   rule: VisualRule;

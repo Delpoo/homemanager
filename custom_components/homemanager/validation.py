@@ -831,7 +831,9 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
             _fail()
         rule_ids = set()
         for rule in rules:
-            _fields(rule, {"id", "name", "enabled", "sources", "symbols", "level"}, {"below", "above", "state", "forMinutes", "badge", "highlight", "color", "bar", "now"})
+            _fields(rule, {"id", "name", "enabled", "sources", "symbols", "level"}, {"below", "above", "state", "forMinutes", "badge", "highlight", "color", "bar", "now", "phone"})
+            if "phone" in rule and (not isinstance(rule["phone"], str) or not re.fullmatch(r"[a-z0-9_]{1,80}", rule["phone"])):
+                _fail()
             _id(rule["id"])
             if rule["id"] in rule_ids:
                 _fail()
