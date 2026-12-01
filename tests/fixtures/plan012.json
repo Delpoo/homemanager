@@ -178,6 +178,28 @@
           }
         ]
       }
+    },
+    {
+      "config": {
+        "rules": [
+          {
+            "id": "too-hot",
+            "name": "Too hot",
+            "enabled": true,
+            "sources": [
+              {
+                "reading": "sensor.sample_temperature"
+              }
+            ],
+            "symbols": [
+              "sample"
+            ],
+            "above": 28,
+            "level": "warning",
+            "phone": "mobile_app_sample_phone"
+          }
+        ]
+      }
     }
   ],
   "invalid": [
@@ -549,6 +571,28 @@
           {
             "type": "icon",
             "entity": "climate.other"
+          }
+        ]
+      }
+    },
+    {
+      "config": {
+        "rules": [
+          {
+            "id": "too-hot",
+            "name": "Too hot",
+            "enabled": true,
+            "sources": [
+              {
+                "reading": "sensor.sample_temperature"
+              }
+            ],
+            "symbols": [
+              "sample"
+            ],
+            "above": 28,
+            "level": "warning",
+            "phone": "mobile app; rm"
           }
         ]
       }
