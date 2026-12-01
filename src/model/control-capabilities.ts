@@ -367,6 +367,15 @@ export function entityControls(entityId: string, entity: HassEntity | undefined,
       keys.push({ id: 'volume-down', label: t('Bajar volumen'), icon: '−', command: { service: 'volume_down' } });
       keys.push({ id: 'volume-up', label: t('Subir volumen'), icon: '+', command: { service: 'volume_up' } });
     }
+    if (f & MEDIA.VOLUME_MUTE) {
+      const muted = a.is_volume_muted === true;
+      keys.push({
+        id: 'mute',
+        label: muted ? t('Activar el sonido') : t('Silenciar'),
+        icon: '🔇',
+        command: { service: 'volume_mute', data: { is_volume_muted: !muted } },
+      });
+    }
     if (f & MEDIA.PREVIOUS) keys.push({ id: 'previous', label: t('Anterior'), icon: '⏮', command: { service: 'media_previous_track' } });
     if (f & MEDIA.PLAY_PAUSE) keys.push({ id: 'play-pause', label: t('Reproducir o pausar'), icon: '⏯', command: { service: 'media_play_pause' } });
     if (f & MEDIA.NEXT) keys.push({ id: 'next', label: t('Siguiente'), icon: '⏭', command: { service: 'media_next_track' } });

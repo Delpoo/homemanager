@@ -1,3 +1,4 @@
+import { phonesOf } from '../model/alert-phone.js';
 import { checkList, checkListStyles } from './check-list.js';
 import { t, tc } from '../i18n/index.js';
 import { escapeHTML as e, type Configuration } from '../card/types.js';
@@ -173,7 +174,7 @@ export class RulesEditor extends HTMLElement {
               ? `${name} > ${value(rule.above)}`
               : name;
     const more = rule.sources.length > 1 ? ` +${rule.sources.length - 1}` : '';
-    const time = rule.forMinutes ? `${rule.forMinutes} min` : t('en el momento');
+    const time = `${rule.forMinutes ? `${rule.forMinutes} min` : t('en el momento')}${rule.phone ? ` · ${t('al teléfono')}` : ''}`;
     const count = rule.symbols.length;
     return [
       `${condition}${more}`,
@@ -473,7 +474,10 @@ export class RulesEditor extends HTMLElement {
       ${readingPicker}
       <div class="lbl">${glyph('mdi:bell-outline')}<span>${e(t('Entonces'))}</span></div>
       <div id="g-sev" class="then"><div class="sev" role="radiogroup" aria-label="${e(tc('alerta', 'Nivel'))}">${LEVELS.map(([value, icon, label]) => `<button type="button" role="radio" data-level="${value}" aria-checked="${rule.level === value}">${glyph(icon)}<span>${e(t(label))}</span></button>`).join('')}</div>
-        <div class="row"><div class="seg">${opts.map(([key, icon, label, on]) => `<button type="button" data-opt="${key}" aria-pressed="${on}" aria-label="${e(t(label))}" title="${e(t(label))}">${glyph(icon)}</button>`).join('')}</div><span class="grow"></span><label class="swc" title="${e(t('Color'))}"><input type="color" name="color" value="${e(rule.color ?? '#4f7d60')}" aria-label="${e(t('Color'))}"></label></div></div>
+        <div class="row"><div class="seg">${opts.map(([key, icon, label, on]) => `<button type="button" data-opt="${key}" aria-pressed="${on}" aria-label="${e(t(label))}" title="${e(t(label))}">${glyph(icon)}</button>`).join('')}</div><span class="grow"></span><label class="swc" title="${e(t('Color'))}"><input type="color" name="color" value="${e(rule.color ?? '#4f7d60')}" aria-label="${e(t('Color'))}"></label></div>
+        <label class="phone" title="${e(t('Avisar al teléfono'))}">${glyph('mdi:send')}<select name="phone" aria-label="${e(t('Avisar al teléfono'))}"><option value="">${e(t('No avisar al teléfono'))}</option>${phonesOf(this.hass?.services as never)
+          .map(([name, label]) => `<option value="${e(name)}"${rule.phone === name ? ' selected' : ''}>${e(label)}</option>`)
+          .join('')}${rule.phone && !phonesOf(this.hass?.services as never).some(([name]) => name === rule.phone) ? `<option value="${e(rule.phone)}" selected>${e(rule.phone)}</option>` : ''}</select></label></div>
       <div class="lbl">${glyph('mdi:map-marker-outline')}<span>${e(t('En'))}</span></div>
       <div class="chips" id="g-where">${rule.symbols
         .map(id => devices.find(d => d.id === id))
@@ -823,6 +827,16 @@ export class RulesEditor extends HTMLElement {
       },
       'input',
     );
+    on(
+      '[name=phone]',
+      element => {
+        const value = (element as HTMLSelectElement).value;
+        if (value) rule.phone = value;
+        else delete rule.phone;
+        keep(true);
+      },
+      'change',
+    );
   }
 }
 if (!customElements.get('homemanager-rules-editor')) customElements.define('homemanager-rules-editor', RulesEditor);
@@ -863,6 +877,7 @@ button.pill{cursor:pointer}.pill hm-icon{--mdc-icon-size:17px;color:var(--hm-bra
 .seg button{display:grid;place-items:center;width:34px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--hm-muted);cursor:pointer}
 .seg button[aria-checked=true],.seg button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:var(--hm-shadow)}
 .seg hm-icon{--mdc-icon-size:18px}
+.phone{display:flex;align-items:center;gap:8px;margin-top:8px}.phone select{flex:1;min-height:34px}
 .then{display:flex;flex-direction:column;gap:10px}.then .row{display:flex;align-items:center;gap:8px}
 .sev{display:flex;gap:6px;flex-wrap:wrap}
 .sev button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);cursor:pointer}

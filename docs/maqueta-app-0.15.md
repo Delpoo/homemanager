@@ -42,7 +42,7 @@ Branch `claude/maqueta-app` (from beta.9, PR #125 not merged yet).
 | F1 | Look as a module: size, size per space, opacity, shape, style, colour button | done |
 | A4 | Five styles (no Futuristic) | done |
 | F2 | Indicators: «Data on the symbol» list | done (beta.2) |
-| F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts | done (no phone notice yet) |
+| F3 | Alerts in the sheet: look (animation, border, mark, place, colour by severity, simulate) + the symbol's alerts, each able to notify a phone (a Home Assistant automation written on save) | done (beta.3) |
 | F4 | Gestures grouped (Open · Go to · Others · Use a control), no advanced panel | done |
 | — | Animations module (on, while on, colour, value change, speed) | done (beta.2) |
 | F5 | Controls: «Sends via» 3 icons, learned control, full control card, On the plan (form, orientation, size, place, shows, visible, style, corners, relief, colours, opacity, grows, locked; up to 4) | done (beta.2) |

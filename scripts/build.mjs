@@ -91,6 +91,7 @@ await build({
     'src/model/plan-import.ts',
     'src/model/control-layout.ts',
     'src/ui/ha-remote.ts',
+    'src/model/alert-phone.ts',
     'src/model/remote-templates.ts',
     'src/integration/history.ts',
     'src/model/automations.ts',

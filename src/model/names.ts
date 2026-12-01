@@ -168,7 +168,11 @@ const STATES: Record<string, [string, string]> = {
 /** Translate built-in states, keeping user-defined values readable. */
 export function stateName(value: string, hass?: ModelHass): string {
   const es = (hass?.locale?.language ?? hass?.language ?? 'es').toLowerCase().startsWith('es');
-  return STATES[value]?.[es ? 0 : 1] ?? personName(value);
+  const known = STATES[value]?.[es ? 0 : 1];
+  if (known) return known;
+  const plain = personName(value);
+  // An option of Home Assistant («standard», «fan_only») reads as a word; free text stays as it is.
+  return /^[a-z0-9_]+$/.test(value) ? plain.charAt(0).toUpperCase() + plain.slice(1) : plain;
 }
 
 function readingLabel(label: string, deviceClass: string, hass?: ModelHass): string {

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0-beta.3 — beta
+
+Lo que quedaba después de instalar la beta.2 en la casa del propietario.
+
+- **Avisar al teléfono:** cada alerta (en la ficha del símbolo y en Ajustes › Alertas) puede elegir un teléfono de la app de Home Assistant. Al guardar el plano, HomeManager deja una automatización de Home Assistant que manda el aviso, así llega con la app cerrada; si la alerta deja de avisar, la automatización se borra. Nunca envía comandos.
+- **Energía:** el pico sale en kW («9,87 kW») y lo de hoy con un decimal («567,7 kWh»); el texto del máximo ya no queda encima del gráfico.
+- **Tele, robot y cortina como la maqueta:** la tele muestra qué está viendo, su volumen, las entradas y cuánto estuvo prendida hoy (con su gráfico); su control tiene el volumen como una tecla doble con el número, silenciar y anterior · reproducir · siguiente. El robot muestra su estado y batería arriba, una tecla grande para limpiar o pausar, «A la base» y «Encontrar». La cortina tiene 0, 25, 50, 75 y 100 % debajo de sus teclas y su control dice la posición.
+- **Nombres:** la succión y otras opciones de Home Assistant se ven como palabras («Standard», no «standard»).
+- **Plano y espacios:** el aviso al crear áreas de Home Assistant entra en una línea.
+
 ## 0.15.0-beta.2 — beta
 
 Auditoría completa contra la maqueta v18 con la cuenta del propietario: lo que todavía era de antes pasa al formato nuevo, y la app deja de trabarse.

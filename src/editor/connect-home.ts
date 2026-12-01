@@ -36,7 +36,7 @@ export function connectBody(page: ConnectPage): string {
       : t('Crear {count} áreas y vincular', { count: creating.length })
     : t('Vincular');
   const warning = creating.length
-    ? `<p class="note pending">${esc(t('Se crean en Home Assistant al tocar el botón: {names}. Deshacer no las borra; se borran desde Home Assistant.', { names: creating.map(room => room.label).join(', ') }))}</p>`
+    ? `<p class="note pending" title="${esc(creating.map(room => room.label).join(', '))}">${esc(t('Deshacer no borra las áreas nuevas de Home Assistant.'))}</p>`
     : '';
   const linked = page.rooms.some(room => room.areaId);
   const proposals = page.proposals.length

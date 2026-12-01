@@ -933,9 +933,11 @@ function shape(configuration) {
       fields(
         rule,
         ['id', 'name', 'enabled', 'sources', 'symbols', 'level'],
-        ['below', 'above', 'state', 'forMinutes', 'badge', 'highlight', 'color', 'bar', 'now'],
+        ['below', 'above', 'state', 'forMinutes', 'badge', 'highlight', 'color', 'bar', 'now', 'phone'],
         'rules',
       );
+      if (rule.phone !== undefined && (typeof rule.phone !== 'string' || !/^[a-z0-9_]{1,80}$/.test(rule.phone)))
+        invalid('rules.phone', 'notify service name required');
       id(rule.id, 'rules.id');
       if (ids.has(rule.id)) invalid('rules.id', 'duplicate rule');
       ids.add(rule.id);

@@ -177,34 +177,45 @@ function coverScreen(screen: DeviceScreen, entity: Entity): string {
           )
           .join('')}</div>`
       : ''
+  }${
+    position
+      ? `<div class="ks-chips2" role="group" aria-label="${e(t('Posición'))}">${[0, 25, 50, 75, 100]
+          .map(
+            stop =>
+              `<button type="button" data-control="position" data-value="${stop}" aria-pressed="${open === stop}">${e(fmt(stop, 0))} %</button>`,
+          )
+          .join('')}</div>`
+      : ''
   }</div>`;
 }
 
-function tvScreen(screen: DeviceScreen, entity: Entity): string {
-  const power = control(screen, 'power', 'toggle');
+function tvScreen(screen: DeviceScreen, entity: Entity, entityId: string): string {
   const source = control(screen, 'source', 'select');
-  const media = control(screen, 'media', 'buttons');
   const volume = control(screen, 'volume', 'range');
   const on = !!entity && !['off', 'standby', 'unavailable'].includes(entity.state);
-  const icon = (id: string) =>
-    ({ 'volume-down': 'minus', 'volume-up': 'plus', previous: 'prev', 'play-pause': 'play', next: 'next' })[id] ??
-    'tap';
-  return `<div class="ks-dev"><div class="ks-top"><span class="ks-state${on ? ' on' : ''}">${e(on ? (typeof entity?.attributes?.source === 'string' ? entity.attributes.source : t('Prendida')) : t('Apagada'))}</span></div>${powerBig(power)}${
+  const now = on ? (typeof entity?.attributes?.source === 'string' ? entity.attributes.source : t('Prendida')) : t('Apagada');
+  const chip = on
+    ? volume?.value !== null && volume?.value !== undefined
+      ? t('Prendida · volumen {n}', { n: fmt(volume.value, 0) })
+      : t('Prendida')
+    : t('Apagada');
+  const power = [...screen.values, ...screen.readings].find(item => item.deviceClass === 'power')?.value;
+  const inputIcon = (name: string) => (/^(tv|antena|antenna|live)/i.test(name) ? 'tv' : /app|netflix|youtube|prime|disney|spotify/i.test(name) ? 'apps' : 'input');
+  return `<div class="ks-dev"><div class="ks-hero"><div><span class="sub">${e(t('Ahora'))}</span><b class="ks-big">${e(now)}</b><span class="ks-state${on ? ' on' : ''}">${e(chip)}</span></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b data-ontime>—</b>${
+    power ? `<span class="sub">${e(t('Consumo'))}</span><b>${e(power)}</b>` : ''
+  }</div></div>${
     source
       ? `${sec(t('Entrada'))}<div class="ks-modes" style="--n:${Math.min(4, source.options.length)}">${source.options
           .slice(0, 8)
           .map(option =>
-            key('source', option.value, option.label, 'input', `aria-pressed="${option.value === source.value}"`),
+            key('source', option.value, option.label, inputIcon(option.value), `aria-pressed="${option.value === source.value}"`),
           )
           .join('')}</div>`
       : ''
-  }${rangeRow(t('Volumen'), volume)}${
-    media
-      ? `<div class="ks-modes" style="--n:${media.buttons.length}">${media.buttons.map(button => key('media', button.id, t(button.label), icon(button.id))).join('')}</div>`
-      : ''
-  }</div>`;
+  }${sec(t('Prendida · 24 h'))}<div class="ks-chart"><svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(entityId)}" data-period="24h" data-ontime></svg></div></div>`;
 }
 
+/** The robot as the mockup: its state and battery, one big key that cleans or pauses, back to the dock, and find it. */
 function robotScreen(screen: DeviceScreen, entity: Entity): string {
   const keys = control(screen, 'robot', 'buttons');
   const battery = num(entity?.attributes?.battery_level);
@@ -217,13 +228,21 @@ function robotScreen(screen: DeviceScreen, entity: Entity): string {
     idle: 'Quieto',
     error: 'Con error',
   };
-  const icons: Record<string, string> = { start: 'play', pause: 'pause', dock: 'home', locate: 'target' };
-  return `<div class="ks-dev"><div class="ks-robot"><div class="ks-batt" style="background:conic-gradient(#3F8F5F ${battery ?? 0}%, #E3E7E1 0)"><div><b>${battery === null ? '—' : `${fmt(battery, 0)} %`}</b><span class="sub">${e(t('Batería'))}</span></div></div><span class="ks-state${state === 'cleaning' ? ' on' : ''}">${e(t(names[state] ?? state))}</span></div>${
-    keys
-      ? `<div class="ks-modes" style="--n:${keys.buttons.length}">${keys.buttons.map(button => key('robot', button.id, t(button.label), icons[button.id] ?? 'tap')).join('')}</div>`
-      : ''
-  }${segRow('wind', t('Succión'), control(screen, 'suction', 'select'))}</div>`;
+  const has = (id: string) => keys?.buttons.some(button => button.id === id);
+  const cleaning = state === 'cleaning';
+  const main = cleaning ? (has('pause') ? 'pause' : '') : has('start') ? 'start' : '';
+  const pill = (id: string, label: string, icon: string, cls: string) =>
+    `<button type="button" class="ks-pill ${cls}" data-control="robot" data-value="${id}">${lineIcon(icon, 18)}<span>${e(label)}</span></button>`;
+  const round = (id: string, label: string, icon: string) =>
+    `<button type="button" class="ks-round" data-control="robot" data-value="${id}" aria-label="${e(label)}" title="${e(label)}">${lineIcon(icon, 18)}</button>`;
+  const actions = keys
+    ? `<div class="ks-acts">${main ? pill(main, main === 'pause' ? t('Pausa') : t('Limpiar'), main === 'pause' ? 'pause' : 'play', 'pri') : ''}${
+        has('dock') ? pill('dock', t('A la base'), 'home', 'dark') : ''
+      }${has('locate') ? round('locate', t('Encontrar'), 'target') : ''}</div>`
+    : '';
+  return `<div class="ks-dev"><div class="ks-hero"><div><span class="sub">${e(t('Estado'))}</span><b class="ks-big">${e(t(names[state] ?? state))}</b></div><div class="ks-batt sm" style="background:conic-gradient(#3F8F5F ${battery ?? 0}%, #E3E7E1 0)" title="${e(t('Batería'))}"><div><b>${battery === null ? '—' : `${fmt(battery, 0)} %`}</b></div></div></div>${actions}${segRow('wind', t('Succión'), control(screen, 'suction', 'select'))}</div>`;
 }
+
 
 function fanScreen(screen: DeviceScreen): string {
   const speed = control(screen, 'speed', 'steps');
@@ -268,6 +287,13 @@ function doorScreen(entity: Entity, kind: LookKind): string {
 const CHANNEL_COLORS = ['#5B8DEF', '#E89A2C', '#8E6FD8', '#D0453A', '#2FB5A5', '#45A86E', '#C2477F', '#6B7A72'];
 /** Power as the plan says it, in the app's language («1,39 kW», «926 W»). */
 const watts = (value: number) => (Math.abs(value) >= 1000 ? `${fmt(value / 1000, 2)} kW` : `${fmt(Math.round(value), 0)} W`);
+/** Energy as people say it: «567,7 kWh», «830 Wh» (whatever precision the meter reports). */
+const energy = (text: string | undefined): string => {
+  if (!text || !/wh\b/i.test(text)) return text ?? '—';
+  const wh = amount(text);
+  if (wh === null) return text;
+  return Math.abs(wh) >= 1000 ? `${fmt(wh / 1000, 1)} kWh` : `${fmt(Math.round(wh), 0)} Wh`;
+};
 /** A number written by the app in its own language («1.386,4 kWh» or «1,386.4 kWh»), in W or Wh. */
 const amount = (text: string): number | null => {
   const match = /(-?[\d.,]+)\s*(k?W|kWh|Wh|MWh)?/i.exec(text.replace(/\s/g, ' '));
@@ -319,7 +345,7 @@ function energyScreen(screen: DeviceScreen, entity: Entity, entityId: string): s
     amount: (channel.today && channel.today !== '—' ? amount(channel.today) : null) ?? channel.watts ?? 0,
     text:
       channel.today && channel.today !== '—'
-        ? channel.today
+        ? energy(channel.today)
         : channel.watts !== null
           ? watts(channel.watts)
           : channel.now,
@@ -334,7 +360,7 @@ function energyScreen(screen: DeviceScreen, entity: Entity, entityId: string): s
         `<div class="ks-rank"><span class="ks-rtile">${lineIcon('flash', 15)}</span><span class="ks-rbody"><span class="ks-rtop"><b>${e(item.channel.name)}</b><span>${e(power(item.text))}</span></span><span class="ks-rbar"><i style="width:${((item.amount / top) * 100).toFixed(1)}%;background:${item.color}"></i></span></span><span class="ks-rpct">${sum ? Math.round((item.amount / sum) * 100) : 0} %</span></div>`,
     )
     .join('');
-  return `<div class="ks-dev ks-energy"><div class="ks-hero"><div><span class="sub">${e(t('Usando ahora'))}</span><b class="ks-big">${e(nowText)}</b></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b>${e(today?.value ?? '—')}</b><span class="sub">${e(t('Pico'))}</span><b data-energy-peak>—</b></div></div>${
+  return `<div class="ks-dev ks-energy"><div class="ks-hero"><div><span class="sub">${e(t('Usando ahora'))}</span><b class="ks-big">${e(nowText)}</b></div><div class="ks-hero-r"><span class="sub">${e(t('Hoy'))}</span><b>${e(energy(today?.value))}</b><span class="sub">${e(t('Pico'))}</span><b data-energy-peak>—</b></div></div>${
     channels.length ? `<div class="ks-chips" role="group" aria-label="${e(t('Qué se grafica'))}">${chips}</div>` : ''
   }<div class="ks-ehead"><b data-energy-name>${e(t('Toda la casa'))}</b><div class="ks-seg2" role="group" aria-label="${e(t('Período'))}">${periods}</div></div><div class="ks-chart big"><svg class="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-entity="${e(totalEntity)}" data-period="24h" data-energy-chart></svg></div><span class="sub" data-energy-high></span>${
     ranking ? `${sec(t('Quién usa más'))}<div class="ks-ranks">${ranking}</div>` : ''
@@ -354,7 +380,7 @@ export function kindScreen(kind: LookKind, screen: DeviceScreen, entity: Entity,
         ? coverScreen(screen, entity)
         : '';
     case 'tv':
-      return screen.controls.length ? tvScreen(screen, entity) : '';
+      return screen.controls.length ? tvScreen(screen, entity, entityId) : '';
     case 'robot':
       return screen.controls.some(item => item.id === 'robot') ? robotScreen(screen, entity) : '';
     case 'fan':
@@ -372,6 +398,15 @@ export function kindScreen(kind: LookKind, screen: DeviceScreen, entity: Entity,
 }
 
 export const kindScreenStyles = `
+.ks-hero .ks-state{margin-top:6px}
+.ks-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ks-pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border:0;border-radius:999px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.ks-pill.pri{background:var(--hm-brand);color:#fff}.ks-pill.dark{background:#1F2421;color:#fff}
+.ks-round{display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#1F2421;color:#fff;cursor:pointer}
+.ks-batt.sm{width:64px;height:64px}.ks-batt.sm>div{width:52px;height:52px}.ks-batt.sm b{font-size:13px}
+.ks-chips2{display:flex;gap:6px;flex-wrap:wrap}
+.ks-chips2 button{min-height:30px;padding:0 12px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);color:var(--hm-ink);font:inherit;font-size:12px;cursor:pointer}
+.ks-chips2 button[aria-pressed=true]{border-color:var(--hm-brand);color:var(--hm-brand);background:color-mix(in srgb,var(--hm-brand) 10%,var(--hm-surface))}
 .ks-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface)}
 .ks-hero>div{display:flex;flex-direction:column;gap:2px}.ks-hero .ks-big{font-size:34px;font-weight:400;line-height:1.1;font-variant-numeric:tabular-nums}
 .ks-hero-r{align-items:flex-end;text-align:right}.ks-hero-r b{font-size:15px;font-weight:600}
@@ -383,7 +418,8 @@ export const kindScreenStyles = `
 .ks-seg2{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--hm-surface-2)}
 .ks-seg2 button{min-height:26px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--hm-muted);font:inherit;font-size:12px;cursor:pointer}
 .ks-seg2 button[aria-pressed=true]{background:var(--hm-surface);color:var(--hm-ink);box-shadow:0 1px 2px rgba(0,0,0,.16)}
-.ks-chart.big .nspark{height:120px}
+.ks-chart.big{height:auto}.ks-chart.big .nspark{display:block;height:120px}
+.ks-energy [data-energy-high]{display:block;margin-top:-4px}
 .ks-ranks{display:flex;flex-direction:column;gap:8px}
 .ks-rank{display:grid;grid-template-columns:30px minmax(0,1fr) 40px;gap:10px;align-items:center}
 .ks-rtile{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--hm-surface-2);color:var(--hm-muted)}

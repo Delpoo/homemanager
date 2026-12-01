@@ -92,7 +92,8 @@ test('each space is offered its area, and only the named areas are created', asy
   await expect(area(page, 'Baño Norte')).toHaveValue('create');
   await expect(area(page, 'Baño Sur')).toHaveValue('create');
   const connect = editor(page).locator('.connect');
-  await expect(connect).toContainText('Se crean en Home Assistant al tocar el botón: Baño Norte, Baño Sur');
+  // 0.15 (mockup v18): one line says what undo cannot do; the button says how many areas.
+  await expect(connect).toContainText('Deshacer no borra las áreas nuevas de Home Assistant.');
   // Nothing has been written yet.
   expect(await page.evaluate(() => window.createdAreas)).toEqual([]);
   expect((await draft(page)).rooms.some(room => room.areaId)).toBe(false);
