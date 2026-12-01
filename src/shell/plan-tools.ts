@@ -90,15 +90,47 @@ export interface RoomLabel {
   h?: number;
 }
 export function renderRoomLabels(layer: HTMLElement, labels: readonly RoomLabel[]): void {
-  const html = labels
+  const inner = (room: RoomLabel) =>
+    `<span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}`;
+  const title = (room: RoomLabel) =>
+    t('Ver {room}', { room: room.label }) +
+    (room.alerts ? ` · ${t(room.alerts === 1 ? '{count} alerta' : '{count} alertas', { count: room.alerts })}` : '');
+  const place = (button: HTMLElement, room: RoomLabel) => {
+    button.style.left = `${Math.round(room.x)}px`;
+    button.style.top = `${Math.round(room.y)}px`;
+    button.style.width = room.w ? `${Math.round(room.w)}px` : '';
+    button.style.height = room.w ? `${Math.round(room.h ?? 0)}px` : '';
+    button.classList.toggle('whole', !!room.w);
+  };
+  // While the plan moves only the places change: the same buttons stay (a key press or the
+  // keyboard focus on one is not lost); they are made again only when the spaces change.
+  const buttons = [...layer.querySelectorAll<HTMLElement>(':scope > .rbtn')];
+  if (buttons.length === labels.length && buttons.every((button, i) => button.dataset.room === labels[i].id)) {
+    labels.forEach((room, i) => {
+      const button = buttons[i];
+      place(button, room);
+      const html = inner(room);
+      if (button.dataset.inner !== html) {
+        button.innerHTML = html;
+        button.dataset.inner = html;
+      }
+      const said = title(room);
+      if (button.title !== said) button.title = said;
+      const label = t('Encuadrar {label}', { label: room.label });
+      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+    });
+    return;
+  }
+  layer.innerHTML = labels
     .map(
       room =>
-        `<button type="button" class="rbtn${room.w ? ' whole' : ''}" data-room="${e(room.id)}" style="left:${Math.round(room.x)}px;top:${Math.round(room.y)}px${room.w ? `;width:${Math.round(room.w)}px;height:${Math.round(room.h ?? 0)}px` : ''}" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(t('Ver {room}', { room: room.label }) + (room.alerts ? ` · ${t(room.alerts === 1 ? '{count} alerta' : '{count} alertas', { count: room.alerts })}` : ''))}"><span class="rn">${e(room.label)}</span>${room.alerts ? `<i class="rcount${room.critical ? ' crit' : ''}" data-level="${room.critical ? 'critical' : 'warning'}">${room.alerts}</i>` : ''}${room.climate ? `<em>${e(room.climate)}</em>` : ''}</button>`,
+        `<button type="button" class="rbtn" data-room="${e(room.id)}" aria-label="${e(t('Encuadrar {label}', { label: room.label }))}" title="${e(title(room))}">${inner(room)}</button>`,
     )
     .join('');
-  if (layer.dataset.html === html) return;
-  layer.innerHTML = html;
-  layer.dataset.html = html;
+  layer.querySelectorAll<HTMLElement>(':scope > .rbtn').forEach((button, i) => {
+    place(button, labels[i]);
+    button.dataset.inner = inner(labels[i]);
+  });
 }
 
 export const planToolStyles = `
