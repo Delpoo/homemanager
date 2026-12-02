@@ -215,7 +215,11 @@ test('the demo captures the current RF and IR learning flows', async ({ page }, 
   await learn.getByRole('button', { name: 'Probar', exact: true }).click();
   await expect(learn.getByRole('button', { name: 'Guardar señal', exact: true })).toBeVisible();
   await shot(page, info, 'aprendizaje-rf');
+  // ← goes Learn → Edit (where it was opened) → the control's page → the list.
   await rf.locator('.dh [data-command=back]').press('Enter');
+  await expect(rf.locator('homemanager-control-designer')).toBeVisible();
+  await rf.locator('.dh [data-command=back]').press('Enter');
+  await expect(rf.locator('homemanager-control-designer')).toHaveCount(0);
   await rf.locator('.dh [data-command=back]').press('Enter');
   await rf.locator('[data-open-ir=demo-ir]').click();
   const ir = rf.locator('homemanager-ir-manager');
