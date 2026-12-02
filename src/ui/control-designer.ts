@@ -2026,7 +2026,17 @@ export class ControlDesigner extends HTMLElement {
       this.change(piece => {
         if (value.startsWith('v:')) {
           const variant = VARIANTS.find(item => item.id === value.slice(2));
-          if (variant && variant.id !== variantOf(piece).id) this.convert(piece, variant);
+          if (variant && variant.id !== variantOf(piece).id) {
+            this.convert(piece, variant);
+            // The shape takes the room it needs, as when it is created: a knob is round, a bar is wide.
+            const columns = gridOf(this.layout()).columns;
+            if (variant.id === 'knob') piece.w = piece.h = Math.min(columns, Math.max(2, Math.min(piece.w, piece.h)));
+            if (variant.id === 'bar' || variant.id === 'steps') {
+              piece.w = Math.min(columns, Math.max(3, piece.w));
+              piece.h = 1;
+              delete piece.orientation;
+            }
+          }
           delete piece.form;
           delete piece.win;
           delete piece.winSide;
