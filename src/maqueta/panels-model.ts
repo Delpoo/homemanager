@@ -157,16 +157,18 @@ export const SELF_REFS = (): [string, string, string][] => [
 ];
 
 /** Now's template for this home, as in the mockup: Climate gets one value per space that has a
- * temperature reading (its humidity below when it has one), and Shortcuts the home's scenes. */
+ * temperature reading (its humidity below when it has one), Energy the main power meter and
+ * Shortcuts the home's scenes. */
 export function nowTemplate(
   spaces: { name: string; temp: string; humidity?: string }[],
   scenes: { id: string; name: string }[],
+  power?: string,
 ): Block[] {
   const [alerts, energy, on, autos, timers] = template23('now');
   return [
     alerts!,
     ...(spaces.length ? [nb('tiles', T('Clima', 'Climate'), { items: spaces.slice(0, 6).map(s => ({ name: s.name, src: s.temp, ...(s.humidity ? { sub: s.humidity } : {}) })) })] : []),
-    energy!,
+    power ? { ...energy!, src: power } : energy!,
     on!,
     autos!,
     timers!,

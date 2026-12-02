@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { html, render, T, cx, fmt19, useEffect, useState } from './runtime.js';
+import { html, render, T, LANG, cx, fmt19, useEffect, useState } from './runtime.js';
 import { Ic, Tog, Seg, Row, ConfirmBar, Step19, Drop23, Drop22, Tiles, IconPick, ColorBtn } from './kit.js';
 import { WindowScene19, FanScene19, LightScene19, AcScene19, PurifierScene19, PlantScene19 } from './scenes.js';
 import { LiveChart23 } from './chart.js';
@@ -73,17 +73,22 @@ function nowDefault(config: Configuration, hass: any, facts: Facts): Block[] {
   const scenes = Object.keys(hass?.states ?? {})
     .filter(id => id.startsWith('scene.'))
     .map(id => ({ id: 'scene:' + id, name: String(hass.states[id].attributes?.friendly_name ?? id) }));
+  // Energy shows the home's consumption: the power meter that reads the most (the main one).
+  const meters = (sections.find(s => s.id === 'energy')?.rows ?? []).filter(r => r.entityId && r.watts !== null && r.watts !== undefined);
+  const power = meters.sort((a, b) => (b.watts ?? 0) - (a.watts ?? 0))[0]?.entityId;
   void facts;
-  return nowTemplate(spaces, scenes);
+  // Made again when the language, the spaces, the scenes or the meter change (not their values).
+  return memo('now|' + LANG() + '|' + JSON.stringify([spaces, scenes, power ?? null]), () => nowTemplate(spaces, scenes, power));
 }
 /* A panel that was never edited shows its template; made once, so its blocks keep their place. */
 const DEFAULTS = new Map<string, Block[]>();
 export function blocksOf(boards: Boards | undefined, pk: string, config: Configuration, hass: any, facts: Facts): Block[] {
-  if (pk === 'now') return boards?.now ?? memo('now', () => nowDefault(config, hass, facts));
+  if (pk === 'now') return boards?.now ?? nowDefault(config, hass, facts);
   if (pk.startsWith('own:')) return boards?.own?.[pk.slice(4)] ?? [];
   const k = pk as Exclude<PanelKind, 'now'>;
-  return boards?.kinds?.[k] ?? memo(k, () => template23(k));
+  return boards?.kinds?.[k] ?? memo(k + '|' + LANG(), () => template23(k));
 }
+/** The same template keeps its blocks (and their ids) while what it is made from stays the same. */
 function memo(key: string, make: () => Block[]): Block[] {
   if (!DEFAULTS.has(key)) DEFAULTS.set(key, make());
   return DEFAULTS.get(key)!;
@@ -445,7 +450,7 @@ export function Paneles23({ api }: { api: EditorApi }) {
     if (cur_pk === 'now') delete b.now;
     else if (cur_pk.startsWith('own:') && ownSym?.kind) b.own = { ...(b.own ?? {}), [ownSym.id]: structuredClone(template23(ownSym.kind)) };
     else if (b.kinds) delete b.kinds[cur_pk as Exclude<PanelKind, 'now'>];
-    DEFAULTS.delete(cur_pk);
+    for (const key of [...DEFAULTS.keys()]) if (key.split('|')[0] === cur_pk) DEFAULTS.delete(key);
     api.setBoards(b);
     setAsk(null);
     setSel('');
@@ -466,7 +471,7 @@ export function Paneles23({ api }: { api: EditorApi }) {
       <div className=${cx('pframe', mode === 'edit' && 'editing')}>
         <div className="pf-head">${from && mode === 'use' ? html`<button type="button" className="ib" onClick=${() => { setPk(from); setFrom(''); }} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : html`<span className="sym-icon-btn sm"><${Ic} n=${PK[1]} s=${20} /></span>`}<div className="col" style=${{ minWidth: 0 }}><b className="ell">${cur_pk === 'now' ? T('Ahora', 'Now') : ownSym ? ownSym.name : (ctx.of?.sym?.name ?? PK[2])}</b><span className="sub">${cur_pk === 'now' ? T('Casa entera', 'Whole home') : ownSym ? T('Panel propio', 'Own panel') : PK[2] + ' · ' + symCount(cur_pk)}</span></div></div>
         <div className="pf-body">
-          ${blocks.filter(b => mode === 'edit' || b.show !== false).map((b, i) => html`<div key=${b.id} className=${cx('bwrap', sel === b.id && 'bsel', b.show === false && 'hid', b.size === 'half' && 'half')} onClick=${mode === 'edit' ? (e: any) => { e.stopPropagation(); setSel(b.id); setAdding(null); } : null}>
+          ${blocks.filter(b => mode === 'edit' || b.show !== false).map((b, i) => html`<div key=${b.id} className=${cx('bwrap', sel === b.id && 'bsel', b.show === false && 'hid', b.size === 'half' && 'half')} data-block=${b.type} onClick=${mode === 'edit' ? (e: any) => { e.stopPropagation(); setSel(b.id); setAdding(null); } : null}>
             ${mode === 'edit' && html`<span className="bw-tag"><${Ic} n=${(CATALOG23().find(c => c[0] === b.type) ?? [0, 'grid4'])[1]} s=${12} />${b.title}</span>`}
             <div className=${cx(mode === 'edit' && 'inert')}><${Block23} b=${b} ctx=${ctx} /></div>
             ${mode === 'edit' && html`<button type="button" className="bw-add" onClick=${(e: any) => { e.stopPropagation(); setSel(''); setAdding(i + 1); }} title=${T('Agregar un bloque acá', 'Add a block here')} aria-label=${T('Agregar un bloque acá', 'Add a block here')}><${Ic} n="plus" s=${14} w=${2.4} /></button>`}
@@ -492,7 +497,7 @@ export function Paneles23({ api }: { api: EditorApi }) {
         ${cur.type === 'tiles' && html`<div className="sec"><span>${T('Valores', 'Values')} · ${(cur.items ?? []).length}</span></div>${editItems(cur, true)}`}
         ${cur.type === 'shortcuts' && html`<div className="sec"><span>${T('Accesos', 'Shortcuts')}</span></div>${editItems(cur)}`}
         ${cur.type === 'switches' && html`<div className="sec"><span>${T('Interruptores', 'Switches')}</span></div>${editItems(cur)}`}
-        ${(cur.type === 'chart' || cur.type === 'energy') && html`<div className="sec"><span>${T('Qué muestra', 'What it shows')}</span></div><${Drop23} wide search value=${cur.src ?? ''} groups=${readGroups(ctx)} onChange=${(v: string) => upd(cur.id, { src: v })} label=${T('Qué muestra', 'What it shows')} />
+        ${(cur.type === 'chart' || cur.type === 'energy') && html`<div className="sec"><span>${T('Qué muestra', 'What it shows')}</span></div><${Drop23} wide search value=${cur.src ?? ''} groups=${readGroups(ctx)} onChange=${(v: string) => upd(cur.id, { src: v })} label=${T('Qué muestra', 'What it shows')} placeholder=${T('Elegí una lectura', 'Pick a reading')} />
           ${cur.type === 'chart' && html`<${Row} icon="clock" label=${T('Período', 'Period')} wide><${Seg} value=${cur.period ?? '24h'} options=${[['24h', '24 h'], ['7d', T('7 días', '7 days')], ['30d', T('30 días', '30 days')]]} onChange=${(v: string) => upd(cur.id, { period: v })} label=${T('Período', 'Period')} /><//><${Row} icon="chart" label=${T('Forma', 'Shape')} wide><${Seg} value=${cur.style || 'line'} options=${[['line', T('Línea', 'Line'), 'sparkLine'], ['bars', T('Barras', 'Bars'), 'chart']]} onChange=${(v: string) => upd(cur.id, { style: v })} label=${T('Forma', 'Shape')} /><//><${Row} icon="palette" label=${T('Color', 'Colour')}><${ColorBtn} value=${cur.color} onChange=${(v: string) => upd(cur.id, { color: v })} label=${T('Color', 'Colour')} align="right" /><//>`}`}
         ${cur.type === 'controls' && html`<div className="sec"><span>${T('Qué control', 'Which remote')}</span></div><${Drop23} wide search value=${cur.ctl ?? ''} groups=${ctlGroups23(ctx)} onChange=${(v: string) => upd(cur.id, { ctl: v, keys: undefined, names: undefined, icons: undefined })} label=${T('Qué control', 'Which remote')} />
           <${Row} icon="eye" label=${T('Cómo se ve', 'How it looks')} wide><${Seg} value=${cur.mode || 'full'} options=${[['full', T('Completo', 'Full')], ['keys', T('Botones', 'Buttons')], ['one', T('Un acceso', 'A shortcut')]]} onChange=${(v: string) => upd(cur.id, { mode: v, keys: undefined })} label=${T('Cómo se ve', 'How it looks')} /><//>

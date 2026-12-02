@@ -279,7 +279,8 @@ test('learning Back keeps the candidate and button name; storage uses one explic
   await expect(learn.getByText('Señal reconocida', { exact: true })).toBeVisible();
   await learn.getByLabel('Nombre del botón').fill('Nombre pendiente');
   await rf.locator('.dh [data-command=back]').click();
-  await rf.locator('[data-command=learn]').click();
+  // v23: ← goes back to Edit, where Learn was opened.
+  await rf.getByRole('button', { name: 'Aprender un botón más', exact: true }).click();
   await expect(learn.getByLabel('Nombre del botón')).toHaveValue('Nombre pendiente');
   await expect(learn.getByText(/Lista para aprender/)).toBeVisible();
   await expect(learn.getByRole('button', { name: 'Probar', exact: true })).toBeEnabled();
@@ -450,6 +451,6 @@ for (const dark of [false, true])
       if (await designer.count()) await rf.locator('.dh [data-command=back]').click({ timeout: 2000 });
       await expect(designer).toHaveCount(0, { timeout: 1000 });
     }).toPass({ timeout: 15000 });
-    await rf.locator('[data-command=learn]').click();
+    await learnFromEdit(rf);
     await shot('rf-learn');
   });

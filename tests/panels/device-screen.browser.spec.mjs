@@ -18,9 +18,10 @@ async function now(page) {
   const handle = view(page).getByRole('button', { name: 'Mostrar Ahora', exact: true });
   if ((await handle.isVisible()) && (await handle.getAttribute('aria-expanded')) === 'false') await handle.click();
 }
+/** 0.16: Now is a board; the meter (a kind without a panel) keeps its own screen, opened from its symbol. */
 async function openMeter(page) {
-  await now(page);
-  await view(page).locator('[data-action^=device][data-key=power]').first().click();
+  await revealSymbol(page, 'Medidor de energía');
+  await card(page).getByRole('button', { name: 'Medidor de energía', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Medidor de energía', exact: true })).toBeVisible();
 }
 async function cleanText(page) {
@@ -123,16 +124,17 @@ test('climate controls send supported commands and keep the measured setpoint un
   await start(page);
   await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).press('Enter');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
-  // 0.15 (mockup v18): the air conditioner's own screen — a dial and its modes.
-  await expect(view(page).locator('.ks-dial b')).toHaveText('22°');
-  await expect(view(page).locator('[data-control=hvac]')).not.toHaveCount(0);
-  await view(page).getByRole('button', { name: 'Subir temperatura', exact: true }).click();
+  // 0.16 (mockup v23): the air conditioner's panel — its scene, its control (modes and setpoint) and readings.
+  const ctl = view(page).locator('.bwrap[data-block=controls]');
+  await expect(view(page).locator('.bwrap[data-block=hero]')).toBeVisible();
+  await expect(ctl.locator('.stepper19 b')).toHaveText('22°');
+  await ctl.getByRole('button', { name: '+', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
     .toMatchObject({ domain: 'climate', service: 'set_temperature', data: { temperature: 22.5 } });
-  await expect(view(page).locator('.ks-dial b')).toHaveText('22°');
+  await expect(ctl.locator('.stepper19 b')).toHaveText('22°');
   await expect(view(page).locator('.insights-feedback')).toContainText('Enviado');
-  await view(page).getByRole('button', { name: 'Calor', exact: true }).click();
+  await ctl.getByRole('radio', { name: 'Calor', exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
     .toMatchObject({ service: 'set_hvac_mode', data: { hvac_mode: 'heat' } });
@@ -142,30 +144,32 @@ test('climate controls send supported commands and keep the measured setpoint un
     hass.states['climate.synthetic_air'].last_updated = new Date().toISOString();
     card.hass = { ...hass };
   });
-  await expect(view(page).locator('.ks-dial b')).toHaveText('22,5°');
+  await expect(ctl.locator('.stepper19 b')).toHaveText('22,5°');
   await cleanText(page);
 });
-test('0.15 (P11): Now shows its cards for the whole home and follows the framed space', async ({ page }) => {
+test('0.16: Now is a board of blocks for the whole home; alerts and what is on follow the framed space', async ({
+  page,
+}) => {
   await start(page);
   await now(page);
-  const block = type => view(page).locator(`.ncard[data-block$=${type}]`);
+  // Now's template (mockup v23): alerts, climate per space, energy, on now, automations, timers.
+  const block = type => view(page).locator(`.bwrap[data-block=${type}]`);
   await expect(block('alerts')).toContainText('Fuga Cocina');
-  await expect(block('climate')).toContainText('Dormitorio');
-  await expect(block('active')).toContainText('Luz Living');
+  await expect(block('tiles').first()).toContainText('Dormitorio');
+  await expect(block('on')).toContainText('Luz Living');
   // A row opens its device; nothing is sent from Now by itself.
-  await block('active').getByRole('button', { name: /Luz Living/ }).click();
+  await block('on').locator('.onr-b', { hasText: 'Luz Living' }).click();
   await expect(view(page).getByRole('heading', { name: 'Luz Living', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
   await view(page).getByRole('button', { name: 'Volver', exact: true }).click();
   await card(page).getByRole('button', { name: 'Encuadrar Living', exact: true }).press('Enter');
   await expect(block('alerts')).not.toContainText('Fuga Cocina');
-  await expect(block('climate')).not.toContainText('Dormitorio');
   await cleanText(page);
   await card(page).getByRole('button', { name: 'Casa entera', exact: true }).click();
   // Under load the key press can land while the plan is still moving: try again until it frames.
   await expect(async () => {
     await card(page).getByRole('button', { name: 'Encuadrar Entrada', exact: true }).press('Enter');
-    await expect(block('active')).toContainText('Todo apagado', { timeout: 1500 });
+    await expect(block('on')).toContainText('Nada prendido', { timeout: 1500 });
   }).toPass({ timeout: 12000 });
 });
 test('Light, Dark and Auto persist across reloads and override/follow HA across surfaces', async ({ page }) => {
@@ -374,9 +378,8 @@ test('device activity translates each result before joining its user label', asy
       actionLabel: 'Example action',
     });
   });
-  const handle = view(page).getByRole('button', { name: 'Show Now', exact: true });
-  if (await handle.isVisible()) await handle.click();
-  await view(page).locator('[data-action^=device][data-key=power]').first().click();
+  await revealSymbol(page, 'Medidor de energía');
+  await card(page).getByRole('button', { name: 'Medidor de energía', exact: true }).click();
   // 0.15: today's activity is always visible on the screen.
   await expect(view(page).locator('.dex-log')).toContainText('Sent · Example action');
   await expect(view(page)).not.toContainText('Enviado');
@@ -452,7 +455,7 @@ test('evidence: every changed screen at 1440x900 / 390x844 alongside its mockup'
     .click();
   await now(page);
   await shot('now-dark');
-  await view(page).locator('[data-action=device][data-key=leak]').click();
+  await view(page).locator('.bwrap[data-block=alerts] .rli', { hasText: 'Fuga' }).first().click();
   await shot('alert');
   await view(page)
     .getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true })
