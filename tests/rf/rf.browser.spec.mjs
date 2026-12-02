@@ -5,7 +5,7 @@ const { version } = JSON.parse(readFileSync(new URL('../../package.json', import
 // Synthetic stand-in for the RF websocket API of custom_components/homemanager
 // (rf_websocket.py, exercised against real HA in tests/integration/test_rf.py).
 // No code ever travels: captures are candidate ids, buttons fingerprints.
-import { setup, ceiling, calls } from '../browser/rf-helpers.mjs';
+import { setup, ceiling, calls, learnFromEdit } from '../browser/rf-helpers.mjs';
 
 test('a new remote is a name and an icon; any button is learned, tried and saved', async ({ page }) => {
   const rf = await setup(page);
@@ -158,7 +158,7 @@ test('a new fan from a template: design, buttons one by one with skip, the waite
 test('learning says when a signal is not recognised and listens with the chosen receiver', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Aprender botones', exact: true }).click();
+  await learnFromEdit(rf);
   // A saved remote waits for the button to learn; free mode listens at once.
   await rf.getByRole('button', { name: 'Modo libre', exact: true }).click();
   await page.evaluate(() => window.rfServer.send({ noise: 4 }));
@@ -238,6 +238,7 @@ test('the remote is designed on a grid: add, move, resize and remove elements', 
   await editor.locator('[data-command=new-piece]').click();
   await editor.locator('[data-cat-tab=levels]').click();
   await editor.locator('[data-entry=level]').click();
+  await editor.locator('[data-shape-toggle]').click();
   await editor.locator('[data-shape="v:steps"]').click();
   await editor.locator('[data-step-open=does]').click();
   await inspector.locator('[data-set=values][data-value=numbers]').click();
@@ -449,6 +450,6 @@ test('Test sends each button, asks whether it reacted and tunes one setting at a
   // The optional checks open the technical sheet of the last button tried.
   await rf.getByRole('button', { name: 'Cámara' }).click();
   await expect(
-    page.locator('homemanager-signal-workbench').getByRole('button', { name: 'Pruebas', exact: true }),
+    page.locator('homemanager-signal-workbench').getByRole('button', { name: 'Respuestas', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });

@@ -65,7 +65,9 @@ export function confirmDialog(
 }
 
 /** A modal with several answers (for example «Seguir editando», «Descartar», «Guardar»).
- * Resolves with the chosen id, or null when it is dismissed (Esc). The first answer is focused. */
+ * Resolves with the chosen id, or null when it is dismissed (Esc). The first answer is focused.
+ * As in the mockup (v23): one even row, the «danger» answer alone on the left and the others on the
+ * right; on a phone, one under the other, the same width, the primary one on top. */
 export function choiceDialog(
   host: ShadowRoot,
   options: { title: string; message: string; choices: [string, string, string?][]; trigger?: HTMLElement },
@@ -78,13 +80,19 @@ export function choiceDialog(
     options.title,
     `<p id="hm-confirm-message">${e(options.message)}</p>`,
     options.choices
-      .map(([id, label, kind]) => uiButton(label, `choice-${id}`, kind === 'primary' ? 'primary' : 'secondary'))
+      .map(([id, label, kind]) =>
+        uiButton(
+          label,
+          `choice-${id}`,
+          kind === 'primary' ? 'primary' : kind === 'danger' ? 'secondary k-choice-danger' : 'secondary',
+        ),
+      )
       .join(''),
     { descriptionId: 'hm-confirm-message' },
   );
   const template = document.createElement('template');
   template.innerHTML = markup;
-  dialog.className = 'k-dialog';
+  dialog.className = 'k-dialog k-choice';
   dialog.innerHTML = template.content.querySelector('dialog')!.innerHTML;
   dialog.setAttribute('aria-labelledby', 'hm-panel-title');
   dialog.setAttribute('aria-describedby', 'hm-confirm-message');

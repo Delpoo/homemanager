@@ -754,6 +754,51 @@
           }
         }
       }
+    },
+    "boards": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "0.16 (mockup v23): Now, each device kind's screen and the symbols with their own screen, made of blocks.",
+      "properties": {
+        "now": {
+          "$ref": "#/$defs/boardBlocks"
+        },
+        "kinds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "purifier": {
+              "$ref": "#/$defs/boardBlocks"
+            },
+            "fan": {
+              "$ref": "#/$defs/boardBlocks"
+            },
+            "light": {
+              "$ref": "#/$defs/boardBlocks"
+            },
+            "ac": {
+              "$ref": "#/$defs/boardBlocks"
+            },
+            "cover": {
+              "$ref": "#/$defs/boardBlocks"
+            },
+            "plant": {
+              "$ref": "#/$defs/boardBlocks"
+            }
+          }
+        },
+        "own": {
+          "type": "object",
+          "maxProperties": 500,
+          "propertyNames": {
+            "maxLength": 240,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/boardBlocks"
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -1341,6 +1386,249 @@
             "optimistic",
             "transmitter"
           ]
+        }
+      }
+    },
+    "boardBlocks": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 240,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "type": {
+            "enum": [
+              "hero",
+              "tiles",
+              "chart",
+              "controls",
+              "switches",
+              "energy",
+              "alerts",
+              "on",
+              "shortcuts",
+              "autos",
+              "timers"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[^\u0000-\u001f]*$"
+          },
+          "size": {
+            "enum": [
+              "full",
+              "half"
+            ]
+          },
+          "show": {
+            "type": "boolean"
+          },
+          "scene": {
+            "enum": [
+              "window",
+              "fan",
+              "light",
+              "ac",
+              "purifier",
+              "plant"
+            ]
+          },
+          "land": {
+            "enum": [
+              "garden",
+              "sky",
+              "city"
+            ]
+          },
+          "time": {
+            "enum": [
+              "auto",
+              "day",
+              "sunset",
+              "night"
+            ]
+          },
+          "side": {
+            "enum": [
+              "both",
+              "left",
+              "right",
+              "top"
+            ]
+          },
+          "read": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\u0000-\u001f]*$"
+          },
+          "src": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\u0000-\u001f]*$"
+          },
+          "ctl": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\u0000-\u001f]*$"
+          },
+          "room": {
+            "type": "string",
+            "maxLength": 255,
+            "pattern": "^[^\u0000-\u001f]*$"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 24,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "src": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "sub": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "act": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "icon": {
+                  "type": "string",
+                  "maxLength": 40
+                }
+              }
+            }
+          },
+          "period": {
+            "enum": [
+              "24h",
+              "7d",
+              "30d"
+            ]
+          },
+          "style": {
+            "enum": [
+              "line",
+              "bars"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^(#[0-9A-Fa-f]{6})?$"
+          },
+          "mode": {
+            "enum": [
+              "full",
+              "keys",
+              "one"
+            ]
+          },
+          "keys": {
+            "type": "array",
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[^\u0000-\u001f]*$"
+            }
+          },
+          "names": {
+            "type": "object",
+            "maxProperties": 64,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 60,
+              "pattern": "^[^\u0000-\u001f]*$"
+            }
+          },
+          "icons": {
+            "type": "object",
+            "maxProperties": 64,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 40,
+              "pattern": "^[^\u0000-\u001f]*$"
+            }
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "scope": {
+            "enum": [
+              "all",
+              "warn",
+              "crit"
+            ]
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "allOff": {
+            "type": "boolean"
+          },
+          "other": {
+            "type": "boolean"
+          },
+          "quick": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dev",
+                "key",
+                "min"
+              ],
+              "properties": {
+                "dev": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 255,
+                  "pattern": "^[^\u0000-\u001f]*$"
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1440
+                }
+              }
+            }
+          }
         }
       }
     }

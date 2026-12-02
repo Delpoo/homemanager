@@ -67,6 +67,110 @@ def _id(value: Any) -> None:
         _fail()
 
 
+# 0.16 (mockup v23): Now and each device kind's screen are made of blocks the owner edits.
+BOARD_TYPES = ("hero", "tiles", "chart", "controls", "switches", "energy", "alerts", "on", "shortcuts", "autos", "timers")
+BOARD_KINDS = ("purifier", "fan", "light", "ac", "cover", "plant")
+BOARD_CHOICES = {
+    "size": ("full", "half"),
+    "scene": ("window", "fan", "light", "ac", "purifier", "plant"),
+    "land": ("garden", "sky", "city"),
+    "time": ("auto", "day", "sunset", "night"),
+    "side": ("both", "left", "right", "top"),
+    "period": ("24h", "7d", "30d"),
+    "style": ("line", "bars"),
+    "mode": ("full", "keys", "one"),
+    "scope": ("all", "warn", "crit"),
+}
+COLOR = re.compile(r"#[0-9A-Fa-f]{6}\Z")
+
+
+def _board_text(value: Any, limit: int = 255) -> None:
+    if not isinstance(value, str) or len(value) > limit or EXECUTABLE.search(value) or any(ord(c) < 32 for c in value):
+        _fail()
+
+
+def _board_names(value: Any, limit: int) -> None:
+    if not isinstance(value, dict) or len(value) > 64:
+        _fail()
+    for key, text in value.items():
+        _board_text(key)
+        _board_text(text, limit)
+
+
+def _board_blocks(blocks: Any) -> None:
+    if not isinstance(blocks, list) or len(blocks) > 32:
+        _fail()
+    ids = set()
+    for block in blocks:
+        _fields(block, {"id", "type", "title"}, {"size", "show", "scene", "land", "time", "side", "read", "items", "src", "ctl", "period", "style", "color", "mode", "keys", "names", "icons", "icon", "scope", "room", "max", "allOff", "quick", "other"})
+        _id(block["id"])
+        if block["id"] in ids or block["type"] not in BOARD_TYPES:
+            _fail()
+        ids.add(block["id"])
+        _board_text(block["title"], 120)
+        for key, values in BOARD_CHOICES.items():
+            if key in block and block[key] not in values:
+                _fail()
+        for key in ("show", "allOff", "other"):
+            if key in block and not isinstance(block[key], bool):
+                _fail()
+        for key in ("read", "src", "ctl", "room"):
+            if key in block:
+                _board_text(block[key])
+        if "icon" in block:
+            _board_text(block["icon"], 40)
+        if "color" in block and block["color"] != "" and not (isinstance(block["color"], str) and COLOR.fullmatch(block["color"])):
+            _fail()
+        if "max" in block:
+            _number(block["max"], 1, 10, integer=True)
+        if "items" in block:
+            if not isinstance(block["items"], list) or len(block["items"]) > 24:
+                _fail()
+            for item in block["items"]:
+                _fields(item, {"name"}, {"src", "sub", "icon", "act"})
+                _board_text(item["name"], 120)
+                for key in ("src", "sub", "act"):
+                    if key in item:
+                        _board_text(item[key])
+                if "icon" in item:
+                    _board_text(item["icon"], 40)
+        if "keys" in block:
+            keys = block["keys"]
+            if not isinstance(keys, list) or len(keys) > 64 or len(set(map(str, keys))) != len(keys):
+                _fail()
+            for key in keys:
+                _board_text(key)
+        if "names" in block:
+            _board_names(block["names"], 60)
+        if "icons" in block:
+            _board_names(block["icons"], 40)
+        if "quick" in block:
+            if not isinstance(block["quick"], list) or len(block["quick"]) > 12:
+                _fail()
+            for quick in block["quick"]:
+                _fields(quick, {"dev", "key", "min"})
+                _board_text(quick["dev"])
+                _board_text(quick["key"])
+                _number(quick["min"], 1, 1440, integer=True)
+
+
+def _boards(boards: Any) -> None:
+    _fields(boards, set(), {"now", "kinds", "own"})
+    if "now" in boards:
+        _board_blocks(boards["now"])
+    if "kinds" in boards:
+        _fields(boards["kinds"], set(), set(BOARD_KINDS))
+        for blocks in boards["kinds"].values():
+            _board_blocks(blocks)
+    if "own" in boards:
+        own = boards["own"]
+        if not isinstance(own, dict) or len(own) > 500:
+            _fail()
+        for symbol, blocks in own.items():
+            _id(symbol)
+            _board_blocks(blocks)
+
+
 def _symbol_look(display: dict) -> None:
     """Plan 0.12 (#92, #93, #94): how a symbol and its values look. All optional."""
     def hex_color(value: Any) -> None:
@@ -508,7 +612,7 @@ def _attached(items: Any) -> None:
 def validate_configuration(configuration: Any) -> dict[str, Any]:
     """Validate all persistent fields; pending action/panel references stay inert."""
     _json(configuration)
-    _fields(configuration, {"schemaVersion", "rooms", "catalog", "architecture", "actions", "panels", "stateSources"}, {"commandTtlSeconds", "rules", "planViews", "nowPanels", "symbolSizes", "initialView", "baseRules", "pinnedAutomations", "planWidthMetres"})
+    _fields(configuration, {"schemaVersion", "rooms", "catalog", "architecture", "actions", "panels", "stateSources"}, {"commandTtlSeconds", "rules", "planViews", "nowPanels", "symbolSizes", "initialView", "baseRules", "pinnedAutomations", "planWidthMetres", "boards"})
     if type(configuration["schemaVersion"]) is not int or configuration["schemaVersion"] != SCHEMA_VERSION:
         raise ModelError("unsupported_schema", "schemaVersion 2 required; migrate in the editor first")
     if len(json.dumps(configuration, ensure_ascii=False, separators=(",", ":")).encode()) > MAX_CONFIGURATION_BYTES:
@@ -782,6 +886,8 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
                                 _id(value)
                             elif len(value) > 240 or (not re.fullmatch(r"[a-z][a-z0-9_]*\.[a-z0-9_]+", value) or value.endswith(".all")):
                                 _fail()
+    if "boards" in configuration:
+        _boards(configuration["boards"])
     if "planWidthMetres" in configuration:
         width = configuration["planWidthMetres"]
         if isinstance(width, bool) or not isinstance(width, (int, float)) or not math.isfinite(width) or width < 0.5 or width > 10000:

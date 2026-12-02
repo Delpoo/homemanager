@@ -1,12 +1,12 @@
 import { test, expect } from '../browser/local-test.mjs';
-import { setup, ceiling, calls } from '../browser/rf-helpers.mjs';
+import { setup, ceiling, calls, learnFromEdit } from '../browser/rf-helpers.mjs';
 
 test('editing exposes guided learning; evidence is real, one target is retained, free mode stays available', async ({
   page,
 }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Aprender botones', exact: true }).click();
+  await learnFromEdit(rf);
   const learn = rf.locator('homemanager-rf-learn');
   await expect(learn).toBeVisible();
   expect(await calls(page, 'homemanager/rf/capture')).toEqual([]);
@@ -45,7 +45,7 @@ test('an offline receiver explains setup and does not start capture', async ({ p
     ];
   });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Aprender botones', exact: true }).click();
+  await learnFromEdit(rf);
   const learn = rf.locator('homemanager-rf-learn');
   await expect(learn).toContainText('No hay un receptor disponible');
   await learn.getByLabel('Botón que querés aprender').fill('Luz');
@@ -62,7 +62,7 @@ test('without a configured receiver the visible panel explains setup without cap
     node.rfDevices = [];
   });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Aprender botones', exact: true }).click();
+  await learnFromEdit(rf);
   const learn = rf.locator('homemanager-rf-learn');
   await expect(learn).toContainText('No hay un receptor disponible');
   await learn.getByLabel('Botón que querés aprender').fill('Luz');

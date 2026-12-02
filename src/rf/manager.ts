@@ -848,29 +848,24 @@ export class HomeManagerRf extends HTMLElement {
     // here (C6), and the learned buttons with where they are used, ✎, send, history and delete.
     const chip = (label: string, glyph: string, attrs: string) =>
       `<button type="button" class="rchip" ${attrs}>${icon(glyph)}<span>${e(label)}</span></button>`;
-    const tools = `<div class="rchips">${chip(t('Editar'), 'mdi:pencil-outline', 'data-command="edit"')}${chip(t('Temporizadores'), 'mdi:clock-outline', 'data-command="timers"')}${chip(t('¿Respondió?'), 'mdi:check-all', 'data-command="test"')}${chip(t('Duplicar'), 'mdi:content-copy', 'data-command="duplicate-remote"')}${chip(t('Emisor y ajustes'), 'mdi:tune-variant', 'data-view="settings"')}${chip(t('En Home Assistant'), 'mdi:home-assistant', 'data-view="entities"')}</div>`;
-    const receivers = this.transmitters.filter(item => item.can_capture);
-    const learnBox = `${panelLabel(t('Aprender un botón'))}<div class="learnbox"><button type="button" class="lring" data-command="learn" aria-label="${e(t('Aprender botones'))}" title="${e(t('Tocá para escuchar'))}">${icon('mdi:access-point')}</button><b>${e(t('Tocá para escuchar'))}</b></div><label class="lwith">${icon('mdi:router-wireless')}<span>${e(t('Escucha con'))}</span><select name="learn-receiver" aria-label="${e(t('Escucha con'))}">${receivers.map(item => `<option value="${e(item.id)}"${item.id === this.receiver() ? ' selected' : ''}>${e(rfText(item.name))} · RF</option>`).join('') || `<option value="">${e(t('Ningún equipo escucha'))}</option>`}</select></label>`;
+    // 0.16 (mockup v23): three actions; the emitter, Home Assistant and learning live in Edit's side.
+    const act = (label: string, glyph: string, attrs: string, primary = false) =>
+      `<button type="button" class="act19${primary ? ' pri' : ''}" ${attrs}>${icon(glyph)}<span>${e(label)}</span></button>`;
+    const tools = `<div class="acts19">${act(t('Editar'), 'mdi:pencil-outline', 'data-command="edit"', true)}${act(t('Probar'), 'mdi:check-all', 'data-command="test"')}${act(t('Duplicar'), 'mdi:content-copy', 'data-command="duplicate-remote"')}</div><div class="rmore">${iconButton(t('Emisor y ajustes'), 'mdi:tune-variant', 'data-view="settings"')}${iconButton(t('En Home Assistant'), 'mdi:home-assistant', 'data-view="entities"')}</div>`;
     const design = JSON.stringify(remote.layout ?? []);
     const used = new Set(remote.buttons.filter(button => design.includes(`"${button.id}"`)).map(button => button.id));
-    const buttons = remote.buttons.length
-      ? `<div class="list lbtns">${remote.buttons
+    // Only its buttons: with a design, the learned signals it does not use are listed in Edit.
+    const shown = remote.layout?.some(piece => piece.type !== 'canvas')
+      ? remote.buttons.filter(button => used.has(button.id))
+      : remote.buttons;
+    const buttons = shown.length
+      ? `<div class="list lbtns">${shown
           .map(
             button =>
-              `<div class="li btn-row" data-button="${e(button.id)}">${icon(button.icon || 'mdi:access-point')}<span class="t"><b>${e(rfText(button.name))}</b><span>${e(used.has(button.id) ? t('en el control') : t('sin usar'))}</span></span><span class="acts">${iconButton(t('Editar «{name}»', { name: rfText(button.name) }), 'mdi:pencil-outline', `data-edit-ref="${e(button.id)}"`)}${iconButton(t('Enviar {name}', { name: rfText(button.name) }), 'mdi:send-outline', `data-press="${e(button.id)}"`)}${iconButton(t('Historial de {name}', { name: rfText(button.name) }), 'mdi:history', `data-signal="${e(button.id)}"`)}${iconButton(t('Eliminar {name}', { name: rfText(button.name) }), 'mdi:trash-can-outline', `data-delete-button="${e(button.id)}"`, 'danger')}</span></div>`,
+              `<div class="li btn-row" data-button="${e(button.id)}">${icon(button.icon || 'mdi:access-point')}<span class="t"><b>${e(rfText(button.name))}</b></span><span class="acts">${iconButton(t('Editar «{name}»', { name: rfText(button.name) }), 'mdi:pencil-outline', `data-edit-ref="${e(button.id)}"`)}${iconButton(t('Enviar {name}', { name: rfText(button.name) }), 'mdi:send-outline', `data-press="${e(button.id)}"`)}${iconButton(t('Historial de {name}', { name: rfText(button.name) }), 'mdi:history', `data-signal="${e(button.id)}"`)}${iconButton(t('Eliminar {name}', { name: rfText(button.name) }), 'mdi:trash-can-outline', `data-delete-button="${e(button.id)}"`, 'danger')}</span></div>`,
           )
           .join('')}</div>`
       : `<p class="muted">${e(t('Todavía no hay botones.'))}</p>`;
-    // 0.14 · buttons the control waits for: learned from here, one by one.
-    const wanted = remote.layout?.find(piece => piece.type === 'canvas')?.wanted ?? [];
-    const waiting = wanted.length
-      ? `${panelLabel(t('Sin aprender'))}<div class="list">${wanted
-          .map(
-            item =>
-              `<div class="li wrow"><span class="wmark" aria-hidden="true">!</span><span class="t"><b>${e(rfText(item.name))}</b></span>${iconButton(t('Aprender «{name}»', { name: rfText(item.name) }), 'mdi:access-point', `data-learn-name="${e(item.name)}"`)}${iconButton(t('Editar «{name}»', { name: rfText(item.name) }), 'mdi:pencil', `data-edit-ref="${e(item.id)}"`)}</div>`,
-          )
-          .join('')}</div>`
-      : '';
     return this.panel(
       panelHead(
         `<span class="rtitle"><b>${e(rfText(about.name))}</b><small>${e(remote.buttons.length === 1 ? t('1 botón') : t('{count} botones', { count: remote.buttons.length }))} · ${e(t('radio'))}</small></span>${sourceTag('rf')}`,
@@ -879,7 +874,7 @@ export class HomeManagerRf extends HTMLElement {
           close: t('Cerrar'),
         },
       ),
-      `${tools}${learnBox}${waiting}${panelLabel(t('Botones aprendidos · {count}', { count: remote.buttons.length }))}${buttons}${status}`,
+      `${tools}${panelLabel(t('Botones · {count}', { count: shown.length }))}${buttons}${status}`,
     );
   }
 
@@ -989,13 +984,15 @@ export class HomeManagerRf extends HTMLElement {
       ? `${panelLabel(t('Botones aprendidos'))}<div class="list lbtns bnames">${remote.buttons
           .map(
             button =>
-              `<div class="li btn-row bname" data-button="${e(button.id)}">${iconPicker(button.icon ?? '', t('Icono de {name}', { name: rfText(button.name) }), 'clearable name="button-icon"')}<input name="button-name" maxlength="80" value="${e(rfText(button.name))}" aria-label="${e(t('Nombre de {name}', { name: rfText(button.name) }))}"></div>`,
+              `<div class="li btn-row bname" data-button="${e(button.id)}">${iconPicker(button.icon ?? '', t('Icono de {name}', { name: rfText(button.name) }), 'clearable name="button-icon"')}<input name="button-name" maxlength="80" value="${e(rfText(button.name))}" aria-label="${e(t('Nombre de {name}', { name: rfText(button.name) }))}">${iconButton(t('Eliminar {name}', { name: rfText(button.name) }), 'mdi:trash-can-outline', `data-delete-button="${e(button.id)}"`, 'danger')}</div>`,
           )
           .join('')}</div>`
       : '';
+    const receivers = this.transmitters.filter(item => item.can_capture);
+    const listen = `${panelLabel(t('Aprender'))}${panelField(t('Escucha con'), `<select name="learn-receiver">${receivers.map(item => `<option value="${e(item.id)}"${item.id === this.receiver() ? ' selected' : ''}>${e(rfText(item.name))} · RF</option>`).join('') || `<option value="">${e(t('Ningún equipo escucha'))}</option>`}</select>`)}`;
     return this.panel(
       panelHead(e(t('Emisor y ajustes')), { back: t('Volver'), close: t('Cerrar') }),
-      `${about}${names}${form}<div class="form-foot"><button type="button" class="dangerbtn" data-command="delete-remote">${icon('mdi:trash-can-outline')}${e(t('Eliminar control'))}</button></div>${status}`,
+      `${about}${names}${form}${listen}<div class="form-foot"><button type="button" class="dangerbtn" data-command="delete-remote">${icon('mdi:trash-can-outline')}${e(t('Eliminar control'))}</button></div>${status}`,
     );
   }
 
@@ -1431,7 +1428,7 @@ export class HomeManagerRf extends HTMLElement {
       message: t('Ya hay {count} botones aprendidos para este control.', { count: remote.buttons.length }),
       choices: [
         ['stay', t('Seguir')],
-        ['discard', t('Descartar')],
+        ['discard', t('Descartar'), 'danger'],
         ['save', t('Guardar lo aprendido'), 'primary'],
       ],
     });
@@ -1536,6 +1533,19 @@ export class HomeManagerRf extends HTMLElement {
         case 'duplicate-remote': {
           const remote = this.remote();
           if (!remote || !this._hass) break;
+          const name = rfText(remote.name);
+          const choice = await choiceDialog(this.root, {
+            title: t('¿Duplicar «{name}»?', { name }),
+            message: t(
+              'Se crea «{name} (copia)», igual: los mismos botones en el mismo lugar, con su aspecto y sus señales.',
+              { name },
+            ),
+            choices: [
+              ['cancel', t('Cancelar')],
+              ['duplicate', t('Duplicar'), 'primary'],
+            ],
+          });
+          if (choice !== 'duplicate') break;
           const copy = await rf.duplicateRemote(
             this._hass,
             remote.id,
@@ -1795,6 +1805,9 @@ if (!customElements.get('homemanager-rf')) customElements.define('homemanager-rf
 const remotePageStyles = `
 .rtitle{display:flex;flex-direction:column;min-width:0;flex:1}.rtitle b{font-size:17px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rtitle small{font-size:12px;color:var(--hm-muted)}
 .rchips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}
+.acts19{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 4px}
+.act19{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:6px 4px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);font:inherit;font-size:12px;color:var(--hm-ink);cursor:pointer;text-align:center;line-height:1.15}.act19 hm-icon{--mdc-icon-size:19px}.act19:hover{border-color:var(--hm-brand)}.act19.pri{background:var(--hm-brand);border-color:var(--hm-brand);color:var(--hm-on-accent)}
+.rmore{display:flex;justify-content:flex-end;gap:2px;margin:-2px 0 0}
 .rchip{display:inline-flex;align-items:center;gap:6px;height:32px;min-height:32px;padding:0 12px;border:1px solid var(--hm-line);border-radius:999px;background:var(--hm-surface);color:var(--hm-ink);font:inherit;font-size:13px;cursor:pointer}.rchip hm-icon{--mdc-icon-size:15px}.rchip:hover{border-color:var(--hm-brand)}
 .learnbox{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 0 10px}
 .lring{width:84px;height:84px;min-height:84px;border-radius:50%;border:0;background:color-mix(in srgb,var(--hm-brand) 16%,var(--hm-surface));color:var(--hm-brand);display:grid;place-items:center;padding:0;cursor:pointer}.lring hm-icon{--mdc-icon-size:30px}.lring:hover:not(:disabled){background:color-mix(in srgb,var(--hm-brand) 24%,var(--hm-surface))}

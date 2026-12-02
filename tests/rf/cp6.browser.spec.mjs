@@ -1,7 +1,7 @@
 import { showSection } from '../browser/shell-helpers.mjs';
 import { test, expect } from '../browser/local-test.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
-import { setup, ceiling } from '../browser/rf-helpers.mjs';
+import { setup, ceiling, learnFromEdit } from '../browser/rf-helpers.mjs';
 const rf = page => page.locator('homemanager-rf');
 
 /** Scan composed visible text, selected option labels and editable values, not hidden API attributes. */
@@ -110,7 +110,7 @@ for (const dark of [false, true])
     await rf(page).getByRole('button', { name: 'Enviar Apagar', exact: true }).click();
     await expect(rf(page).getByText('Enviado: Apagar', { exact: true })).toBeVisible();
     await expect(rf(page).getByText('confirmado', { exact: true })).toHaveCount(0);
-    await rf(page).getByRole('button', { name: 'Aprender botones', exact: true }).click();
+    await learnFromEdit(rf(page));
     await rf(page).getByRole('button', { name: 'Modo libre', exact: true }).click();
     const learn = rf(page).locator('homemanager-rf-learn');
     await expect(learn.getByText('Pulsá un botón del control', { exact: true })).toBeVisible();

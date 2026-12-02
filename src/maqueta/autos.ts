@@ -57,6 +57,8 @@ interface Item {
   on: boolean;
   /** Not in Home Assistant yet: its id comes from the name it has when first saved. */
   fresh?: boolean;
+  /** What draws it: stays the same when its first save gives it its real id, so nothing open closes. */
+  key?: string;
 }
 interface Api {
   list: Item[] | null;
@@ -273,7 +275,7 @@ function AjAutos({ api: api0 }: { api: Api }) {
   return html`<div className="sc-ajustes"><div className="root"><div className="aj19 v15">
     <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${list ? list.length : '…'}</span></div>
     ${api.error && html`<div className="au-err" role="alert"><${Ic} n="warn" s=${15} w=${2} /><span>${api.error}</span></div>`}
-    <div className="card">${list === null ? html`<div className="li"><i className="led ha"></i><span className="sub">${T('Cargando…', 'Loading…')}</span><span></span></div>` : list.length ? list.map(it => { const u = it.u; return html`<div key=${u.id} className=${cx('alrow', open === u.id && 'open')}>
+    <div className="card">${list === null ? html`<div className="li"><i className="led ha"></i><span className="sub">${T('Cargando…', 'Loading…')}</span><span></span></div>` : list.length ? list.map(it => { const u = it.u; return html`<div key=${it.key ?? u.id} className=${cx('alrow', open === u.id && 'open')}>
       <div className="li alr aur"><span className="tile"><${Ic} n=${whenIc23(u)} s=${15} /></span><button type="button" className="t tbtn" onClick=${() => { setOpen(open === u.id ? '' : u.id); setRun(null); setCode(''); setHist(''); }} aria-expanded=${open === u.id}><b className="ell">${u.name}</b><small className="ell">${u.when.length ? u.when.map(trigText20).join(' · ') : T('Sólo con el botón en Ahora', 'Only with the button in Now')} → ${u.acts.length} ${u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions')}</small></button><${Tog} on=${it.on} disabled=${!it.entityId} onChange=${(v: boolean) => api.setOn(u.id, v)} label=${T('Activa', 'Active') + ' · ' + u.name} /></div>
       ${open === u.id && editor(it)}
     </div>`; }) : html`<div className="li"><i className="led off"></i><span className="sub">${T('Todavía no hay automatizaciones.', 'No automations yet.')}</span><span></span></div>`}</div>
@@ -308,13 +310,13 @@ const automationEntity = (hass: Hass | undefined, id: string): string | null => 
     if (entityId.startsWith('automation.') && entity.attributes?.id === id) return entityId;
   return null;
 };
-interface Trace {
+export interface Trace {
   timestamp?: { start?: string; finish?: string };
   state?: string;
   script_execution?: string | null;
   error?: string;
 }
-const traceOk = (t: Trace) => !t.error && !['error', 'failed_single', 'failed_conditions', 'aborted'].includes(t.script_execution ?? '');
+export const traceOk = (t: Trace) => !t.error && !['error', 'failed_single', 'failed_conditions', 'aborted'].includes(t.script_execution ?? '');
 
 export class Automations23 extends HTMLElement {
   private root = this.attachShadow({ mode: 'open' });
@@ -389,7 +391,7 @@ export class Automations23 extends HTMLElement {
     create: () => {
       const name = T('Automatización nueva', 'New automation');
       const u: Auto = { id: 'new-' + Date.now().toString(36), name, when: [], only: { op: 'and', items: [] }, acts: [] };
-      this.items = [...(this.items ?? []), { u, entityId: null, on: true, fresh: true }];
+      this.items = [...(this.items ?? []), { u, entityId: null, on: true, fresh: true, key: u.id }];
       this.api.open = u.id;
       this.publish();
     },

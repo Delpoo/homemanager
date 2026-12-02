@@ -64,10 +64,11 @@ test('Settings is one page with one bar, grouped sections and Save only after a 
   });
   await expect(save).toBeVisible();
   await screen.locator('.task-close').click();
-  await card(page).getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
+  // v23: Discard on the left, Keep editing and Save on the right.
+  await card(page).getByRole('dialog').getByRole('button', { name: 'Seguir editando', exact: true }).click();
   await expect(screen).toBeVisible();
   await screen.locator('.task-close').click();
-  await card(page).getByRole('dialog').getByRole('button', { name: 'Descartar cambios', exact: true }).click();
+  await card(page).getByRole('dialog').getByRole('button', { name: 'Descartar', exact: true }).click();
   await expect(screen).toBeHidden();
   // Back on the plan, out of edit mode, nothing saved.
   await expect(card(page).locator('.editor-wrap')).toBeHidden();

@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test, expect } from '../browser/local-test.mjs';
+import { learnFromEdit } from '../browser/rf-helpers.mjs';
 
 async function open(page) {
   await page.goto('/tests/browser/fixtures/remotes-demo.html');
@@ -131,7 +132,10 @@ test('a template previews on the named control, and a partial catalog import rea
   await shot(page, info, 'biblioteca-importada');
   await ir.getByRole('button', { name: 'Historial de Apagar', exact: true }).click();
   const workbench = page.locator('homemanager-signal-workbench');
-  await expect(workbench.getByRole('button', { name: 'Pruebas', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(workbench.getByRole('button', { name: 'Respuestas', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await shot(page, info, 'historial-senal');
 });
 
@@ -203,7 +207,7 @@ test('a late recorder response cannot draw on a different sensor or time range',
 test('the demo captures the current RF and IR learning flows', async ({ page }, info) => {
   const rf = await open(page);
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Aprender botones', exact: true }).click();
+  await learnFromEdit(rf);
   const learn = rf.locator('homemanager-rf-learn');
   await learn.getByLabel('Botón que querés aprender', { exact: true }).fill('Botón de prueba');
   await learn.getByRole('button', { name: 'Empezar', exact: true }).click();

@@ -32,3 +32,9 @@ export async function openOnSymbol(page, remoteId = 'techo') {
   await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
   return card.locator('homemanager-insights .full-control homemanager-rf-remote');
 }
+
+/** 0.16 (mockup v23): a control's page shows only its buttons; learning another one is in Edit. */
+export async function learnFromEdit(rf) {
+  await rf.getByRole('button', { name: 'Editar', exact: true }).click();
+  await rf.getByRole('button', { name: 'Aprender un botón más', exact: true }).click();
+}

@@ -8,7 +8,7 @@ import { clone, escapeHTML as e, type CardConfig, type Configuration } from './t
 import { cameraForEditedDevice } from '../model/editor-session.js';
 import { unsavedCount } from '../model/move-grid.js';
 import { TaskScreen } from '../ui/task-screen.js';
-import { confirmDialog } from '../ui/confirm-dialog.js';
+import { choiceDialog, confirmDialog } from '../ui/confirm-dialog.js';
 import { closeConfiguration } from './settings-screen.js';
 import { currentView, localView, saveLocalView } from './initial-view.js';
 import { currentPlanChoice, setPlanChoice } from './plan-views.js';
@@ -55,7 +55,7 @@ function offerDraftBackup(card: HomeManagerCard): void {
   const storage = browserStorage(),
     key = draftBackupKey(card);
   const backup = readBackup(storage, key, card.saved);
-  if (!backup || JSON.stringify(backup.draft) === JSON.stringify(card.saved)) {
+  if (!backup || same(backup.draft, card.saved)) {
     clearBackup(storage, key);
     return;
   }
@@ -116,15 +116,21 @@ export async function toggleEdit(this: HomeManagerCard) {
   if (this.loading || this.saving) return;
   if (this.editing) {
     if (this.dirty) {
-      if (
-        !(await confirmDialog(this.root, {
-          title: t('¿Descartar los cambios?'),
-          message: t('Guardá o descartá los cambios antes de salir del editor.'),
-          confirm: t('Descartar cambios'),
-        }))
-      )
-        return;
-      this.discard();
+      // As in the mockup: keep editing, discard or save, in one window.
+      const choice = await choiceDialog(this.root, {
+        title: t('¿Guardar los cambios?'),
+        message: t('Guardá o descartá los cambios antes de salir del editor.'),
+        choices: [
+          ['stay', t('Seguir editando')],
+          ['discard', t('Descartar'), 'danger'],
+          ['save', t('Guardar'), 'primary'],
+        ],
+      });
+      if (choice === 'save') {
+        await this.save();
+        if (this.dirty) return;
+      } else if (choice === 'discard') this.discard();
+      else return;
     }
     flushDraftBackup(this);
     this.editing = false;

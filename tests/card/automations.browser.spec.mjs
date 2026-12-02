@@ -221,42 +221,44 @@ test('a value shows its unit only when Home Assistant gives one, and states are 
   expect(states).toEqual(['Abierta', 'Cerrada']);
 });
 
-test('a ★ automation is a button on top of Now, and a failure is an alert there', async ({ page }) => {
+test('0.16: the Automations block in Now runs a ★ automation and pauses it; a failure is an alert there', async ({ page }) => {
   await page.evaluate(async () => {
     const { card, hass } = window.testHarness;
     await hass.callApi('POST', 'config/automation/config/homemanager_salir', {
       id: 'homemanager_salir',
       alias: 'Salir',
+      triggers: [],
+      conditions: [],
+      actions: [],
       variables: {
-        homemanager: {
-          name: 'Salir',
-          icon: 'mdi:home-export-outline',
-          triggers: [],
-          steps: [],
-          check: null,
-          fail: null,
-        },
+        homemanager: { v: 23, name: 'Salir', when: [], only: { op: 'and', items: [] }, acts: [{ k: 'notify', to: 'hm', msg: 'Listo' }] },
       },
     });
     const next = structuredClone(card.getDraftConfiguration());
-    next.pinnedAutomations = [{ id: 'homemanager_salir', icon: 'mdi:home-export-outline' }];
+    next.pinnedAutomations = [{ id: 'homemanager_salir', icon: 'mdi:gesture-tap' }];
     card.change(next);
   });
   const now = page.locator('homemanager-insights');
   const handle = now.locator('.insights-handle');
   if (await handle.isVisible()) await handle.click();
-  const button = now.getByRole('button', { name: 'Salir', exact: true });
-  await expect(button).toBeVisible();
-  await button.click();
+  const block = now.locator('.bwrap[data-block=autos]');
+  await expect(block.locator('.aurow')).toContainText('Salir');
+  // ▶ runs it in Home Assistant, skipping its conditions.
+  await block.getByRole('button', { name: 'Correr Salir', exact: true }).click();
   await expect
-    .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
+    .poll(() => page.evaluate(() => window.testHarness.calls.find(call => call.service === 'trigger')))
     .toEqual({
       domain: 'automation',
       service: 'trigger',
       data: { skip_condition: true },
       target: { entity_id: 'automation.salir' },
     });
-  // The automation's failure, left as an HA notification, shows as an alert in Now.
+  // Its switch pauses it.
+  await block.getByRole('switch').click();
+  await expect
+    .poll(() => page.evaluate(() => window.testHarness.calls.find(call => call.service === 'turn_off')?.domain))
+    .toBe('automation');
+  // The automation's failure, left as an HA notification, shows in Now's Alerts block.
   await page.evaluate(() =>
     window.pushNotifications({
       'homemanager:fail:homemanager_salir:synthetic-light': {
@@ -266,8 +268,7 @@ test('a ★ automation is a button on top of Now, and a failure is an alert ther
       },
     }),
   );
-  await expect(now).toContainText('Salir', { timeout: 5000 });
-  await expect(now.locator('.ncard[data-block$=alerts] .nrow')).toHaveCount(1, { timeout: 5000 });
+  await expect(now.locator('.bwrap[data-block=alerts] .rli')).toContainText('Salir', { timeout: 5000 });
 });
 
 test('a timer is started from Settings, runs in Home Assistant, and can be cancelled', async ({ page }) => {

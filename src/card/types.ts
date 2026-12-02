@@ -112,6 +112,8 @@ export interface Configuration {
   pinnedAutomations?: { id: string; icon: string }[];
   /** 0.13: the real width of the plan in metres (measures and m²). */
   planWidthMetres?: number;
+  /** 0.16 (mockup v23): Now and each device's screen, made of blocks. */
+  boards?: import('../maqueta/panels-model.js').Boards;
   schemaVersion: 2;
   rooms: Room[];
   catalog: { schemaVersion: 2; devices: Device[] };

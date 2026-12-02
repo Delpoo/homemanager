@@ -169,6 +169,11 @@ export const enControls: Record<string, string> = {
   '¿Guardar los cambios?': 'Save the changes?',
   'El control tiene cambios sin guardar.': 'This control has unsaved changes.',
   'Seguir editando': 'Keep editing',
+  'Los mismos emisores': 'The same emitters',
+  '¿Duplicar «{name}»?': 'Duplicate «{name}»?',
+  'Se crea «{name} (copia)», igual: los mismos botones en el mismo lugar, con su aspecto y sus señales.':
+    '«{name} (copy)» is created, the same: the same buttons in the same places, with their look and signals.',
+  'Botones · {count}': 'Buttons · {count}',
   Cambios: 'Changes',
   'Editando el control de {name}': 'Editing the {name} control',
   'El control vuelve a como estaba guardado.': 'The control goes back to how it was saved.',

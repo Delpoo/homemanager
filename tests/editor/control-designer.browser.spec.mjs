@@ -141,9 +141,12 @@ test('a level takes the form of a thermostat and grows to fit it; the panel list
   const learned = designer.locator('.mod.open').first();
   await expect(learned).toContainText('Botones aprendidos');
   await newPiece(designer, 'levels', 'level');
+  // v23: the forms are one list with each form's symbol.
+  await designer.locator('[data-shape-toggle]').click();
   const shapes = designer.locator('[data-shape]');
   await expect(shapes).toHaveCount(7);
   await designer.locator('[data-shape="f:thermo"]').click();
+  await expect(shapes).toHaveCount(0);
   await expect.poll(async () => (await lastDraft(designer))?.form).toBe('thermo');
   const piece = await lastDraft(designer);
   // 0.15: a thermostat can be a slider or an up/down level.
@@ -152,6 +155,7 @@ test('a level takes the form of a thermostat and grows to fit it; the panel list
   expect(piece.h).toBeGreaterThanOrEqual(2);
   await expect(designer.locator('homemanager-rf-remote').locator('svg[data-op=ring]')).toBeVisible();
   // Back to «Subir / bajar»: the form goes, the kind changes.
+  await designer.locator('[data-shape-toggle]').click();
   await designer.locator('[data-shape="v:updown"]').click();
   await expect.poll(async () => (await lastDraft(designer))?.type).toBe('updown');
   expect((await lastDraft(designer)).form).toBeUndefined();
