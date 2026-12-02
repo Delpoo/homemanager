@@ -41,8 +41,15 @@ async function fakeAutomations(page) {
         window.pushNotifications = notifications => callback({ type: 'added', notifications });
         callback({ type: 'current', notifications: {} });
       }
+      if (message.type === 'homemanager/timers/subscribe') {
+        window.pushTimers = () => callback({ timers: Object.values(window.timerStore) });
+        window.pushTimers();
+        return () => (window.pushTimers = () => {});
+      }
       return () => {};
     };
+    window.timerStore = {};
+    window.pushTimers = () => {};
     const stamp = new Date().toISOString();
     Object.assign(hass.states, {
       'person.synthetic': { state: 'home', attributes: { friendly_name: 'Synthetic person' }, last_updated: stamp },
@@ -66,6 +73,20 @@ async function fakeAutomations(page) {
     const callWS = hass.callWS.bind(hass);
     hass.callWS = async message => {
       if (message.type === 'trace/list') return traces[message.item_id] ?? [];
+      if (message.type === 'homemanager/timers/start') {
+        const { type, ...rest } = message;
+        const id = 't' + Object.keys(window.timerStore).length;
+        const end = new Date(Date.now() + rest.minutes * 60000).toISOString();
+        window.timerStore[id] = { id, data: {}, ...rest, end, type: undefined };
+        delete window.timerStore[id].type;
+        window.pushTimers();
+        return window.timerStore[id];
+      }
+      if (message.type === 'homemanager/timers/cancel') {
+        delete window.timerStore[message.timer_id];
+        window.pushTimers();
+        return null;
+      }
       return callWS(message);
     };
     const callService = hass.callService.bind(hass);
@@ -109,7 +130,7 @@ test('an automation is built as in the mockup (When, Only if, Do) and saved as a
 }) => {
   await openSettings(page);
   await editor(page).locator('.nb-row[data-settings="automations-section"]').click();
-  await expect(section(page).locator('.sec')).toContainText('Automatizaciones · 0');
+  await expect(section(page).locator('.sec').first()).toContainText('Automatizaciones · 0');
   await section(page).getByRole('button', { name: 'Nueva automatización' }).click();
   await section(page).getByRole('textbox', { name: 'Nombre' }).fill('Dormir');
   // When: at a time, on weekdays.
@@ -180,7 +201,7 @@ test('an automation is built as in the mockup (When, Only if, Do) and saved as a
   // Deleting asks first, removes it from HA and from Now.
   await section(page).getByRole('button', { name: 'Borrar automatización' }).click();
   await section(page).locator('.confirm').getByRole('button', { name: 'Borrar' }).click();
-  await expect(section(page).locator('.sec')).toContainText('Automatizaciones · 0');
+  await expect(section(page).locator('.sec').first()).toContainText('Automatizaciones · 0');
   await expect.poll(() => page.evaluate(() => Object.keys(window.automationStore))).toEqual([]);
   await expect.poll(async () => (await draft(page)).pinnedAutomations).toBeUndefined();
 });
@@ -247,4 +268,33 @@ test('a ★ automation is a button on top of Now, and a failure is an alert ther
   );
   await expect(now).toContainText('Salir', { timeout: 5000 });
   await expect(now.locator('.ncard[data-block$=alerts] .nrow')).toHaveCount(1, { timeout: 5000 });
+});
+
+test('a timer is started from Settings, runs in Home Assistant, and can be cancelled', async ({ page }) => {
+  await openSettings(page, 'automations-section');
+  await expect(section(page).locator('.sec').nth(1)).toHaveText('Temporizadores · 0');
+  await expect(section(page).locator('.li', { hasText: 'No hay temporizadores corriendo.' })).toBeVisible();
+  await section(page).getByRole('button', { name: 'Nuevo temporizador' }).click();
+  // A device and one of its actions without a value; a learned remote offers its buttons.
+  await pick(page, 'Aparato', 'Synthetic spare light');
+  await expect(section(page).locator('.dd-cur[aria-label="Qué hace"]')).toContainText('Apagar');
+  await section(page).locator('.dd-cur[aria-label="Qué hace"]').click();
+  expect(await section(page).locator('.dd-list [role=option] b').allTextContents()).toEqual(['Prender', 'Apagar', 'Cambiar']);
+  await page.keyboard.press('Escape');
+  await section(page).getByRole('button', { name: 'Iniciar' }).click();
+  await expect.poll(() => page.evaluate(() => Object.values(window.timerStore).map(t => [t.entity_id, t.service, t.minutes]))).toEqual([
+    ['light.synthetic_spare', 'turn_off', 30],
+  ]);
+  await expect(section(page).locator('.li.tmr')).toContainText('Synthetic spare light › Apagar');
+  await expect(section(page).locator('.li.tmr .sub')).toHaveText(/en (29|30) min/);
+  await section(page).getByRole('button', { name: 'Nuevo temporizador' }).click();
+  await pick(page, 'Aparato', 'Synthetic TV');
+  await expect(section(page).locator('.dd-cur[aria-label="Qué hace"]')).toContainText('Power');
+  await section(page).getByRole('button', { name: 'Iniciar' }).click();
+  await expect(section(page).locator('.li.tmr')).toHaveCount(2);
+  await expect(section(page).locator('.li.tmr').nth(1)).toContainText('Synthetic TV › Power');
+  expect(await page.evaluate(() => Object.values(window.timerStore)[1].service)).toBe('press');
+  await section(page).locator('.li.tmr').first().getByRole('button', { name: 'Cancelar temporizador' }).click();
+  await expect(section(page).locator('.li.tmr')).toHaveCount(1);
+  expect(await page.evaluate(() => Object.keys(window.timerStore))).toEqual(['t1']);
 });

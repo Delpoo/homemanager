@@ -3,8 +3,9 @@
 The integration stores homes (spaces, devices, bindings and the SVG plan) in
 .storage, exposes them over the authenticated websocket, serves the frontend
 bundle and registers the HomeManager sidebar panel. Entity commands run in the
-user's HA session. The optional RF remote manager (rf.py) is the only part that
-calls services itself: it sends stored codes through ESPHome transmitters.
+user's HA session. Two parts call services themselves: the RF remote manager
+(rf.py) sends stored codes through ESPHome transmitters, and timers (timers.py)
+run one action at a set moment with the context of the person who started it.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from .remote_resources_websocket import async_register as async_register_resourc
 from .rf import RfManager
 from .rf_websocket import DATA_RF, async_register as async_register_rf
 from .store import HomeManagerStore
+from .timers import DATA_TIMERS, Timers, async_register as async_register_timers
 from .websocket import async_register
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,11 +67,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await diagnostics.async_load()
     hass.data[DATA_DIAGNOSTICS] = diagnostics
     rf.on_learned = diagnostics.on_rf_learned
+    timers = Timers(hass)
+    await timers.async_load()
+    hass.data[DATA_TIMERS] = timers
     async_register(hass)
     async_register_rf(hass)
     async_register_ir(hass)
     async_register_diagnostics(hass)
     async_register_resources(hass)
+    async_register_timers(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
@@ -95,6 +101,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await diagnostics.async_close()
     if ir := hass.data.pop(DATA_IR, None):
         await ir.async_close()
+    if timers := hass.data.pop(DATA_TIMERS, None):
+        await timers.async_close()
     # Websocket commands and the static route cannot be unregistered in HA; they
     # answer "not loaded" errors through the missing store until the next setup.
     return True

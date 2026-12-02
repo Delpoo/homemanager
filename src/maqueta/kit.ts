@@ -46,6 +46,14 @@ export type Opt = [string, string, string, string?, (boolean | string)?, string?
 export type Groups = [string | null, Opt[]][];
 
 /* A dropdown with symbols, groups and, for long lists, a search box (Drop22 + `search` and an «add» look). */
+/* the nearest box that scrolls around an element, across shadow roots (the window when none) */
+function scrollBox(el: Element): { top: number; bottom: number } {
+  for (let n: Element | null = el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null); n; n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host || null)) {
+    const o = getComputedStyle(n).overflowY;
+    if (o === 'auto' || o === 'scroll') return n.getBoundingClientRect();
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
 export function Drop23({ value, groups, onChange, label, icon, placeholder, wide, compact, search, add }: any) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
@@ -74,9 +82,12 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
   }, [open]);
   const toggle = () => {
     if (!open && ref.current) {
+      // Up only when the whole list fits above inside what scrolls: a list cut at the top cannot be scrolled to.
       const r = ref.current.getBoundingClientRect();
-      const below = window.innerHeight - r.bottom;
-      setUp(below < 340 && r.top > below);
+      const box = scrollBox(ref.current);
+      const below = Math.min(window.innerHeight, box.bottom) - r.bottom;
+      const above = r.top - Math.max(0, box.top);
+      setUp(below < 340 && above >= 340);
       setRt(r.left + 300 > window.innerWidth - 8);
     }
     setOpen(!open);
