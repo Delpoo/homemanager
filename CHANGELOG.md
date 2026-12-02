@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.16.0-beta.1 — beta
+
+Primera etapa de la maqueta v23 en la app: Automatizaciones. Esta vez la pantalla no se redibujó: se trajo el mismo código de la maqueta (la app ahora usa el mismo motor de pantallas, Preact), así que los botones, los desplegables con buscador y los pasos funcionan igual que ahí.
+
+- **Cuando:** a una hora (con los días de la semana), con el sol, cuando cambia un estado o cuando un valor pasa un límite. Cualquiera de ellos la arranca.
+- **Sólo si:** condiciones en grupos de «Todas», «Alguna» o «Ninguna» (y / o / ni), con grupos dentro de grupos. Cada condición tiene una luz que dice si se cumple ahora.
+- **Hacer:** un botón de un control aprendido, una acción de un aparato, avisar a un teléfono o dejar una alerta en Ahora, esperar, y «si… / si no…».
+- **Todo sale de tu Home Assistant:**
+  - los aparatos y sensores con sus estados reales, agrupados por espacio;
+  - la unidad se muestra sólo si Home Assistant la da;
+  - cada aparato ofrece sólo lo que acepta (brillo, velocidad, posición, volumen, los modos y límites de temperatura de tu aire);
+  - los teléfonos son los de la app de Home Assistant.
+- **Probar ahora, Historial y `</>`:**
+  - «Probar ahora» la corre en Home Assistant y dice cómo terminó según su propio registro;
+  - «Historial» muestra sus últimas corridas;
+  - `</>` muestra lo que queda guardado en Home Assistant.
+- **Se guarda sola mientras la editás**, como en la maqueta. Las automatizaciones de la versión anterior no se traen (se reconfiguran).
+- **Desplegables:** el valor de la derecha (una lectura o un estado) ya no se sale de la fila en el teléfono. Corregido también en la maqueta.
+
 ## 0.15.0-beta.3 — beta
 
 Lo que quedaba después de instalar la beta.2 en la casa del propietario.
