@@ -16,8 +16,9 @@ Primera etapa de la maqueta v23 en la app: Automatizaciones. Esta vez la pantall
   - «Probar ahora» la corre en Home Assistant y dice cómo terminó según su propio registro;
   - «Historial» muestra sus últimas corridas;
   - `</>` muestra lo que queda guardado en Home Assistant.
+- **Temporizadores, en la misma pantalla:** «en 30 minutos, apagar el aire». Se elige el aparato (o un control aprendido), qué hace y en cuánto; se ven los que corren con el tiempo que falta y se cancelan con la ✕. Corren dentro de Home Assistant: siguen aunque cierres la app y vuelven después de un reinicio (si se pasó la hora mientras estaba apagado, corre al volver, salvo que se haya pasado por más de 15 minutos).
 - **Se guarda sola mientras la editás**, como en la maqueta. Las automatizaciones de la versión anterior no se traen (se reconfiguran).
-- **Desplegables:** el valor de la derecha (una lectura o un estado) ya no se sale de la fila en el teléfono. Corregido también en la maqueta.
+- **Desplegables:** el valor de la derecha (una lectura o un estado) ya no se sale de la fila en el teléfono, y una lista se abre hacia arriba sólo si entra entera (si no, hacia abajo, donde se puede desplazar). Corregido también en la maqueta.
 
 ## 0.15.0-beta.3 — beta
 

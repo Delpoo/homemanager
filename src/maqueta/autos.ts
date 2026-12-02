@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { html, render, T, LANG, cx, useState, useEffect } from './runtime.js';
-import { Ic, Tog, Seg, Row, Step19, DUR_STEPS, ConfirmBar, Drop23 } from './kit.js';
+import { Ic, Tog, Seg, Row, Step19, DUR_STEPS, ConfirmBar, Drop22, Drop23 } from './kit.js';
 import {
   A23,
   C23,
@@ -20,6 +20,7 @@ import {
   fromHa23,
   haConfig,
   keyGroups23,
+  leftTx,
   newAct23,
   newCond23,
   newWhen23,
@@ -28,11 +29,18 @@ import {
   stGroups23,
   svcList23,
   svcOf23,
+  timerCall,
+  timerDevGroups,
+  timerKeyGroups,
+  timerLook,
+  timerPick,
   toHa23,
   trigText20,
   whenIc23,
   yaml23,
   type Auto,
+  type Timer,
+  type TimerPick,
 } from './autos-model.js';
 import { AUTOMATIONS_CSS } from './autos-css.js';
 import { AUTOMATION_PREFIX, newAutomationId } from '../model/automations.js';
@@ -64,6 +72,10 @@ interface Api {
   trace(id: string, since: number): Promise<{ done: boolean; ok: boolean; error: string } | null>;
   runs(id: string): Promise<[string, 'ok' | 'fail'][]>;
   setOpen(id: string): void;
+  /** Running timers, as Home Assistant has them (null until it answers). */
+  timers: Timer[] | null;
+  startTimer(p: TimerPick): Promise<void>;
+  cancelTimer(id: string): void;
   subs: Set<() => void>;
 }
 
@@ -197,6 +209,12 @@ function AjAutos({ api: api0 }: { api: Api }) {
   const [hist, setHist] = useState('');
   const [runs, setRuns] = useState<[string, string][] | null>(null);
   const [code, setCode] = useState('');
+  const [nt, setNt] = useState<TimerPick | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick(x => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     if (!run || run.i >= run.stop) return;
     const t = setTimeout(() => setRun((r: any) => r && { ...r, i: r.i + 1 }), 650);
@@ -251,6 +269,7 @@ function AjAutos({ api: api0 }: { api: Api }) {
   </div>`;
   };
   const list = api.list;
+  const tm = api.timers;
   return html`<div className="sc-ajustes"><div className="root"><div className="aj19 v15">
     <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${list ? list.length : '…'}</span></div>
     ${api.error && html`<div className="au-err" role="alert"><${Ic} n="warn" s=${15} w=${2} /><span>${api.error}</span></div>`}
@@ -259,6 +278,9 @@ function AjAutos({ api: api0 }: { api: Api }) {
       ${open === u.id && editor(it)}
     </div>`; }) : html`<div className="li"><i className="led off"></i><span className="sub">${T('Todavía no hay automatizaciones.', 'No automations yet.')}</span><span></span></div>`}</div>
     <button type="button" className="btn w" disabled=${list === null} onClick=${() => api.create()}><${Ic} n="plus" s=${16} w=${2.2} />${T('Nueva automatización', 'New automation')}</button>
+    <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${tm ? tm.length : '…'}</span></div>
+    <div className="card">${tm && tm.length ? tm.map(t => { const [ic, dn, kn] = timerLook(t); return html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${ic} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${dn} › ${kn}</b><span className="sub">${T('en', 'in')} ${leftTx(t.end)}</span></span><button type="button" className="ib sm" onClick=${() => api.cancelTimer(t.id)} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer')}><${Ic} n="close" s=${15} w=${2} /></button></div>`; }) : html`<div className="li"><i className="led off"></i><span className="sub">${tm ? T('No hay temporizadores corriendo.', 'No timers running.') : T('Cargando…', 'Loading…')}</span><span></span></div>`}</div>
+    ${nt ? html`<div className="card pad col" style=${{ gap: 8, overflow: 'visible' }}><${Drop22} wide value=${nt.dev} groups=${timerDevGroups()} onChange=${(v: string) => setNt(timerPick(v, nt.min))} label=${T('Aparato', 'Device')} /><${Drop22} wide value=${nt.key} groups=${timerKeyGroups(nt.dev)} onChange=${(v: string) => setNt({ ...nt, key: v })} label=${T('Qué hace', 'What it does')} /><div className="row" style=${{ gap: 8 }}><span className="sub">${T('En', 'In')}</span><${Step19} value=${nt.min} onChange=${(v: number) => setNt({ ...nt, min: Math.min(1440, Math.max(1, v)) })} unit="min" steps=${DUR_STEPS} /></div><div className="foot19"><button type="button" className="btn" onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" disabled=${!nt.key} onClick=${() => { void api.startTimer(nt); setNt(null); }}><${Ic} n="play" s=${15} />${T('Iniciar', 'Start')}</button></div></div>` : html`<button type="button" className="btn w" disabled=${!tm || !timerPick()} onClick=${() => setNt(timerPick())}><${Ic} n="clock" s=${16} />${T('Nuevo temporizador', 'New timer')}</button>`}
   </div></div></div>`;
 }
 
@@ -306,7 +328,24 @@ export class Automations23 extends HTMLElement {
   private drawTimer?: ReturnType<typeof setTimeout>;
   /** Tells the sheet which plan actions automations use (none: they call HA directly). */
   onList?: (ids: Set<string>) => void;
+  private timersOff?: () => void;
+  private timersAsked = false;
   private api: Api = {
+    timers: null,
+    startTimer: async p => {
+      if (!this.hass?.callWS) return;
+      try {
+        await this.hass.callWS({ type: 'homemanager/timers/start', ...timerCall(p) });
+        if (this.api.error) this.api.error = '';
+      } catch (e) {
+        this.fail(e);
+      }
+    },
+    cancelTimer: id => {
+      if (this.api.timers) this.api.timers = this.api.timers.filter(t => t.id !== id);
+      this.notify();
+      this.hass?.callWS?.({ type: 'homemanager/timers/cancel', timer_id: id }).catch(e => this.fail(e));
+    },
     list: null,
     error: '',
     open: '',
@@ -405,12 +444,42 @@ export class Automations23 extends HTMLElement {
       render(html`<${AjAutos} api=${this.api} />`, mount);
     }
     if (!this.items && !this.loading) void this.load();
+    this.watchTimers();
     this.notify();
+  }
+  /** Home Assistant pushes the running timers each time one starts, ends or is cancelled. */
+  private watchTimers(): void {
+    if (this.timersAsked || !this.hass?.connection?.subscribeMessage) return;
+    this.timersAsked = true;
+    this.hass.connection
+      .subscribeMessage(
+        m => {
+          const timers = (m as { timers?: unknown } | null)?.timers;
+          this.api.timers = Array.isArray(timers) ? (timers as Timer[]) : [];
+          this.notify();
+        },
+        { type: 'homemanager/timers/subscribe' },
+      )
+      .then(
+        off => {
+          if (this.isConnected) this.timersOff = off;
+          else void off();
+        },
+        () => {
+          this.api.timers = [];
+          this.timersAsked = false;
+          this.notify();
+        },
+      );
   }
   /** Leaving Settings saves what is pending; the sheet moving this element around does not. */
   disconnectedCallback(): void {
     setTimeout(() => {
-      if (!this.isConnected) for (const id of [...this.timers.keys()]) void this.flush(id);
+      if (this.isConnected) return;
+      for (const id of [...this.timers.keys()]) void this.flush(id);
+      void this.timersOff?.();
+      this.timersOff = undefined;
+      this.timersAsked = false;
     });
   }
 

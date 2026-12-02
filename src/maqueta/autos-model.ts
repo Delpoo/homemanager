@@ -613,3 +613,58 @@ export function yaml23(v: any, ind = 0): string {
 /** The icon its button in Now gets: how it starts. */
 export const pinIcon23 = (u: Auto): string => ({ time: 'mdi:clock-outline', sun: 'mdi:weather-sunset', state: 'mdi:pulse', num: 'mdi:gauge' } as Record<string, string>)[u.when[0]?.k] ?? 'mdi:gesture-tap';
 export const whenIc23 = (u: Auto): string => (u.when[0] ? W23[u.when[0].k]![0] : 'tap');
+
+// —— Timers: «in 30 min, turn the air off». They run in Home Assistant (homemanager/timers/*), so
+// they keep going with the app closed. A timer does one thing without a value: an action of a
+// device («turn off», «close»), a scene or script, or a learned remote's button. ————————————————
+export interface Timer {
+  id: string;
+  entity_id: string;
+  service: string;
+  data: Record<string, unknown>;
+  minutes: number;
+  end: string;
+}
+/** What the timer form holds: `dev` is an entity or `remote:<id>`; `key` its action or the button entity. */
+export interface TimerPick {
+  dev: string;
+  key: string;
+  min: number;
+}
+const REMOTE = 'remote:';
+const timerSvcs = (id: string): Svc[] => svcList23(id).filter(s => !s[3] || s[0] === 'turn_on').map(s => [s[0], s[1], s[2]] as Svc);
+export const timerDevGroups = (): any[] =>
+  [
+    ...entGroups23(e => !!e.svc && timerSvcs(e.id).length > 0),
+    [T('Controles', 'Remotes'), CAT.remotes.filter(r => r.keys.length).map(r => [REMOTE + r.id, 'remote', r.n, r.via.toUpperCase()])],
+  ].filter(g => g[1].length);
+export const timerKeyGroups = (dev: string): any[] =>
+  dev.startsWith(REMOTE) ? keyGroups23(dev.slice(REMOTE.length)) : [[null, timerSvcs(dev).map(s => [s[0], s[2], T(...s[1])])]];
+/* a new timer starts on «turn off» (or a remote's power), as in the mockup */
+export function timerPick(dev?: string, min = 30): TimerPick | null {
+  const d = dev ?? timerDevGroups().flatMap(g => g[1])[0]?.[0];
+  if (!d) return null;
+  const keys: any[] = timerKeyGroups(d).flatMap(g => g[1]);
+  const key = (keys.find(k => /turn_off|close_cover|return_to_base/.test(k[0]) || /^power|apag|off\b/i.test(k[2])) ?? keys[0])?.[0] ?? '';
+  return { dev: d, key, min };
+}
+export const timerCall = (p: TimerPick): { entity_id: string; service: string; minutes: number } =>
+  p.dev.startsWith(REMOTE) ? { entity_id: p.key, service: 'press', minutes: p.min } : { entity_id: p.dev, service: p.key, minutes: p.min };
+/** [icon, device, what it does] of a running timer. */
+export function timerLook(t: { entity_id: string; service: string }): [string, string, string] {
+  for (const r of CAT.remotes) {
+    const k = r.keys.find(x => x[0] === t.entity_id);
+    if (k) return [k[2] || 'remote', r.n, k[1]];
+  }
+  const e = ent23(t.entity_id);
+  const s = (SVC23[e?.svc ?? ''] ?? []).find(x => x[0] === t.service);
+  return [e?.ic ?? 'clock', e?.n ?? t.entity_id, s ? T(...s[1]) : t.service];
+}
+export const minTx22 = (m: number): string => (m >= 60 ? (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) : Math.floor(m / 60) + ' h') : m + ' min');
+/** Time left: minutes in Settings, minutes and seconds in Now. */
+export function leftTx(end: string, seconds = false, now = Date.now()): string {
+  const sec = Math.max(0, Math.round((Date.parse(end) - now) / 1000));
+  const m = seconds ? Math.floor(sec / 60) : Math.round(sec / 60);
+  if (m >= 60) return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  return seconds ? m + ':' + String(sec % 60).padStart(2, '0') : m + ' min';
+}
