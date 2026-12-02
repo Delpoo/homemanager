@@ -14,7 +14,7 @@ Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revis
 - **Automatizaciones en Ahora:** cada una tiene ▶ para correrla (se ve cada paso y cómo terminó según Home Assistant) y su llave para pausarla o activarla. En su ajuste se eligen cuáles se ven.
 - **Temporizadores en Ahora:** los que corren, con el tiempo que falta, los atajos que elijas y «Otro».
 - **Prendido ahora y Alertas:** «Espacio» es un desplegable con buscador. Prendido ahora no muestra consumo.
-- **Forma de un botón:** es un desplegable con el símbolo de cada forma, ya no dos filas de botones.
+- **Forma de un botón:** es un desplegable con el símbolo de cada forma, ya no dos filas de botones. Al cambiar de forma, el botón toma el lugar que esa forma necesita: la perilla queda redonda (2 × 2) y la barra y los escalones, anchos.
 - **Guardar al salir:** la ventana tiene «Descartar» a la izquierda y «Seguir editando» y «Guardar» a la derecha; en el teléfono van uno debajo del otro, con «Guardar» arriba. Ya no pregunta si hay cambios cuando no los hay.
 - **Volver atrás:** en Paneles, al volver de un bloque seguís en el mismo lugar de la lista, y Paneles recuerda qué panel estabas editando.
 - **Página de un control:** muestra sólo sus botones, con Editar, Probar y Duplicar. Aprender botones y las señales sin usar están en Editar.

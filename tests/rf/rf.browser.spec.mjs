@@ -294,9 +294,13 @@ test('the remote is designed on a grid: add, move, resize and remove elements', 
   layout = await save();
   expect(layout.some(widget => widget.id === 'b-off')).toBe(false);
   await expect(remote.getByRole('group', { name: 'Apagar', exact: true })).toHaveCount(0);
+  // The button itself stays learned: Edit lists it among the learned ones, unused (0.16: the page
+  // only shows the buttons the control uses).
+  const learned = editor.locator('[data-mod=learned]');
+  if ((await learned.getAttribute('aria-expanded')) !== 'true') await learned.click();
+  await expect(editor.locator('.mrow.unused', { hasText: 'Apagar' })).toHaveCount(1);
   await rf.locator('.dh [data-command=back]').click();
-  // The button itself stays learned, in the remote's list.
-  await expect(rf.locator('[data-button=off]')).toHaveCount(1);
+  await expect(rf.locator('[data-button=off]')).toHaveCount(0);
 });
 
 test('Devices shows each board once, keeps other ESPHome devices apart and says where each YAML line goes (0.13)', async ({
@@ -430,7 +434,8 @@ test('speed stops send on tap, including the current stop, and once per drag', a
 test('Test sends each button, asks whether it reacted and tunes one setting at a time (0.13)', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: '¿Respondió?', exact: true }).click();
+  // 0.16 (mockup v23): the control's page has Edit, Test and Duplicate.
+  await rf.locator('.acts19 [data-command=test]').click();
   await rf.getByRole('button', { name: 'Enviar Apagar', exact: true }).click();
   await expect
     .poll(async () => (await calls(page, 'homemanager/remotes/diagnostics/rf_test')).at(-1))
