@@ -169,7 +169,7 @@ try {
   await panel.locator('.dd-q input').fill('e2e_temperature');
   await panel.locator('.dd-list [role=option]').first().click();
   // The preview is the same board as everyday use, with the live reading.
-  await expect(panel.locator('.bwrap[data-block=tiles]').first()).toContainText('22');
+  await expect(panel.locator('.bwrap[data-block=tiles]').last()).toContainText('22');
   // The 0.13 notebook goes back to its index before closing Settings.
   await page.keyboard.press('Escape');
   await expect(editor.locator('.settings-page[data-view=list]')).toBeVisible();
