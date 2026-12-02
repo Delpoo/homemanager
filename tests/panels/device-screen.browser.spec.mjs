@@ -20,6 +20,9 @@ async function now(page) {
 }
 /** 0.16: Now is a board; the meter (a kind without a panel) keeps its own screen, opened from its symbol. */
 async function openMeter(page) {
+  // On a phone an open Now sheet covers the plan: lower it first.
+  const handle = view(page).getByRole('button', { name: 'Mostrar Ahora', exact: true });
+  if ((await handle.isVisible()) && (await handle.getAttribute('aria-expanded')) === 'true') await handle.click();
   await revealSymbol(page, 'Medidor de energía');
   await card(page).getByRole('button', { name: 'Medidor de energía', exact: true }).click();
   await expect(view(page).getByRole('heading', { name: 'Medidor de energía', exact: true })).toBeVisible();
