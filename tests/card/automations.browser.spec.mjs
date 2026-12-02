@@ -43,6 +43,43 @@ async function fakeAutomations(page) {
       }
       return () => {};
     };
+    const stamp = new Date().toISOString();
+    Object.assign(hass.states, {
+      'person.synthetic': { state: 'home', attributes: { friendly_name: 'Synthetic person' }, last_updated: stamp },
+      'binary_sensor.synthetic_door': {
+        state: 'off',
+        attributes: { friendly_name: 'Synthetic door', device_class: 'door' },
+        last_updated: stamp,
+      },
+      'sensor.synthetic_count': { state: '3', attributes: { friendly_name: 'Synthetic count' }, last_updated: stamp },
+      'sun.sun': { state: 'below_horizon', attributes: { friendly_name: 'Sun' }, last_updated: stamp },
+      'button.synthetic_tv_power': {
+        state: 'unknown',
+        attributes: { friendly_name: 'Synthetic TV Power', homemanager_ir_remote: 'synthetic-tv' },
+        last_updated: stamp,
+      },
+    });
+    hass.entities = { ...(hass.entities ?? {}), 'button.synthetic_tv_power': { device_id: 'synthetic-tv-device' } };
+    hass.devices = { ...(hass.devices ?? {}), 'synthetic-tv-device': { name: 'Synthetic TV' } };
+    hass.services = { ...hass.services, notify: { mobile_app_synthetic_phone: {}, persistent_notification: {} } };
+    const traces = (window.traces = {});
+    const callWS = hass.callWS.bind(hass);
+    hass.callWS = async message => {
+      if (message.type === 'trace/list') return traces[message.item_id] ?? [];
+      return callWS(message);
+    };
+    const callService = hass.callService.bind(hass);
+    hass.callService = async (domain, service, data, target) => {
+      if (domain === 'automation' && service === 'trigger') {
+        const id = hass.states[target.entity_id]?.attributes.id;
+        (traces[id] ??= []).push({
+          timestamp: { start: new Date().toISOString(), finish: new Date().toISOString() },
+          state: 'stopped',
+          script_execution: 'finished',
+        });
+      }
+      return callService(domain, service, data, target);
+    };
     hass.states['sensor.aire_demo_power'] = {
       state: '420',
       attributes: { friendly_name: 'Aire demo potencia', unit_of_measurement: 'W', device_class: 'power' },
@@ -57,82 +94,110 @@ test.beforeEach(async ({ page }) => {
   await fakeAutomations(page);
 });
 
-test('an automation is built in four steps and saved as a Home Assistant automation', async ({ page }) => {
+const section = page => editor(page).locator('homemanager-automations-23');
+const lastPost = page =>
+  page.evaluate(() => window.apiCalls.filter(call => call.method === 'POST').at(-1) ?? null);
+/** Picks an option in one of the mockup's dropdowns. */
+async function pick(page, label, option, search) {
+  await section(page).locator(`.dd-cur[aria-label="${label}"]`).last().click();
+  if (search) await section(page).locator('.dd-q input').fill(search);
+  await section(page).getByRole('option', { name: option }).first().click();
+}
+
+test('an automation is built as in the mockup (When, Only if, Do) and saved as a Home Assistant automation', async ({
+  page,
+}) => {
   await openSettings(page);
-  const menu = editor(page).locator('.nb-row[data-settings="automations-section"]');
-  await expect(menu).toBeVisible();
-  await menu.click();
-  const section = editor(page).locator('homemanager-automations-editor');
-  await section.getByRole('button', { name: 'Nueva automatización' }).click();
-  await section.getByRole('textbox', { name: 'Nombre' }).fill('Dormir');
-  // When: every day at a time.
-  await section.getByRole('button', { name: 'Agregar cuándo' }).click();
-  await section.getByRole('menuitem', { name: 'A una hora' }).click();
-  await section.getByLabel('Hora', { exact: true }).fill('23:15');
-  // Do: turn the light off.
-  await section.getByRole('button', { name: 'Agregar qué hacer' }).click();
-  await section
-    .getByRole('checkbox', { name: /Synthetic light.*Apagar|Apagar/ })
-    .first()
-    .check();
-  await expect(section.locator('#g-do .ln')).toHaveCount(1);
-  // Check with the power reading, and an alert if it fails.
-  await section.getByRole('button', { name: 'Comprobar con el consumo' }).click();
-  await expect(section.locator('#g-check')).toContainText('Medidor sin datos');
-  await section.locator('[data-sensor="0"]').selectOption('sensor.aire_demo_power');
-  await section.getByRole('button', { name: 'Avisar si falla' }).click();
-  await section.getByRole('textbox', { name: 'Mensaje de la alerta' }).fill('Sigue prendida');
-  // ★: a button in Now.
-  await section.getByRole('button', { name: 'Poner en la pantalla principal' }).click();
-  await section.getByRole('button', { name: 'Listo' }).click();
-  await expect(section.locator('.li')).toHaveCount(1);
-  const saved = await page.evaluate(() => window.apiCalls.find(call => call.method === 'POST'));
+  await editor(page).locator('.nb-row[data-settings="automations-section"]').click();
+  await expect(section(page).locator('.sec')).toContainText('Automatizaciones · 0');
+  await section(page).getByRole('button', { name: 'Nueva automatización' }).click();
+  await section(page).getByRole('textbox', { name: 'Nombre' }).fill('Dormir');
+  // When: at a time, on weekdays.
+  await pick(page, 'Agregar cuándo', 'A una hora');
+  await section(page).getByLabel('Hora', { exact: true }).fill('23:15');
+  // Only if: any of a group (someone home), and none of another (the door open).
+  await pick(page, 'Agregar condición', 'Un grupo');
+  await section(page).locator('.cg23.nested .seg').getByRole('radio', { name: 'Alguna' }).click();
+  await section(page).locator('.cg23.nested .dd-cur[aria-label="Agregar condición"]').click();
+  await section(page).getByRole('option', { name: 'Un estado' }).click();
+  await expect(section(page).locator('.cg23.nested .au-row')).toContainText('Synthetic person');
+  // Do: turn a light off (found by searching), press a learned button, and leave an alert in Now.
+  await pick(page, 'Agregar acción', 'Un aparato');
+  await pick(page, 'Qué aparato', 'Synthetic spare light', 'spare');
+  await pick(page, 'Qué hace', 'Apagar');
+  await pick(page, 'Agregar acción', 'Botón de un control');
+  await expect(section(page).locator('.dd-cur[aria-label="Qué control"]')).toContainText('Synthetic TV');
+  await pick(page, 'Qué botón', 'Power');
+  await pick(page, 'Agregar acción', 'Avisar');
+  await pick(page, 'A quién', 'Alerta en Ahora');
+  await section(page).getByRole('textbox', { name: 'Mensaje' }).fill('Buenas noches');
+  // Saved as you go, with a readable id from its name.
+  await expect.poll(async () => (await lastPost(page))?.data.actions.length, { timeout: 8000 }).toBe(3);
+  const saved = await lastPost(page);
   expect(saved.path).toBe('config/automation/config/homemanager_dormir');
-  expect(saved.data.triggers).toEqual([{ trigger: 'time', at: '23:15:00' }]);
-  expect(saved.data.actions[0].repeat.sequence[0].action).toBe('homeassistant.turn_off');
-  expect(saved.data.actions[1].then[0].data.message).toBe('Sigue prendida');
-  expect(saved.data.variables.homemanager.name).toBe('Dormir');
-  expect((await draft(page)).pinnedAutomations).toEqual([{ id: 'homemanager_dormir', icon: 'mdi:robot-outline' }]);
-  // The list shows how it starts, its ★ and its switch.
-  const row = section.locator('.li').first();
-  await expect(row).toContainText('23:15');
-  await expect(row.getByRole('button', { name: 'Está en la pantalla principal' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await row.getByRole('switch').uncheck();
+  expect(saved.data.alias).toBe('Dormir');
+  expect(saved.data.triggers).toEqual([{ trigger: 'time', at: '23:15:00', id: 'hora_1' }]);
+  expect(saved.data.conditions[0]).toEqual({ condition: 'time', weekday: ['mon', 'tue', 'wed', 'thu', 'fri'] });
+  expect(saved.data.conditions[1]).toEqual({
+    condition: 'or',
+    conditions: [{ condition: 'state', entity_id: 'person.synthetic', state: 'home' }],
+  });
+  expect(saved.data.actions).toEqual([
+    { action: 'light.turn_off', target: { entity_id: 'light.synthetic_spare' } },
+    { action: 'button.press', target: { entity_id: 'button.synthetic_tv_power' } },
+    {
+      action: 'persistent_notification.create',
+      data: { notification_id: 'homemanager:fail:homemanager_dormir:step1', title: 'Dormir', message: 'Buenas noches' },
+    },
+  ]);
+  expect(saved.data.variables.homemanager.v).toBe(23);
+  // «</>» shows what Home Assistant keeps.
+  await section(page).getByRole('button', { name: 'Cómo queda en Home Assistant' }).click();
+  await expect(section(page).locator('pre.yaml23')).toContainText('action: light.turn_off');
+  // ★ Button in Now goes in the plan.
+  await section(page).getByRole('switch', { name: 'Botón en Ahora' }).click();
+  await expect
+    .poll(async () => (await draft(page)).pinnedAutomations)
+    .toEqual([{ id: 'homemanager_dormir', icon: 'mdi:clock-outline' }]);
+  // Run now: HA runs it; its own record says how it went.
+  await section(page).getByRole('button', { name: 'Probar ahora' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.testHarness.calls.find(call => call.service === 'trigger')))
+    .toEqual({
+      domain: 'automation',
+      service: 'trigger',
+      data: { skip_condition: true },
+      target: { entity_id: 'automation.dormir' },
+    });
+  await expect(section(page).locator('.au-run')).toContainText('Listo: corrió bien.', { timeout: 8000 });
+  await section(page).getByRole('button', { name: 'Historial' }).click();
+  await expect(section(page).locator('.tl19 .tl-row')).toHaveCount(1);
+  // Its switch pauses it in HA.
+  await section(page).getByRole('switch', { name: 'Activa · Dormir' }).click();
   await expect
     .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
     .toEqual({ domain: 'automation', service: 'turn_off', data: {}, target: { entity_id: 'automation.dormir' } });
-  // Opened again, it reads back what was saved; deleting asks first and removes it from HA.
-  await row.locator('.t').click();
-  await expect(section.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Dormir');
-  await expect(section.locator('#g-do .ln')).toHaveCount(1);
-  await section.getByRole('button', { name: 'Borrar' }).click();
-  await section.locator('dialog [data-action=confirm], dialog button:has-text("Eliminar")').first().click();
-  // Back on the (now empty) list once HA said it was deleted.
-  await expect(section.getByRole('button', { name: 'Nueva automatización' })).toBeVisible();
-  await expect(section.locator('.li')).toHaveCount(0);
+  // Deleting asks first, removes it from HA and from Now.
+  await section(page).getByRole('button', { name: 'Borrar automatización' }).click();
+  await section(page).locator('.confirm').getByRole('button', { name: 'Borrar' }).click();
+  await expect(section(page).locator('.sec')).toContainText('Automatizaciones · 0');
   await expect.poll(() => page.evaluate(() => Object.keys(window.automationStore))).toEqual([]);
-  expect((await draft(page)).pinnedAutomations).toBeUndefined();
+  await expect.poll(async () => (await draft(page)).pinnedAutomations).toBeUndefined();
 });
 
-test('nothing to do or no way to start is said before saving', async ({ page }) => {
+test('a value shows its unit only when Home Assistant gives one, and states are the real ones', async ({ page }) => {
   await openSettings(page, 'automations-section');
-  const section = editor(page).locator('homemanager-automations-editor');
-  await section.getByRole('button', { name: 'Nueva automatización' }).click();
-  await section.getByRole('textbox', { name: 'Nombre' }).fill('Vacía');
-  await section.getByRole('button', { name: 'Listo' }).click();
-  await expect(section.getByRole('alert')).toHaveText('Elegí qué hacer.');
-  await section.getByRole('button', { name: 'Agregar qué hacer' }).click();
-  // Each choice says what it acts on, once.
-  const names = await section.locator('.check-row span').allTextContents();
-  expect(names.length).toBeGreaterThan(0);
-  expect(new Set(names).size).toBe(names.length);
-  await section.getByRole('checkbox').first().check();
-  await section.getByRole('button', { name: 'Listo' }).click();
-  await expect(section.getByRole('alert')).toContainText('Elegí cuándo');
-  expect(await page.evaluate(() => window.apiCalls.length)).toBe(0);
+  await section(page).getByRole('button', { name: 'Nueva automatización' }).click();
+  await pick(page, 'Agregar cuándo', 'Un valor pasa un límite');
+  await pick(page, 'Qué valor', 'Synthetic temperature', 'temp');
+  await expect(section(page).locator('.au-row .step19 .u').first()).toHaveText('°C');
+  await pick(page, 'Qué valor', 'Synthetic count', 'count');
+  await expect(section(page).locator('.au-row .step19 .u').first()).toHaveText('');
+  await pick(page, 'Agregar cuándo', 'Cambia un estado');
+  await pick(page, 'Qué cambia', 'Synthetic door', 'door');
+  await section(page).locator('.dd-cur[aria-label="Pasa a"]').last().click();
+  const states = await section(page).locator('.dd-list [role=option] b').allTextContents();
+  expect(states).toEqual(['Abierta', 'Cerrada']);
 });
 
 test('a ★ automation is a button on top of Now, and a failure is an alert there', async ({ page }) => {
