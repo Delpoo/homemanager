@@ -115,6 +115,8 @@ export class HomeManagerRf extends HTMLElement {
   private readonly designer = new ControlDesigner();
   private rfDevices: RfDevice[] = [];
   private learnSuspended = false;
+  /** v23: Learn was opened from Edit, so ← goes back to Edit. */
+  private learnFromEdit = false;
   private learnOwner: string | null = null;
   private message = '';
   private failed = false;
@@ -1061,6 +1063,7 @@ export class HomeManagerRf extends HTMLElement {
     );
     root.querySelectorAll<HTMLButtonElement>('[data-learn-name]').forEach(button =>
       button.addEventListener('click', () => {
+        this.learnFromEdit = this.view === 'remote' && this.editing;
         this.editing = false;
         this.startLearn(button.dataset.learnName!);
         this.render();
@@ -1133,6 +1136,7 @@ export class HomeManagerRf extends HTMLElement {
         press: buttonId => rf.press(this._hass!, remote.id, buttonId),
         learn: async name => {
           if (!(await this.designer.confirmLeave())) return;
+          this.learnFromEdit = true;
           this.editing = false;
           this.startLearn(name);
           this.render();
@@ -1511,6 +1515,8 @@ export class HomeManagerRf extends HTMLElement {
         this.learning = false;
         this.learnSuspended = true;
         this.view = 'remote';
+        this.editing = this.learnFromEdit;
+        this.learnFromEdit = false;
         this.say('');
         return this.render();
       }
@@ -1601,6 +1607,7 @@ export class HomeManagerRf extends HTMLElement {
           break;
         }
         case 'learn':
+          this.learnFromEdit = this.view === 'remote' && this.editing;
           this.editing = false;
           this.startLearn();
           break;
@@ -1678,8 +1685,11 @@ export class HomeManagerRf extends HTMLElement {
       this.say(t('No se guardó: el control necesita al menos un botón.'));
     } else if (this.view === 'learn') {
       this.view = this.remote() ? (this.wizard ? 'test' : 'remote') : 'list';
+      // back where Learn was opened: Edit, when it came from there
+      if (this.view === 'remote' && this.learnFromEdit) this.editing = true;
       this.trials = new Map();
     }
+    this.learnFromEdit = false;
     if (render) this.render();
   }
 

@@ -162,12 +162,14 @@ try {
   await expect(views.getByText('E2E alternative', { exact: true })).toBeVisible();
   console.log('ok: authenticated upload, actual image storage and browser preview');
   await showSection(editor, 'now-section');
-  const panel = editor.locator('homemanager-now-panel-editor');
-  await panel.getByRole('button', { name: /^(Agregar bloque|Add block)$/ }).click();
-  await panel.locator('[data-add-type=reading]').click();
-  // 0.15 (A3): the new block opens with its settings and the same card as everyday use.
-  await panel.locator('[data-field=reading]').selectOption('sensor.e2e_temperature');
-  await expect(panel.locator('.ncard.open .nprev')).toContainText('22');
+  // 0.16 (mockup v23): Now is a board of blocks; «Values» adds one and opens its settings.
+  const panel = editor.locator('homemanager-panels-23');
+  await panel.getByRole('button', { name: /^(Valores|Values)$/ }).click();
+  await panel.locator('.dd-cur[aria-label=Sensor]').first().click();
+  await panel.locator('.dd-q input').fill('e2e_temperature');
+  await panel.locator('.dd-list [role=option]').first().click();
+  // The preview is the same board as everyday use, with the live reading.
+  await expect(panel.locator('.bwrap[data-block=tiles]').first()).toContainText('22');
   // The 0.13 notebook goes back to its index before closing Settings.
   await page.keyboard.press('Escape');
   await expect(editor.locator('.settings-page[data-view=list]')).toBeVisible();
@@ -179,9 +181,9 @@ try {
   });
   const saved = await ws({ type: 'homemanager/home/get', home_id: 'e2e-redesign' });
   assert.equal(saved.configuration.planViews.length, 1);
-  // Customizing Now starts from the blocks it already showed (#62): the new one comes after them.
-  const reading = saved.configuration.nowPanels.home.find(block => block.type === 'reading');
-  assert.equal(reading?.readings[0], 'sensor.e2e_temperature');
+  // Customizing Now starts from the blocks of its template: the new one comes after them.
+  const tiles = saved.configuration.boards.now.filter(block => block.type === 'tiles').at(-1);
+  assert.equal(tiles?.items[0].src, 'sensor.e2e_temperature');
   assert.deepEqual(saved.configuration.catalog.devices[0].position, { x: 0.25, y: 0.5 });
   console.log('ok: live reading, UI save, backend readback and geometry preservation');
   // 0.15 (E1): the pressed pencil on top ends editing.
@@ -206,7 +208,11 @@ try {
   // P9 (0.15): a tap opens the device's screen; its own control sends to Home Assistant.
   await card.locator('[data-id=lamp] .primary').click();
   const screen = card.locator('homemanager-insights');
-  await screen.locator('[data-control]').first().click();
+  // 0.16: its panel's control block (on / off) sends through HomeManager.
+  await screen
+    .getByRole('button', { name: /^(Prender \/ apagar|On \/ off)$/ })
+    .first()
+    .click();
   await expect(screen.locator('.insights-feedback')).toContainText(/Enviado|Sent/, { timeout: 15000 });
   assert.equal(await card.getByText(/^(confirmado|confirmed)$/i).count(), 0);
   console.log('ok: a real HA service is sent without claiming physical confirmation');

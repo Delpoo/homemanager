@@ -1,24 +1,8 @@
 import { test, expect } from '../browser/local-test.mjs';
 import { openCardMenu, showSection, openSettings } from '../browser/shell-helpers.mjs';
 
-test('0.15 (P12): a control block chooses a device, then one of its controls', async ({ page }) => {
-  await page.goto('/tests/browser/fixtures/card.html');
-  await page.waitForFunction(() => window.testHarnessReady);
-  const card = page.locator('homemanager-card');
-  await openCardMenu(page);
-  await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
-  await openSettings(card);
-  await showSection(card, 'now-section');
-  const panel = card.locator('homemanager-now-panel-editor');
-  await panel.getByRole('button', { name: 'Agregar bloque', exact: true }).click();
-  await panel.locator('[data-add-type=control]').click();
-  const block = () => card.evaluate(c => c.draft.nowPanels.home.at(-1));
-  expect((await block()).type).toBe('control');
-  await panel.getByLabel('Aparato', { exact: true }).selectOption('synthetic-light');
-  expect((await block()).deviceId).toBe('synthetic-light');
-  expect((await block()).controlId).toBeUndefined();
-});
-test('Now editor previews selected readings, orders blocks and saves', async ({ page }) => {
+// 0.16 (mockup v23): Settings › Panels edits Now and each device's screen as blocks, with a live preview.
+async function openPanels(page) {
   await page.goto('/tests/browser/fixtures/card.html');
   await page.waitForFunction(() => window.testHarnessReady);
   const card = page.locator('homemanager-card');
@@ -27,25 +11,49 @@ test('Now editor previews selected readings, orders blocks and saves', async ({ 
   await openSettings(card);
   const editor = card.locator('homemanager-editor');
   await showSection(editor, 'now-section');
-  const panel = editor.locator('homemanager-now-panel-editor');
-  // Customizing starts from what Now shows today (#62).
-  const before = await panel.locator('.ncard').count();
-  await panel.getByRole('button', { name: 'Agregar bloque', exact: true }).click();
-  await panel.locator('[data-add-type=readings]').click();
-  // 0.15 (mockup v18): the new card opens with its settings; readings are chips, the preview is the card.
-  const added = panel.locator('.ncard').last();
-  await added.locator('[data-chip=readings][data-value="sensor.synthetic_temperature"]').click();
-  await added.getByLabel('Nombre del bloque', { exact: true }).fill('Lectura de prueba');
-  await added.getByLabel('Nombre del bloque', { exact: true }).dispatchEvent('change');
-  await expect(panel.locator('.ncard').last()).toContainText('23');
-  await panel.getByRole('button', { name: 'Agregar bloque', exact: true }).click();
-  await panel.locator('[data-add-type=alerts]').click();
-  await panel.locator('.ncard').last().locator('[data-offset="-1"]').click();
-  const types = await card.evaluate(c => c.draft.nowPanels.home.map(b => b.type));
-  expect(types.slice(-2)).toEqual(['alerts', 'readings']);
-  expect(types.length).toBe(before + 2);
-  // The wall list was removed with wall mode (#61): only the home list is edited.
-  await expect(panel.getByLabel('Configuración del panel', { exact: true })).toHaveCount(0);
+  const panel = editor.locator('homemanager-panels-23');
+  await expect(panel).toBeVisible();
+  return { card, editor, panel };
+}
+const nowBlocks = card => card.evaluate(c => c.draft.boards?.now ?? []);
+/** A Drop23 list: open it, search and take the first option. */
+async function pick(panel, label, query) {
+  await panel.locator(`.dd-cur[aria-label="${label}"]`).first().click();
+  await panel.locator('.dd-q input').fill(query);
+  await panel.locator('.dd-list [role=option]').first().click();
+}
+
+test('0.16 (P12): a Control block chooses which remote it shows', async ({ page }) => {
+  const { card, panel } = await openPanels(page);
+  await panel.getByRole('button', { name: 'Control', exact: true }).click();
+  await expect.poll(async () => (await nowBlocks(card)).at(-1)?.type).toBe('controls');
+  await pick(panel, 'Qué control', 'light.synthetic_light');
+  expect((await nowBlocks(card)).at(-1).ctl).toBe('light.synthetic_light');
+  // The preview is the real control: in «Usar» its first buttons (on, off, toggle) are there.
+  await panel.getByRole('radio', { name: 'Usar', exact: true }).click();
+  const keys = panel.locator('.bwrap[data-block=controls]').last();
+  await expect(keys).toContainText('Luz de prueba');
+  await expect(keys.getByRole('button', { name: 'Prender', exact: true })).toBeVisible();
+  await expect(keys.getByRole('button', { name: 'Apagar', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
+});
+
+test('Panels previews a reading live, orders blocks with the arrows and saves', async ({ page }) => {
+  const { card, editor, panel } = await openPanels(page);
+  // Customizing starts from Now's template.
+  const before = await panel.locator('.blk-b').count();
+  expect(before).toBeGreaterThan(0);
+  await panel.getByRole('button', { name: 'Valores', exact: true }).click();
+  await pick(panel, 'Sensor', 'synthetic_temperature');
+  await panel.locator('.r .tx').first().fill('Lectura de prueba');
+  await expect(panel.locator('.bwrap[data-block=tiles]').last()).toContainText('23');
+  // Back to the list: the new block is last; ↑ moves it one up.
+  await panel.getByRole('button', { name: 'Volver', exact: true }).first().click();
+  await expect(panel.locator('.blk-b')).toHaveCount(before + 1);
+  await panel.getByRole('button', { name: 'Subir', exact: true }).last().click();
+  const types = (await nowBlocks(card)).map(b => b.type);
+  expect(types.at(-2)).toBe('tiles');
+  expect(types.length).toBe(before + 1);
   await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
   await card.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
   await expect(card.locator('.shell>.status')).toContainText('Guardado');

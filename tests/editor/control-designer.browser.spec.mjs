@@ -255,9 +255,8 @@ test('a button not learned yet shows «!», sends nothing, and can be learned fr
   await player.locator('[data-widget=turbo] button').first().click();
   await expect(player.locator('.live')).toContainText('todavía no tiene su botón aprendido');
   expect(await calls(page, 'homemanager/rf/press')).toEqual([]);
-  // The remote page lists it to learn; the editor too, with «Aprender».
+  // 0.16 (mockup v23): the remote's page only shows its buttons; the editor lists it to learn, with «Aprender».
   await rf.locator('[data-open=techo]').click();
-  await expect(rf.locator('.wrow')).toContainText('Turbo');
   await rf.getByRole('button', { name: 'Editar', exact: true }).click();
   const designer = rf.locator('homemanager-control-designer');
   await expect(designer.locator('.mrow.waiting')).toContainText('Turbo');

@@ -673,6 +673,8 @@ export class DeviceScreenView extends HTMLElement {
           void _target;
           const result = await card.sendEntityCommand(owner.id, { service, ...(Object.keys(rest).length ? { data: rest } : {}) }, entityId);
           if (!result.ok) throw new Error(reasonText(result.reason));
+          // as before: sent, never «confirmed», until Home Assistant reports the new state
+          this.feedback(t('Enviado'));
           return;
         }
         await hass.callService(domain, service, data);

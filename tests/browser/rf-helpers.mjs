@@ -36,5 +36,9 @@ export async function openOnSymbol(page, remoteId = 'techo') {
 /** 0.16 (mockup v23): a control's page shows only its buttons; learning another one is in Edit. */
 export async function learnFromEdit(rf) {
   await rf.getByRole('button', { name: 'Editar', exact: true }).click();
+  const designer = rf.locator('homemanager-control-designer');
+  // A piece still chosen shows its settings: ‹ goes back to the list, where «Aprender» is.
+  const back = designer.locator('[data-command=piece-back]');
+  if (await back.isVisible()) await back.click();
   await rf.getByRole('button', { name: 'Aprender un botón más', exact: true }).click();
 }

@@ -142,14 +142,14 @@ for (const dark of [false, true])
     await expect(insights).toContainText('Humedad del suelo · Lectura por debajo del límite');
     await readable(insights);
     await shot('now');
-    await insights.locator('[data-key=plant][data-action=device]').first().click();
+    await insights.locator('.bwrap[data-block=alerts] .rli', { hasText: 'Humedad del suelo' }).first().click();
     await expect(insights.getByRole('heading', { name: 'Planta de prueba', exact: true })).toBeVisible();
     await readable(insights);
     await shot('device');
     await insights.getByRole('button', { name: /^(Cerrar|Volver|Listo)$/, exact: true }).click();
     // 0.15 (mockup v18): the alerts pill opens Now with the alerts on top.
     await card(page).getByRole('button', { name: 'Alertas', exact: true }).click();
-    await expect(insights.locator('.ncard[data-block$=alerts]')).toBeVisible();
+    await expect(insights.locator('.bwrap[data-block=alerts]')).toBeVisible();
     await shot('alerts');
     await begin(page, 'Planta de prueba');
     for (const [category, slug] of [

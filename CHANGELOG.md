@@ -8,6 +8,9 @@ Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revis
   - El panel de un tipo de aparato (luz, ventilador, aire, cortina, purificador, planta) lo comparten todos los símbolos de ese tipo y sus datos apuntan a «este aparato»; un símbolo puede tener su propio panel.
   - Lo que trae cada panel es una plantilla que se puede cambiar entera. Los datos salen de Home Assistant; si un aparato no tiene un dato, el bloque lo dice en vez de inventarlo.
   - En Ahora, el lápiz abre Ajustes › Paneles en el panel Ahora.
+  - La plantilla de Ahora trae Clima con un valor por espacio y Energía con el medidor principal (el que más consume). Se rehace sola si cambian los espacios, las escenas o el idioma, mientras no la hayas cambiado.
+  - Los comandos que se mandan desde un panel pasan por HomeManager: el plano los muestra como «enviados» hasta que Home Assistant confirma.
+  - Los aparatos sin panel propio (medidores, sensores, los que sólo corren acciones) conservan su pantalla de siempre.
 - **Automatizaciones en Ahora:** cada una tiene ▶ para correrla (se ve cada paso y cómo terminó según Home Assistant) y su llave para pausarla o activarla. En su ajuste se eligen cuáles se ven.
 - **Temporizadores en Ahora:** los que corren, con el tiempo que falta, los atajos que elijas y «Otro».
 - **Prendido ahora y Alertas:** «Espacio» es un desplegable con buscador. Prendido ahora no muestra consumo.
