@@ -213,7 +213,7 @@ test('IR learning, design, plan replay and camera diagnostics coexist with the R
     ]);
     expect(download.suggestedFilename()).toBe(`homemanager-senal.${format.toLowerCase()}`);
   }
-  await sheet.getByRole('button', { name: 'Pruebas', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Respuestas', exact: true }).click();
   await sheet.getByText('Comprobar con la cámara del teléfono', { exact: true }).click();
   await sheet.getByLabel('Resultado de cámara').selectOption('visible');
   await sheet.getByLabel('Respuesta del aparato').selectOption('no_response');

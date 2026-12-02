@@ -2,7 +2,7 @@ import { openAdvanced, openFirstSection, showSection, openSettings } from '../br
 import { test, expect } from '@playwright/test';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { setup, ceiling } from '../browser/rf-helpers.mjs';
+import { setup, ceiling, learnFromEdit } from '../browser/rf-helpers.mjs';
 
 // All application modules and invented HA sessions are served by Playwright,
 // so this suite also works on hosts whose test-server sockets are unavailable.
@@ -268,7 +268,8 @@ test('leaving an edited plan asks before discarding and cancellation keeps the d
 test('learning Back keeps the candidate and button name; storage uses one explicit confirmation', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await rf.locator('[data-open]').first().click();
-  await rf.locator('[data-command=learn]').click();
+  // v23: learning lives in Edit.
+  await learnFromEdit(rf);
   const learn = rf.locator('homemanager-rf-learn');
   await learn.getByRole('button', { name: 'Modo libre', exact: true }).click();
   await expect(learn.getByText('Pulsá un botón del control', { exact: true })).toBeVisible();
@@ -438,6 +439,7 @@ for (const dark of [false, true])
     await designer.locator('[data-command=new-piece]').click();
     await designer.locator('[data-cat-tab=levels]').click();
     await designer.locator('[data-entry=level]').click();
+    await designer.locator('[data-shape-toggle]').click();
     await designer.locator('[data-shape="v:knob"]').click();
     await shot('rf-widget');
     await designer.locator('[data-steps=accept]').click();

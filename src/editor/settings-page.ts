@@ -54,7 +54,7 @@ const SECTIONS: SectionInfo[] = [
   { id: 'views-section', title: () => t('Alternativas del plano'), icon: 'mdi:layers-outline' },
   { id: 'connect-section', title: () => t('Conectar con Home Assistant'), icon: 'mdi:home-automation' },
   { id: 'homes-section', title: () => t('Hogares'), icon: 'mdi:home-switch-outline' },
-  { id: 'now-section', title: () => t('Panel Ahora'), icon: 'mdi:view-dashboard-outline' },
+  { id: 'now-section', title: () => t('Paneles'), icon: 'mdi:view-dashboard-outline' },
   { id: 'appearance-section', title: () => t('Apariencia'), icon: 'mdi:palette-outline' },
   { id: 'view-section', title: () => t('Tamaño y vista inicial'), icon: 'mdi:magnify-plus-outline' },
   { id: 'controls-section', title: () => t('Controles remotos'), icon: 'mdi:remote' },
@@ -88,7 +88,7 @@ const PURPOSE: Record<SettingsSection, string> = {
   'views-section': 'Otras imágenes del mismo plano, por ejemplo una clara y una oscura.',
   'connect-section': 'Une cada espacio con un área de Home Assistant y suma sus dispositivos.',
   'homes-section': 'Elegí qué hogar se muestra o empezá uno nuevo.',
-  'now-section': 'Qué muestra el panel Ahora, al costado del plano.',
+  'now-section': 'Ahora y la pantalla de cada aparato, hechos de bloques.',
   'appearance-section': 'Claro u oscuro, qué capas se ven y cómo se mueven los símbolos. Sólo en este navegador.',
   'view-section': 'Cuánto crecen los símbolos con el zoom y en qué vista abre el plano.',
   'controls-section': 'Controles infrarrojos y de radio que aprendiste.',
@@ -444,6 +444,7 @@ export const settingsPageStyles = `
 .settings-dialog{width:min(1040px,calc(100vw - 24px));height:min(780px,calc(100dvh - 32px));padding:0;display:flex;flex-direction:column;overflow:hidden}
 .settings-dialog[open]{display:flex}
 .settings-dialog>.sheet-header{position:static;margin:0;padding:14px 18px;border-bottom:1px solid var(--hm-line);background:var(--hm-surface)}
+.settings-dialog .task-body{display:flex;flex-direction:column}.settings-dialog .task-body>.k-dialog-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .settings-page{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
 .settings-nav{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0;padding:6px 8px;border-bottom:1px solid var(--hm-line);background:var(--hm-surface)}
 .settings-nav button{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--hm-ink)}

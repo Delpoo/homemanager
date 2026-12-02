@@ -18,7 +18,27 @@ export const reducedMotion = () =>
 /** 0.15 (mockup v18): symbols are not grouped; only two drawn almost on top of each other are. */
 export const GROUP_DISTANCE = 26;
 export const LONG_PRESS_MS = 480;
-export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Same content as JSON, whatever the order of each object's keys: a symbol rebuilt by the editor must not
+ * look like an unsaved change when only the order of its fields moved. */
+export function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null)
+    return JSON.stringify(a) === JSON.stringify(b);
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((x, i) => same(x ?? null, b[i] ?? null));
+  }
+  const keys = (o: object) =>
+    Object.keys(o).filter(
+      k => (o as Record<string, unknown>)[k] !== undefined && typeof (o as Record<string, unknown>)[k] !== 'function',
+    );
+  const ka = keys(a),
+    kb = keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every(
+    k => Object.hasOwn(b, k) && same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
+  );
+}
 /** The dashboard this card is shown in, from the URL, when it is a Lovelace panel.
  * An explicit dashboard_path still wins; undefined means the default dashboard. */
 export function currentDashboardPath(hass: Hass): string | undefined {

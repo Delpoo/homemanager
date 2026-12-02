@@ -485,6 +485,100 @@ export function assertAttached(list, path) {
   }
 }
 
+// 0.16 (mockup v23): Now and each device kind's screen are made of blocks the owner edits.
+const BOARD_TYPES = ['hero', 'tiles', 'chart', 'controls', 'switches', 'energy', 'alerts', 'on', 'shortcuts', 'autos', 'timers'];
+const BOARD_KINDS = ['purifier', 'fan', 'light', 'ac', 'cover', 'plant'];
+const BOARD_CHOICES = {
+  size: ['full', 'half'],
+  scene: ['window', 'fan', 'light', 'ac', 'purifier', 'plant'],
+  land: ['garden', 'sky', 'city'],
+  time: ['auto', 'day', 'sunset', 'night'],
+  side: ['both', 'left', 'right', 'top'],
+  period: ['24h', '7d', '30d'],
+  style: ['line', 'bars'],
+  mode: ['full', 'keys', 'one'],
+  scope: ['all', 'warn', 'crit'],
+};
+const BOARD_EXECUTABLE = /{{|{%|<\s*script\b|javascript\s*:|\b(?:eval|Function)\s*\(/i;
+function boardText(value, path, max = 255) {
+  // eslint-disable-next-line no-control-regex
+  if (typeof value !== 'string' || value.length > max || BOARD_EXECUTABLE.test(value) || /[\u0000-\u001f]/.test(value))
+    invalid(path, `plain text, max ${max}`);
+}
+function boardNames(value, path, max) {
+  plain(value, path);
+  if (Object.keys(value).length > 64) invalid(path, 'at most 64 names');
+  for (const [key, name] of Object.entries(value)) {
+    boardText(key, path);
+    boardText(name, path, max);
+  }
+}
+function boardBlocks(blocks, path) {
+  if (!Array.isArray(blocks) || blocks.length > 32) invalid(path, 'at most 32 blocks');
+  const ids = new Set();
+  for (const block of blocks) {
+    fields(
+      block,
+      ['id', 'type', 'title'],
+      ['size', 'show', 'scene', 'land', 'time', 'side', 'read', 'items', 'src', 'ctl', 'period', 'style', 'color', 'mode', 'keys', 'names', 'icons', 'icon', 'scope', 'room', 'max', 'allOff', 'quick', 'other'],
+      path,
+    );
+    id(block.id, path + '.id');
+    if (ids.has(block.id) || !BOARD_TYPES.includes(block.type)) invalid(path, 'invalid block');
+    ids.add(block.id);
+    boardText(block.title, path + '.title', 120);
+    for (const [key, values] of Object.entries(BOARD_CHOICES))
+      if (block[key] !== undefined) one(block[key], values, `${path}.${key}`);
+    for (const key of ['show', 'allOff', 'other'])
+      if (block[key] !== undefined && typeof block[key] !== 'boolean') invalid(`${path}.${key}`, 'true or false');
+    for (const key of ['read', 'src', 'ctl', 'room']) if (block[key] !== undefined) boardText(block[key], `${path}.${key}`);
+    if (block.icon !== undefined) boardText(block.icon, path + '.icon', 40);
+    if (block.color !== undefined && block.color !== '' && !(typeof block.color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(block.color)))
+      invalid(path + '.color', 'colour #RRGGBB');
+    if (block.max !== undefined && !between(block.max, 1, 10)) invalid(path + '.max', '1 to 10');
+    if (block.items !== undefined) {
+      if (!Array.isArray(block.items) || block.items.length > 24) invalid(path + '.items', 'at most 24');
+      for (const item of block.items) {
+        fields(item, ['name'], ['src', 'sub', 'icon', 'act'], path + '.items');
+        boardText(item.name, path + '.items.name', 120);
+        for (const key of ['src', 'sub', 'act']) if (item[key] !== undefined) boardText(item[key], `${path}.items.${key}`);
+        if (item.icon !== undefined) boardText(item.icon, path + '.items.icon', 40);
+      }
+    }
+    if (block.keys !== undefined) {
+      if (!Array.isArray(block.keys) || block.keys.length > 64 || new Set(block.keys.map(String)).size !== block.keys.length)
+        invalid(path + '.keys', 'at most 64 distinct buttons');
+      for (const key of block.keys) boardText(key, path + '.keys');
+    }
+    if (block.names !== undefined) boardNames(block.names, path + '.names', 60);
+    if (block.icons !== undefined) boardNames(block.icons, path + '.icons', 40);
+    if (block.quick !== undefined) {
+      if (!Array.isArray(block.quick) || block.quick.length > 12) invalid(path + '.quick', 'at most 12');
+      for (const quick of block.quick) {
+        fields(quick, ['dev', 'key', 'min'], [], path + '.quick');
+        boardText(quick.dev, path + '.quick.dev');
+        boardText(quick.key, path + '.quick.key');
+        if (!between(quick.min, 1, 1440)) invalid(path + '.quick.min', '1 to 1440');
+      }
+    }
+  }
+}
+function boards(value) {
+  fields(value, [], ['now', 'kinds', 'own'], 'boards');
+  if (value.now !== undefined) boardBlocks(value.now, 'boards.now');
+  if (value.kinds !== undefined) {
+    fields(value.kinds, [], BOARD_KINDS, 'boards.kinds');
+    for (const [kind, blocks] of Object.entries(value.kinds)) boardBlocks(blocks, 'boards.kinds.' + kind);
+  }
+  if (value.own !== undefined) {
+    plain(value.own, 'boards.own');
+    if (Object.keys(value.own).length > 500) invalid('boards.own', 'at most 500');
+    for (const [symbol, blocks] of Object.entries(value.own)) {
+      id(symbol, 'boards.own');
+      boardBlocks(blocks, 'boards.own.' + symbol);
+    }
+  }
+}
 function shape(configuration) {
   safeJson(configuration);
   // HA's websocket accepts at most 4 MiB per incoming message (aiohttp default) and
@@ -504,6 +598,7 @@ function shape(configuration) {
       'baseRules',
       'pinnedAutomations',
       'planWidthMetres',
+      'boards',
     ],
     'configuration',
   );
@@ -803,6 +898,7 @@ function shape(configuration) {
     )
       invalid('configuration.initialView.planView', 'plan view id required');
   }
+  if (Object.hasOwn(configuration, 'boards')) boards(configuration.boards);
   if (Object.hasOwn(configuration, 'nowPanels')) {
     fields(configuration.nowPanels, [], ['home', 'wall'], 'nowPanels');
     for (const [mode, blocks] of Object.entries(configuration.nowPanels)) {

@@ -11,9 +11,7 @@ import {
   deviceExtras,
   deviceHead,
   deviceTabs,
-  nowCard,
   nowCardStyles,
-  nowEmpty,
   nowHead,
   nowRow,
   shortcutButtons,
@@ -24,7 +22,6 @@ import { haFullControl, hasHaFullControl, type HomeManagerHaControl } from '../u
 import { entityControls } from '../model/control-capabilities.js';
 import { lookKind } from '../model/symbol-look.js';
 import { getLanguage, t } from '../i18n/index.js';
-import { nowBlockBodies } from './now-blocks.js';
 import { deviceScreen, type DeviceScreen } from '../model/device-screen.js';
 import { alertText, alertComponentStyles } from '../ui/alert-components.js';
 import { nowSections } from '../model/now.js';
@@ -39,6 +36,9 @@ import { automationEntity, runAutomation } from '../integration/automations.js';
 import { useComponents, uiGroup, uiRow, uiFold, uiNotice, uiEmpty, uiEscape as e, uiIcon } from '../ui/components.js';
 import { uiValues, uiChannels, uiEntityControl, deviceComponentStyles } from '../ui/device-components.js';
 import { ControlView, controlViewStyles } from '../ui/control-view.js';
+import { blocksOf, boardFacts, offRow, openPanel23, panelOfSym, type Board23El, type Facts } from '../maqueta/panels.js';
+import { LiveAutos } from '../maqueta/live-autos.js';
+import type { BoardCtx } from '../maqueta/panel-ctl.js';
 
 /** Renderer for §8 and Ahora. All decisions come from model/, every visual piece from ui/. */
 export class DeviceScreenView extends HTMLElement {
@@ -154,6 +154,7 @@ export class DeviceScreenView extends HTMLElement {
         : null;
       this.root.innerHTML = html;
       this.installNowViews();
+      this.placeBoard();
       this.html = html;
       if (device && this.tab === 'control') this.mountFullControl(device);
       this.drawSparks();
@@ -175,6 +176,7 @@ export class DeviceScreenView extends HTMLElement {
       if (focus) this.root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
     }
     this.nowViews.forEach(view => view.refresh());
+    this.drawBoard();
     // The Home Assistant device's full control follows its state live.
     if (this.haView?.isConnected && this.screen && device?.bindings.entityId)
       this.haView.html = haFullControl(lookKind(device, card._hass), this.screen.controls, card._hass?.states[device.bindings.entityId], {
@@ -220,6 +222,7 @@ export class DeviceScreenView extends HTMLElement {
   /** P13: the alert pill shows Now over the whole home, at its alerts. */
   showNow(alerts = false): void {
     this.deviceId = null;
+    this.live.refresh();
     if (this.card) {
       this.card.selected = null;
       const map = this.card.root.querySelector<HTMLButtonElement>('.mapbtn');
@@ -430,6 +433,7 @@ export class DeviceScreenView extends HTMLElement {
       }
     }
     this.dataset.expanded = String(value);
+    if (value) this.live.refresh();
     this.html = '';
     if (this.card) this.update(this.card);
   }
@@ -487,6 +491,45 @@ export class DeviceScreenView extends HTMLElement {
       ? kindScreen(lookKind(device, this.card?._hass), screen, entityId ? this.card?._hass?.states[entityId] : undefined, entityId)
       : '';
     const live = screen.actions.filter(action => !gone(action.id));
+    // 0.16 (mockup v23): a kind with a panel (purifier, fan, light, AC, curtain, plant) or a symbol
+    // with its own shows its blocks; its notices stay above and its activity below.
+    if (this.panelOf(screen.id))
+      return (
+        `<div class="device-content">` +
+        (linked
+          ? ''
+          : uiNotice(t('Este símbolo todavía no está conectado a un dispositivo.'), 'warning') +
+            (this.card?._hass?.user?.is_admin
+              ? `<button type="button" class="k-btn" data-action="link" data-key="${e(screen.id)}">${uiIcon('mdi:link-variant')}${e(t('Vincular'))}</button>`
+              : `<p class="nempty">${e(t('Pedile a quien administra que lo vincule.'))}</p>`)) +
+        screen.issues
+          .map(() => uiNotice(t('Revisá el vínculo: una lectura ya no está disponible en este dispositivo.'), 'alert'))
+          .join('') +
+        [
+          ...screen.alerts,
+          ...(this.card?.feed.ruleResults
+            .filter(result => result.rule.symbols.includes(screen.id))
+            .map(result => result.alert) ?? []),
+        ]
+          .map(alert => uiNotice(alertText(alert), alert.level === 'critical' ? 'alert' : 'warning'))
+          .join('') +
+        `<div class="board-host" data-board="device"></div>` +
+        deviceExtras(
+          screen.activity
+            .filter(entry => entry.at >= new Date().setHours(0, 0, 0, 0))
+            .map(entry => ({
+              time: new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+              text: [t(entry.message), entry.detail, entry.reason ? reasonText(entry.reason) : '']
+                .filter(Boolean)
+                .join(' · '),
+            })),
+          screen.diagnosis,
+          this.card?._hass?.user?.is_admin && screen.registryId
+            ? `/config/devices/device/${encodeURIComponent(screen.registryId)}`
+            : null,
+        ) +
+        `</div>`
+      );
     return (
       `<div class="device-content">` +
       (linked
@@ -554,6 +597,96 @@ export class DeviceScreenView extends HTMLElement {
     if (!this.card?._hass?.user?.is_admin) return '';
     return `<footer class="device-footer">${screen.registryId ? `<a href="/config/devices/device/${encodeURIComponent(screen.registryId)}" target="_blank" rel="noopener">${uiIcon('mdi:open-in-new')}${e(t('Abrir en Home Assistant'))}</a>` : ''}<button class="k-btn" type="button" data-action="edit" data-key="${e(screen.id)}">${e(t('Editar'))}</button></footer>`;
   }
+  // —— 0.16: the panels of blocks (mockup v23) ——————————————————————————————
+  private board?: Board23El;
+  private live = (() => {
+    const live = new LiveAutos();
+    live.onChange = () => this.drawBoard();
+    live.openAutos = () => void this.card?.openSettingsMenu('automations-section');
+    live.toast = text => this.feedback(text);
+    return live;
+  })();
+  private facts?: { at: number; hass: unknown; key: string; facts: Facts };
+  /** What the blocks know of the home: refreshed with Home Assistant, at most twice a second. */
+  private boardFacts(): Facts {
+    const card = this.card!;
+    const draft = card.draft!;
+    const rules = card.feed.ruleResults;
+    // the alerts of rules and of failed automations change without Home Assistant's states changing
+    const key = rules.map(r => r.rule.id + '=' + r.value).join('|') + '#' + (card.currentRoom ?? '');
+    if (this.facts && this.facts.hass === card._hass && this.facts.key === key && Date.now() - this.facts.at < 500) return this.facts.facts;
+    const all = boardFacts(draft, card._hass, { runtime: card.runtime.states, context: card.feed.alertContext, rules });
+    // Now follows the space chosen on the plan, as before.
+    const room = card.currentRoom;
+    const facts = room ? { ...all, alerts: all.alerts.filter(a => !a.room || a.room === room), on: all.on.filter(r => r.room === room) } : all;
+    this.facts = { at: Date.now(), hass: card._hass, key, facts };
+    return facts;
+  }
+  /** The panel a device's screen shows, or null when its kind has none (it keeps its own screen). */
+  private panelOf(deviceId: string): string | null {
+    const card = this.card;
+    if (!card?.draft) return null;
+    const sym = this.boardFacts().syms.find(s => s.id === deviceId);
+    if (!sym) return null;
+    // A symbol with no Home Assistant entity and no learned remote (one that runs actions or scripts)
+    // keeps its own screen, where those actions are, unless it was given a panel of its own.
+    if (!sym.entityId && !sym.remote && !card.draft.boards?.own?.[sym.id]) return null;
+    return panelOfSym(card.draft.boards, sym);
+  }
+  private placeBoard(): void {
+    const host = this.root.querySelector<HTMLElement>('.board-host');
+    if (!host) return;
+    this.board ??= document.createElement('homemanager-board-23') as Board23El;
+    host.append(this.board);
+  }
+  private drawBoard(): void {
+    const card = this.card;
+    const host = this.root.querySelector<HTMLElement>('.board-host');
+    if (!card?.draft || !host || !this.board) return;
+    if (this.board.parentElement !== host) host.append(this.board);
+    this.board.dataset.theme = this.dataset.theme ?? 'light';
+    const draft = card.draft;
+    const facts = this.boardFacts();
+    this.live.update(card._hass, (draft.pinnedAutomations ?? []).map(pin => pin.id));
+    const sym = this.deviceId ? facts.syms.find(s => s.id === this.deviceId) : undefined;
+    const pk = sym ? panelOfSym(draft.boards, sym) : 'now';
+    if (!pk) return;
+    const hass = card._hass as BoardCtx['hass'];
+    const ctx: BoardCtx = {
+      hass,
+      of: sym ? { entityId: sym.entityId ?? null, ...(sym.deviceId ? { deviceId: sym.deviceId } : {}), sym, ...(sym.kind ? { kind: sym.kind } : {}) } : null,
+      syms: facts.syms,
+      rooms: facts.rooms,
+      alerts: facts.alerts,
+      on: facts.on,
+      api: this.live.api(),
+      call: async (domain, service, data) => {
+        // A command to a symbol's own entity goes through HomeManager, as the old screen did: the plan
+        // shows it as sent until Home Assistant confirms it, and a second press waits for the first.
+        const entityId = typeof data?.entity_id === 'string' ? data.entity_id : undefined;
+        const owner =
+          entityId && entityId.split('.')[0] === domain && card.adapter
+            ? draft.catalog.devices.find(device => device.bindings.entityId === entityId)
+            : undefined;
+        if (owner) {
+          const { entity_id: _target, ...rest } = data as Record<string, unknown>;
+          void _target;
+          const result = await card.sendEntityCommand(owner.id, { service, ...(Object.keys(rest).length ? { data: rest } : {}) }, entityId);
+          if (!result.ok) throw new Error(reasonText(result.reason));
+          return;
+        }
+        await hass.callService(domain, service, data);
+      },
+      off: row => offRow(hass, facts, row),
+      open: (id, tab = 'screen') => {
+        const trigger = (this.root.activeElement as HTMLElement | null) ?? this.root.querySelector<HTMLElement>('.insights-handle')!;
+        this.card?.panel?.close();
+        this.openDevice(id, trigger, tab);
+      },
+      toast: text => this.feedback(text),
+    };
+    this.board.set(blocksOf(draft.boards, pk, draft, hass, facts), ctx);
+  }
   private nowViews: ControlView[] = [];
   private installNowViews() {
     this.nowViews = [];
@@ -569,30 +702,9 @@ export class DeviceScreenView extends HTMLElement {
       } else host.textContent = t('Referencia no disponible');
     }
   }
+  /** 0.16 (mockup v23): Now is a panel of blocks the owner edits in Settings › Panels. */
   private nowContent(): string {
-    const card = this.card!;
-    const draft = card.draft!;
-    const sections = nowSections(
-      draft.catalog.devices,
-      draft.rooms,
-      card._hass,
-      Date.now(),
-      card.currentRoom,
-      card.runtime.states,
-      card.feed.alertContext,
-      draft.baseRules,
-    );
-    const global = card.feed.ruleResults.filter(
-      result =>
-        result.rule.now !== false &&
-        (!card.currentRoom ||
-          result.rule.symbols.some(id => draft.catalog.devices.find(d => d.id === id)?.roomId === card.currentRoom) ||
-          !result.rule.symbols.length),
-    );
-    const cards = nowBlockBodies(card._hass, draft, sections, global, !!card.currentRoom).map(({ block, body }) =>
-      nowCard(block, body),
-    );
-    return `<div class="nowp">${cards.join('') || nowEmpty(t('El panel Ahora está vacío.'))}</div>`;
+    return `<div class="board-host" data-board="now"></div>`;
   }
   private async onClick(event: Event): Promise<void> {
     const target = (event.target as Element).closest<HTMLElement>('button');
@@ -605,6 +717,7 @@ export class DeviceScreenView extends HTMLElement {
       return;
     }
     if (target.dataset.action === 'now-edit' && this.card) {
+      openPanel23('now');
       void this.card.openSettingsMenu('now-section');
       return;
     }

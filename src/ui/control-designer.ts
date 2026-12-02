@@ -325,6 +325,8 @@ export class ControlDesigner extends HTMLElement {
   private future: (RfWidget[] | null)[] = [];
   private selected: string[] = [];
   private testing = false;
+  /** The «Form» list is open. */
+  private shapeOpen = false;
   /** Open modules of the «Editar control» panel. */
   private mods = new Set(['learned', 'pieces']);
   /** «Botón nuevo»: the catalogue is open for a piece that does not exist yet. */
@@ -373,6 +375,9 @@ export class ControlDesigner extends HTMLElement {
     this.canvas.onDelete = id => void this.removePieces(this.selected.includes(id) ? this.selected : [id]);
     this.canvas.onDuplicate = ids => this.duplicatePieces(ids);
     this.addEventListener('keydown', event => this.keys(event));
+    this.root.addEventListener('pointerdown', event => {
+      if (this.shapeOpen && !event.composedPath().some(node => (node as HTMLElement).classList?.contains('fdd'))) this.closeShapes();
+    });
   }
   configure(options: DesignerOptions): void {
     const same = this.options?.key === options.key;
@@ -420,7 +425,7 @@ export class ControlDesigner extends HTMLElement {
       message: t('El control tiene cambios sin guardar.'),
       choices: [
         ['stay', t('Seguir editando')],
-        ['discard', t('Descartar')],
+        ['discard', t('Descartar'), 'danger'],
         ['save', t('Guardar'), 'primary'],
       ],
     });
@@ -595,7 +600,7 @@ export class ControlDesigner extends HTMLElement {
       message: t('Hay pasos con cambios sin aceptar.'),
       choices: [
         ['stay', t('Seguir editando')],
-        ['discard', t('Descartar')],
+        ['discard', t('Descartar'), 'danger'],
         ['accept', t('Aceptar'), 'primary'],
       ],
     });
@@ -1349,9 +1354,17 @@ export class ControlDesigner extends HTMLElement {
       ? row(
           'mdi:shape-plus-outline',
           t('Forma'),
-          `<div class="seg icons" role="group" aria-label="${e(t('Forma'))}">${choices
-            .map(([value, label, icon]) => `<button type="button" data-shape="${value}" aria-pressed="${current === value}" title="${e(label)}" aria-label="${e(label)}">${glyph(icon)}</button>`)
-            .join('')}</div>`,
+          // v23: one list with each form's symbol, no sections, like the gestures' list.
+          (() => {
+            const cur = choices.find(([value]) => value === current) ?? choices[0]!;
+            return `<div class="fdd${this.shapeOpen ? ' open' : ''}"><button type="button" class="fdd-cur" data-shape-toggle aria-haspopup="listbox" aria-expanded="${this.shapeOpen}" title="${e(t('Forma'))}" aria-label="${e(t('Forma'))}"><span class="fdd-ic">${glyph(cur[2])}</span><b>${e(cur[1])}</b>${glyph(this.shapeOpen ? 'mdi:chevron-up' : 'mdi:chevron-down')}</button>${
+              this.shapeOpen
+                ? `<div class="fdd-list" role="listbox" aria-label="${e(t('Forma'))}">${choices
+                    .map(([value, label, icon]) => `<button type="button" role="option" class="fdd-row${current === value ? ' on' : ''}" data-shape="${value}" aria-selected="${current === value}" title="${e(label)}"><span class="fdd-ic">${glyph(icon)}</span><b>${e(label)}</b>${current === value ? glyph('mdi:check') : ''}</button>`)
+                    .join('')}</div>`
+                : ''
+            }</div>`;
+          })(),
         )
       : '';
     if (piece.form === 'window') {
@@ -1757,14 +1770,30 @@ export class ControlDesigner extends HTMLElement {
       return `<div class="veil" data-veil><div class="sheet" role="dialog" aria-modal="true" aria-label="${e(t('Duplicar control'))}"><h3>${glyph('mdi:content-duplicate')}${e(t('Duplicar «{name}»', { name: base }))}</h3>${what}<div class="irow" title="${e(t('Control que recibe el diseño'))}">${glyph('mdi:remote')}<select class="isel" name="dup-target" aria-label="${e(t('Control que recibe el diseño'))}">${targets.map(item => `<option value="${e(item.id)}">${e(personName(item.name))}</option>`).join('')}</select></div><div class="acts"><button type="button" data-dup="cancel">${e(t('Cancelar'))}</button><button type="button" class="primary" data-dup="ok">${e(t('Copiar diseño'))}</button></div></div></div>`;
     return `<div class="veil" data-veil><div class="sheet" role="dialog" aria-modal="true" aria-label="${e(t('Duplicar control'))}"><h3>${glyph('mdi:content-duplicate')}${e(t('Duplicar «{name}»', { name: base }))}</h3>${what}<input class="tin" type="text" name="dup-name" maxlength="80" value="${e(t('{name} (copia)', { name: base }))}" aria-label="${e(t('Nombre'))}">${
       dup.emitters.length
-        ? `<div class="irow" title="${e(t('Emisor'))}">${glyph('mdi:access-point')}<select class="isel" name="dup-emitter" aria-label="${e(t('Emisor'))}">${dup.emitters.map(emitter => `<option value="${e(emitter.id)}"${emitter.id === dup.current ? ' selected' : ''}>${e(emitter.name)}</option>`).join('')}</select></div>`
+        ? `<div class="irow" title="${e(t('Emisor'))}">${glyph('mdi:access-point')}<select class="isel" name="dup-emitter" aria-label="${e(t('Emisor'))}">${dup.emitters.some(emitter => emitter.id === dup.current) ? '' : `<option value="" selected>${e(t('Los mismos emisores'))}</option>`}${dup.emitters.map(emitter => `<option value="${e(emitter.id)}"${emitter.id === dup.current ? ' selected' : ''}>${e(emitter.name)}</option>`).join('')}</select></div>`
         : ''
     }<div class="acts"><button type="button" data-dup="cancel">${e(t('Cancelar'))}</button><button type="button" class="primary" data-dup="ok">${e(t('Duplicar'))}</button></div></div></div>`;
   }
 
   // Events ---------------------------------------------------------------
 
+  private closeShapes(): void {
+    this.shapeOpen = false;
+    const box = this.root.querySelector('.fdd');
+    box?.classList.remove('open');
+    box?.querySelector('.fdd-list')?.remove();
+    const cur = box?.querySelector<HTMLElement>('.fdd-cur');
+    cur?.setAttribute('aria-expanded', 'false');
+    if (box?.contains(this.root.activeElement) || !this.root.activeElement) cur?.focus();
+  }
   private keys(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.shapeOpen) {
+      // Escape closes only the list, not the editor around it.
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeShapes();
+      return;
+    }
     const target = event.composedPath()[0] as HTMLElement;
     if (target?.closest?.('input,select,textarea,homemanager-icon-picker') || this.testing) return;
     const key = event.key.toLowerCase();
@@ -1982,8 +2011,18 @@ export class ControlDesigner extends HTMLElement {
         }
       });
     });
+    on('[data-shape-toggle]', () => {
+      this.shapeOpen = !this.shapeOpen;
+      this.render();
+      // The list is drawn again: the focus goes back where the person is, so Escape and Tab keep working.
+      if (this.shapeOpen) {
+        this.root.querySelector('.fdd-list')?.scrollIntoView({ block: 'nearest' });
+        this.root.querySelector<HTMLElement>('.fdd-row.on, .fdd-row')?.focus();
+      } else this.root.querySelector<HTMLElement>('.fdd-cur')?.focus();
+    });
     on('[data-shape]', element => {
       const value = element.dataset.shape!;
+      this.shapeOpen = false;
       this.change(piece => {
         if (value.startsWith('v:')) {
           const variant = VARIANTS.find(item => item.id === value.slice(2));
@@ -2706,6 +2745,17 @@ const designerStyles = `
 .irow>hm-icon{--mdc-icon-size:18px;flex:none;width:20px}
 .ictl{flex:1;min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .tline{display:flex;align-items:center;gap:6px;width:100%}
+.fdd{position:relative;flex:1;min-width:0}
+.fdd-cur{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:3px 8px 3px 4px;border:1px solid var(--hm-line);border-radius:10px;background:var(--hm-surface);color:var(--hm-ink);font-size:13px;text-align:left}
+.fdd-cur>b,.fdd-row>b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fdd-cur>hm-icon:last-child{color:var(--hm-muted)}
+.fdd.open .fdd-cur{border-color:var(--hm-brand)}
+.fdd-ic{display:grid;place-items:center;width:28px;height:28px;flex:0 0 28px;border-radius:8px;background:var(--hm-surface-2);color:var(--hm-ink)}
+.fdd-list{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;min-width:200px;max-height:300px;overflow:auto;padding:4px;border:1px solid var(--hm-line);border-radius:12px;background:var(--hm-surface);box-shadow:0 12px 30px rgba(0,0,0,.18);display:grid;gap:2px}
+.fdd-row{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 8px 4px 4px;border:0;border-radius:9px;background:transparent;color:var(--hm-ink);font-size:13px;text-align:left}
+.fdd-row:hover{background:var(--hm-surface-2)}
+.fdd-row.on{background:color-mix(in srgb,var(--hm-brand) 12%,transparent)}
+.fdd-row.on .fdd-ic{background:var(--hm-brand);color:var(--hm-on-accent,#fff)}
 .tin,.isel{flex:1;min-width:0;width:100%;min-height:34px;padding:3px 8px;box-sizing:border-box;font-size:13px}
 .islider{display:flex;align-items:center;gap:6px;width:100%}.islider input{flex:1;min-width:0;accent-color:var(--hm-brand)}
 .islider output{min-width:38px;font-size:12px;text-align:right;color:var(--hm-ink);font-variant-numeric:tabular-nums}

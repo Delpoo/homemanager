@@ -78,7 +78,7 @@ test('0.15 (P9): a tap opens the screen, its actions send there, and accepted co
   const screen = page.locator('homemanager-card homemanager-insights');
   await expect(screen.getByRole('heading', { name: lightLabel })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
-  await screen.getByRole('button', { name: /Alternar luz de prueba/ }).click();
+  await screen.getByRole('button', { name: 'Prender / apagar', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   expect((await backend(page)).catalog.devices[0].state).toEqual({ value: 'unknown', confidence: 'unknown' });
   await screen.getByRole('button', { name: 'Volver', exact: true }).click();
@@ -391,7 +391,7 @@ test('a missing action opens its screen without sending or making unrelated cont
   await expect(page.locator('homemanager-insights')).toContainText(fanLabel);
   await expect(action(page, lightLabel)).toBeEnabled();
   await action(page, lightLabel).click();
-  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ }).click();
+  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: 'Prender / apagar', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
 });
 
@@ -407,7 +407,7 @@ test('runtime source labels alone do not confirm feedback and commands expire wi
   const marker = page.locator('homemanager-card').locator('[data-id="synthetic-light"]');
   await expect(marker).toHaveAttribute('data-confidence', 'estimated');
   await action(page, lightLabel).click();
-  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ }).click();
+  await page.locator('homemanager-card homemanager-insights').getByRole('button', { name: 'Prender / apagar', exact: true }).click();
   await expect(marker).toHaveAttribute('data-confidence', 'sent');
   await expect(marker).toHaveAttribute('data-confidence', 'unknown', { timeout: 5000 });
   const configuration = await page.evaluate(() => window.testHarness.card.getConfiguration());
@@ -496,7 +496,7 @@ test('an accepted service releases its action button without waiting for command
     window.testHarness.card.hass = window.testHarness.hass;
   });
   await action(page, lightLabel).click();
-  const button = page.locator('homemanager-card homemanager-insights').getByRole('button', { name: /Alternar luz de prueba/ });
+  const button = page.locator('homemanager-card homemanager-insights').getByRole('button', { name: 'Prender / apagar', exact: true });
   await button.click();
   await expect.poll(() => page.evaluate(() => window.testHarness.calls.length)).toBe(1);
   await expect(button).toBeEnabled({ timeout: 2000 });

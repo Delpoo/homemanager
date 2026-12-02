@@ -8,7 +8,9 @@ import {
 import { symbolSheetStyles } from '../ui/symbol-sheet-styles.js';
 import { CONTROL_STYLES } from '../model/control-layout.js';
 import { PALETTE_NAMES, changeMyPalette, paletteColors, paletteName, setPaletteName } from '../ui/palettes.js';
-import { NowPanelEditor } from '../ui/now-panel-editor.js';
+import { Panels23El } from '../maqueta/panels.js';
+import { LiveAutos } from '../maqueta/live-autos.js';
+import { pinIcon23 } from '../maqueta/autos-model.js';
 import { PlanViewsEditor } from '../ui/plan-views-editor.js';
 import { sectionHead } from './settings-page.js';
 import { alertLookChange, symbolAlertChange, symbolAlertsBody, symbolAlertStyles, type AlertLook } from './symbol-alerts.js';
@@ -309,7 +311,9 @@ export class HomeManagerEditor extends HTMLElement {
   };
   private openSections = new Set<string>();
   /** The plan settings page section in view (CP9b). */
-  private nowPanelEditor?: NowPanelEditor;
+  private panelsView?: Panels23El;
+  /** The automations and timers Panels' preview shows; ★ «In Now» changes the plan's pins. */
+  private panelsLive?: LiveAutos;
   private planViewsEditor?: PlanViewsEditor;
   private settingsSection: SettingsSection = 'rooms-section';
   /** On a phone, Settings first lists its sections (#70). */
@@ -1706,9 +1710,26 @@ export class HomeManagerEditor extends HTMLElement {
     }
     const nowHost = this.root.querySelector('.now-editor-host');
     if (nowHost) {
-      this.nowPanelEditor ??= new NowPanelEditor();
-      nowHost.append(this.nowPanelEditor);
-      this.nowPanelEditor.configure(this.configuration, this._hass, next => this.emit(next));
+      this.panelsView ??= new Panels23El();
+      if (!this.panelsLive) {
+        const live = (this.panelsLive = new LiveAutos());
+        live.onChange = () => this.panelsView?.setBlocksApi(live.api());
+        live.openAutos = () => this.openSettings('automations-section');
+        live.onStar = (id, on) => {
+          const next = structuredClone(this.configuration);
+          const pins = (next.pinnedAutomations ?? []).filter(pin => pin.id !== id);
+          const auto = live.api().autos?.find(row => row.u.id === id)?.u;
+          if (on) pins.push({ id, icon: auto ? pinIcon23(auto) : 'mdi:play' });
+          if (pins.length) next.pinnedAutomations = pins.slice(0, 12);
+          else delete next.pinnedAutomations;
+          this.emit(next);
+        };
+      }
+      this.panelsView.dataset.theme = this.dataset.theme ?? 'light';
+      nowHost.append(this.panelsView);
+      this.panelsLive.update(this._hass, (this.configuration.pinnedAutomations ?? []).map(pin => pin.id));
+      this.panelsView.blocksApi = this.panelsLive.api();
+      this.panelsView.configure(this.configuration, this._hass, next => this.emit(next));
     }
     const rulesHost = this.root.querySelector('.rules-host');
     if (rulesHost) {

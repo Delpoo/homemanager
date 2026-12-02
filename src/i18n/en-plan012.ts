@@ -29,6 +29,8 @@ export const enPlan012: Record<string, string> = {
   Avanzado: 'Advanced',
   Apariencia: 'Appearance',
   'Panel Ahora': 'Now panel',
+  Paneles: 'Panels',
+  'Ahora y la pantalla de cada aparato, hechos de bloques.': 'Now and each device’s screen, made of blocks.',
   'Alternativas del plano': 'Plan alternatives',
   'Conectar con Home Assistant': 'Connect with Home Assistant',
   'Estado de la casa': 'Home status',

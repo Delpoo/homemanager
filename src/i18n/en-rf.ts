@@ -101,6 +101,7 @@ export const enRf: Record<string, string> = {
   'p. ej. Luz, Velocidad 3, Tono': 'e.g. Light, Speed 3, Tone',
   'Sugerencias de nombre': 'Name suggestions',
   Pruebas: 'Tries',
+  Respuestas: 'Responses',
   'Ajustes del control': "Remote's settings",
   'Pulso medido': 'Measured pulse',
   'Otro transmisor: {name}': 'Another transmitter: {name}',

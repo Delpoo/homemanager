@@ -77,7 +77,7 @@ const tabs: [Tab, string][] = [
   ['signal', 'Señal'],
   ['decode', 'Decodificación'],
   ['emission', 'Emisión'],
-  ['tests', 'Pruebas'],
+  ['tests', 'Respuestas'],
 ];
 const fieldNames: Record<string, string> = {
   protocol: 'Protocolo',

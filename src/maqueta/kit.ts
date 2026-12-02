@@ -46,18 +46,26 @@ export type Opt = [string, string, string, string?, (boolean | string)?, string?
 export type Groups = [string | null, Opt[]][];
 
 /* A dropdown with symbols, groups and, for long lists, a search box (Drop22 + `search` and an «add» look). */
-/* the nearest box that scrolls around an element, across shadow roots (the window when none) */
-function scrollBox(el: Element): { top: number; bottom: number } {
+/* the part of the screen an element can draw in: every box around it that cuts what overflows (one that
+   scrolls, or a card with rounded corners), across shadow roots, and the window */
+function clipBox(el: Element): { top: number; bottom: number } {
+  let top = 0,
+    bottom = window.innerHeight;
   for (let n: Element | null = el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null); n; n = n.parentElement ?? ((n.getRootNode() as ShadowRoot).host || null)) {
-    const o = getComputedStyle(n).overflowY;
-    if (o === 'auto' || o === 'scroll') return n.getBoundingClientRect();
+    const cs = getComputedStyle(n);
+    if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
+      const r = n.getBoundingClientRect();
+      top = Math.max(top, r.top);
+      bottom = Math.min(bottom, r.bottom);
+    }
   }
-  return { top: 0, bottom: window.innerHeight };
+  return { top, bottom };
 }
 export function Drop23({ value, groups, onChange, label, icon, placeholder, wide, compact, search, add }: any) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
   const [rt, setRt] = useState(false);
+  const [room, setRoom] = useState<number | undefined>();
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const cur = (groups as Groups).flatMap(g => g[1]).find(o => o[0] === value);
@@ -82,12 +90,17 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
   }, [open]);
   const toggle = () => {
     if (!open && ref.current) {
-      // Up only when the whole list fits above inside what scrolls: a list cut at the top cannot be scrolled to.
+      // As in the mockup: up only when the whole list fits above; otherwise down, where it scrolls. What
+      // can be seen is measured through every card or box that cuts it, so the list is never cut off:
+      // when the room below is short, the list is shorter and scrolls inside.
       const r = ref.current.getBoundingClientRect();
-      const box = scrollBox(ref.current);
-      const below = Math.min(window.innerHeight, box.bottom) - r.bottom;
-      const above = r.top - Math.max(0, box.top);
-      setUp(below < 340 && above >= 340);
+      const box = clipBox(ref.current);
+      const below = box.bottom - r.bottom - 10;
+      const above = r.top - box.top - 10;
+      const goUp = below < 310 && above >= 310;
+      setUp(goUp);
+      const space = goUp ? above : below;
+      setRoom(space < 310 ? Math.max(140, space) : undefined);
       setRt(r.left + 300 > window.innerWidth - 8);
     }
     setOpen(!open);
@@ -104,7 +117,7 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
       <span className="dd-tx"><b className="ell">${cur ? cur[2] : placeholder || ''}</b>${cur && cur[3] && !compact ? html`<small className="ell">${cur[3]}</small>` : null}</span>
       ${add ? null : html`<${Ic} n="chevDown" s=${15} w=${2} />`}
     </button>
-    ${open && html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} role="listbox" aria-label=${label}>
+    ${open && html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} style=${room ? { maxHeight: room } : null} role="listbox" aria-label=${label}>
       ${search && html`<label className="dd-q"><${Ic} n="search" s=${14} /><input value=${q} onInput=${(e: any) => setQ(e.target.value)} placeholder=${T('Buscar', 'Search')} aria-label=${T('Buscar', 'Search')} ref=${(el: HTMLInputElement | null) => el && requestAnimationFrame(() => el.focus())} /></label>`}
       ${gs.map(([g, opts], gi) => (opts.length ? html`<div key=${gi} className="dd-g">${g ? html`<span className="dd-gt">${g}</span>` : null}${opts.map(o => html`<button key=${String(o[0])} type="button" role="option" aria-selected=${o[0] === value} className=${cx('dd-row', o[0] === value && 'on')} disabled=${!!o[4]} title=${typeof o[4] === 'string' ? o[4] : o[2]} onClick=${() => { onChange(o[0], o); setOpen(false); }}><span className="dd-ic"><${Ic} n=${o[1]} s=${16} /></span><span className="dd-tx"><b className="ell">${o[2]}</b>${o[3] ? html`<small className="ell">${o[3]}</small>` : null}</span>${o[5] != null && o[5] !== '' ? html`<span className="dd-r">${o[5]}</span>` : o[0] === value ? html`<${Ic} n="check" s=${15} w=${2.4} />` : html`<span></span>`}</button>`)}</div>` : null))}
       ${gs.every(g => !g[1].length) && html`<span className="dd-none">${T('Nada con ese nombre', 'Nothing by that name')}</span>`}
@@ -112,3 +125,52 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
   </div>`;
 }
 export const Drop22 = (props: any) => html`<${Drop23} ...${props} search=${false} />`;
+
+/* Icon-only choices in one row; the name shows on hover (or holding the finger) and the chosen
+   one's name is written beside the row. options: [value, name, icon, badge?]. */
+export function Tiles({ options, value, onChange, label, max, wrap }: any) {
+  const [more, setMore] = useState(false);
+  const shown = max && !more && options.length > max ? options.slice(0, max - 1) : options;
+  const cur = options.find((o: any) => o[0] === value);
+  return html`<div className=${cx('tiles', wrap && 'wrap')} role="radiogroup" aria-label=${label}>
+    ${shown.map(([v, l, i, badge]: any) => html`<button key=${String(v)} type="button" role="radio" aria-checked=${value === v} className=${cx('tl', value === v && 'on')} onClick=${() => onChange(v)} title=${l} aria-label=${l}><${Ic} n=${i} s=${17} />${badge ? html`<i className="tl-b">${badge}</i>` : null}</button>`)}
+    ${max && options.length > max && html`<button type="button" className=${cx('tl more', more && 'on')} onClick=${() => setMore(!more)} title=${more ? T('Menos', 'Fewer') : T('Ver todas', 'See all')} aria-expanded=${more}><${Ic} n=${more ? 'minus' : 'plus'} s=${15} w=${2.2} /></button>`}
+    ${cur && !wrap && options.length <= 3 && html`<span className="tl-n">${cur[1]}</span>`}
+  </div>`;
+}
+const PICK_ICONS = ['thermo', 'water', 'flash', 'gauge', 'power', 'snow', 'fire', 'fan', 'bulb', 'sun', 'moon', 'clock', 'battery', 'bell', 'home', 'ac'];
+export function IconPick({ value, onChange, none }: any) {
+  const [open, setOpen] = useState(false);
+  return html`<span className="ipk">
+    <button type="button" className="icp" onClick=${() => setOpen(!open)} aria-expanded=${open} title=${T('Elegir ícono', 'Choose icon')} aria-label=${T('Elegir ícono', 'Choose icon')}>${value ? html`<${Ic} n=${value} s=${17} />` : html`<span className="sub">—</span>`}</button>
+    ${open && html`<span className="ipk-pop">
+      ${none && html`<button type="button" className=${cx('ipk-b', !value && 'on')} onClick=${() => { onChange(''); setOpen(false); }} title=${T('Sin ícono', 'No icon')}><span className="sub">—</span></button>`}
+      ${PICK_ICONS.map(n => html`<button key=${n} type="button" className=${cx('ipk-b', value === n && 'on')} onClick=${() => { onChange(n); setOpen(false); }} title=${n}><${Ic} n=${n} s=${17} /></button>`)}
+    </span>`}
+  </span>`;
+}
+const SWATCHES = ['#4F7A5A', '#3F7FBF', '#6F6BB8', '#D98B1F', '#D0453A', '#C2477F', '#1F2421', '#FFFFFF'];
+function Swatches({ value, onChange, allowDefault, defaultLabel }: any) {
+  const opts = allowDefault ? ['', ...SWATCHES] : SWATCHES;
+  return html`<div className="swrow">
+    ${opts.map(c => html`<button key=${c || 'def'} type="button" className=${cx('sw', (value || '') === c && 'on', !c && 'def')} style=${c ? { background: c } : null} title=${c || defaultLabel} aria-label=${c || defaultLabel} onClick=${() => onChange(c)}></button>`)}
+    <label className="swb" title=${T('Otro color', 'Other colour')}><${Ic} n="dropper" s=${12} w=${2} /><input type="color" value=${/^#[0-9a-f]{6}$/i.test(value || '') ? value : '#4F7A5A'} onChange=${(e: any) => onChange(e.target.value.toUpperCase())} aria-label=${T('Otro color', 'Other colour')} /></label>
+  </div>`;
+}
+/* One colour as a small button; the swatches open below it. */
+export function ColorBtn({ value, onChange, label, allowDefault, defaultLabel, align }: any) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<any>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: Event) => {
+      if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', off);
+    return () => document.removeEventListener('pointerdown', off);
+  }, [open]);
+  return html`<span className="cbtn-w" ref=${ref}>
+    <button type="button" className=${cx('cbtn', open && 'on')} onClick=${() => setOpen(!open)} title=${label} aria-label=${label} aria-expanded=${open}><span className=${cx('cdot2', !value && 'auto')} style=${value ? { background: value } : null}></span><${Ic} n=${open ? 'chevUp' : 'chevDown'} s=${13} w=${2} c="#6B7A72" /></button>
+    ${open && html`<span className=${cx('cbtn-pop', align === 'right' && 'r')}><${Swatches} value=${value} allowDefault=${allowDefault} defaultLabel=${defaultLabel} onChange=${(c: string) => { onChange(c); setOpen(false); }} /></span>`}
+  </span>`;
+}

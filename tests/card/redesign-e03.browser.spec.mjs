@@ -54,7 +54,8 @@ test('zero alerts stay discreet; a real alert shows ⚠ 1 and leads to the alert
   await pill.click();
   const now = card(page).locator('homemanager-insights');
   await expect(now.getByRole('heading', { name: 'Ahora' })).toBeVisible();
-  await expect(now.locator('.ncard[data-block$=alerts] .nrow')).not.toHaveCount(0);
+  // 0.16: Now is a board of blocks; its Alerts block lists it.
+  await expect(now.locator('.bwrap[data-block=alerts] .rli')).not.toHaveCount(0);
   await page.evaluate(() =>
     window.testHarness.updateState('binary_sensor.synthetic_leak', 'off', { device_class: 'moisture' }),
   );
@@ -83,7 +84,7 @@ test('Spanish and English visits use readable names, states, activity and layer 
   await card(page).getByRole('button', { name: 'Encuadrar Dormitorio', exact: true }).click();
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
   const view = page.locator('homemanager-insights');
-  await expect(view.getByRole('button', { name: 'Calor', exact: true })).toBeVisible();
+  await expect(view.getByRole('radio', { name: 'Calor', exact: true })).toBeVisible();
   await expect(view).not.toContainText(/fan_only|sensor\.|climate\.|Unknown|Toggle|Slider/);
   await page.evaluate(() =>
     window.testHarness.card.activity.record({
@@ -107,8 +108,8 @@ test('Spanish and English visits use readable names, states, activity and layer 
   });
   await revealSymbol(page, 'Aire Dormitorio');
   await card(page).getByRole('button', { name: 'Aire Dormitorio', exact: true }).click();
-  await expect(view.getByRole('button', { name: 'Heat', exact: true })).toBeVisible();
-  await expect(view.getByRole('button', { name: 'Fan', exact: true }).first()).toBeVisible();
+  await expect(view.getByRole('radio', { name: 'Heat', exact: true })).toBeVisible();
+  await expect(view.getByRole('radio', { name: 'Fan', exact: true }).first()).toBeVisible();
   await view.getByRole('button', { name: 'Back', exact: true }).click();
   await card(page).getByRole('button', { name: 'Layers', exact: true }).click();
   await expect(card(page).getByRole('switch', { name: 'Show Sensors', exact: true })).toBeVisible();
