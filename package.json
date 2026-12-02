@@ -30,6 +30,8 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "polygon-clipping": "0.15.7"
+    "htm": "3.1.1",
+    "polygon-clipping": "0.15.7",
+    "preact": "10.24.3"
   }
 }

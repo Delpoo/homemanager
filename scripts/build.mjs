@@ -107,6 +107,7 @@ await build({
     'src/editor/storage-section.ts',
     'src/shell/runtime-feed.ts',
     'src/model/polygon.ts',
+    'src/maqueta/autos-model.ts',
   ],
   outbase: 'src',
   outdir: '.work',

@@ -113,8 +113,7 @@ import { ControlDesigner } from '../ui/control-designer.js';
 import { designRemote, renderDesignPiece } from '../ui/control-design-adapter.js';
 import type { ControlHost } from '../ui/control-view.js';
 import { RulesEditor } from '../ui/rules-editor.js';
-import { AutomationsEditor } from '../ui/automations-editor.js';
-import { automationActionIds } from '../model/automations.js';
+import { Automations23 } from '../maqueta/autos.js';
 import { evaluateVisualRules, rulesForSymbol } from '../model/visual-rules.js';
 import type { Category } from '../model/types.js';
 import { domainOf, suggestPresentation } from '../panels/controls.js';
@@ -1720,8 +1719,8 @@ export class HomeManagerEditor extends HTMLElement {
     const automationsHost = this.root.querySelector('.automations-host');
     if (automationsHost) {
       if (!this.automationsView) {
-        this.automationsView = new AutomationsEditor();
-        this.automationsView.onList = list => (this.automationActions = automationActionIds(list));
+        this.automationsView = new Automations23();
+        this.automationsView.onList = ids => (this.automationActions = ids);
       }
       automationsHost.append(this.automationsView);
       this.automationsView.configure(this.configuration, this._hass, next => this.emit(next));
@@ -2177,7 +2176,7 @@ export class HomeManagerEditor extends HTMLElement {
   }
 
   private rulesView?: RulesEditor;
-  private automationsView?: AutomationsEditor;
+  private automationsView?: Automations23;
   /** Actions HomeManager automations send, once their list was read (Home status). */
   private automationActions?: Set<string>;
   private healthFilter: HealthFilter = 'all';
