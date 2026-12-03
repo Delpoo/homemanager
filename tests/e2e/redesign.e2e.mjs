@@ -170,7 +170,11 @@ try {
   await panel.locator('.dd-list [role=option]').first().click();
   // The preview is the same board as everyday use, with the live reading.
   await expect(panel.locator('.bwrap[data-block=tiles]').last()).toContainText('22');
-  // The 0.13 notebook goes back to its index before closing Settings.
+  // Escape closes the block's editor first, then Panels: the 0.13 notebook goes back to its index
+  // before closing Settings.
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('.wzfoot')).toHaveCount(0);
+  await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(editor.locator('.settings-page[data-view=list]')).toBeVisible();
   await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
