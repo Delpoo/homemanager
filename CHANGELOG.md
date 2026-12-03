@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.16.0-beta.2 — beta
+## 0.16.0-beta.3 — beta
 
-Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revisión de la v22.
+Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revisión de la v22. (La beta.2 no llegó a publicarse: su última verificación encontró el detalle de Escape que se corrige acá.)
 
 - **Paneles:** Ahora y la pantalla de cada aparato están hechos de bloques, como en la maqueta: escena animada, valores, gráfica, control, interruptores, energía, alertas, prendido ahora, accesos, automatizaciones y temporizadores. Se editan en Ajustes › Paneles, con la vista previa en vivo: agregar, mover con las flechas, ocultar con el ojo, cambiar de tamaño y borrar.
   - El panel de un tipo de aparato (luz, ventilador, aire, cortina, purificador, planta) lo comparten todos los símbolos de ese tipo y sus datos apuntan a «este aparato»; un símbolo puede tener su propio panel.
@@ -16,6 +16,7 @@ Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revis
 - **Prendido ahora y Alertas:** «Espacio» es un desplegable con buscador. Prendido ahora no muestra consumo.
 - **Forma de un botón:** es un desplegable con el símbolo de cada forma, ya no dos filas de botones. Al cambiar de forma, el botón toma el lugar que esa forma necesita: la perilla queda redonda (2 × 2) y la barra y los escalones, anchos.
 - **Guardar al salir:** la ventana tiene «Descartar» a la izquierda y «Seguir editando» y «Guardar» a la derecha; en el teléfono van uno debajo del otro, con «Guardar» arriba. Ya no pregunta si hay cambios cuando no los hay.
+- **Listas desplegables:** Escape apretado apenas se abre una lista cierra sólo la lista, nunca la pantalla de atrás.
 - **Volver atrás:** en Paneles, al volver de un bloque seguís en el mismo lugar de la lista, y Paneles recuerda qué panel estabas editando.
 - **Página de un control:** muestra sólo sus botones, con Editar, Probar y Duplicar. Aprender botones y las señales sin usar están en Editar.
 - **Probar y Respuestas:** la pestaña del historial de un botón se llama «Respuestas».
