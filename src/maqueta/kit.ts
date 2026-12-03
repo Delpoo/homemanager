@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { html, T, cx, useState, useEffect, useRef } from './runtime.js';
+import { html, T, cx, useState, useEffect, useLayoutEffect, useRef } from './runtime.js';
 import { ICONS } from './icons.js';
 
 /** The mockup's small pieces, copied as they are (Ic, Tog, Seg, Row, Step19, ConfirmBar, Drop23).
@@ -69,7 +69,9 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const cur = (groups as Groups).flatMap(g => g[1]).find(o => o[0] === value);
-  useEffect(() => {
+  // Listening starts as the list is drawn (not a frame later), so an Escape right after opening
+  // closes the list and not the screen around it.
+  useLayoutEffect(() => {
     if (!open) return;
     const off = (e: Event) => {
       if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false);

@@ -276,7 +276,12 @@ test('the remote is designed on a grid: add, move, resize and remove elements', 
 
   // Dragging an element to another cell.
   const light = remote.getByRole('group', { name: 'Luz', exact: true });
-  const from = await light.boundingBox();
+  // Saving redraws the control: measure once it is drawn again.
+  let from = null;
+  await expect(async () => {
+    from = await light.boundingBox();
+    expect(from).not.toBeNull();
+  }).toPass({ timeout: 10000 });
   const grid = await remote.locator('.grid').boundingBox();
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
