@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.16.0-beta.5 — beta
+
+- **Clima en Ahora:** la plantilla toma exactamente la lectura que mide el aire de cada espacio. Antes podía tomar un ajuste del mismo aparato, por ejemplo la «temperatura mínima de confort» de un sensor (19 °C), en vez de la temperatura medida.
+- **Si ya guardaste el panel Ahora** cuando traía ese error, «Volver a como venía» en Ajustes › Paneles lo arma de nuevo con las lecturas correctas.
+
 ## 0.16.0-beta.4 — beta
 
 Lo que encontró la auditoría de la beta.3 en una casa real.

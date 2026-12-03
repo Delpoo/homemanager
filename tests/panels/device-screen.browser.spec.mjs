@@ -175,6 +175,39 @@ test('0.16: Now is a board of blocks for the whole home; alerts and what is on f
     await expect(block('on')).toContainText('Nada prendido', { timeout: 1500 });
   }).toPass({ timeout: 12000 });
 });
+test('0.16: Now’s climate shows what a sensor measures, never a comfort setting on the same device', async ({
+  page,
+}) => {
+  await start(page);
+  const temp = await page.evaluate(() => {
+    const { card, hass } = window.testHarness;
+    const configuration = card.getConfiguration();
+    const sensor = configuration.catalog.devices.find(device => device.id === 'temperature');
+    const stamp = new Date().toISOString();
+    // A «comfort» limit is a number with a temperature class; listed first, as Home Assistant may.
+    hass.states = {
+      'number.synthetic_comfort_temperature_min': {
+        state: '19',
+        attributes: { friendly_name: 'Comfort min', device_class: 'temperature', unit_of_measurement: '°C' },
+        last_updated: stamp,
+        last_changed: stamp,
+      },
+      ...hass.states,
+    };
+    hass.entities['number.synthetic_comfort_temperature_min'] = {
+      device_id: sensor.bindings.deviceId,
+      entity_category: 'config',
+      platform: 'synthetic',
+    };
+    card.setConfig({ type: 'custom:homemanager-card', card_id: 'comfort', dashboard_mode: 'storage', configuration });
+    card.hass = { ...hass };
+    return hass.states[sensor.bindings.entityId].state;
+  });
+  await now(page);
+  const climate = view(page).locator('.bwrap[data-block=tiles]').first();
+  await expect(climate).toContainText(String(Math.round(Number(temp))));
+  await expect(climate).not.toContainText('19');
+});
 test('0.16: a purifier shown by its PM2.5 gets the purifier panel, drives its fan and keeps its other readings', async ({
   page,
 }) => {

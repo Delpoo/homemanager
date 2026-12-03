@@ -83,13 +83,8 @@ export function boardFacts(config: Configuration, hass: any, extra: { runtime?: 
 function nowDefault(config: Configuration, hass: any, facts: Facts): Block[] {
   const sections = nowSections(config.catalog.devices as any, config.rooms, hass, Date.now());
   const climate = sections.find(s => s.id === 'climate')?.rows ?? [];
-  const spaces = climate.flatMap(r => {
-    const d = config.catalog.devices.find(x => x.id === r.id);
-    const screenTemp = Object.keys(hass?.states ?? {}).find(id => hass.states[id].attributes?.device_class === 'temperature' && (id === d?.bindings.entityId || (d?.bindings.deviceId && hass.entities?.[id]?.device_id === d.bindings.deviceId) || d?.bindings.readings?.includes(id)));
-    if (!screenTemp) return [];
-    const hum = Object.keys(hass?.states ?? {}).find(id => hass.states[id].attributes?.device_class === 'humidity' && ((d?.bindings.deviceId && hass.entities?.[id]?.device_id === d.bindings.deviceId) || d?.bindings.readings?.includes(id) || id === d?.bindings.entityId));
-    return [{ name: r.name, temp: screenTemp, ...(hum ? { humidity: hum } : {}) }];
-  });
+  // Each space shows the same readings its climate row chose (what measures the air, never a setting).
+  const spaces = climate.flatMap(r => (r.tempId ? [{ name: r.name, temp: r.tempId, ...(r.humidityId ? { humidity: r.humidityId } : {}) }] : []));
   const scenes = Object.keys(hass?.states ?? {})
     .filter(id => id.startsWith('scene.'))
     .map(id => ({ id: 'scene:' + id, name: String(hass.states[id].attributes?.friendly_name ?? id) }));

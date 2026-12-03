@@ -21,6 +21,9 @@ export interface NowRow {
   deviceName?: string;
   temp?: string;
   humidity?: string;
+  /** The readings behind temp and humidity, for whatever shows them live. */
+  tempId?: string;
+  humidityId?: string;
   watts?: number | null;
   entityId?: string;
   roomless?: boolean;
@@ -70,8 +73,13 @@ export function nowSections(
         detail: [screen.name, room].filter(Boolean).join(' · '),
         deviceName: screen.name,
       });
-    const temp = screen.values.concat(screen.readings).find(item => item.deviceClass === 'temperature');
-    const humidity = screen.values.concat(screen.readings).find(item => item.deviceClass === 'humidity');
+    // Only what a sensor measures: a setting (a «comfort» limit is a number with a temperature class) or a
+    // diagnostic reading never stands for the room.
+    const measured = (item: { entityId: string }) =>
+      item.entityId.startsWith('sensor.') && !hass?.entities?.[item.entityId]?.entity_category;
+    const all = screen.values.concat(screen.readings).filter(measured);
+    const temp = all.find(item => item.deviceClass === 'temperature');
+    const humidity = all.find(item => item.deviceClass === 'humidity');
     const roomKey = device.roomId ?? device.id;
     // 0.15 (mockup v18): short and rounded, «23.5°» and «48 %»; «—» when it cannot be read.
     const short = (entityId: string, digits: number, unit: string) => {
@@ -100,7 +108,8 @@ export function nowSections(
         value: [t, h].filter(Boolean).join(' · '),
         icon: 'mdi:thermometer',
         temp: t,
-        ...(humidity ? { humidity: h } : {}),
+        tempId: temp.entityId,
+        ...(humidity ? { humidity: h, humidityId: humidity.entityId } : {}),
       });
     }
     const entity = entityOf(device, hass);

@@ -182,6 +182,34 @@ test("0.16: a space's climate comes from what measures its air, never a plant's 
     rows.map(row => [row.name, row.id]),
     [['Living', 'sensor']],
   );
+  // A setting with a temperature class (a «comfort» limit) is not what the room measures: a sensor bound by
+  // its humidity, with its temperature as a reading and the limit on the same device.
+  const th = {
+    states: {
+      'sensor.th_humidity': reading('39.8', 'humidity', '%'),
+      'sensor.th_temperature': reading('27.5', 'temperature', '°C'),
+      'number.th_comfort_temperature_min': reading('19', 'temperature', '°C'),
+    },
+    entities: {
+      'sensor.th_humidity': { device_id: 'th' },
+      'sensor.th_temperature': { device_id: 'th' },
+      'number.th_comfort_temperature_min': { device_id: 'th', entity_category: 'config' },
+    },
+    devices: { th: { name: 'T.H.' } },
+  };
+  const bath = {
+    id: 'bath',
+    roomId: 'living',
+    kind: 'sensor',
+    display: { label: 'T.H.', icon: 'mdi:thermometer' },
+    bindings: {
+      entityId: 'sensor.th_humidity',
+      deviceId: 'th',
+      readings: ['number.th_comfort_temperature_min', 'sensor.th_temperature'],
+    },
+  };
+  const [row] = nowSections([bath], rooms, th, now).find(section => section.id === 'climate').rows;
+  assert.match(row.temp, /^27[.,]5°$/);
 });
 test('quick-off is an explicit supported command and pending/unknown runtime does not invent activity', () => {
   const hass = { states: { 'light.synthetic': { state: 'on', attributes: {} } } };
