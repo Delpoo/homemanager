@@ -175,6 +175,64 @@ test('0.16: Now is a board of blocks for the whole home; alerts and what is on f
     await expect(block('on')).toContainText('Nada prendido', { timeout: 1500 });
   }).toPass({ timeout: 12000 });
 });
+test('0.16: a purifier shown by its PM2.5 gets the purifier panel, drives its fan and keeps its other readings', async ({
+  page,
+}) => {
+  await start(page);
+  await page.evaluate(() => {
+    const { card, hass } = window.testHarness;
+    const configuration = card.getConfiguration();
+    const stamp = new Date().toISOString();
+    hass.states['sensor.synthetic_pm25'] = {
+      state: '12',
+      attributes: { friendly_name: 'PM2.5', device_class: 'pm25', unit_of_measurement: 'µg/m³' },
+      last_updated: stamp,
+      last_changed: stamp,
+    };
+    hass.states['fan.synthetic_purifier'] = {
+      state: 'on',
+      attributes: { friendly_name: 'Purificador', percentage: 50, percentage_step: 25, supported_features: 1 },
+      last_updated: stamp,
+      last_changed: stamp,
+    };
+    const purifier = configuration.catalog.devices.find(device => device.id === 'temperature');
+    purifier.display.label = 'Purificador';
+    for (const id of ['sensor.synthetic_pm25', 'fan.synthetic_purifier'])
+      hass.entities[id] = { device_id: 'device-2', has_entity_name: true, platform: 'synthetic' };
+    purifier.bindings = {
+      ...purifier.bindings,
+      entityId: 'sensor.synthetic_pm25',
+      readings: ['fan.synthetic_purifier', 'sensor.synthetic_2_humidity'],
+    };
+    configuration.stateSources.temperature = { entityId: 'sensor.synthetic_pm25', attribute: null, feedback: 'measured' };
+    card.setConfig({ type: 'custom:homemanager-card', card_id: 'purifier', dashboard_mode: 'storage', configuration });
+    card.hass = { ...hass };
+  });
+  await revealSymbol(page, 'Purificador');
+  await card(page).getByRole('button', { name: 'Purificador', exact: true }).click();
+  await expect(view(page).getByRole('heading', { name: 'Purificador', exact: true })).toBeVisible();
+  await expect(view(page).locator('.bwrap[data-block=hero]')).toContainText('12');
+  // A dark Home Assistant does not turn the board's button text white on its white buttons.
+  // (Home Assistant declares both schemes in its page, so a dark system makes the browser's own
+  // button text white unless a screen says it is light.)
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => document.head.append(Object.assign(document.createElement('meta'), { name: 'color-scheme', content: 'dark light' })));
+  expect(await view(page).locator('homemanager-board-23').evaluate(node => getComputedStyle(node).colorScheme)).toBe('light');
+  const blind = await view(page)
+    .locator('homemanager-board-23')
+    .evaluate(board =>
+      [...board.shadowRoot.querySelectorAll('button')]
+        .map(button => getComputedStyle(button))
+        .filter(style => style.backgroundColor === 'rgb(255, 255, 255)' && style.color === 'rgb(255, 255, 255)').length,
+    );
+  expect(blind).toBe(0);
+  await expect(view(page)).toContainText('Otras lecturas');
+  // Its control is the fan among its readings.
+  await view(page).locator('.bwrap[data-block=controls]').getByRole('button', { name: 'Prender / apagar', exact: true }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.testHarness.calls.at(-1)))
+    .toMatchObject({ domain: 'fan', service: 'toggle' });
+});
 test('Light, Dark and Auto persist across reloads and override/follow HA across surfaces', async ({ page }) => {
   await start(page);
   // Appearance lives in Settings since #70.

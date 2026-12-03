@@ -3,7 +3,7 @@ import { archetypeOf, activeStateOf } from './archetype.js';
 import { deviceScreen, friendlyState } from './device-screen.js';
 import { personName } from './names.js';
 import { entityOf, finiteNumber, type ModelDevice, type ModelHass, type ModelRuntime } from './types.js';
-import { wattsText } from './symbol-look.js';
+import { lookKind, wattsText } from './symbol-look.js';
 import { entityControls, type Command } from './control-capabilities.js';
 
 export interface NowRow {
@@ -55,6 +55,7 @@ export function nowSections(
     { id: 'energy', title: 'Energía', rows: [] },
   ];
   const climate = new Map<string, NowRow>();
+  const climateRank = new Map<string, number>();
   const energy = new Set<string>();
   for (const device of devices.filter(item => !roomId || item.roomId === roomId)) {
     const room = personName(rooms.find(item => item.id === device.roomId)?.label);
@@ -82,7 +83,15 @@ export function nowSections(
         return `${number.toFixed(digits)}${unit}`;
       }
     };
-    if (temp && !climate.has(roomKey)) {
+    // A space's climate is what measures its air: a climate sensor first, then an air conditioner,
+    // a purifier or a fan, then anything else. A plant's soil, an energy meter's or a bridge's own
+    // temperature never stand for the room.
+    const look = lookKind(device, hass);
+    const rank = ['plant', 'energy', 'infra'].includes(look)
+      ? null
+      : (({ clima: 0, ac: 1, purifier: 2, fan: 2 } as Record<string, number>)[look] ?? 3);
+    if (temp && rank !== null && rank < (climateRank.get(roomKey) ?? Infinity)) {
+      climateRank.set(roomKey, rank);
       const t = short(temp.entityId, 1, '°');
       const h = humidity ? short(humidity.entityId, 0, ' %') : '';
       climate.set(roomKey, {

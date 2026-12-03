@@ -299,3 +299,20 @@ test('a timer is started from Settings, runs in Home Assistant, and can be cance
   await expect(section(page).locator('.li.tmr')).toHaveCount(1);
   expect(await page.evaluate(() => Object.keys(window.timerStore))).toEqual(['t1']);
 });
+
+test('0.16: Escape closes a list, then the open automation, then the screen', async ({ page }) => {
+  await openSettings(page);
+  await editor(page).locator('.nb-row[data-settings="automations-section"]').click();
+  await section(page).getByRole('button', { name: 'Nueva automatización' }).click();
+  await expect(section(page).locator('.au-ed')).toBeVisible();
+  await section(page).locator('.dd-cur[aria-label="Agregar cuándo"]').click();
+  await expect(section(page).locator('.dd-list')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(section(page).locator('.dd-list')).toHaveCount(0);
+  await expect(section(page).locator('.au-ed')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(section(page).locator('.au-ed')).toHaveCount(0);
+  await expect(section(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(section(page)).toBeHidden();
+});

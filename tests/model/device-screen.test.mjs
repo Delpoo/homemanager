@@ -152,6 +152,37 @@ test('Ahora only has nonempty sections, groups climate by space, filters rooms a
   );
   assert.deepEqual(nowSections([], rooms, hass, now), []);
 });
+test("0.16: a space's climate comes from what measures its air, never a plant's soil or a meter's own heat", () => {
+  const hass = syntheticRegistry();
+  const reading = (state, deviceClass, unit) => ({
+    state,
+    attributes: { device_class: deviceClass, unit_of_measurement: unit },
+  });
+  hass.states['sensor.soil_moisture'] = reading('40', 'moisture', '%');
+  hass.states['sensor.soil_temperature'] = reading('37.6', 'temperature', '°C');
+  hass.states['sensor.meter_chip_temperature'] = reading('33.5', 'temperature', '°C');
+  const plant = {
+    id: 'plant',
+    roomId: 'living',
+    kind: 'plant',
+    display: { label: 'Planta', icon: 'mdi:flower' },
+    bindings: { entityId: 'sensor.soil_moisture', readings: ['sensor.soil_temperature'] },
+  };
+  const air = {
+    id: 'sensor',
+    roomId: 'living',
+    kind: 'sensor',
+    display: { label: 'Sensor', icon: 'mdi:thermometer' },
+    bindings: { entityId: 'sensor.synthetic_2_temperature', deviceId: 'device-2' },
+  };
+  const hot = meter();
+  hot.bindings.readings = [...hot.bindings.readings, 'sensor.meter_chip_temperature'];
+  const rows = nowSections([plant, hot, air], rooms, hass, now).find(section => section.id === 'climate').rows;
+  assert.deepEqual(
+    rows.map(row => [row.name, row.id]),
+    [['Living', 'sensor']],
+  );
+});
 test('quick-off is an explicit supported command and pending/unknown runtime does not invent activity', () => {
   const hass = { states: { 'light.synthetic': { state: 'on', attributes: {} } } };
   const device = { ...meter(), kind: 'light', bindings: { entityId: 'light.synthetic' } };

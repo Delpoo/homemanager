@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.0-beta.4 — beta
+
+Lo que encontró la auditoría de la beta.3 en una casa real.
+
+- **Clima en Ahora:** cada espacio toma la temperatura de su termómetro, aire, purificador o ventilador, nunca de una planta ni de un medidor. Se muestra con un decimal (o con la precisión que tenga en Home Assistant).
+- **Purificador:** un símbolo vinculado a la lectura de un purificador (su PM2.5, por ejemplo) muestra el panel de purificador y lo maneja con su ventilador de Home Assistant.
+- **Otras lecturas:** la pantalla de un aparato con panel vuelve a mostrar debajo las lecturas que no entran en el panel.
+- **Home Assistant oscuro:** los botones de Paneles y Automatizaciones se ven bien también con el tema oscuro de Home Assistant (antes algunos quedaban blancos sobre blanco).
+- **Escape:** cierra lo último que se abrió adentro (una lista, la lista de paneles, la hoja para agregar un bloque, el editor de un bloque, una automatización abierta o una pregunta) antes que la pantalla entera.
+
 ## 0.16.0-beta.3 — beta
 
 Segunda etapa de la maqueta v23 en la app: Paneles, y lo que faltaba de la revisión de la v22. (La beta.2 no llegó a publicarse: su última verificación encontró el detalle de Escape que se corrige acá.)

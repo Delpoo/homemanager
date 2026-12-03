@@ -65,3 +65,27 @@ test('Panels previews a reading live, orders blocks with the arrows and saves', 
   await expect(card.locator('homemanager-insights')).toContainText('23');
   expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
 });
+
+test('0.16: Escape closes what is open inside Panels, the last first, before the screen', async ({ page }) => {
+  const { panel } = await openPanels(page);
+  // The list of panels.
+  await panel.locator('.ep-cur').click();
+  await expect(panel.locator('.ppgrid')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('.ppgrid')).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  // A block's editor with a list open in it: the list first, then the editor.
+  await panel.getByRole('button', { name: 'Valores', exact: true }).click();
+  await expect(panel.locator('.wzfoot')).toBeVisible();
+  await panel.locator('.dd-cur[aria-label="Sensor"]').first().click();
+  await expect(panel.locator('.dd-list')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('.dd-list')).toHaveCount(0);
+  await expect(panel.locator('.wzfoot')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel.locator('.wzfoot')).toHaveCount(0);
+  await expect(panel.locator('.ep-cur')).toBeVisible();
+  // Nothing open inside: Escape leaves the screen.
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+});

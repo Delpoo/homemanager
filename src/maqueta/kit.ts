@@ -45,6 +45,40 @@ export function Step19({ value, onChange, unit, steps }: any) {
 export type Opt = [string, string, string, string?, (boolean | string)?, string?];
 export type Groups = [string | null, Opt[]][];
 
+/* Escape closes the innermost thing open (a list, a sheet, a block's editor), never the screen around it:
+   the last one opened closes first, and only while it can be seen. A native dialog keeps its own Escape. */
+type Esc = { el: () => Element | null; close: () => void };
+const ESCS: Esc[] = [];
+let escOn = false;
+const seen = (el: Element | null) =>
+  !!el && el.isConnected && (el.checkVisibility ? el.checkVisibility({ visibilityProperty: true } as any) : el.getClientRects().length > 0);
+function escKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (e.composedPath().some(n => n instanceof HTMLDialogElement)) return;
+  const top = [...ESCS].reverse().find(x => seen(x.el()));
+  if (!top) return;
+  e.preventDefault();
+  e.stopPropagation();
+  top.close();
+}
+/** While `active`, Escape runs `close` (listening starts as it is drawn, not a frame later). */
+export function useEscape(active: boolean, close: () => void, ref: { current: Element | null }) {
+  const fn = useRef(close);
+  fn.current = close;
+  useLayoutEffect(() => {
+    if (!active) return;
+    if (!escOn) {
+      document.addEventListener('keydown', escKey, true);
+      escOn = true;
+    }
+    const x: Esc = { el: () => ref.current, close: () => fn.current() };
+    ESCS.push(x);
+    return () => {
+      const i = ESCS.indexOf(x);
+      if (i >= 0) ESCS.splice(i, 1);
+    };
+  }, [active]);
+}
 /* A dropdown with symbols, groups and, for long lists, a search box (Drop22 + `search` and an «add» look). */
 /* the part of the screen an element can draw in: every box around it that cuts what overflows (one that
    scrolls, or a card with rounded corners), across shadow roots, and the window */
@@ -69,26 +103,15 @@ export function Drop23({ value, groups, onChange, label, icon, placeholder, wide
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
   const cur = (groups as Groups).flatMap(g => g[1]).find(o => o[0] === value);
-  // Listening starts as the list is drawn (not a frame later), so an Escape right after opening
-  // closes the list and not the screen around it.
+  // Escape closes only the list, not the screen around it.
+  useEscape(open, () => setOpen(false), ref);
   useLayoutEffect(() => {
     if (!open) return;
     const off = (e: Event) => {
       if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false);
     };
-    // Escape closes only the list: caught first, so the screen around it does not close too.
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      setOpen(false);
-    };
     document.addEventListener('pointerdown', off, true);
-    document.addEventListener('keydown', esc, true);
-    return () => {
-      document.removeEventListener('pointerdown', off, true);
-      document.removeEventListener('keydown', esc, true);
-    };
+    return () => document.removeEventListener('pointerdown', off, true);
   }, [open]);
   const toggle = () => {
     if (!open && ref.current) {
@@ -143,7 +166,9 @@ export function Tiles({ options, value, onChange, label, max, wrap }: any) {
 const PICK_ICONS = ['thermo', 'water', 'flash', 'gauge', 'power', 'snow', 'fire', 'fan', 'bulb', 'sun', 'moon', 'clock', 'battery', 'bell', 'home', 'ac'];
 export function IconPick({ value, onChange, none }: any) {
   const [open, setOpen] = useState(false);
-  return html`<span className="ipk">
+  const ref = useRef<any>(null);
+  useEscape(open, () => setOpen(false), ref);
+  return html`<span className="ipk" ref=${ref}>
     <button type="button" className="icp" onClick=${() => setOpen(!open)} aria-expanded=${open} title=${T('Elegir ícono', 'Choose icon')} aria-label=${T('Elegir ícono', 'Choose icon')}>${value ? html`<${Ic} n=${value} s=${17} />` : html`<span className="sub">—</span>`}</button>
     ${open && html`<span className="ipk-pop">
       ${none && html`<button type="button" className=${cx('ipk-b', !value && 'on')} onClick=${() => { onChange(''); setOpen(false); }} title=${T('Sin ícono', 'No icon')}><span className="sub">—</span></button>`}
@@ -163,6 +188,7 @@ function Swatches({ value, onChange, allowDefault, defaultLabel }: any) {
 export function ColorBtn({ value, onChange, label, allowDefault, defaultLabel, align }: any) {
   const [open, setOpen] = useState(false);
   const ref = useRef<any>(null);
+  useEscape(open, () => setOpen(false), ref);
   useEffect(() => {
     if (!open) return;
     const off = (e: Event) => {
