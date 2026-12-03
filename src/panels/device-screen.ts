@@ -514,6 +514,7 @@ export class DeviceScreenView extends HTMLElement {
           .map(alert => uiNotice(alertText(alert), alert.level === 'critical' ? 'alert' : 'warning'))
           .join('') +
         `<div class="board-host" data-board="device"></div>` +
+        this.readingsFold(screen) +
         deviceExtras(
           screen.activity
             .filter(entry => entry.at >= new Date().setHours(0, 0, 0, 0))
@@ -563,19 +564,7 @@ export class DeviceScreenView extends HTMLElement {
       (screen.values.length && !special ? uiValues(screen.values) : '') +
       (screen.channels.length && !special ? uiChannels(screen.channels) : '') +
       `<div class="device-custom"></div>` +
-      (screen.readings.length
-        ? uiFold(
-            t('Otras lecturas ({count})', { count: screen.readings.length }),
-            screen.readingGroups
-              .map(group =>
-                uiGroup(
-                  group.name,
-                  group.readings.map(reading => uiRow({ name: reading.name, value: reading.value })).join(''),
-                ),
-              )
-              .join(''),
-          )
-        : '') +
+      this.readingsFold(screen) +
       deviceExtras(
         screen.activity
           .filter(entry => entry.at >= new Date().setHours(0, 0, 0, 0))
@@ -592,6 +581,22 @@ export class DeviceScreenView extends HTMLElement {
       ) +
       `</div>`
     );
+  }
+  /** Every other reading of the device, folded: below its panel or its own screen. */
+  private readingsFold(screen: DeviceScreen): string {
+    return screen.readings.length
+      ? uiFold(
+          t('Otras lecturas ({count})', { count: screen.readings.length }),
+          screen.readingGroups
+            .map(group =>
+              uiGroup(
+                group.name,
+                group.readings.map(reading => uiRow({ name: reading.name, value: reading.value })).join(''),
+              ),
+            )
+            .join(''),
+        )
+      : '';
   }
   private deviceFooter(screen: DeviceScreen): string {
     if (!this.card?._hass?.user?.is_admin) return '';

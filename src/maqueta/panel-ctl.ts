@@ -20,6 +20,9 @@ export interface Sym {
   kind: Exclude<PanelKind, 'now'> | null;
   /** Its learned remote (IR or RF), when it has one. */
   remote?: string;
+  /** What its control drives when the symbol is bound to a reading of the device (a purifier shown
+   * by its PM2.5): the fan, light, AC or curtain among its readings or on the same device. */
+  ctl?: string;
 }
 export interface AlertRow {
   level: 'crit' | 'warn' | 'info';
@@ -60,6 +63,7 @@ export function ctlOf(ref: string | undefined, ctx: BoardCtx): Ctl {
     const s = ctx.of?.sym;
     if (!s) return null;
     if (s.entityId && ctx.hass?.states[s.entityId] && CONTROLLED.includes(s.entityId.split('.')[0]!)) return { ha: s.entityId };
+    if (s.ctl && ctx.hass?.states[s.ctl]) return { ha: s.ctl };
     if (s.remote) return { remote: s.remote };
     return s.entityId && ctx.hass?.states[s.entityId] ? { ha: s.entityId } : null;
   }
@@ -69,7 +73,7 @@ export function ctlOf(ref: string | undefined, ctx: BoardCtx): Ctl {
 /** The symbol a control belongs to: the panel's own, or the one bound to that entity or remote. */
 export function symOfCtl(c: Ctl, ctx: BoardCtx): Sym | undefined {
   if (!c) return undefined;
-  return 'ha' in c ? ctx.syms.find(s => s.entityId === c.ha) : ctx.syms.find(s => s.remote === c.remote);
+  return 'ha' in c ? (ctx.syms.find(s => s.entityId === c.ha) ?? ctx.syms.find(s => s.ctl === c.ha)) : ctx.syms.find(s => s.remote === c.remote);
 }
 const KIND_IC: Record<string, string> = { light: 'bulb', fan: 'fan', climate: 'ac', cover: 'curtain', media_player: 'tv', vacuum: 'robot', switch: 'power', input_boolean: 'toggleIc', lock: 'lock', humidifier: 'water', water_heater: 'fire' };
 export function ctlLook(c: Ctl, ctx: BoardCtx): [string, string, string] {

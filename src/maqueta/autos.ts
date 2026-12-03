@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { html, render, T, LANG, cx, useState, useEffect } from './runtime.js';
-import { Ic, Tog, Seg, Row, Step19, DUR_STEPS, ConfirmBar, Drop22, Drop23 } from './kit.js';
+import { html, render, T, LANG, cx, useState, useEffect, useRef } from './runtime.js';
+import { Ic, Tog, Seg, Row, Step19, DUR_STEPS, ConfirmBar, Drop22, Drop23, useEscape } from './kit.js';
 import {
   A23,
   C23,
@@ -213,6 +213,12 @@ function AjAutos({ api: api0 }: { api: Api }) {
   const [code, setCode] = useState('');
   const [nt, setNt] = useState<TimerPick | null>(null);
   const [, tick] = useState(0);
+  // Escape closes what is open inside, the last first (an automation, a new timer, the question),
+  // before the screen itself.
+  const root = useRef<HTMLDivElement>(null);
+  useEscape(!!open, () => setOpen(''), root);
+  useEscape(!!nt, () => setNt(null), root);
+  useEscape(!!ask, () => setAsk(''), root);
   useEffect(() => {
     const t = setInterval(() => tick(x => x + 1), 1000);
     return () => clearInterval(t);
@@ -272,7 +278,7 @@ function AjAutos({ api: api0 }: { api: Api }) {
   };
   const list = api.list;
   const tm = api.timers;
-  return html`<div className="sc-ajustes"><div className="root"><div className="aj19 v15">
+  return html`<div className="sc-ajustes" ref=${root}><div className="root"><div className="aj19 v15">
     <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${list ? list.length : '…'}</span></div>
     ${api.error && html`<div className="au-err" role="alert"><${Ic} n="warn" s=${15} w=${2} /><span>${api.error}</span></div>`}
     <div className="card">${list === null ? html`<div className="li"><i className="led ha"></i><span className="sub">${T('Cargando…', 'Loading…')}</span><span></span></div>` : list.length ? list.map(it => { const u = it.u; return html`<div key=${it.key ?? u.id} className=${cx('alrow', open === u.id && 'open')}>
@@ -439,7 +445,8 @@ export class Automations23 extends HTMLElement {
     this.syncEntities();
     if (!this.root.childElementCount) {
       const style = document.createElement('style');
-      style.textContent = AUTOMATIONS_CSS;
+      // Drawn light, as the mockup: a dark Home Assistant must not turn button text white.
+      style.textContent = AUTOMATIONS_CSS + ':host{color-scheme:light}';
       const mount = document.createElement('div');
       mount.className = 'mq';
       this.root.append(style, mount);

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { html, render, T, LANG, cx, fmt19, useEffect, useState } from './runtime.js';
-import { Ic, Tog, Seg, Row, ConfirmBar, Step19, Drop23, Drop22, Tiles, IconPick, ColorBtn } from './kit.js';
+import { html, render, T, LANG, cx, fmt19, useEffect, useRef, useState } from './runtime.js';
+import { Ic, Tog, Seg, Row, ConfirmBar, Step19, Drop23, Drop22, Tiles, IconPick, ColorBtn, useEscape } from './kit.js';
 import { WindowScene19, FanScene19, LightScene19, AcScene19, PurifierScene19, PlantScene19 } from './scenes.js';
 import { LiveChart23 } from './chart.js';
 import { PANEL_KINDS, CATALOG23, nb, nowTemplate, resolveSrc, SELF_REFS, template23, type Block, type BlockType, type Boards, type PanelKind } from './panels-model.js';
@@ -22,6 +22,20 @@ import type { Command } from '../model/control-capabilities.js';
 // —— What the home has, for the blocks ——————————————————————————————————————
 const LOOK_IC: Record<string, string> = { clima: 'thermo', cover: 'curtain', door: 'door', leak: 'water', plant: 'leaf', energy: 'flash', fan: 'fan', ac: 'ac', robot: 'robot', tv: 'tv', purifier: 'wind', light: 'bulb', infra: 'gauge' };
 const LOOK_PANEL: Record<string, Exclude<PanelKind, 'now'>> = { purifier: 'purifier', fan: 'fan', light: 'light', ac: 'ac', cover: 'cover', plant: 'plant' };
+/** The appliances a panel can drive, by Home Assistant domain. */
+const DRIVEN: Record<string, Exclude<PanelKind, 'now'>> = { fan: 'fan', light: 'light', climate: 'ac', cover: 'cover' };
+function drivenOf(d: Configuration['catalog']['devices'][number], hass: any): string | undefined {
+  const near = [...(d.bindings.readings ?? []), ...(d.bindings.deviceId && hass?.entities ? Object.keys(hass.entities).filter(id => hass.entities[id].device_id === d.bindings.deviceId && !hass.entities[id].hidden && !hass.entities[id].disabled_by) : [])];
+  return near.find(id => DRIVEN[id.split('.')[0]!] && hass?.states[id]);
+}
+/** A fan next to air-quality readings is a purifier. */
+function drivenKind(ctl: string, d: Configuration['catalog']['devices'][number], hass: any): Exclude<PanelKind, 'now'> {
+  const kind = DRIVEN[ctl.split('.')[0]!]!;
+  if (kind !== 'fan') return kind;
+  const ids = [d.bindings.entityId, ...(d.bindings.readings ?? [])].filter(Boolean) as string[];
+  const air = ids.some(id => ['pm25', 'pm10', 'aqi', 'volatile_organic_compounds'].includes(hass?.states[id]?.attributes?.device_class)) || /purifier|purificador/i.test(ctl + ' ' + d.display.label);
+  return air ? 'purifier' : 'fan';
+}
 export interface Facts {
   syms: Sym[];
   rooms: { id: string; name: string; icon: string }[];
@@ -36,6 +50,11 @@ export function boardFacts(config: Configuration, hass: any, extra: { runtime?: 
     const ent = d.bindings.entityId ? hass?.states[d.bindings.entityId] : undefined;
     const attr = ent?.attributes ?? {};
     const remote = d.bindings.remoteId ?? (d.bindings as any).irRemoteId ?? attr.homemanager_remote ?? attr.homemanager_remote_button ?? attr.homemanager_ir_remote;
+    // Bound to a reading (a purifier shown by its PM2.5): its control is the appliance among its
+    // readings or on the same device, and that appliance decides its panel.
+    const own = d.bindings.entityId?.split('.')[0] ?? '';
+    const ctl = LOOK_PANEL[look] || DRIVEN[own] ? undefined : drivenOf(d, hass);
+    const panel = LOOK_PANEL[look] ?? (ctl ? drivenKind(ctl, d, hass) : null);
     return {
       id: d.id,
       name: d.display.label,
@@ -43,8 +62,9 @@ export function boardFacts(config: Configuration, hass: any, extra: { runtime?: 
       room: d.roomId ?? '',
       entityId: d.bindings.entityId,
       ...(d.bindings.deviceId ? { deviceId: d.bindings.deviceId } : {}),
-      kind: LOOK_PANEL[look] ?? null,
+      kind: panel,
       ...(typeof remote === 'string' && remote ? { remote } : {}),
+      ...(ctl ? { ctl } : {}),
     };
   });
   const rooms = config.rooms.map(r => ({ id: r.id, name: r.label, icon: 'marker' }));
@@ -107,7 +127,11 @@ function valueOf(hass: any, id: string | null): [string, string] {
   const st = id ? hass?.states[id] : undefined;
   if (!st) return ['—', ''];
   const n = numOf(hass, id);
-  if (n !== null) return [fmt19(n), unitOf(hass, id)];
+  // As Home Assistant shows it (its display precision); temperatures and percentages with one decimal.
+  const unit = unitOf(hass, id);
+  const precision = hass?.entities?.[id!]?.display_precision;
+  const digits = typeof precision === 'number' ? precision : /°|%/.test(unit) ? 1 : null;
+  if (n !== null) return [fmt19(digits === null ? n : Number(n.toFixed(digits))), unit];
   try {
     const text = hass.formatEntityState?.(st);
     if (text) return [text, ''];
@@ -349,6 +373,14 @@ export function Paneles23({ api }: { api: EditorApi }) {
   const [ask, setAsk] = useState<string | null>(null);
   const [toastMsg, setToast] = useState('');
   const [from, setFrom] = useState('');
+  // Escape closes what is open inside, the last first (the question, the list of panels, the add sheet,
+  // a block's editor, a panel opened from the preview), before the screen itself.
+  const root = useRef<HTMLDivElement>(null);
+  useEscape(!!ask, () => setAsk(null), root);
+  useEscape(pickOpen, () => setPickOpen(false), root);
+  useEscape(adding !== null, () => setAdding(null), root);
+  useEscape(!!sel, () => setSel(''), root);
+  useEscape(!!from && mode === 'use', () => { setPk(from); setFrom(''); }, root);
   useEffect(() => {
     if (!toastMsg) return;
     const t = setTimeout(() => setToast(''), 2400);
@@ -465,7 +497,7 @@ export function Paneles23({ api }: { api: EditorApi }) {
     .map(id => facts.syms.find(s => s.id === id))
     .filter((s): s is Sym => !!s);
   const symCount = (k: string) => (k === 'now' ? '' : uses(k).length + ' ' + T('símbolos', 'symbols'));
-  return html`<div className="u2 pan19">
+  return html`<div className="u2 pan19" ref=${root}>
     <div className="stage pstage" onClick=${(e: any) => { if (e.target === e.currentTarget) setSel(''); }}>
       <div className="modebar"><${Seg} value=${mode} options=${[['edit', T('Editar', 'Edit'), 'pencil'], ['use', T('Usar', 'Use'), 'tap']]} onChange=${(v: string) => { setMode(v); setSel(''); setFrom(''); }} label=${T('Modo', 'Mode')} /></div>
       <div className=${cx('pframe', mode === 'edit' && 'editing')}>
@@ -536,13 +568,15 @@ export function Paneles23({ api }: { api: EditorApi }) {
 }
 
 // —— Into the app —————————————————————————————————————————————————————————————
+// The mockup's screens are drawn light: color-scheme keeps a dark Home Assistant from turning the
+// browser's own button text white on their white buttons.
 const EXTRA_CSS = `
 .board.u2{display:block;background:transparent;height:auto;min-height:0}
 .board .pf-body{padding:0 0 8px}
 .board .toast{position:sticky;bottom:8px;margin:8px auto 0;width:max-content;max-width:100%}
 .mq23{display:contents}
 .lchart.empty{display:grid;place-items:center;min-height:96px;text-align:center}
-:host{display:block;container-type:inline-size}
+:host{display:block;container-type:inline-size;color-scheme:light}
 /* the mockup on a phone (preview above, its list below), wherever the editor is narrow: Settings beside the plan */
 @container (max-width: 760px){.u2.pan19:not(.board){flex-direction:column}.u2.pan19:not(.board)>.stage{flex:0 0 auto;height:min(66vh,560px);min-height:420px}.u2.pan19:not(.board)>.panel{width:100%;flex:0 0 auto;border-left:0;border-top:1px solid var(--line)}.u2.pan19:not(.board)>.panel .panel-body{overflow:visible;padding-left:10px;padding-right:10px}}
 `;
