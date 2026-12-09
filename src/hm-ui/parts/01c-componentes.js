@@ -2503,6 +2503,18 @@ function paintEdit19() {
   top.classList.toggle('editing', !!c);
   top.classList.toggle('ctx-control', c === 'control');
   top.classList.toggle('ctx-panel', c === 'panel');
+  for (const [k, es, en, keys] of [
+    ['undo', 'Deshacer', 'Undo', ' · Ctrl+Z'],
+    ['redo', 'Rehacer', 'Redo', ' · Ctrl+Y'],
+  ]) {
+    const b = top.querySelector(`[data-te="${k}"]`);
+    if (b) {
+      b.setAttribute('aria-label', L19(es, en));
+      b.title = L19(es, en) + keys;
+    }
+  }
+  const discard = top.querySelector('[data-te="discard"]');
+  if (discard) discard.textContent = L19('Descartar', 'Discard');
   const t = document.getElementById('tedit-text');
   if (typeof paintTitle22 === 'function') paintTitle22(c);
   else if (t) t.textContent = c ? ctxTitle(c) : '';
@@ -3007,6 +3019,13 @@ function draw() {
   LANG = lang;
   $('#top-edit').setAttribute('aria-pressed', String(screen === 'ficha' || screen === 'disenador'));
   $('#top-gear').setAttribute('aria-pressed', String(screen === 'ajustes'));
+  for (const [id, es, en] of [
+    ['#top-edit', 'Editar el plano', 'Edit the plan'],
+    ['#top-gear', 'Ajustes', 'Settings'],
+  ]) {
+    $(id).title = lang === 'es' ? es : en;
+    $(id).setAttribute('aria-label', $(id).title);
+  }
   $('#home-name').textContent = W('homeName', '');
   root.render(
     h(

@@ -42,7 +42,16 @@ const HM_API = {
   },
   recover: () => hmRecover20(),
   navDepth: () => NAV.length,
-  back: () => navBack(),
+  back: () => {
+    const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
+    const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
+    if (shut) return shut.click();
+    const pop = document.querySelector('.hpop19, .apop20, .cpop19');
+    if (pop) return pop.remove();
+    const b = near('#root [aria-label="Volver"], #root [aria-label="Back"]');
+    if (b) b.click();
+    else navBack();
+  },
   unmount: () => root.unmount(),
 };
 env.expose?.({

@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { assemble, substituteWorld, PREAMBLE_NAMES } from './hm-ui-assemble.mjs';
+import { ARREGLOS } from './ui-fork-arreglos.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const work = path.join(root, '.work/port');
@@ -476,22 +477,8 @@ for (;;) {
 for (const h of hung) log.push({ in: h.in, line: h.line, why: 'lo dejó colgado el corte', name: h.name });
 
 // ===== 3. Code changes of the plan (§4.1) =====
-changeMain(
-  "cpview: s.via === 'ha' ? 'absolute' : 'remote'",
-  "cpview: 'remote'",
-  'Devices19: un control de HA abre su página',
-);
-changeMain(
-  "onClick=${() => go2('emitters')}",
-  "onClick=${() => go2('', { cpOpen: 'devices' })}",
-  '«Equipos» de ¿Respondió? abre Controles con Equipos abierto',
-);
-changeMain(
-  "const [open, setOpen] = useState('learned');",
-  "const [open, setOpen] = useState(x.s.cpOpen || 'learned');\n  useEffect(() => { if (x.s.cpOpen) x.set({ cpOpen: '' }); }, []);",
-  'ControlesHome20 abre el módulo pedido y lo olvida',
-  once(MAIN0, 'function ControlesHome20('),
-);
+// the fixes the program makes to the mockup's code, shared with the comparison (scripts/ui-fork-arreglos.mjs)
+for (const a of ARREGLOS) changeMain(a.from, a.to, a.why, a.after ? once(MAIN0, a.after) : 0);
 for (const at of [
   ...MAIN0.matchAll(/T\('Borrado \(en la maqueta no se borra\)\.', 'Deleted \(not really, in the mockup\)\.'\)/g),
 ].map(m => m.index))
@@ -1072,6 +1059,9 @@ const PRODUCT_LISTS = [
 ]
   .filter(n => decls.has(n))
   .sort();
+// The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
+// screen does (PLAN §4.2): it closes an open notice, guide or popover; then it presses the open view's own ‹ (a
+// block, a step, a section), which goes back a screen when it is the screen's own; with no ‹, it goes back a screen.
 const boot = inv.boot.stmt;
 pieceText.set(
   boot,
@@ -1086,7 +1076,16 @@ const HM_API = {
   setLang: l => { lang = l === 'en' ? 'en' : 'es'; draw(); },
   recover: () => hmRecover20(),
   navDepth: () => NAV.length,
-  back: () => navBack(),
+  back: () => {
+    const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
+    const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
+    if (shut) return shut.click();
+    const pop = document.querySelector('.hpop19, .apop20, .cpop19');
+    if (pop) return pop.remove();
+    const b = near('#root [aria-label="Volver"], #root [aria-label="Back"]');
+    if (b) b.click();
+    else navBack();
+  },
   unmount: () => root.unmount(),
 };
 env.expose?.({ ${PRODUCT_LISTS.join(', ')} });`,
@@ -1101,7 +1100,9 @@ const frameCut = (re, why) => {
 };
 frameCut(/\s*<div class="editband" id="editband">[\s\S]*?<\/div>/, 'editband');
 frameCut(/\s*<div id="notes" class="notes" hidden><\/div>/, 'notes');
-FRAME = FRAME.replace(/(<span id="home-name">)[^<]*(<\/span>)/, '$1$2')
+if (FRAME.split('"Configuración"').length !== 3) throw new Error('frame: the gear is not «Configuración»');
+FRAME = FRAME.replaceAll('"Configuración"', '"Ajustes"')
+  .replace(/(<span id="home-name">)[^<]*(<\/span>)/, '$1$2')
   .replace(/(<span class="clock">)[^<]*(<\/span>)/, '$1$2')
   .replace(/<p class="boot">[^<]*<\/p>/, '');
 const CSS =

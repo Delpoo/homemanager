@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { rewriteCss, parseBlocks, splitSelectors, panelVw } from '../../scripts/hm-ui-css.mjs';
+import { rewriteCss, parseBlocks, splitSelectors, panelVw, panelFixed } from '../../scripts/hm-ui-css.mjs';
 
 // The stylesheet's rewrite for the panel's shadow root (PLAN §4.3).
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -61,6 +61,27 @@ test('vw is 1 % of the panel; vh and other media queries stay', () => {
   );
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n\.a \{/);
   assert.match(css, /@container \(max-width: 150px\) \{\n\.b \{/);
+});
+
+test('a fixed box is placed on the panel: inset 0 covers it, left in % is the panel’s', () => {
+  const nl = lines => lines.join(String.fromCharCode(10));
+  assert.equal(
+    panelFixed(nl(['', '  position: fixed;', '  inset: 0;', '  z-index: 60;', ''])),
+    nl(['', '  position: fixed;', '  inset: var(--hm-y, 0px) 0 0 var(--hm-x, 0px);', '  z-index: 60;', '']),
+  );
+  assert.equal(
+    panelFixed('position: fixed; left: 50%; bottom: 24px'),
+    'position: fixed; left: calc(var(--hm-x, 0px) + var(--hm-vw) * 50); bottom: 24px',
+  );
+  // only fixed boxes: an absolute one is placed on its parent
+  assert.equal(panelFixed('position: absolute; inset: 0; left: 50%'), 'position: absolute; inset: 0; left: 50%');
+  assert.throws(() => panelFixed('position: fixed; top: 40%'));
+  const { css } = rewriteCss(readFileSync(path.join(root, 'src/hm-ui/styles.css'), 'utf8'));
+  for (const sel of ['.ptoast', '.dlg19-back']) {
+    const at = css.indexOf(String.fromCharCode(10) + sel + ' {');
+    assert.ok(at >= 0, sel);
+    assert.match(css.slice(at, css.indexOf('}', at)), /--hm-x/, sel);
+  }
 });
 
 test('[hidden] and img are added; strings with braces do not break the blocks', () => {

@@ -290,12 +290,16 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   });
 
   // The panel's width, not the window's (PLAN §4.3): thresholds in data-maxw and 1 % of it in --hm-vw.
+  // Its left and top edges in --hm-x and --hm-y: a fixed box (notice, dialog) is placed on the panel, not the window.
   const measure = (): void => {
-    const w = host.getBoundingClientRect().width;
+    const r = host.getBoundingClientRect();
+    const w = r.width;
     if (!w) return;
     const m = maxwOf(w);
     if (body.dataset.maxw !== m) body.dataset.maxw = m;
     body.style.setProperty('--hm-vw', w / 100 + 'px');
+    body.style.setProperty('--hm-x', r.left + 'px');
+    body.style.setProperty('--hm-y', r.top + 'px');
   };
   measure();
   const ro = new ResizeObserver(measure);

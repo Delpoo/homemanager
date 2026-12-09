@@ -14,10 +14,10 @@
   document.addEventListener(
     'pointerdown',
     e => {
+      fired = false;
       if (e.pointerType === 'mouse') return;
       const el = e.target.closest('[title]');
       if (!el || !el.getAttribute('title')) return;
-      fired = false;
       timer = setTimeout(() => {
         fired = true;
         const r = el.getBoundingClientRect();
@@ -33,7 +33,23 @@
     true,
   );
   ['pointerup', 'pointercancel', 'scroll'].forEach(ev =>
-    document.addEventListener(ev, () => setTimeout(hide, ev === 'pointerup' ? 900 : 0), true),
+    document.addEventListener(
+      ev,
+      () => {
+        clearTimeout(timer);
+        if (ev !== 'pointerup') fired = false;
+        const b = bub;
+        if (b)
+          setTimeout(
+            () => {
+              b.remove();
+              if (bub === b) bub = null;
+            },
+            ev === 'pointerup' ? 900 : 0,
+          );
+      },
+      true,
+    ),
   );
   document.addEventListener(
     'click',

@@ -86,6 +86,37 @@ test('widths are the panel’s, not the window’s', async ({ page }, info) => {
   expect(await page.evaluate(() => window.hm.maxwOf(400))).toBe('460 520 560 650 760 900');
 });
 
+test('a notice and a dialog are placed on the panel, not on the window', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await openPanel(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--bar', '256px'));
+  await expect
+    .poll(() => page.evaluate(() => window.hm.root().querySelector('.hm-doc').style.getPropertyValue('--hm-x')))
+    .toBe('256px');
+  // the edit bar's Undo answers with the panel's notice: in the middle of the panel
+  await page.evaluate(() => window.hm.api().tab('ajustes'));
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.hm.root().querySelector('[data-te="undo"]').click());
+  await page.waitForTimeout(400);
+  const toast = await page.evaluate(() => {
+    const t = window.hm.root().querySelector('#ptoast');
+    const r = t.getBoundingClientRect();
+    return { on: t.classList.contains('on'), middle: Math.round(r.left + r.width / 2) };
+  });
+  expect(toast).toEqual({ on: true, middle: 256 + (1024 - 256) / 2 });
+  // a dialog's backdrop covers the panel and leaves Home Assistant's bar free
+  const back = await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.className = 'dlg19-back';
+    window.hm.root().querySelector('.hm-doc').appendChild(d);
+    const r = d.getBoundingClientRect();
+    d.remove();
+    return [r.left, r.top, r.width, r.height];
+  });
+  expect(back).toEqual([256, 0, 1024 - 256, 800]);
+});
+
 test('the theme is always explicit and dark draws dark', async ({ page }) => {
   await openPanel(page, { dark: true });
   const look = () =>
@@ -106,16 +137,71 @@ test('the theme is always explicit and dark draws dark', async ({ page }) => {
 });
 
 test('the language is Home Assistant’s', async ({ page }) => {
-  for (const [lang, word] of [
-    ['es-419', 'Ajustes'],
-    ['es', 'Ajustes'],
-    ['en', 'Settings'],
-    ['pt', 'Settings'],
+  for (const [lang, word, edit] of [
+    ['es-419', 'Ajustes', 'Editar el plano'],
+    ['es', 'Ajustes', 'Editar el plano'],
+    ['en', 'Settings', 'Edit the plan'],
+    ['pt', 'Settings', 'Edit the plan'],
   ]) {
     await openPanel(page, { lang });
     await page.evaluate(() => window.hm.api().tab('ajustes'));
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => window.hm.root().querySelector('#root').textContent), lang).toContain(word);
+    // the frame's pencil and gear: their names on hover, in the same language, the gear named as its screen
+    const names = await page.evaluate(() =>
+      ['#top-edit', '#top-gear'].map(s => {
+        const b = window.hm.root().querySelector(s);
+        return [b.title, b.getAttribute('aria-label')];
+      }),
+    );
+    expect(names, lang).toEqual([
+      [edit, edit],
+      [word, word],
+    ]);
+    // the edit bar too: undo and redo by name and shortcut, and discard
+    const es = lang.startsWith('es');
+    const bar = await page.evaluate(() => {
+      const q = s => window.hm.root().querySelector(s);
+      return [
+        q('[data-te="undo"]').title,
+        q('[data-te="redo"]').getAttribute('aria-label'),
+        q('[data-te="discard"]').textContent,
+      ];
+    });
+    expect(bar, lang).toEqual(
+      es ? ['Deshacer · Ctrl+Z', 'Rehacer', 'Descartar'] : ['Undo · Ctrl+Z', 'Redo', 'Discard'],
+    );
+  }
+});
+
+test('a button that only takes you somewhere, or tries something, is not a change, in either language', async ({
+  page,
+}) => {
+  // the Editor's «Try» and «Edit the button» are known by their names: in English they counted as a change
+  for (const [lang, names] of [
+    ['en', /^(Try|Edit the button)/],
+    ['es', /^(Probar|Editar el botón)/],
+  ]) {
+    await openPanel(page, { lang });
+    await page.evaluate(() => window.hm.api().tab('disenador'));
+    await page.waitForTimeout(150);
+    const unsaved = () =>
+      page.evaluate(() => ({
+        save: window.hm.root().querySelector('#tedit-save').classList.contains('dirty'),
+        count: !window.hm.root().querySelector('#tedit-chg').hidden,
+      }));
+    const clicked = await page.evaluate(re => {
+      const rx = new RegExp(re);
+      const list = [...window.hm.root().querySelectorAll('#root button')].filter(
+        b => b.offsetParent && rx.test(b.title || b.getAttribute('aria-label') || ''),
+      );
+      const first = [list.find(b => /^(Try|Probar)/.test(b.title)), list.find(b => !/^(Try|Probar)/.test(b.title))];
+      for (const b of first) b?.click();
+      return first.map(b => b?.title);
+    }, names.source);
+    expect(clicked.every(Boolean), lang + ' ' + clicked).toBe(true);
+    await page.waitForTimeout(150);
+    expect(await unsaved(), lang).toEqual({ save: false, count: false });
   }
 });
 
@@ -161,6 +247,35 @@ test('Back of the browser walks the interface’s steps, and its own Back walks 
   await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes' });
   await page.evaluate(() => window.hm.api().back());
   await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
+});
+
+test('Back of the browser does what the nearest way back does: first the open section, then the screen', async ({
+  page,
+}) => {
+  await openPanel(page);
+  const state = () =>
+    page.evaluate(() => ({
+      screen: window.hm.api().screen(),
+      depth: window.hm.api().navDepth(),
+      hash: location.hash,
+      list: !!window.hm.root().querySelector('.nbrow'),
+    }));
+  await page.evaluate(() => window.hm.root().querySelector('#top-gear').click());
+  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: true });
+  // a section of Ajustes: its own ‹ closes it, and so does Back of the browser, which keeps its entry
+  await page.evaluate(() => window.hm.root().querySelector('.nbrow').click());
+  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: false });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: true });
+  // a notice on top closes first too
+  await page.evaluate(() => window.hm.root().querySelector('#top-home').click());
+  expect(await page.evaluate(() => !!window.hm.root().querySelector('.hpop19'))).toBe(true);
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.hpop19'))).toBe(false);
+  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: true });
+  // then the screen
+  await page.goBack();
+  await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
 });
 
 test('what a panel puts on window stays in that panel', async ({ page }) => {
@@ -209,4 +324,41 @@ test('on a phone the panel offers Home Assistant’s menu button', async ({ page
   expect(got).toBe('toggled');
   await page.evaluate(() => (window.hm.el().narrow = false));
   expect(await page.evaluate(() => !!window.hm.root().querySelector('#ha-menu'))).toBe(false);
+});
+
+test('a quick tap does not leave the name tip armed: the next tap counts; holding still shows the name', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'mobile', 'a touch screen');
+  await openPanel(page);
+  const center = sel =>
+    page.evaluate(s => {
+      const r = window.hm.root().querySelector(s).getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, sel);
+  const tip = () =>
+    page.evaluate(() => {
+      const t = window.hm.root().querySelector('.tipbub') || document.querySelector('.tipbub');
+      return t ? t.textContent : '';
+    });
+  // holding the pencil shows its name and does not open the plan
+  const cdp = await page.context().newCDPSession(page);
+  const pencil = await center('#top-edit');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pencil] });
+  await page.waitForTimeout(700);
+  expect(await tip()).toBe('Edit the plan');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(1100);
+  expect(await page.evaluate(() => window.hm.api().screen())).toBe('uso');
+  expect(await tip()).toBe('');
+  // a quick tap on the gear (it has a name): it opens Ajustes, and no name shows afterwards
+  const gear = await center('#top-gear');
+  await page.touchscreen.tap(gear.x, gear.y);
+  await expect.poll(() => page.evaluate(() => window.hm.api().screen())).toBe('ajustes');
+  await page.waitForTimeout(700);
+  expect(await tip()).toBe('');
+  // the next tap, on a button with no name, is not lost
+  const home = await center('#top-home');
+  await page.touchscreen.tap(home.x, home.y);
+  await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.hpop19'))).toBe(true);
 });

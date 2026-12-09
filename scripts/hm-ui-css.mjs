@@ -3,6 +3,8 @@
 // - the theme is the host's data-theme attribute, never the system's colour scheme;
 // - widths are the panel's: a ResizeObserver puts the thresholds the panel's width meets in .hm-doc[data-maxw]
 //   and 1 % of that width in --hm-vw (src/hm-ui/host/host.ts);
+// - a fixed box is placed on the panel, not on the window: the host puts the panel's left and top edges in --hm-x
+//   and --hm-y, so `inset: 0` covers the panel and `left: 50%` is the panel's middle, as on the mockup's page;
 // - html and body are .hm-doc, the element that plays the page inside the shadow root.
 // Used by the build (scripts/build.mjs) and by tests/hm-ui/css.test.mjs.
 
@@ -68,6 +70,20 @@ export const panelVw = body =>
 // html and body, as type selectors (not .sym-body or [data-body])
 const PAGE = /(^|[\s,>+~(])(html|body)(?=$|[\s,.:#[>+~)])/g;
 
+/** In a rule with `position: fixed`: `inset: 0` covers the panel, `left: N%` is N % of the panel from its left edge. */
+export const panelFixed = body => {
+  if (!/(^|[;{\s])position:\s*fixed\b/.test(body)) return body;
+  const out = body
+    .replace(/(^|;)(\s*)inset:\s*0(?:px)?\s*(?=;|$)/g, '$1$2inset: var(--hm-y, 0px) 0 0 var(--hm-x, 0px)')
+    .replace(
+      /(^|;)(\s*)left:\s*(\d*\.?\d+)%/g,
+      (_, a, sp, n) => `${a}${sp}left: calc(var(--hm-x, 0px) + var(--hm-vw) * ${n})`,
+    );
+  if (/(^|;)\s*(top|right|bottom|inset):[^;]*\d%/.test(out))
+    throw new Error('css: a fixed box placed in % of the window');
+  return out;
+};
+
 function rewriteSelector(sel, ctx) {
   let s = sel.trim();
   let host = null;
@@ -129,7 +145,7 @@ function rewriteItems(items, ctx, out) {
       out.push(
         `${splitSelectors(head)
           .map(s => rewriteSelector(s, ctx))
-          .join(', ')} {${panelVw(body)}}`,
+          .join(', ')} {${panelFixed(panelVw(body))}}`,
       );
   }
 }
