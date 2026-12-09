@@ -37,6 +37,6 @@ La rama `claude/plan013-lotes-6-8-9` incorpora los cambios sobre `3ce21c13df44`.
 
 ## Validación física pendiente
 
-Los ensayos sintéticos comprueban la codificación, el checksum, el uso de la ruta de envío y la persistencia. La prueba física anterior con ESPHome IR Proxy documentó el encendido directo de Mitsubishi. En esta rama queda por verificar, con permiso y en la instalación objetivo, la captura semilla, la reproducción integrada por el proxy, cada modo y lamas, ECONO COOL, la captura POWERFUL COOL, el reloj y los temporizadores nativos. También queda por comprobar la recepción y reacción en los Athom A/B y en dispositivos de catálogo. La reconciliación por recepción del mando físico está fuera de este cambio.
+Los ensayos sintéticos comprueban la codificación, el checksum, el uso de la ruta de envío y la persistencia. La prueba física anterior con ESPHome IR Proxy documentó el encendido directo de Mitsubishi. En esta rama queda por verificar, con permiso y en la instalación objetivo, la captura semilla, la reproducción integrada por el proxy, cada modo y lamas, ECONO COOL, la captura POWERFUL COOL, el reloj y los temporizadores nativos. También queda por comprobar la recepción y reacción en los Emisor 1/B y en dispositivos de catálogo. La reconciliación por recepción del mando físico está fuera de este cambio.
 
 Referencias del protocolo y del equipo [IRremoteESP8266](https://github.com/crankyoldgit/IRremoteESP8266/blob/master/src/ir_Mitsubishi.h) y [evidencia previa del repositorio](remotes-evidence.md).

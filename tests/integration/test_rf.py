@@ -300,14 +300,14 @@ async def test_devices_list_every_esphome_device_and_default_receiver(hass: Home
 
     _transmitter(hass, "athom_a")
     registry = dr.async_get(hass)
-    for node, title in (("athom-a", "Athom A"), ("bedroom-sensor", "Bedroom sensor")):
+    for node, title in (("athom-a", "Emisor 1"), ("bedroom-sensor", "Bedroom sensor")):
         entry = MockConfigEntry(domain="esphome", title=title, data={"device_name": node, "host": "192.0.2.1"})
         entry.add_to_hass(hass)
         registry.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("esphome", node)}, name=title, manufacturer="Example", model="RF bridge")
     admin = await hass_ws_client(hass)
     devices = (await _call(admin, {"type": "homemanager/rf/devices"}))["result"]
     assert [(item["id"], item["name"], item["has_package"], item["can_capture"]) for item in devices["devices"]] == [
-        ("athom_a", "Athom A", True, True),
+        ("athom_a", "Emisor 1", True, True),
         ("bedroom_sensor", "Bedroom sensor", False, False),
     ]
     assert devices["package"].startswith("github://Delpoo/homemanager/esphome/homemanager-rf.yaml@v")

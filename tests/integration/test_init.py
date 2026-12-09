@@ -26,8 +26,19 @@ async def test_setup_registers_panel_and_bundle(hass: HomeAssistant, setup_integ
     assert panel.sidebar_title == "HomeManager"
     assert panel.require_admin is False
     module_url = panel.config["_panel_custom"]["module_url"]
-    assert module_url.startswith("/homemanager_files/homemanager.js?v=")
+    # The sidebar panel runs the app bundle; the card bundle stays for dashboards.
+    assert module_url.startswith("/homemanager_files/homemanager-app.js?v=")
     assert module_url not in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert hass.data["homemanager_module_url"].startswith("/homemanager_files/homemanager.js?v=")
+
+
+async def test_panel_falls_back_to_the_card_bundle(hass: HomeAssistant, bundle_dir) -> None:
+    (bundle_dir / "homemanager-app.js").unlink()
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    module_url = hass.data[DATA_PANELS]["homemanager"].config["_panel_custom"]["module_url"]
+    assert module_url.startswith("/homemanager_files/homemanager.js?v=")
 
 
 async def test_missing_bundle_keeps_storage_working(hass: HomeAssistant, tmp_path, monkeypatch, hass_ws_client) -> None:
@@ -150,7 +161,7 @@ async def test_config_flow_allows_a_single_instance(hass: HomeAssistant) -> None
 
 
 async def test_global_frontend_loading_is_explicit_and_revocable(hass, setup_integration) -> None:
-    url = hass.data[DATA_PANELS]["homemanager"].config["_panel_custom"]["module_url"]
+    url = hass.data["homemanager_module_url"]
     hass.config_entries.async_update_entry(setup_integration, options={CONF_GLOBAL_FRONTEND: True})
     await hass.async_block_till_done()
     assert url in hass.data[DATA_EXTRA_MODULE_URL].urls

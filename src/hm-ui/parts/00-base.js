@@ -1,0 +1,105 @@
+(function longPressTips() {
+  if (typeof document === 'undefined' || window.__hmTips) return;
+  window.__hmTips = true;
+  let timer = null,
+    bub = null,
+    fired = false;
+  const hide = () => {
+    clearTimeout(timer);
+    if (bub) {
+      bub.remove();
+      bub = null;
+    }
+  };
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (e.pointerType === 'mouse') return;
+      const el = e.target.closest('[title]');
+      if (!el || !el.getAttribute('title')) return;
+      fired = false;
+      timer = setTimeout(() => {
+        fired = true;
+        const r = el.getBoundingClientRect();
+        bub = document.createElement('div');
+        bub.className = 'tipbub';
+        bub.textContent = el.getAttribute('title');
+        document.body.appendChild(bub);
+        const bw = bub.offsetWidth;
+        bub.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+        bub.style.top = Math.max(8, r.top - bub.offsetHeight - 8) + 'px';
+      }, 450);
+    },
+    true,
+  );
+  ['pointerup', 'pointercancel', 'scroll'].forEach(ev =>
+    document.addEventListener(ev, () => setTimeout(hide, ev === 'pointerup' ? 900 : 0), true),
+  );
+  document.addEventListener(
+    'click',
+    e => {
+      if (fired) {
+        e.preventDefault();
+        e.stopPropagation();
+        fired = false;
+      }
+    },
+    true,
+  );
+})();
+
+window.hmCloseSettings19 = () => leaveEdit19(() => navBack(() => go('uso', true)));
+
+document.addEventListener(
+  'input',
+  e => {
+    if (e.target.closest && e.target.closest('#root')) markDirty19();
+  },
+  true,
+);
+
+document.addEventListener(
+  'click',
+  e => {
+    if (!e.target.closest) return;
+    const b = e.target.closest('#root button, #root input[type=checkbox], #root .tog');
+    if (!b || !b.closest('.panel, .ps-board, .sc-ajustes .aj19, .sc-ajustes .v15')) return;
+    if (b.closest(NAV19) || b.closest('.nbrow')) return;
+    markDirty19();
+  },
+  true,
+);
+
+document.addEventListener(
+  'pointerdown',
+  e => {
+    if (e.target.closest && e.target.closest('#root .ps-board .pctl.edit, #root .stage .pctl.edit')) markDirty19();
+  },
+  true,
+);
+
+document.addEventListener('keydown', e => {
+  const c = ctxNow();
+  if (!c) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveCtx19(c);
+  }
+});
+
+document.addEventListener(
+  'scroll',
+  e => {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches(SCR23)) return;
+    const sig = scrollSig23(el);
+    if (SIG23.has(el) && SIG23.get(el) !== sig) return;
+    SIG23.set(el, sig);
+    SCROLL23.set(sig, el.scrollTop);
+  },
+  true,
+);
+
+window.HM_ALERTS = window.HM_ALERTS || {};
+
+window.HM_ALERTS.default = { n: 1, crit: false };

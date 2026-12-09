@@ -29,6 +29,7 @@ SCHEMA_VERSION = 2
 
 FRONTEND_URL_BASE = "/homemanager_files"
 FRONTEND_FILENAME = "homemanager.js"
+PANEL_FILENAME = "homemanager-app.js"
 PANEL_URL_PATH = "homemanager"
 PANEL_ELEMENT = "homemanager-app"
 PANEL_TITLE = "HomeManager"

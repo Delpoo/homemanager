@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'esbuild';
 import './validate-foundation.mjs';
+import { assemble } from './hm-ui-assemble.mjs';
+import { rewriteCss } from './hm-ui-css.mjs';
 // Single source of truth for the release version (checked against manifest.json by tests).
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -24,12 +26,69 @@ ${readFileSync(new URL('./third-party-notices.txt', import.meta.url), 'utf8').re
   },
   charset: 'utf8',
 });
+// The sidebar panel: the interface (src/hm-ui) and its bridge to the page (src/hm-ui/host), in a bundle of its own.
+// `hm-ui:app` is the interface module, joined from src/hm-ui/parts with its stylesheet rewritten for the shadow root.
+const hmUi = {
+  name: 'hm-ui',
+  setup(b) {
+    b.onResolve({ filter: /^hm-ui:app$/ }, () => ({ path: 'app', namespace: 'hm-ui' }));
+    b.onLoad({ filter: /.*/, namespace: 'hm-ui' }, () => {
+      const dir = path.join(root, 'src/hm-ui');
+      const { css, thresholds } = rewriteCss(readFileSync(path.join(dir, 'styles.css'), 'utf8'));
+      const frame = readFileSync(path.join(dir, 'frame.html'), 'utf8').trim();
+      return {
+        contents: `${assemble({ root })}export const CSS = ${JSON.stringify(css)};
+export const FRAME = ${JSON.stringify(frame)};
+export const MAXW = ${JSON.stringify(thresholds)};
+`,
+        loader: 'js',
+        resolveDir: root,
+      };
+    });
+  },
+};
+await build({
+  absWorkingDir: root,
+  entryPoints: ['src/hm-ui/host/panel.ts'],
+  plugins: [hmUi],
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  outfile: 'dist/homemanager-app.js',
+  define: { __HOMEMANAGER_VERSION__: JSON.stringify(version), 'process.env.NODE_ENV': '"production"' },
+  loader: { '.woff2': 'dataurl' },
+  minify: true,
+  legalComments: 'none',
+  banner: {
+    js: `/*!
+${readFileSync(new URL('./third-party-notices-app.txt', import.meta.url), 'utf8').replaceAll('*/', '* /')}*/`,
+  },
+  charset: 'utf8',
+});
+// The bridge with the hooks the tests pass (tests/hm-ui), outside the publication inputs.
+await build({
+  absWorkingDir: root,
+  entryPoints: ['src/hm-ui/host/test-entry.ts'],
+  plugins: [hmUi],
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  outfile: '.work/hm-ui/test-entry.js',
+  define: { 'process.env.NODE_ENV': '"production"' },
+  loader: { '.woff2': 'dataurl' },
+  legalComments: 'none',
+  charset: 'utf8',
+});
 cpSync(path.join(root, 'schemas'), path.join(root, 'dist/schemas'), { recursive: true });
 // The companion integration serves the same bundle (custom_components/homemanager/frontend is git-ignored).
 mkdirSync(path.join(root, 'custom_components/homemanager/frontend'), { recursive: true });
 cpSync(
   path.join(root, 'dist/homemanager.js'),
   path.join(root, 'custom_components/homemanager/frontend/homemanager.js'),
+);
+cpSync(
+  path.join(root, 'dist/homemanager-app.js'),
+  path.join(root, 'custom_components/homemanager/frontend/homemanager-app.js'),
 );
 writeFileSync(
   path.join(root, 'dist/build-status.json'),

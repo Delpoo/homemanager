@@ -35,6 +35,7 @@ def bundle_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory = tmp_path / "frontend"
     directory.mkdir()
     (directory / "homemanager.js").write_text("customElements.define('homemanager-test', class extends HTMLElement {});", encoding="utf-8")
+    (directory / "homemanager-app.js").write_text("customElements.define('homemanager-app', class extends HTMLElement {});", encoding="utf-8")
     monkeypatch.setattr("custom_components.homemanager.FRONTEND_DIR", directory)
     return directory
 

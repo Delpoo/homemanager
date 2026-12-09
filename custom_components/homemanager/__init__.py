@@ -20,7 +20,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
+from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
 from .diagnostic_websocket import async_register as async_register_diagnostics
@@ -135,14 +135,18 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         hass.data[DATA_STATIC] = True
     version = await hass.async_add_executor_job(_bundle_version, bundle)
     url = f"{FRONTEND_URL_BASE}/{FRONTEND_FILENAME}?v={version}"
-    # The panel loads its own module. Loading on every dashboard/session is an
-    # explicit integration option; existing installs also default to private.
+    # Dashboards load the card bundle only when the integration option asks for it.
     hass.data[f"{DOMAIN}_module_url"] = url
+    # The sidebar panel has a bundle of its own (the app); an install without it falls back to the card bundle.
+    panel_bundle = FRONTEND_DIR / PANEL_FILENAME
+    panel_url = url
+    if await hass.async_add_executor_job(panel_bundle.is_file):
+        panel_url = f"{FRONTEND_URL_BASE}/{PANEL_FILENAME}?v={await hass.async_add_executor_job(_bundle_version, panel_bundle)}"
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
         frontend_url_path=PANEL_URL_PATH,
-        module_url=url,
+        module_url=panel_url,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         require_admin=False,
