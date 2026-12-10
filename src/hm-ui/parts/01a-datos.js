@@ -1983,10 +1983,14 @@ Object.assign(CMD_ES, {
 Object.assign(DESIGN_CANVAS, { ac: { classic: { cols: 3, cell: 64, gap: 8 } } });
 
 const AC_PRESETS = [
-  { n: 'Dormir', ic: 'moon', st: { power: true, acMode: 0, temp: 25, acFan: 1, vane: 1, eco: true } },
-  { n: 'Humedad', ic: 'water', st: { power: true, acMode: 2, temp: 24, acFan: 0, vane: 0, eco: false } },
-  { n: 'Ahorro', ic: 'leaf', st: { power: true, acMode: 4, temp: 26, acFan: 0, vane: 0, eco: true } },
-  { n: 'Rápido', ic: 'flash', st: { power: true, acMode: 0, temp: 20, acFan: 3, vane: 6, eco: false } },
+  { n: ['Dormir', 'Sleep'], ic: 'moon', st: { power: true, acMode: 0, temp: 25, acFan: 1, vane: 1, eco: true } },
+  {
+    n: ['Humedad', 'Dehumidify'],
+    ic: 'water',
+    st: { power: true, acMode: 2, temp: 24, acFan: 0, vane: 0, eco: false },
+  },
+  { n: ['Ahorro', 'Eco'], ic: 'leaf', st: { power: true, acMode: 4, temp: 26, acFan: 0, vane: 0, eco: true } },
+  { n: ['Rápido', 'Quick'], ic: 'flash', st: { power: true, acMode: 0, temp: 20, acFan: 3, vane: 6, eco: false } },
 ];
 
 const presetSummary = pg => {

@@ -1,5 +1,5 @@
 // Fixes the program makes to the mockup's own code, each with its row in the port's list of differences.
-// scripts/ui-fork.mjs applies them to the mockup's main script. The private side-by-side comparison applies the same
+// scripts/ui-fork.mjs applies them to the mockup's main script (with in: 'ajustes', to the Ajustes script). The private side-by-side comparison applies the same
 // list to the mockup it shows, so the two keep comparing after each fix.
 // Each entry: { from, to, why, after? }. `from` must appear once in the mockup (once after `after`, when given).
 export const ARREGLOS = [
@@ -66,6 +66,74 @@ export const ARREGLOS = [
     from: "    const r = el.getBoundingClientRect(), pad = 6;\n    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, innerHeight - 40) + pad * 2 + 'px' });\n    const cw = Math.min(340, innerWidth - 24), below = r.bottom + 14 + 190 < innerHeight;\n    card.style.width = cw + 'px';\n    card.style.left = Math.max(12, Math.min(innerWidth - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';\n    card.style.top = (below ? Math.min(r.bottom + 14, innerHeight - 200) : Math.max(12, r.top - card.offsetHeight - 14)) + 'px';",
     to: "    const r = el.getBoundingClientRect(), pad = 6;\n    const d = document.documentElement, p = d.tagName === 'HTML' ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : d.getBoundingClientRect();\n    const B = { left: Math.max(0, p.left), top: Math.max(0, p.top), right: Math.min(innerWidth, p.right), bottom: Math.min(innerHeight, p.bottom) };\n    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, B.bottom - B.top - 40) + pad * 2 + 'px' });\n    const cw = Math.min(340, B.right - B.left - 24), below = r.bottom + 14 + 190 < B.bottom;\n    card.style.width = cw + 'px';\n    card.style.left = Math.max(B.left + 12, Math.min(B.right - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';\n    card.style.top = (below ? Math.min(r.bottom + 14, B.bottom - 200) : Math.max(B.top + 12, r.top - card.offsetHeight - 14)) + 'px';",
     why: 'la tarjeta de la guía queda dentro del panel',
+  },
+  // The AC's four presets of the template were named in Spanish only: in English they read «Dormir», «Humedad»…
+  // A preset made by the template carries both names and is shown in the panel's language; one the user named
+  // (or added: «New», in the language of the moment) keeps its text.
+  {
+    from: "{ n: 'Dormir', ic: 'moon'",
+    to: "{ n: ['Dormir', 'Sleep'], ic: 'moon'",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: "{ n: 'Humedad', ic: 'water'",
+    to: "{ n: ['Humedad', 'Dehumidify'], ic: 'water'",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: "{ n: 'Ahorro', ic: 'leaf'",
+    to: "{ n: ['Ahorro', 'Eco'], ic: 'leaf'",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: "{ n: 'Rápido', ic: 'flash'",
+    to: "{ n: ['Rápido', 'Quick'], ic: 'flash'",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: "' «' + pg.n + '» · ' + presetSummary(pg)",
+    to: "' «' + (Array.isArray(pg.n) ? T(...pg.n) : pg.n) + '» · ' + presetSummary(pg)",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: 'title=${pg.n + \' · \' + presetSummary(pg)}>${I(pg.ic, 18)}<span className="kcap ell">${pg.n}</span>',
+    to: 'title=${(Array.isArray(pg.n) ? T(...pg.n) : pg.n) + \' · \' + presetSummary(pg)}>${I(pg.ic, 18)}<span className="kcap ell">${Array.isArray(pg.n) ? T(...pg.n) : pg.n}</span>',
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: "onClick=${() => apply(pg)} title=${pg.n + ' · ' + presetSummary(pg)}",
+    to: "onClick=${() => apply(pg)} title=${(Array.isArray(pg.n) ? T(...pg.n) : pg.n) + ' · ' + presetSummary(pg)}",
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: '<span className="kcap" style=${{ fontSize: Math.max(9.5, 10.5 * z) }}>${pg.n}</span>',
+    to: '<span className="kcap" style=${{ fontSize: Math.max(9.5, 10.5 * z) }}>${Array.isArray(pg.n) ? T(...pg.n) : pg.n}</span>',
+    why: 'programas del aire en los dos idiomas',
+  },
+  {
+    from: 'value=${pg.n} onChange=${e => up(c.id, () => ({ presets:',
+    to: 'value=${Array.isArray(pg.n) ? T(...pg.n) : pg.n} onChange=${e => up(c.id, () => ({ presets:',
+    why: 'programas del aire en los dos idiomas',
+  },
+  // Ajustes' language is `li` (the panel's, this.props.lang): its own s.lang stays «en». The snap grid's steps were
+  // written with a decimal comma in both languages, and «Automatic» was followed by «like the system» in Spanish too.
+  {
+    in: 'ajustes',
+    from: "['fine', L.fine, ' · 0,5 %', I.gridFine]",
+    to: "['fine', L.fine, li ? ' · 0,5 %' : ' · 0.5 %', I.gridFine]",
+    why: 'los pasos de la grilla con el decimal del idioma',
+  },
+  {
+    in: 'ajustes',
+    from: "['coarse', L.coarse, ' · 2,5 %', I.gridCoarse]",
+    to: "['coarse', L.coarse, li ? ' · 2,5 %' : ' · 2.5 %', I.gridCoarse]",
+    why: 'los pasos de la grilla con el decimal del idioma',
+  },
+  {
+    in: 'ajustes',
+    from: "L.automatic + (s.lang === 'en' ? ' · like the system' : ' · como el sistema')",
+    to: "L.automatic + (li ? ' · como el sistema' : ' · like the system')",
+    why: '«Automático · como el sistema» en el idioma del panel',
   },
 ];
 

@@ -478,7 +478,11 @@ for (const h of hung) log.push({ in: h.in, line: h.line, why: 'lo dejó colgado 
 
 // ===== 3. Code changes of the plan (§4.1) =====
 // the fixes the program makes to the mockup's code, shared with the comparison (scripts/ui-fork-arreglos.mjs)
-for (const a of ARREGLOS) changeMain(a.from, a.to, a.why, a.after ? once(MAIN0, a.after) : 0);
+for (const a of ARREGLOS)
+  if (a.in === 'ajustes') {
+    const at = once(AJ0, a.from);
+    replace('aj', at, at + a.from.length, a.to, a.why, a.from.slice(0, 50) + ' → ' + a.to.slice(0, 50));
+  } else changeMain(a.from, a.to, a.why, a.after ? once(MAIN0, a.after) : 0);
 for (const at of [
   ...MAIN0.matchAll(/T\('Borrado \(en la maqueta no se borra\)\.', 'Deleted \(not really, in the mockup\)\.'\)/g),
 ].map(m => m.index))

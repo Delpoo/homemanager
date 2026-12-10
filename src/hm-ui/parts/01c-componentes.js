@@ -1305,7 +1305,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         });
         ctx.setVals(patch);
       }
-      send(T('Programa', 'Preset') + ' «' + pg.n + '» · ' + presetSummary(pg));
+      send(T('Programa', 'Preset') + ' «' + (Array.isArray(pg.n) ? T(...pg.n) : pg.n) + '» · ' + presetSummary(pg));
     };
     if (!ps.length)
       return html`<div className=${root('bare emptyp')} style=${{ width: W, height: H, ...vars }}>${I('presetIc', 18)}<span>${T('Sin programas · se agregan en «Qué hace»', 'No presets · add them in «What it does»')}</span></div>`;
@@ -1326,14 +1326,14 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
                 html`<button key=${i} type="button" className=${cx('pset key', match(pg) && 'on')} ...${pfx} onClick=${() => {
                   apply(pg);
                   setPop(false);
-                }} title=${pg.n + ' · ' + presetSummary(pg)}>${I(pg.ic, 18)}<span className="kcap ell">${pg.n}</span></button>`,
+                }} title=${(Array.isArray(pg.n) ? T(...pg.n) : pg.n) + ' · ' + presetSummary(pg)}>${I(pg.ic, 18)}<span className="kcap ell">${Array.isArray(pg.n) ? T(...pg.n) : pg.n}</span></button>`,
             ),
           )
         }
       </div>`;
     }
     const capt = (vert ? per : H) >= 46 && (vert ? W : per) >= 50;
-    return html`<div className=${root('bare gap presets', vert && 'v')} style=${{ width: W, height: H, gap: 6 * z, ...vars }}>${ps.map((pg, i) => html`<button key=${i} type="button" className=${cx('pset key', match(pg) && 'on')} ...${pfx} onClick=${() => apply(pg)} title=${pg.n + ' · ' + presetSummary(pg)} style=${{ flex: 1, minWidth: 0, minHeight: 0, alignSelf: 'stretch', borderRadius: R(undefined), gap: 3 * z }}>${I(pg.ic, 18)}${capt ? html`<span className="kcap" style=${{ fontSize: Math.max(9.5, 10.5 * z) }}>${pg.n}</span>` : null}</button>`)}</div>`;
+    return html`<div className=${root('bare gap presets', vert && 'v')} style=${{ width: W, height: H, gap: 6 * z, ...vars }}>${ps.map((pg, i) => html`<button key=${i} type="button" className=${cx('pset key', match(pg) && 'on')} ...${pfx} onClick=${() => apply(pg)} title=${(Array.isArray(pg.n) ? T(...pg.n) : pg.n) + ' · ' + presetSummary(pg)} style=${{ flex: 1, minWidth: 0, minHeight: 0, alignSelf: 'stretch', borderRadius: R(undefined), gap: 3 * z }}>${I(pg.ic, 18)}${capt ? html`<span className="kcap" style=${{ fontSize: Math.max(9.5, 10.5 * z) }}>${Array.isArray(pg.n) ? T(...pg.n) : pg.n}</span>` : null}</button>`)}</div>`;
   }
   if (isGroup(c) && !(c.fn === 'coverPad' && p.form === 'swipe')) {
     const ks = keysOf(c),

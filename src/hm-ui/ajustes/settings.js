@@ -455,7 +455,7 @@ function AJUSTES_CLASS(DCLogic) {
         autosEl: s.view === 'autos' ? h(AjAutos20, { toast }) : null,
 
         themeOpts: [
-          ['auto', L.automatic + (s.lang === 'en' ? ' · like the system' : ' · como el sistema'), ICONS.themeAuto22],
+          ['auto', L.automatic + (li ? ' · como el sistema' : ' · like the system'), ICONS.themeAuto22],
           ['light', L.light, I.sun],
           ['dark', L.dark, I.moon],
         ].map(([v, label, ic]) => ({ label, ic, cls: segc(s.theme === v), pick: set({ theme: v }) })),
@@ -471,9 +471,9 @@ function AJUSTES_CLASS(DCLogic) {
         ].map(([v, label, ic]) => ({ label, ic, cls: segc(s.showLink === v), pick: set({ showLink: v }) })),
         gridOpts: [
           ['none', L.noGrid, '', I.gridNone],
-          ['fine', L.fine, ' · 0,5 %', I.gridFine],
+          ['fine', L.fine, li ? ' · 0,5 %' : ' · 0.5 %', I.gridFine],
           ['normal', L.normal, ' · 1 %', I.grid],
-          ['coarse', L.coarse, ' · 2,5 %', I.gridCoarse],
+          ['coarse', L.coarse, li ? ' · 2,5 %' : ' · 2.5 %', I.gridCoarse],
         ].map(([v, l, sub, ic]) => ({ label: l + sub, ic, cls: segc(s.grid === v), pick: set({ grid: v }) })),
         sizesOn: s.sizesOn,
         sizesTog: tg(s.sizesOn),

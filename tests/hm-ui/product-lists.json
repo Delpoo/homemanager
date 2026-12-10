@@ -3625,7 +3625,10 @@
       },
       "presets": [
        {
-        "n": "Dormir",
+        "n": [
+         "Dormir",
+         "Sleep"
+        ],
         "ic": "moon",
         "st": {
          "power": true,
@@ -3637,7 +3640,10 @@
         }
        },
        {
-        "n": "Humedad",
+        "n": [
+         "Humedad",
+         "Dehumidify"
+        ],
         "ic": "water",
         "st": {
          "power": true,
@@ -3649,7 +3655,10 @@
         }
        },
        {
-        "n": "Ahorro",
+        "n": [
+         "Ahorro",
+         "Eco"
+        ],
         "ic": "leaf",
         "st": {
          "power": true,
@@ -3661,7 +3670,10 @@
         }
        },
        {
-        "n": "Rápido",
+        "n": [
+         "Rápido",
+         "Quick"
+        ],
         "ic": "flash",
         "st": {
          "power": true,
@@ -3835,7 +3847,10 @@
       },
       "presets": [
        {
-        "n": "Dormir",
+        "n": [
+         "Dormir",
+         "Sleep"
+        ],
         "ic": "moon",
         "st": {
          "power": true,
@@ -3847,7 +3862,10 @@
         }
        },
        {
-        "n": "Humedad",
+        "n": [
+         "Humedad",
+         "Dehumidify"
+        ],
         "ic": "water",
         "st": {
          "power": true,
@@ -3859,7 +3877,10 @@
         }
        },
        {
-        "n": "Ahorro",
+        "n": [
+         "Ahorro",
+         "Eco"
+        ],
         "ic": "leaf",
         "st": {
          "power": true,
@@ -3871,7 +3892,10 @@
         }
        },
        {
-        "n": "Rápido",
+        "n": [
+         "Rápido",
+         "Quick"
+        ],
         "ic": "flash",
         "st": {
          "power": true,

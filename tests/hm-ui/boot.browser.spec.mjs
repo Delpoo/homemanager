@@ -44,6 +44,40 @@ test('without a home it counts no alert and shows no power (both were written in
   expect(big).toMatch(/^0\s*W/);
 });
 
+test('the template’s names and numbers follow the language: the AC’s presets, the grid’s steps', async ({ page }) => {
+  await openPanel(page);
+  const presets = () =>
+    page.evaluate(() => [
+      ...new Set([...window.hm.root().querySelectorAll('.pset')].map(b => b.title.split(' · ')[0])),
+    ]);
+  const grid = () =>
+    page.evaluate(() =>
+      [...window.hm.root().querySelectorAll('button[title]')].map(b => b.title).filter(t => / %$/.test(t)),
+    );
+  const openLook = () =>
+    page.evaluate(() =>
+      [...window.hm.root().querySelectorAll('[title]')]
+        .find(b => /^(Light or dark|Claro u oscuro)/.test(b.title))
+        .click(),
+    );
+  await page.evaluate(() => window.hm.api().setLang('en'));
+  await page.evaluate(() => window.hm.api().tab('disenador'));
+  await expect.poll(presets).toEqual(['Sleep', 'Dehumidify', 'Eco', 'Quick']);
+  await page.evaluate(() => window.hm.api().setLang('es'));
+  await expect.poll(presets).toEqual(['Dormir', 'Humedad', 'Ahorro', 'Rápido']);
+  await page.evaluate(() => window.hm.api().tab('ajustes'));
+  await openLook();
+  const auto = () =>
+    page.evaluate(() =>
+      [...window.hm.root().querySelectorAll('button[title]')].map(b => b.title).find(t => / · (como|like) /.test(t)),
+    );
+  await expect.poll(async () => (await grid()).join(' | ')).toMatch(/0,5 %.*1 %.*2,5 %/);
+  await expect.poll(auto).toMatch(/como el sistema$/);
+  await page.evaluate(() => window.hm.api().setLang('en'));
+  await expect.poll(async () => (await grid()).join(' | ')).toMatch(/0\.5 %.*1 %.*2\.5 %/);
+  await expect.poll(auto).toMatch(/like the system$/);
+});
+
 test('every section of Ajustes opens without a home', async ({ page }) => {
   const errors = await openPanel(page);
   await page.evaluate(() => window.hm.api().tab('ajustes'));
