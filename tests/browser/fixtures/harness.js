@@ -1,7 +1,9 @@
 // Tests read in Spanish, as for a Home Assistant user whose language is es.
 globalThis.__homemanagerLanguage = 'es';
 import './ha-icon.js';
-import '../../../dist/homemanager.js';
+// The card with the previous sidebar panel and its RF page, as before stage 1, for their tests (scripts/build.mjs).
+// card-shipped.html maps it to the card as published.
+import '../../../.work/hm-ui/card-old-panel.js';
 
 // This entire apartment, inventory and HA session are synthetic test data.
 // The mock's localStorage simulates a shared HA server across page reloads.

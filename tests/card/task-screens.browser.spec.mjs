@@ -16,7 +16,9 @@ test.beforeEach(async ({ page }, info) => {
     const file = path.resolve(root, relative);
     if (
       !file.startsWith(root + path.sep) ||
-      !/^(tests\/browser\/fixtures\/|dist\/|docs\/rediseno\/|\.work\/editor\/|src\/ha\/[a-z-]+\.mjs$)/.test(relative)
+      !/^(tests\/browser\/fixtures\/|dist\/|docs\/rediseno\/|\.work\/(editor|hm-ui)\/|src\/ha\/[a-z-]+\.mjs$)/.test(
+        relative,
+      )
     )
       return route.abort();
     try {

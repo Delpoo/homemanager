@@ -79,6 +79,19 @@ await build({
   legalComments: 'none',
   charset: 'utf8',
 });
+// The previous sidebar panel (src/app, with the RF page) left the published card in stage 1. Its browser tests still
+// run until the new screens replace each part, on the card with that panel as before (tests/browser/fixtures/harness.js).
+await build({
+  absWorkingDir: root,
+  stdin: { contents: "import './src/card/index.ts';\nimport './src/app/index.ts';\n", resolveDir: root, loader: 'ts' },
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  outfile: '.work/hm-ui/card-old-panel.js',
+  define: { __HOMEMANAGER_VERSION__: JSON.stringify(version) },
+  legalComments: 'none',
+  charset: 'utf8',
+});
 cpSync(path.join(root, 'schemas'), path.join(root, 'dist/schemas'), { recursive: true });
 // The companion integration serves the same bundle (custom_components/homemanager/frontend is git-ignored).
 mkdirSync(path.join(root, 'custom_components/homemanager/frontend'), { recursive: true });
