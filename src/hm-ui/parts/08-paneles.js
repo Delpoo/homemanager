@@ -225,7 +225,8 @@ function LiveChart19({ src, color = '#4F7A5A', style = 'line', period = '24h', l
       Math.max(0, v * (0.75 + r() * 0.5) + Math.sin(i / 4) * v * 0.12),
     );
   }, [src, style]);
-  const [pts, setPts] = useState(base);
+  const [pts0, setPts] = useState(base);
+  const pts = pts0.length === base.length ? pts0 : base;
   useEffect(() => setPts(base), [base]);
   useEffect(() => {
     if (!live || style === 'bars') return;

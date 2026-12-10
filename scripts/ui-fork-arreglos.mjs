@@ -135,6 +135,13 @@ export const ARREGLOS = [
     to: "L.automatic + (li ? ' · como el sistema' : ' · like the system')",
     why: '«Automático · como el sistema» en el idioma del panel',
   },
+  {
+    // from line to bars, the first drawing still had the line's 36 points: 36 bars of width 360 / 36 − 16 = −6, and an
+    // error per bar in the console until the effect brought the 7
+    from: 'const [pts, setPts] = useState(base);',
+    to: 'const [pts0, setPts] = useState(base);\n  const pts = pts0.length === base.length ? pts0 : base;',
+    why: 'el gráfico pasado a barras se dibuja desde el primer momento con sus 7 barras',
+  },
 ];
 
 // The same list over any text that holds the mockup (the comparison serves the whole page): each `from` once.
