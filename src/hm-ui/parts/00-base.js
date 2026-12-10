@@ -26,8 +26,11 @@
         bub.textContent = el.getAttribute('title');
         document.body.appendChild(bub);
         const bw = bub.offsetWidth;
-        bub.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
-        bub.style.top = Math.max(8, r.top - bub.offsetHeight - 8) + 'px';
+        const d = document.documentElement,
+          p = d.tagName === 'HTML' ? { left: 0, top: 0, right: innerWidth } : d.getBoundingClientRect(),
+          B = { left: Math.max(0, p.left), top: Math.max(0, p.top), right: Math.min(innerWidth, p.right) };
+        bub.style.left = Math.max(B.left + 8, Math.min(B.right - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';
+        bub.style.top = Math.max(B.top + 8, r.top - bub.offsetHeight - 8) + 'px';
       }, 450);
     },
     true,

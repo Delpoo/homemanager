@@ -87,14 +87,17 @@ export const panelFixed = body => {
 function rewriteSelector(sel, ctx) {
   let s = sel.trim();
   let host = null;
-  const root = s.match(/^:root((?::not\(\[data-theme="light"\]\))|(?:\[data-theme="(dark|light)"\]))?/);
+  // either quote: the stylesheet is formatted with single ones, the mockup wrote double ones
+  const root = s.match(/^:root((?::not\(\[data-theme=(["'])light\2\]\))|(?:\[data-theme=(["'])(dark|light)\3\]))?/);
   if (root) {
     if (root[1] && root[1].startsWith(':not'))
       host = DARK; // only meaningful inside prefers-color-scheme: dark
-    else if (root[2]) host = `:host([data-theme="${root[2]}"])`;
+    else if (root[4]) host = `:host([data-theme="${root[4]}"])`;
     else host = ctx.dark ? DARK : ':host';
     s = s.slice(root[0].length).trim();
   }
+  // a theme test left over would land on every element below the host (it once painted all of it dark)
+  if (s.includes('data-theme')) throw new Error('css: a theme test the rewriter does not know: ' + sel.trim());
   s = s.replace(PAGE, (_, pre) => pre + '.hm-doc');
   const attrs =
     ctx.maxw.map(n => `[data-maxw~="${n}"]`).join('') + ctx.minw.map(n => `:not([data-maxw~="${n}"])`).join('');

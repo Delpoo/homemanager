@@ -2587,18 +2587,27 @@ function tour20(key) {
     if (!el) return;
     const r = el.getBoundingClientRect(),
       pad = 6;
+    const d = document.documentElement,
+      p =
+        d.tagName === 'HTML' ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : d.getBoundingClientRect();
+    const B = {
+      left: Math.max(0, p.left),
+      top: Math.max(0, p.top),
+      right: Math.min(innerWidth, p.right),
+      bottom: Math.min(innerHeight, p.bottom),
+    };
     Object.assign(ring.style, {
       left: r.left - pad + 'px',
       top: r.top - pad + 'px',
       width: r.width + pad * 2 + 'px',
-      height: Math.min(r.height, innerHeight - 40) + pad * 2 + 'px',
+      height: Math.min(r.height, B.bottom - B.top - 40) + pad * 2 + 'px',
     });
-    const cw = Math.min(340, innerWidth - 24),
-      below = r.bottom + 14 + 190 < innerHeight;
+    const cw = Math.min(340, B.right - B.left - 24),
+      below = r.bottom + 14 + 190 < B.bottom;
     card.style.width = cw + 'px';
-    card.style.left = Math.max(12, Math.min(innerWidth - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';
+    card.style.left = Math.max(B.left + 12, Math.min(B.right - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';
     card.style.top =
-      (below ? Math.min(r.bottom + 14, innerHeight - 200) : Math.max(12, r.top - card.offsetHeight - 14)) + 'px';
+      (below ? Math.min(r.bottom + 14, B.bottom - 200) : Math.max(B.top + 12, r.top - card.offsetHeight - 14)) + 'px';
   };
   const show = n => {
     if (n < 0 || n >= steps.length) {

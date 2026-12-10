@@ -23,6 +23,21 @@ test(':root becomes :host, and the dark theme is the host’s attribute, never t
   assert.doesNotMatch(css, /prefers-color-scheme|:root/);
 });
 
+test('the theme tests are read with either quote, and one it does not know stops the build', () => {
+  // the stylesheet is formatted with single quotes: a theme test left over landed on every element and
+  // painted the whole panel dark, also the parts the mockup keeps light (Settings, the symbols)
+  const { css } = rewriteCss(
+    "@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --bg: #000; } }\n:root[data-theme='dark'] .y { color: blue; }",
+  );
+  assert.equal(css.split('\n').filter(l => l.startsWith(':host([data-theme="dark"]) {')).length, 1);
+  assert.ok(rule(css, ':host([data-theme="dark"]) .y'));
+  assert.doesNotMatch(css, /:not\(\[data-theme/);
+  assert.throws(() => rewriteCss('.a[data-theme="dark"] { x: 1; }'), /theme test/);
+  // the real stylesheet: its only theme tests are the host's
+  const real = rewriteCss(readFileSync(path.join(root, 'src/hm-ui/styles.css'), 'utf8')).css;
+  assert.deepEqual([...new Set(real.match(/[^\s,{}]*data-theme[^\s,{}]*/g))], [':host([data-theme="dark"])']);
+});
+
 test('html and body become .hm-doc; classes that end in -body stay', () => {
   const { css } = rewriteCss(
     'html, body { height: 100%; }\nbody > svg { x: 1; }\n.sym-body > svg { y: 1; }\n[data-body] { z: 1; }',

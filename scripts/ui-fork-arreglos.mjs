@@ -53,6 +53,20 @@ export const ARREGLOS = [
     to: "  ['pointerup', 'pointercancel', 'scroll'].forEach(ev => document.addEventListener(ev, () => {\n    clearTimeout(timer);\n    if (ev !== 'pointerup') fired = false;\n    const b = bub;\n    if (b) setTimeout(() => { b.remove(); if (bub === b) bub = null; }, ev === 'pointerup' ? 900 : 0);\n  }, true));",
     why: 'mantener apretado: soltar el dedo para el reloj; el nombre sólo sale si se mantuvo',
   },
+  // The name tip and the guide's card keep clear of the page's edges. In Home Assistant the page is the panel, not the
+  // window (the sidebar is on its left): they keep clear of the panel's edges. On a page of its own (the mockup's)
+  // document.documentElement is <html> and the box is the window, as before; in the panel it is the part of the panel
+  // (.hm-doc) that is inside the window (its content may be taller).
+  {
+    from: "      bub.style.left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';\n      bub.style.top = Math.max(8, r.top - bub.offsetHeight - 8) + 'px';",
+    to: "      const d = document.documentElement, p = d.tagName === 'HTML' ? { left: 0, top: 0, right: innerWidth } : d.getBoundingClientRect(), B = { left: Math.max(0, p.left), top: Math.max(0, p.top), right: Math.min(innerWidth, p.right) };\n      bub.style.left = Math.max(B.left + 8, Math.min(B.right - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px';\n      bub.style.top = Math.max(B.top + 8, r.top - bub.offsetHeight - 8) + 'px';",
+    why: 'el globito del nombre queda dentro del panel',
+  },
+  {
+    from: "    const r = el.getBoundingClientRect(), pad = 6;\n    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, innerHeight - 40) + pad * 2 + 'px' });\n    const cw = Math.min(340, innerWidth - 24), below = r.bottom + 14 + 190 < innerHeight;\n    card.style.width = cw + 'px';\n    card.style.left = Math.max(12, Math.min(innerWidth - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';\n    card.style.top = (below ? Math.min(r.bottom + 14, innerHeight - 200) : Math.max(12, r.top - card.offsetHeight - 14)) + 'px';",
+    to: "    const r = el.getBoundingClientRect(), pad = 6;\n    const d = document.documentElement, p = d.tagName === 'HTML' ? { left: 0, top: 0, right: innerWidth, bottom: innerHeight } : d.getBoundingClientRect();\n    const B = { left: Math.max(0, p.left), top: Math.max(0, p.top), right: Math.min(innerWidth, p.right), bottom: Math.min(innerHeight, p.bottom) };\n    Object.assign(ring.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, B.bottom - B.top - 40) + pad * 2 + 'px' });\n    const cw = Math.min(340, B.right - B.left - 24), below = r.bottom + 14 + 190 < B.bottom;\n    card.style.width = cw + 'px';\n    card.style.left = Math.max(B.left + 12, Math.min(B.right - cw - 12, r.left + r.width / 2 - cw / 2)) + 'px';\n    card.style.top = (below ? Math.min(r.bottom + 14, B.bottom - 200) : Math.max(B.top + 12, r.top - card.offsetHeight - 14)) + 'px';",
+    why: 'la tarjeta de la guía queda dentro del panel',
+  },
 ];
 
 // The same list over any text that holds the mockup (the comparison serves the whole page): each `from` once.

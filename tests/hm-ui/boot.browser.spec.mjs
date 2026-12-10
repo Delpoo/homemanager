@@ -117,6 +117,24 @@ test('a notice and a dialog are placed on the panel, not on the window', async (
   expect(back).toEqual([256, 0, 1024 - 256, 800]);
 });
 
+test('the guide’s card stays inside the panel, clear of Home Assistant’s bar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  // a narrow window with the bar open: the panel is 344 px wide, less than the card
+  await page.setViewportSize({ width: 600, height: 800 });
+  await openPanel(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--bar', '256px'));
+  await page.evaluate(() => window.hm.api().tab('controles'));
+  await page.waitForTimeout(150);
+  await page.evaluate(() => window.hm.root().querySelector('.screen[style*="flex"] .tour-btn').click());
+  await page.waitForTimeout(400);
+  const card = await page.evaluate(() => {
+    const r = window.hm.root().querySelector('.tour-card').getBoundingClientRect();
+    return { left: r.left, right: r.right };
+  });
+  expect(card.left).toBeGreaterThanOrEqual(256 + 12);
+  expect(card.right).toBeLessThanOrEqual(600 - 12);
+});
+
 test('the theme is always explicit and dark draws dark', async ({ page }) => {
   await openPanel(page, { dark: true });
   const look = () =>
