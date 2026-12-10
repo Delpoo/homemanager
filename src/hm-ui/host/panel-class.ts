@@ -6,7 +6,15 @@ export interface PanelHass {
   locale?: { language?: string };
   themes?: { darkMode?: boolean };
   user?: { id?: string };
+  /** The user's choice for HA's sidebar: «always_hidden» hides it also on a wide screen. */
+  dockedSidebar?: string;
+  /** Inside HA's phone app: when the app has a menu of its own, HA shows no menu button. */
+  auth?: { external?: { config?: { hasSidebar?: boolean } } };
 }
+
+/** Whether the panel shows the button that opens HA's sidebar: when HA's own pages show theirs (its ha-menu-button). */
+export const wantsMenu = (hass: PanelHass | undefined, narrow: boolean): boolean =>
+  (narrow || hass?.dockedSidebar === 'always_hidden') && !hass?.auth?.external?.config?.hasSidebar;
 
 const MENU =
   '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
@@ -36,6 +44,7 @@ export class HomeManagerPanel extends HTMLElement {
     if (this.dataset.theme !== theme) this.dataset.theme = theme;
     this.mounted?.setLang(langOf(hass));
     this.mount();
+    this.paintMenu();
   }
   get hass(): PanelHass | undefined {
     return this._hass;
@@ -64,12 +73,12 @@ export class HomeManagerPanel extends HTMLElement {
     this.paintMenu();
   }
 
-  /** On a phone Home Assistant hides its sidebar; the panel must offer the button that opens it. */
+  /** On a phone, or when the user hid it for good, HA hides its sidebar: the panel offers the button that opens it. */
   private paintMenu(): void {
     const top = this.shadow.querySelector('.top');
     if (!top) return;
     let b = this.shadow.querySelector<HTMLButtonElement>('#ha-menu');
-    if (!this._narrow) {
+    if (!wantsMenu(this._hass, this._narrow)) {
       b?.remove();
       return;
     }

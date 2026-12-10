@@ -2125,7 +2125,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
       .filter(([id, w]) => w > 0 && inRoom(id))
       .sort((a, c) => c[1] - a[1]);
     if (room && !use.length) return empty(T('Nada consume en este espacio', 'Nothing uses power in this space'));
-    const total = room ? use.reduce((a, [, w]) => a + w, 0) : 1140;
+    const total = room ? use.reduce((a, [, w]) => a + w, 0) : W('NowBody.total', 0);
     const top = b.top === 'all' ? use : use.slice(0, b.top || 3);
     const big =
       total >= 1000 ? [(total / 1000).toFixed(2).replace('.', LANG === 'es' ? ',' : '.'), 'kW'] : [String(total), 'W'];

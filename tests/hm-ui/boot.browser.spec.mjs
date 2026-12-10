@@ -30,6 +30,20 @@ test('starts without a home and draws every screen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('without a home it counts no alert and shows no power (both were written in the mockup)', async ({ page }) => {
+  await openPanel(page);
+  for (const id of SCREENS) {
+    await page.evaluate(s => window.hm.api().tab(s), id);
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => window.hm.root().querySelector('#top-alerts').hidden)).toBe(true);
+  }
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.nbig'))).toBe(true);
+  const big = await page.evaluate(() => window.hm.root().querySelector('.nbig').textContent);
+  expect(big).not.toMatch(/1[.,]14/);
+  expect(big).toMatch(/^0\s*W/);
+});
+
 test('every section of Ajustes opens without a home', async ({ page }) => {
   const errors = await openPanel(page);
   await page.evaluate(() => window.hm.api().tab('ajustes'));
@@ -294,6 +308,20 @@ test('Back of the browser does what the nearest way back does: first the open se
   // then the screen
   await page.goBack();
   await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
+  // on the first screen, a popover is still a step: Back closes it and stays in HomeManager
+  const at = page.url();
+  await page.evaluate(() => window.hm.root().querySelector('#top-home').click());
+  await expect.poll(state).toMatchObject({ screen: 'uso', depth: 1, hash: '#hm/uso' });
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => !!window.hm?.root().querySelector('.hpop19'))).toBe(false);
+  expect(page.url()).toBe(at);
+  await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
+  // a popover closed on the screen takes its step with it
+  await page.evaluate(() => window.hm.root().querySelector('#top-home').click());
+  await expect.poll(state).toMatchObject({ depth: 1 });
+  await page.evaluate(() => window.hm.root().querySelector('.hpop19').remove());
+  await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
+  expect(page.url()).toBe(at);
 });
 
 test('what a panel puts on window stays in that panel', async ({ page }) => {
@@ -342,6 +370,25 @@ test('on a phone the panel offers Home Assistant’s menu button', async ({ page
   expect(got).toBe('toggled');
   await page.evaluate(() => (window.hm.el().narrow = false));
   expect(await page.evaluate(() => !!window.hm.root().querySelector('#ha-menu'))).toBe(false);
+});
+
+test('the menu button also when the sidebar is hidden for good, and not inside a phone app with its own menu', async ({
+  page,
+}) => {
+  await openPanel(page);
+  const menu = () => page.evaluate(() => !!window.hm.root().querySelector('#ha-menu'));
+  const hass = patch => page.evaluate(p => (window.hm.el().hass = { ...window.hm.el().hass, ...p }), patch);
+  expect(await menu()).toBe(false);
+  // Profile › «Always hide the sidebar» on a wide screen: HA's own pages show their menu button, so does the panel
+  await hass({ dockedSidebar: 'always_hidden' });
+  expect(await menu()).toBe(true);
+  await hass({ dockedSidebar: 'docked' });
+  expect(await menu()).toBe(false);
+  // HA's phone app with a menu of its own: no button, as on HA's pages
+  await page.evaluate(() => (window.hm.el().narrow = true));
+  expect(await menu()).toBe(true);
+  await hass({ auth: { external: { config: { hasSidebar: true } } } });
+  expect(await menu()).toBe(false);
 });
 
 test('a quick tap does not leave the name tip armed: the next tap counts; holding still shows the name', async ({

@@ -1062,6 +1062,8 @@ const PRODUCT_LISTS = [
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
 // screen does (PLAN §4.2): it closes an open notice, guide or popover; then it presses the open view's own ‹ (a
 // block, a step, a section), which goes back a screen when it is the screen's own; with no ‹, it goes back a screen.
+// `navDepth` counts what Back can close: the screens behind, plus one while a notice, guide or popover is open (so on
+// the first screen Back closes it instead of leaving HomeManager). The host follows it as they open and close.
 const boot = inv.boot.stmt;
 pieceText.set(
   boot,
@@ -1075,7 +1077,7 @@ const HM_API = {
   screen: () => screen,
   setLang: l => { lang = l === 'en' ? 'en' : 'es'; draw(); },
   recover: () => hmRecover20(),
-  navDepth: () => NAV.length,
+  navDepth: () => NAV.length + (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0),
   back: () => {
     const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
     const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');

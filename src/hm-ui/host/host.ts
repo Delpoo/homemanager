@@ -237,6 +237,10 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   };
   window.addEventListener('popstate', onPop);
   undo.add(() => window.removeEventListener('popstate', onPop));
+  // A notice, guide or popover is a step Back closes (navDepth counts it): its entry comes and goes with it.
+  // Dialogs and the guide hang from the page, popovers from #app.
+  const overlays = new MutationObserver(() => syncNav());
+  undo.add(() => overlays.disconnect());
 
   // The interface keeps its screen in location.hash; the panel keeps it here instead.
   let hash = '';
@@ -332,6 +336,9 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   };
   api = (opts.start ?? builtStart)(env);
   syncNav();
+  overlays.observe(body, { childList: true });
+  const appEl = shadow.getElementById('app');
+  if (appEl) overlays.observe(appEl, { childList: true });
   const mounted = api;
   return {
     api: mounted,
