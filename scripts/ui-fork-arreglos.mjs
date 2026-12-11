@@ -142,6 +142,13 @@ export const ARREGLOS = [
     to: 'const [pts0, setPts] = useState(base);\n  const pts = pts0.length === base.length ? pts0 : base;',
     why: 'el gráfico pasado a barras se dibuja desde el primer momento con sus 7 barras',
   },
+  // «Check» and «If it fails» left the automations (note v23-14), but the row that opens them still named them.
+  {
+    in: 'ajustes',
+    from: "pAutos: ['When → Do → Check → If it fails. Saved in Home Assistant.', 'Cuando → Hacer → Comprobar → Si falla. Se guardan en Home Assistant.']",
+    to: "pAutos: ['When → Do. Saved in Home Assistant.', 'Cuando → Hacer. Se guardan en Home Assistant.']",
+    why: 'la fila de Automatizaciones ya no nombra Comprobar ni Si falla (v23-14)',
+  },
 ];
 
 // The same list over any text that holds the mockup (the comparison serves the whole page): each `from` once.

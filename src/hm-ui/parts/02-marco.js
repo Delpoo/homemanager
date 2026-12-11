@@ -300,10 +300,6 @@ function alertsPop20() {
     old.remove();
     return;
   }
-  if (screen === 'casa') {
-    window.dispatchEvent(new CustomEvent('hm-alerts'));
-    return;
-  }
   const list = ALERTS20[screen] || ALERTS20.uso;
   const pop = document.createElement('div');
   pop.className = 'apop20';

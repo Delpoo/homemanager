@@ -200,8 +200,11 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   const page = window.history;
   let depth = 0;
   let skip = 0;
+  // A reload, or coming back to this page, can land on an entry of an earlier visit's steps (#hm/…) while the
+  // interface starts on its first screen: the page first goes back to that screen's entry, so each Back is one step.
+  let landing = depthOf(page.state as HistoryState) ?? 0;
   function syncNav(): void {
-    if (!api) return;
+    if (!api || landing) return;
     const want = api.navDepth();
     while (depth < want) {
       depth++;
@@ -216,6 +219,11 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     }
   }
   const onPop = (e: PopStateEvent): void => {
+    if (landing) {
+      landing = 0;
+      syncNav();
+      return;
+    }
     if (skip) {
       skip--;
       return;
@@ -237,8 +245,19 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   };
   window.addEventListener('popstate', onPop);
   undo.add(() => window.removeEventListener('popstate', onPop));
-  // A notice, guide or popover is a step Back closes (navDepth counts it): its entry comes and goes with it.
-  // Dialogs and the guide hang from the page, popovers from #app.
+  if (landing) {
+    page.go(-landing);
+    // Without that entry (a browser that dropped it) the page stays: this one becomes the first screen's.
+    const late = window.setTimeout(() => {
+      if (!landing) return;
+      landing = 0;
+      page.replaceState({ ...(page.state as object), hmDepth: 0 }, '', location.pathname + location.search);
+      syncNav();
+    }, 1500);
+    undo.add(() => window.clearTimeout(late));
+  }
+  // A notice, guide, popover or open list is a step Back closes (navDepth counts it): its entry comes and goes with it.
+  // Dialogs and the guide hang from the page, popovers from #app; a list's button says aria-expanded, anywhere.
   const overlays = new MutationObserver(() => syncNav());
   undo.add(() => overlays.disconnect());
 
@@ -339,6 +358,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   overlays.observe(body, { childList: true });
   const appEl = shadow.getElementById('app');
   if (appEl) overlays.observe(appEl, { childList: true });
+  overlays.observe(shadow, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
   const mounted = api;
   return {
     api: mounted,

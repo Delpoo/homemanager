@@ -41,9 +41,14 @@ const HM_API = {
     draw();
   },
   recover: () => hmRecover20(),
-  navDepth: () => NAV.length + (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0),
+  navDepth: () =>
+    NAV.length +
+    (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0) +
+    (document.querySelector('.dd22.open') ? 1 : 0),
   back: () => {
     const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
+    const list = near('.dd22.open > .dd-cur');
+    if (list) return list.click();
     const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
     if (shut) return shut.click();
     const pop = document.querySelector('.hpop19, .apop20, .cpop19');

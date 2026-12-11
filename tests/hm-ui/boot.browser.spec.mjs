@@ -397,6 +397,96 @@ test('Back of the browser does what the nearest way back does: first the open se
   expect(page.url()).toBe(at);
 });
 
+test('Back closes an open list first, also on the first screen, and stays in HomeManager', async ({ page }) => {
+  await openPanel(page);
+  const at = page.url();
+  const state = () =>
+    page.evaluate(() => ({
+      screen: window.hm.api().screen(),
+      depth: window.hm.api().navDepth(),
+      hash: location.hash,
+      open: !!window.hm.root().querySelector('.dd22.open'),
+    }));
+  const openList = () =>
+    page.evaluate(() =>
+      [...window.hm.root().querySelectorAll('.dd22 > .dd-cur')].find(b => b.offsetParent !== null).click(),
+    );
+  // Ficha as the first screen (no step behind): the open list is the only step
+  await page.evaluate(() => window.hm.api().tab('ficha'));
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 0, hash: '', open: false });
+  await openList();
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: true });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 0, hash: '', open: false });
+  expect(page.url()).toBe(at);
+  // with a screen behind: the list, then the screen
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
+  await openList();
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha', open: true });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
+  // a list closed by choosing takes its step with it
+  await openList();
+  await expect.poll(state).toMatchObject({ depth: 2, open: true });
+  await page.evaluate(() => window.hm.root().querySelector('.dd22.open .dd-row:not(.on)').click());
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
+  // (that choice is a change: the next Back asks before leaving the Ficha, as the other tests show)
+  expect(page.url()).toBe(at + '#hm/ficha');
+});
+
+test('after reloading on a step the panel starts on its first entry: each Back is one step', async ({ page }) => {
+  await page.goto('/tests/browser/fixtures/hm-ui.html');
+  const start = page.url();
+  await openPanel(page);
+  await page.evaluate(() => window.hm.root().querySelector('#top-gear').click());
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#hm/ajustes');
+  // the reload keeps the address and the entry of that step; the panel starts on Uso
+  await page.reload();
+  await page.waitForFunction(() => window.hm?.ready);
+  await page.evaluate(() => window.hm.open({}));
+  await page.waitForFunction(() => window.hm.root(0).querySelector('#root')?.children.length > 0);
+  const state = () =>
+    page.evaluate(() => ({ screen: window.hm.api().screen(), depth: window.hm.api().navDepth(), hash: location.hash }));
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha' });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
+  expect(page.url()).toBe(start);
+});
+
+test('a list near the bottom of what scrolls opens upward and stays inside the panel', async ({ page }) => {
+  await openPanel(page);
+  await page.evaluate(() => window.hm.api().tab('ficha'));
+  await page.waitForTimeout(200);
+  const placed = await page.evaluate(async () => {
+    const dd = [...window.hm.root().querySelectorAll('.dd22')].find(d => d.offsetParent !== null);
+    // the nearest box that scrolls, across the panel's shadow root, as the list measures it
+    let box = dd.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement || box.parentNode?.host;
+    const fit = () => {
+      const b = box.getBoundingClientRect();
+      box.scrollTop += dd.getBoundingClientRect().bottom - (Math.min(innerHeight, b.bottom) - 24);
+    };
+    fit();
+    await new Promise(r => requestAnimationFrame(r));
+    fit();
+    dd.querySelector('.dd-cur').click();
+    await new Promise(r => setTimeout(r, 150));
+    const list = dd.querySelector('.dd-list');
+    const r = list.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    return {
+      up: list.classList.contains('up'),
+      inside: r.top >= Math.max(0, b.top) - 1 && r.bottom <= Math.min(innerHeight, b.bottom) + 1,
+      above: r.bottom <= dd.getBoundingClientRect().top + 1,
+    };
+  });
+  expect(placed).toEqual({ up: true, inside: true, above: true });
+});
+
 test('what a panel puts on window stays in that panel', async ({ page }) => {
   await openPanel(page);
   await page.evaluate(() => window.hm.open({ user: 'u2' }));

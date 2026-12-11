@@ -84,10 +84,7 @@ function AJUSTES_CLASS(DCLogic) {
           'Warnings and highlights when a reading crosses a limit. They never send commands.',
           'Avisos y resaltados cuando una lectura pasa un límite. Nunca envían comandos.',
         ],
-        pAutos: [
-          'When → Do → Check → If it fails. Saved in Home Assistant.',
-          'Cuando → Hacer → Comprobar → Si falla. Se guardan en Home Assistant.',
-        ],
+        pAutos: ['When → Do. Saved in Home Assistant.', 'Cuando → Hacer. Se guardan en Home Assistant.'],
         pHealth: ['What is not working and how to fix it.', 'Lo que no está funcionando y cómo arreglarlo.'],
         pData: ['Copies of the plan to keep, move or go back.', 'Copias del plano para guardar, mover o volver atrás.'],
         pHelp: [
@@ -140,10 +137,6 @@ function AJUSTES_CLASS(DCLogic) {
         localAt: ['This device opens at:', 'Este equipo abre en:'],
 
         tInitial: ['Saved: the plan will open here.', 'Guardada: el plano abrirá acá.'],
-        tClose: [
-          'Settings close (in this mockup they stay open).',
-          'Ajustes se cierra (en esta maqueta queda abierto).',
-        ],
         h_theme: [
           'Light or dark look of HomeManager. Automatic follows Home Assistant. Only in this browser.',
           'Aspecto claro u oscuro de HomeManager. Automático sigue a Home Assistant. Sólo en este navegador.',
@@ -437,7 +430,7 @@ function AJUSTES_CLASS(DCLogic) {
           else if (NAV.length) navBack();
           else this.setState({ view: 'list' });
         },
-        closePanel: () => (window.hmCloseSettings19 ? window.hmCloseSettings19() : toast(L.tClose)),
+        closePanel: () => window.hmCloseSettings19(),
         crumb: s.view === 'list' ? 'HomeManager' : groupOf[s.view],
         title,
         isRooms: s.view === 'rooms',

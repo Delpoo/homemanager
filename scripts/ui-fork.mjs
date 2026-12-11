@@ -224,6 +224,34 @@ for (const w of inv.writeOnly || []) {
   const b = MAIN0.indexOf('</div>', a) + '</div>'.length;
   cut('main', a, b, 'barra «Maqueta · probar con»', 'kindbar');
 }
+// F2. branches for screens and views that left with the cut: they can no longer happen
+cutText(
+  "if (screen === 'casa') { window.dispatchEvent(new CustomEvent('hm-alerts')); return; }",
+  'rama de Tu casa en alertsPop20',
+);
+changeMain(
+  "view === 'history' || view === 'timers' || view === 'confirm' || view === 'rset' || view === 'rha'",
+  "view === 'history' || view === 'confirm'",
+  'vistas del control que salieron (timers, rset, rha)',
+);
+// Ajustes closes through the panel (window.hmCloseSettings19 is always there): the mockup's notice that it stays open
+// leaves with its text.
+{
+  const changeAj = (from, to, why) => {
+    const at = once(AJ0, from);
+    replace('aj', at, at + from.length, to, why, from.slice(0, 50) + ' → ' + to.slice(0, 50));
+  };
+  changeAj(
+    'closePanel: () => (window.hmCloseSettings19 ? window.hmCloseSettings19() : toast(L.tClose))',
+    'closePanel: () => window.hmCloseSettings19()',
+    'Ajustes se cierra siempre por el panel',
+  );
+  changeAj(
+    " tClose: ['Settings close (in this mockup they stay open).', 'Ajustes se cierra (en esta maqueta queda abierto).'],",
+    '',
+    'texto que sólo usaba esa rama',
+  );
+}
 // G. js-ajustes: keys and locals the template never uses, and the old Ahora view
 const AJ_OLD_NOW = ['nowEl', 'isNow'];
 const renderValsOf = s => {
@@ -674,6 +702,12 @@ function entriesToWorld(key, obj, props) {
   });
 }
 const mix = campos.mezcla;
+// Every kept constant that inv/datos.md §1 counts as mixed («mixto») needs its rule: without one, its example homes,
+// devices and readings would stay written in the program, and the wide check of fork/textos.json can explain those
+// words by their text elsewhere and let them pass.
+for (const r of datos.rows.filter(r => r.cat === 'mixto'))
+  if (decls.has(r.name) && inv.pieces[decls.get(r.name).i].keep && !mix[r.name])
+    throw new Error(`mixed constant «${r.name}» missing in fork/campos.json «mezcla» (inv/datos.md §1)`);
 for (const [name, rule] of Object.entries(mix)) {
   const e = decls.get(name);
   if (!e) throw new Error('mixed constant not found: ' + name);
@@ -1064,10 +1098,11 @@ const PRODUCT_LISTS = [
   .filter(n => decls.has(n))
   .sort();
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
-// screen does (PLAN §4.2): it closes an open notice, guide or popover; then it presses the open view's own ‹ (a
-// block, a step, a section), which goes back a screen when it is the screen's own; with no ‹, it goes back a screen.
-// `navDepth` counts what Back can close: the screens behind, plus one while a notice, guide or popover is open (so on
-// the first screen Back closes it instead of leaving HomeManager). The host follows it as they open and close.
+// screen does (PLAN §4.2): it closes an open drop-down list first (it lies on top, also inside a notice), then an open
+// notice, guide or popover; then it presses the open view's own ‹ (a block, a step, a section), which goes back a
+// screen when it is the screen's own; with no ‹, it goes back a screen. `navDepth` counts what Back can close: the
+// screens behind, plus one while a notice, guide or popover is open and one while a list is open (so on the first
+// screen Back closes them instead of leaving HomeManager). The host follows it as they open and close.
 const boot = inv.boot.stmt;
 pieceText.set(
   boot,
@@ -1081,9 +1116,14 @@ const HM_API = {
   screen: () => screen,
   setLang: l => { lang = l === 'en' ? 'en' : 'es'; draw(); },
   recover: () => hmRecover20(),
-  navDepth: () => NAV.length + (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0),
+  navDepth: () =>
+    NAV.length +
+    (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0) +
+    (document.querySelector('.dd22.open') ? 1 : 0),
   back: () => {
     const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
+    const list = near('.dd22.open > .dd-cur');
+    if (list) return list.click();
     const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
     if (shut) return shut.click();
     const pop = document.querySelector('.hpop19, .apop20, .cpop19');
@@ -1111,11 +1151,97 @@ FRAME = FRAME.replaceAll('"Configuración"', '"Ajustes"')
   .replace(/(<span id="home-name">)[^<]*(<\/span>)/, '$1$2')
   .replace(/(<span class="clock">)[^<]*(<\/span>)/, '$1$2')
   .replace(/<p class="boot">[^<]*<\/p>/, '');
+// The stylesheet keeps no rules for what left with the cut: Tu casa (.casa), the notes and the review bar (.notes,
+// .review, .rv-*, .langs), the edit band (.editband) and the «probar con» bar (.kindbar). No element of the program
+// carries those classes (the boot below checks it), so a selector that names one matches nothing: it leaves, and a
+// rule with no selector left leaves whole. One that names it inside :is()/:not()/:where() stops the fork.
+const DEAD_CLASSES = ['casa', 'notes', 'editband', 'review', 'langs', 'kindbar'];
+const DEAD_CSS = new RegExp(`\\.(?:${DEAD_CLASSES.join('|')}|rv-[\\w-]+)(?![\\w-])`);
+const DEAD_DOM = [...DEAD_CLASSES.map(c => '.' + c), '[class^="rv-"]', '[class*=" rv-"]'].join(', ');
+let cssPruned = 0;
+function pruneCss(css) {
+  let out = '';
+  let i = 0;
+  // the end of the block that opens at «{», with quotes and nested blocks
+  const blockEnd = from => {
+    let depth = 0;
+    let quote = null;
+    for (let k = from; k < css.length; k++) {
+      const c = css[k];
+      if (quote) {
+        if (c === '\\') k++;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'") quote = c;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) return k + 1;
+    }
+    throw new Error('css: a block does not close');
+  };
+  // commas outside parentheses separate the selectors of a rule
+  const selectors = prelude => {
+    const list = [];
+    let depth = 0;
+    let at = 0;
+    for (let k = 0; k < prelude.length; k++) {
+      if (prelude[k] === '(') depth++;
+      else if (prelude[k] === ')') depth--;
+      else if (prelude[k] === ',' && !depth) (list.push(prelude.slice(at, k)), (at = k + 1));
+    }
+    return [...list, prelude.slice(at)];
+  };
+  const outside = sel => {
+    let t = sel;
+    while (/\([^()]*\)/.test(t)) t = t.replace(/\([^()]*\)/g, '');
+    return t;
+  };
+  while (i < css.length) {
+    const open = css.indexOf('{', i);
+    const semi = css.indexOf(';', i);
+    if (open < 0 || (semi >= 0 && semi < open && css.slice(i, semi).trim().startsWith('@'))) {
+      // the rest, or an at-rule without a block
+      const end = open < 0 ? css.length : semi + 1;
+      out += css.slice(i, end);
+      i = end;
+      continue;
+    }
+    const end = blockEnd(open);
+    const prelude = css.slice(i, open);
+    const body = css.slice(open + 1, end - 1);
+    const head = prelude.trim();
+    if (/^@(media|supports|container|layer)\b/.test(head)) {
+      const inner = pruneCss(body);
+      if (inner.trim()) out += prelude + '{' + inner + '}';
+    } else if (head.startsWith('@')) out += css.slice(i, end);
+    else {
+      const sels = selectors(prelude);
+      const keep = sels.filter(sel => {
+        if (!DEAD_CSS.test(sel)) return true;
+        if (!DEAD_CSS.test(outside(sel))) throw new Error('css: a class that left, inside parentheses: ' + sel.trim());
+        return false;
+      });
+      if (!keep.length) cssPruned++;
+      else {
+        const lead = prelude.match(/^\s*/)[0];
+        out += lead + keep.map(x => x.trim()).join(', ') + ' {' + body + '}';
+        if (keep.length < sels.length) cssPruned++;
+      }
+    }
+    i = end;
+  }
+  return out;
+}
 const CSS =
-  CSS0.replace(/\/\*[\s\S]*?\*\//g, '')
+  pruneCss(CSS0.replace(/\/\*[\s\S]*?\*\//g, ''))
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim() + '\n';
+if (DEAD_CSS.test(CSS)) throw new Error('css: a rule of what left stayed: ' + CSS.match(DEAD_CSS)[0]);
+log.push({
+  in: 'css',
+  line: 0,
+  why: 'reglas de lo que salió (' + DEAD_CLASSES.join(', ') + ', rv-*)',
+  name: cssPruned + ' reglas',
+});
 
 // ===== 6. Write =====
 const out = path.join(root, 'src/hm-ui');
@@ -1274,7 +1400,12 @@ for (const m of manual) problems.push(`colgado sin regla: ${m.in}:${m.line} ${m.
       // a key that ends in «…» covers the long texts that start like it (help texts)
       const key = t in reasons ? t : Object.keys(reasons).find(k => k.endsWith('…') && t.startsWith(k.slice(0, -1)));
       seen.add(key ?? t);
+      // a reason given as { razon, archivos } holds only in those files (a room's name in a hand-drawn plan is not a
+      // reason for the same name in the program's lists)
+      const where = key && typeof reasons[key] === 'object' ? reasons[key].archivos : null;
       if (!key) unexplained.push(`${file}:${line} «${t.slice(0, 90).replace(/\n/g, '⏎')}»`);
+      else if (where && !where.includes(file))
+        unexplained.push(`${file}:${line} «${t.slice(0, 90)}» (su razón vale sólo en ${where.join(', ')})`);
     }
   };
   for (const f of [...fileNames.map(n => `parts/${n}.js`), 'ajustes/settings.js']) {
@@ -1350,13 +1481,21 @@ if (!process.argv.includes('--no-boot') && !problems.length) {
         });
         await pg.goto('http://maqueta.test/#' + screen, { waitUntil: 'load' });
         await pg.waitForTimeout(300);
-        const r = await pg.evaluate(() => ({
-          kids: (document.querySelector('#root') || { children: [] }).children.length,
-          caught: window.__hmCaught || [],
-        }));
+        const r = await pg.evaluate(
+          dead => ({
+            kids: (document.querySelector('#root') || { children: [] }).children.length,
+            caught: window.__hmCaught || [],
+            // the mockup's own frame around #root still has its notes and edit band: only the program's part counts
+            dead: [...(document.querySelector('#root')?.querySelectorAll(dead) || [])]
+              .map(e => e.className)
+              .slice(0, 3),
+          }),
+          DEAD_DOM,
+        );
         booted[mode + ' · ' + screen] = { ...r, errors };
         if (!r.kids || r.caught.length || errors.length)
           problems.push(`no arranca (${mode}, ${screen}): ${r.kids} hijos; ${[...r.caught, ...errors].join(' · ')}`);
+        if (r.dead.length) problems.push(`clase de lo que salió (${mode}, ${screen}): ${r.dead.join(' · ')}`);
         await pg.close();
       }
     }
