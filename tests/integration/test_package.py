@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import zipfile
@@ -36,6 +37,28 @@ def test_archive_is_reproducible_allowlisted_and_checksummed(source, tmp_path):
         assert set(archive.namelist()) == packager.ALLOWED
         for name in archive.namelist():
             assert archive.read(name) == (source / name).read_bytes()
+
+
+def test_the_allowlist_ships_every_bundle_the_build_writes_and_the_integration_serves():
+    # The fake folder above is built from the list itself; this reads what the build really copies to the integration.
+    root = Path(__file__).parents[2]
+    build = (root / "scripts/build.mjs").read_text(encoding="utf-8")
+    built = set(re.findall(r"custom_components/homemanager/(frontend/[\w.-]+\.js)", build))
+    assert built == {"frontend/homemanager.js", "frontend/homemanager-app.js"}
+    assert built == {name for name in packager.ALLOWED if name.startswith("frontend/")}
+    const = (root / "custom_components/homemanager/const.py").read_text(encoding="utf-8")
+    served = {f"frontend/{name}" for name in re.findall(r'^(?:FRONTEND|PANEL)_FILENAME = "([^"]+)"', const, re.M)}
+    assert served == built
+
+
+def test_the_real_build_output_packages_when_present(tmp_path):
+    # After `npm run build` (CI runs `npm run package` after it), the real integration folder must pass the packager.
+    source = Path(__file__).parents[2] / "custom_components/homemanager"
+    if not (source / "frontend/homemanager-app.js").is_file():
+        pytest.skip("run `npm run build` first")
+    packager.package(source, tmp_path / "real.zip")
+    with zipfile.ZipFile(tmp_path / "real.zip") as archive:
+        assert set(archive.namelist()) == packager.ALLOWED
 
 
 def test_unexpected_private_file_is_refused_before_packaging(source, tmp_path):

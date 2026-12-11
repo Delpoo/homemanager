@@ -32,13 +32,15 @@ async def test_setup_registers_panel_and_bundle(hass: HomeAssistant, setup_integ
     assert hass.data["homemanager_module_url"].startswith("/homemanager_files/homemanager.js?v=")
 
 
-async def test_panel_falls_back_to_the_card_bundle(hass: HomeAssistant, bundle_dir) -> None:
+async def test_without_the_panel_bundle_there_is_no_blank_panel(hass: HomeAssistant, bundle_dir, caplog) -> None:
+    # The card bundle no longer defines the panel's element: falling back to it would leave the sidebar panel blank.
     (bundle_dir / "homemanager-app.js").unlink()
     entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    module_url = hass.data[DATA_PANELS]["homemanager"].config["_panel_custom"]["module_url"]
-    assert module_url.startswith("/homemanager_files/homemanager.js?v=")
+    assert "homemanager" not in hass.data.get(DATA_PANELS, {})
+    assert hass.data["homemanager_module_url"].startswith("/homemanager_files/homemanager.js?v=")
+    assert "Panel bundle" in caplog.text
 
 
 async def test_missing_bundle_keeps_storage_working(hass: HomeAssistant, tmp_path, monkeypatch, hass_ws_client) -> None:

@@ -137,11 +137,13 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
     url = f"{FRONTEND_URL_BASE}/{FRONTEND_FILENAME}?v={version}"
     # Dashboards load the card bundle only when the integration option asks for it.
     hass.data[f"{DOMAIN}_module_url"] = url
-    # The sidebar panel has a bundle of its own (the app); an install without it falls back to the card bundle.
+    # The sidebar panel has a bundle of its own (the app). The card bundle does not define the panel's element, so an
+    # install without the app bundle keeps the card for dashboards and creates no panel instead of a blank one.
     panel_bundle = FRONTEND_DIR / PANEL_FILENAME
-    panel_url = url
-    if await hass.async_add_executor_job(panel_bundle.is_file):
-        panel_url = f"{FRONTEND_URL_BASE}/{PANEL_FILENAME}?v={await hass.async_add_executor_job(_bundle_version, panel_bundle)}"
+    if not await hass.async_add_executor_job(panel_bundle.is_file):
+        _LOGGER.error("Panel bundle %s is missing; build it with `npm run build` or install a release package", panel_bundle)
+        return
+    panel_url = f"{FRONTEND_URL_BASE}/{PANEL_FILENAME}?v={await hass.async_add_executor_job(_bundle_version, panel_bundle)}"
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
