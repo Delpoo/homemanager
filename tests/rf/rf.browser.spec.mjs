@@ -7,6 +7,11 @@ const { version } = JSON.parse(readFileSync(new URL('../../package.json', import
 // No code ever travels: captures are candidate ids, buttons fingerprints.
 import { setup, ceiling, calls, learnFromEdit } from '../browser/rf-helpers.mjs';
 
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
+
 test('a new remote is a name and an icon; any button is learned, tried and saved', async ({ page }) => {
   const rf = await setup(page);
   await rf.getByRole('button', { name: 'Nuevo control', exact: true }).click();
@@ -359,81 +364,84 @@ test('Devices shows each board once, keeps other ESPHome devices apart and says 
   await expect(athom.getByText('✓ Recibe bien: tipo 1, tamaño 24, pulso 400 µs.')).toBeVisible();
 });
 
-test('speed stops send on tap, including the current stop, and once per drag', async ({ page }) => {
-  await page.goto('/tests/browser/fixtures/card.html');
-  await page.waitForFunction(() => window.testHarnessReady);
-  await page.evaluate(async () => {
-    const { openPanel } = await import('/.work/panels/native-panel.js');
-    const entity = {
-      state: 'on',
-      attributes: {
-        friendly_name: 'Ventilador RF',
-        supported_features: 1 | 16 | 32,
-        percentage: 33,
-        percentage_step: 100 / 6,
-        assumed_state: true,
-        homemanager_remote: 'ventilador',
-      },
-      last_updated: new Date().toISOString(),
-    };
-    window.sent = [];
-    window.assumed = [];
-    openPanel({
-      panel: null,
-      device: {
-        id: 'fan',
-        roomId: null,
-        kind: 'fan',
-        position: { x: 0.5, y: 0.5 },
-        mobility: 'fixed',
-        display: { label: 'Ventilador RF', icon: 'mdi:fan' },
-        bindings: { entityId: 'fan.ventilador', primaryAction: null, advancedPopupId: null },
-        state: { value: 'unknown', confidence: 'unknown' },
-      },
-      state: {
-        value: 'on',
-        confidence: 'estimated',
-        observedAt: null,
-        sourceEntityId: 'fan.ventilador',
-        command: null,
-      },
-      configuration: { actions: {}, panels: {}, stateSources: {} },
-      availability: () => ({ available: false }),
-      onAction: async () => {},
-      getEntity: () => entity,
-      entityAvailability: () => ({ available: true }),
-      onEntityCommand: async command => window.sent.push(command),
-      onAssume: async isOn => window.assumed.push(isOn),
+test.describe('the published card', () => {
+  test.use({ cardBuild: 'published' });
+  test('speed stops send on tap, including the current stop, and once per drag', async ({ page }) => {
+    await page.goto('/tests/browser/fixtures/card.html');
+    await page.waitForFunction(() => window.testHarnessReady);
+    await page.evaluate(async () => {
+      const { openPanel } = await import('/.work/panels/native-panel.js');
+      const entity = {
+        state: 'on',
+        attributes: {
+          friendly_name: 'Ventilador RF',
+          supported_features: 1 | 16 | 32,
+          percentage: 33,
+          percentage_step: 100 / 6,
+          assumed_state: true,
+          homemanager_remote: 'ventilador',
+        },
+        last_updated: new Date().toISOString(),
+      };
+      window.sent = [];
+      window.assumed = [];
+      openPanel({
+        panel: null,
+        device: {
+          id: 'fan',
+          roomId: null,
+          kind: 'fan',
+          position: { x: 0.5, y: 0.5 },
+          mobility: 'fixed',
+          display: { label: 'Ventilador RF', icon: 'mdi:fan' },
+          bindings: { entityId: 'fan.ventilador', primaryAction: null, advancedPopupId: null },
+          state: { value: 'unknown', confidence: 'unknown' },
+        },
+        state: {
+          value: 'on',
+          confidence: 'estimated',
+          observedAt: null,
+          sourceEntityId: 'fan.ventilador',
+          command: null,
+        },
+        configuration: { actions: {}, panels: {}, stateSources: {} },
+        availability: () => ({ available: false }),
+        onAction: async () => {},
+        getEntity: () => entity,
+        entityAvailability: () => ({ available: true }),
+        onEntityCommand: async command => window.sent.push(command),
+        onAssume: async isOn => window.assumed.push(isOn),
+      });
     });
+    const dialog = page.locator('homemanager-task-screen[open]');
+    const stops = dialog.locator('.steps');
+    await expect(stops.getByRole('button')).toHaveCount(7);
+    await expect(stops.getByRole('button', { name: 'Velocidad 2' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.locator('[data-control-id=speed] output')).toHaveText('2/6');
+
+    // Tapping the current stop sends it again (re-synchronizes the device).
+    await stops.getByRole('button', { name: 'Velocidad 2' }).click();
+    await stops.getByRole('button', { name: 'Velocidad 5' }).click();
+    // Dragging from 1 to 4 sends a single command on release.
+    const from = await stops.getByRole('button', { name: 'Velocidad 1' }).boundingBox();
+    const to = await stops.getByRole('button', { name: 'Velocidad 4' }).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect
+      .poll(() => page.evaluate(() => window.sent))
+      .toEqual([
+        { service: 'set_percentage', data: { percentage: 33 } },
+        { service: 'set_percentage', data: { percentage: 83 } },
+        { service: 'set_percentage', data: { percentage: 66 } },
+      ]);
+
+    // Correcting the assumed state sends nothing; it only reports the real state.
+    await dialog.getByRole('button', { name: 'Marcar como apagado', exact: true }).click();
+    expect(await page.evaluate(() => window.assumed)).toEqual([false]);
+    expect(await page.evaluate(() => window.sent.length)).toBe(3);
   });
-  const dialog = page.locator('homemanager-task-screen[open]');
-  const stops = dialog.locator('.steps');
-  await expect(stops.getByRole('button')).toHaveCount(7);
-  await expect(stops.getByRole('button', { name: 'Velocidad 2' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(dialog.locator('[data-control-id=speed] output')).toHaveText('2/6');
-
-  // Tapping the current stop sends it again (re-synchronizes the device).
-  await stops.getByRole('button', { name: 'Velocidad 2' }).click();
-  await stops.getByRole('button', { name: 'Velocidad 5' }).click();
-  // Dragging from 1 to 4 sends a single command on release.
-  const from = await stops.getByRole('button', { name: 'Velocidad 1' }).boundingBox();
-  const to = await stops.getByRole('button', { name: 'Velocidad 4' }).boundingBox();
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
-  await page.mouse.up();
-  await expect
-    .poll(() => page.evaluate(() => window.sent))
-    .toEqual([
-      { service: 'set_percentage', data: { percentage: 33 } },
-      { service: 'set_percentage', data: { percentage: 83 } },
-      { service: 'set_percentage', data: { percentage: 66 } },
-    ]);
-
-  // Correcting the assumed state sends nothing; it only reports the real state.
-  await dialog.getByRole('button', { name: 'Marcar como apagado', exact: true }).click();
-  expect(await page.evaluate(() => window.assumed)).toEqual([false]);
-  expect(await page.evaluate(() => window.sent.length)).toBe(3);
 });
 
 test('Test sends each button, asks whether it reacted and tunes one setting at a time (0.13)', async ({ page }) => {

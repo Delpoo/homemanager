@@ -1,6 +1,11 @@
 import { test, expect } from '../browser/local-test.mjs';
 import { setup, ceiling } from '../browser/rf-helpers.mjs';
 
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
+
 test('IR learning, design, plan replay and camera diagnostics coexist with the RF workspace', async ({ page }) => {
   const rf = await setup(page, { remotes: [ceiling()] });
   await page.evaluate(() => {

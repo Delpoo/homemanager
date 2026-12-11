@@ -1,8 +1,9 @@
 // Tests read in Spanish, as for a Home Assistant user whose language is es.
 globalThis.__homemanagerLanguage = 'es';
 import './ha-icon.js';
-// The card with the previous sidebar panel and its RF page, as before stage 1, for their tests (scripts/build.mjs).
-// card-shipped.html maps it to the card as published.
+// The card with the previous sidebar panel and its RF page, as before stage 1 (scripts/build.mjs). Tests get the card
+// as published in its place (tests/browser/local-test.mjs, cardBuild), except the files that still need that panel;
+// card-shipped.html maps it to the published card for tests that load the page without that fixture.
 import '../../../.work/hm-ui/card-old-panel.js';
 
 // This entire apartment, inventory and HA session are synthetic test data.
