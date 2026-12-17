@@ -68,11 +68,21 @@ const CMD_ICON = {
 function AnimPick({ value, icon, onChange }) {
   const [open, setOpen] = useState(false);
   const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];
+  const fit = el => {
+    if (!el) return;
+    el.style.transform = '';
+    let n = el.parentElement;
+    while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;
+    const r = el.getBoundingClientRect();
+    const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };
+    const dx = r.left < b.left + 6 ? b.left + 6 - r.left : r.right > b.right - 6 ? b.right - 6 - r.right : 0;
+    if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
+  };
   return html`<span className="ipk anpk">
     <button type="button" className="icp" onClick=${() => setOpen(!open)} aria-expanded=${open} title=${T('Animación: ', 'Animation: ') + T(...cur[1])}><span className=${cx('m-ic go', 'an-' + (value || 'none'))}><${Ic} n=${value ? icon || 'sparkle' : 'nothing'} s=${16} /></span></button>
     ${
       open &&
-      html`<span className="ipk-pop anpop">${OPT_ANIMS.map(
+      html`<span className="ipk-pop anpop" ref=${fit}>${OPT_ANIMS.map(
         ([v, n]) =>
           html`<button key=${v || 'none'} type="button" className=${cx('ipk-b', (value || '') === v && 'on')} onClick=${() => {
             onChange(v);
@@ -918,7 +928,7 @@ function Disenador() {
 
   const elPanel = c => html`<div className="col" style=${{ gap: 10 }}>
     <div className="el-head">
-      <button type="button" className="ib" onClick=${() => (s.dnew === c.id ? cancelNew() : leave(() => set({ dsel: '', dstep: '', dsnap: null })))} title=${T('Volver a todo el control', 'Back to the whole control')}><${Ic} n="chevLeft" s=${18} w=${2} /></button>
+      <button type="button" className="ib" data-hm-back="" onClick=${() => (s.dnew === c.id ? cancelNew() : leave(() => set({ dsel: '', dstep: '', dsnap: null })))} title=${T('Volver a todo el control', 'Back to the whole control')}><${Ic} n="chevLeft" s=${18} w=${2} /></button>
       <span className="col" style=${{ minWidth: 0 }}><b className="ell">${s.dnew === c.id ? T('Botón nuevo', 'New button') + ' · ' : ''}${ctlName(c)}</b><span className="sub ell"><${Ic} n=${baseDef(baseOf(c))[3]} s=${12} /> ${T(...baseDef(baseOf(c))[2])}</span></span>
       <span className="row" style=${{ gap: 2 }}><button type="button" className="ib sm" onClick=${() => onPick('dup', c)} title=${T('Duplicar', 'Duplicate')}><${Ic} n="copy" s=${15} /></button><button type="button" className="ib sm danger" onClick=${() => remove(c)} title=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></span>
     </div>
@@ -1056,7 +1066,7 @@ function Disenador() {
         <span></span>
       </div>
       <div className="panel-body">
-        ${pending ? html`<div className="col" style=${{ gap: 10 }}><div className="el-head"><button type="button" className="ib" onClick=${cancelNew} title=${T('Cancelar', 'Cancel')}><${Ic} n="chevLeft" s=${18} w=${2} /></button><span className="col"><b>${T('Botón nuevo', 'New button')}</b><span className="sub">${T('Paso 1 de varios', 'Step 1 of a few')}</span></span><span></span></div>${stepper(null)}</div>` : sel ? elPanel(sel) : ctlPanel()}
+        ${pending ? html`<div className="col" style=${{ gap: 10 }}><div className="el-head"><button type="button" className="ib" data-hm-back="" onClick=${cancelNew} title=${T('Cancelar', 'Cancel')}><${Ic} n="chevLeft" s=${18} w=${2} /></button><span className="col"><b>${T('Botón nuevo', 'New button')}</b><span className="sub">${T('Paso 1 de varios', 'Step 1 of a few')}</span></span><span></span></div>${stepper(null)}</div>` : sel ? elPanel(sel) : ctlPanel()}
       </div>
     </aside>
   </div>`;

@@ -383,9 +383,9 @@ test('Back of the browser does what the nearest way back does: first the open se
     }));
   await page.evaluate(() => window.hm.root().querySelector('#top-gear').click());
   await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: true });
-  // a section of Ajustes: its own ‹ closes it, and so does Back of the browser, which keeps its entry
+  // a section of Ajustes is a step of its own (its ‹ says data-hm-back): Back of the browser closes it
   await page.evaluate(() => window.hm.root().querySelector('.nbrow').click());
-  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: false });
+  await expect.poll(state).toEqual({ screen: 'ajustes', depth: 2, hash: '#hm/ajustes', list: false });
   await page.goBack();
   await expect.poll(state).toEqual({ screen: 'ajustes', depth: 1, hash: '#hm/ajustes', list: true });
   // a notice on top closes first too
@@ -503,6 +503,99 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   await page.goBack();
   await expect.poll(() => state('.cbtn')).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
   expect(page.url()).toBe(at);
+});
+
+test('Back closes a view with its own ‹ or × before the screen, also on the first screen', async ({ page }) => {
+  await openPanel(page);
+  const at = page.url();
+  const state = () =>
+    page.evaluate(() => ({
+      screen: window.hm.api().screen(),
+      depth: window.hm.api().navDepth(),
+      hash: location.hash,
+      views: [...window.hm.root().querySelectorAll('#root [data-hm-back]')].filter(e => e.getClientRects().length)
+        .length,
+    }));
+  const press = (sel, name) =>
+    page.evaluate(
+      ([sel, name]) => {
+        const t = [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length)
+          .find(e => !name || (e.title || e.getAttribute('aria-label') || e.textContent).startsWith(name));
+        t.scrollIntoView({ block: 'center' });
+        t.click();
+      },
+      [sel, name],
+    );
+  // each opens a view whose ‹ or × says data-hm-back: Add device in the sheet, a piece in the editor, a step of
+  // Controles (create a remote), a block of Panels, a section of Ajustes (Back used to leave the screen with them)
+  for (const [screen, sel, name] of [
+    ['ficha', '.addbtn'],
+    ['disenador', '.ib.sm', 'Edit the button'],
+    ['controles', '.btn.pri.w'],
+    ['paneles', '.blk-b'],
+    ['ajustes', '.nbrow', 'Light or dark'],
+  ]) {
+    await page.evaluate(s => window.hm.api().tab(s), screen);
+    await expect.poll(state, screen).toEqual({ screen, depth: 0, hash: '', views: 0 });
+    await press(sel, name);
+    await expect.poll(state, screen).toEqual({ screen, depth: 1, hash: '#hm/' + screen, views: 1 });
+    await page.goBack();
+    await expect.poll(state, screen).toEqual({ screen, depth: 0, hash: '', views: 0 });
+    expect(page.url()).toBe(at);
+  }
+  // with a screen behind: the view, then the screen
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await press('.addbtn');
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha', views: 1 });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', views: 0 });
+  await page.goBack();
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '', views: 0 });
+  expect(page.url()).toBe(at);
+});
+
+test('two steps of Back at once go back two steps', async ({ page }) => {
+  // what the browser's list of pages behind its Back button does: each step is drawn before the next one is counted
+  await openPanel(page);
+  const state = () =>
+    page.evaluate(() => ({ screen: window.hm.api().screen(), depth: window.hm.api().navDepth(), hash: location.hash }));
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await page.evaluate(() => {
+    const b = [...window.hm.root().querySelectorAll('#root .cbtn')].find(e => e.getClientRects().length);
+    b.scrollIntoView({ block: 'center' });
+    b.click();
+  });
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha' });
+  await page.evaluate(() => history.go(-2));
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
+});
+
+test('a question closed without an answer loses nothing: Back, Escape and a tap outside', async ({ page }) => {
+  // «There are unsaved changes» has Discard first; closing it used to press it
+  await openPanel(page);
+  const at = page.url();
+  const state = () =>
+    page.evaluate(() => ({
+      screen: window.hm.api().screen(),
+      depth: window.hm.api().navDepth(),
+      open: !!window.hm.root().querySelector('.dlg19'),
+      discarded: /Changes discarded/.test(window.hm.root().textContent),
+    }));
+  for (const close of ['back', 'escape', 'outside']) {
+    await page.evaluate(() => window.hm.api().recover());
+    await expect.poll(state, close).toEqual({ screen: 'uso', depth: 1, open: true, discarded: false });
+    if (close === 'back') await page.goBack();
+    if (close === 'escape') await page.keyboard.press('Escape');
+    if (close === 'outside')
+      await page.evaluate(() => {
+        const q = window.hm.root().querySelector('.dlg19-back');
+        q.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      });
+    await expect.poll(state, close).toEqual({ screen: 'uso', depth: 0, open: false, discarded: false });
+    expect(page.url(), close).toBe(at);
+  }
 });
 
 test('every popover that closes on a tap outside does so in the panel and on Home Assistant’s bar', async ({

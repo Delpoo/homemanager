@@ -430,6 +430,7 @@ function AJUSTES_CLASS(DCLogic) {
           else if (NAV.length) navBack();
           else this.setState({ view: 'list' });
         },
+        backMark: (s.stack || []).length || !NAV.length ? '' : undefined,
         closePanel: () => window.hmCloseSettings19(),
         crumb: s.view === 'list' ? 'HomeManager' : groupOf[s.view],
         title,

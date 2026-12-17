@@ -507,7 +507,11 @@ for (const h of hung) log.push({ in: h.in, line: h.line, why: 'lo dejó colgado 
 // ===== 3. Code changes of the plan (§4.1) =====
 // the fixes the program makes to the mockup's code, shared with the comparison (scripts/ui-fork-arreglos.mjs)
 for (const a of ARREGLOS)
-  if (a.in === 'ajustes') {
+  if (a.in === 'tpl') {
+    const at = once(TPL, a.from);
+    TPL = TPL.slice(0, at) + a.to + TPL.slice(at + a.from.length);
+    log.push({ in: 'tpl-ajustes', line: lineIn(TPL0, TPL0.indexOf(a.from)), why: a.why, name: a.from.slice(0, 50) });
+  } else if (a.in === 'ajustes') {
     const at = once(AJ0, a.from);
     replace('aj', at, at + a.from.length, a.to, a.why, a.from.slice(0, 50) + ' → ' + a.to.slice(0, 50));
   } else changeMain(a.from, a.to, a.why, a.after ? once(MAIN0, a.after) : 0);
@@ -1099,11 +1103,13 @@ const PRODUCT_LISTS = [
   .sort();
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
 // screen does (PLAN §4.2). First it closes what lies open over the view, innermost first (`opened`): a drop-down
-// list (on top, also inside a notice), a notice or the guide, a popover of the top bar, then whatever a button opened
-// and says so with aria-expanded (a picker, a piece's menu or keypad, the layers, the colours, a help box), save the
-// sections that unfold in place (IN_PLACE), and last a sheet with its own ‹ or × (a device's sheet in Use, the full
-// control in the sheet, Panels' add sheet). Then it presses the open view's own ‹ (a block, a step, a section), which
-// goes back a screen when it is the screen's own; with no ‹, it goes back a screen. `navDepth` counts what Back
+// list (on top, also inside a question), a question (closed without an answer, as Escape does: hmDismiss), the
+// guide, a popover of the top bar, then whatever a button opened and says so with aria-expanded (a picker, a piece's
+// menu or keypad, the layers, the colours, a help box), save the sections that unfold in place (IN_PLACE), and last
+// a view with its own ‹ or × (data-hm-back: a device's sheet in Use, the full control in the sheet, a piece in the
+// editor, Add device, a step of Controles…; scripts/ui-fork-arreglos.mjs marks them and the fork refuses a ‹ or ×
+// that is neither marked nor in NOT_A_VIEW). Then it presses the screen's own ‹, which goes back a screen; with no
+// ‹, it goes back a screen. `navDepth` counts what Back
 // can close: the screens behind plus each thing open (so on the first screen Back closes them instead of leaving
 // HomeManager). The host follows it as they open and close. Back draws what it changed before it returns
 // (flushSync), so the host counts the steps that are really left and a second Back at once sees the first done.
@@ -1112,18 +1118,18 @@ pieceText.set(
   boot,
   pieceText.get(boot) +
     `
-const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .ep-h, .tbtn';
-const SHEETS = '.addsheet .row > .ib, .usehead > .ib:first-child, .devhead > .ib:first-child';
+const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .step-h, .tbtn';
 const opened = () => {
   const shown = sel => [...document.querySelectorAll(sel)].filter(b => b.getClientRects().length && !b.disabled);
   const out = [];
-  for (const sel of ['.dd22.open > .dd-cur', '.dlg19 [data-i="0"]', '.tour-card .tc-x']) {
-    const b = shown(sel).pop();
-    if (b) out.push(() => b.click());
-  }
+  const list = shown('.dd22.open > .dd-cur').pop();
+  if (list) out.push(() => list.click());
+  for (const q of document.querySelectorAll('.dlg19-back')) out.push(() => q.hmDismiss());
+  const tour = shown('.tour-card .tc-x').pop();
+  if (tour) out.push(() => tour.click());
   for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
   for (const b of shown('#root [aria-expanded="true"]').filter(b => !b.matches(IN_PLACE)).reverse()) out.push(() => b.click());
-  for (const b of shown(SHEETS).reverse()) out.push(() => b.click());
+  for (const b of shown('#root [data-hm-back]').reverse()) out.push(() => b.click());
   return out;
 };
 const HM_API = {
@@ -1341,6 +1347,45 @@ for (const m of assembled.matchAll(/go2\('(\w+)'/g))
   if ([...VIEWS, 'rset'].includes(m[1])) problems.push('botón a una vista que sale: ' + m[0]);
 for (const m of assembled.matchAll(/cpview: [^,}]*'(\w+)'/g))
   if ([...VIEWS, 'rset'].includes(m[1])) problems.push('botón a una vista que sale: ' + m[0]);
+// Every ‹ or × of the program is one of three: the screen's own (it calls navBack: NAV counts it), a view's own
+// (data-hm-back: Back closes it before the screen, HM_API.opened), or one of these, which close no view. Each is
+// found in the button's own tag; «near:» in what comes just before it (two buttons with the same tag).
+const NOT_A_VIEW = [
+  ["onClick=${onClose} aria-label=${T('Cerrar', 'Close')}", 'la ayuda de un módulo: su «?» la abre con aria-expanded'],
+  ['onClick=${() => setLast(null)}', 'la línea «Enviado» debajo de un control: no tapa nada'],
+  ['onClick=${() => setLearn(null)}', 'deja de aprender un botón: una acción'],
+  ['onClick=${() => leaveEdit19()}', 'la × de la Ficha misma, como su ‹: sale de la pantalla'],
+  ['near:className="smap-h"', 'las partes del símbolo: nadie las abre en la maqueta v24 (s.map)'],
+  ["title=${T('Quitar", 'quita una fila'],
+  ['seq: x.seq.filter((q, j) => j !== i)', 'quita un paso de una secuencia'],
+  ["title=${T('No es ese', 'Not that one')}", 'una respuesta'],
+  ["title=${T('Cancelar temporizador', 'Cancel timer')}", 'una acción'],
+  ["title=${T('Que tenga su propio panel', 'Give it its own panel')}", 'una acción'],
+  ["title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}", 'cancela algo en marcha: una acción'],
+];
+{
+  const used = new Set();
+  for (const m of assembled.matchAll(/<\$\{Ic\} n="(chevLeft|close)"/g)) {
+    const start = assembled.lastIndexOf('<button', m.index);
+    const tag = assembled.slice(start, m.index);
+    if (start < 0 || tag.includes('</button>')) continue;
+    if (tag.includes('data-hm-back') || tag.includes('navBack(')) continue;
+    const near = assembled.slice(Math.max(0, start - 600), start);
+    const hit = NOT_A_VIEW.filter(([s]) => (s.startsWith('near:') ? near.includes(s.slice(5)) : tag.includes(s)));
+    hit.forEach(([s]) => used.add(s));
+    if (!hit.length)
+      problems.push(
+        'un ‹ o × que no dice qué cierra (data-hm-back o NOT_A_VIEW): ' + tag.replace(/\s+/g, ' ').slice(0, 160),
+      );
+  }
+  for (const [s] of NOT_A_VIEW) if (!used.has(s)) problems.push('NOT_A_VIEW tiene un botón que ya no está: ' + s);
+  // the same in the template of Ajustes: its × closes the screen (closePanel) or the notice under it (clearToast)
+  for (const m of TPL.matchAll(/\{\{ I\.(back|close) \}\}/g)) {
+    const tag = TPL.slice(TPL.lastIndexOf('<button', m.index), m.index);
+    if (!/data-hm-back|\{\{ (closePanel|clearToast) \}\}/.test(tag))
+      problems.push('un ‹ o × de Ajustes que no dice qué cierra: ' + tag.replace(/\s+/g, ' ').slice(0, 160));
+  }
+}
 if (commentRanges(assembled).length) problems.push('quedan comentarios: ' + commentRanges(assembled).length);
 {
   const s = ts.createSourceFile(

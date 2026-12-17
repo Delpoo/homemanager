@@ -27,21 +27,21 @@ try {
   $('#root').innerHTML = '<p class="boot">' + esc(e.message) + '</p>';
   throw e;
 }
-const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .ep-h, .tbtn';
-const SHEETS = '.addsheet .row > .ib, .usehead > .ib:first-child, .devhead > .ib:first-child';
+const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .step-h, .tbtn';
 const opened = () => {
   const shown = sel => [...document.querySelectorAll(sel)].filter(b => b.getClientRects().length && !b.disabled);
   const out = [];
-  for (const sel of ['.dd22.open > .dd-cur', '.dlg19 [data-i="0"]', '.tour-card .tc-x']) {
-    const b = shown(sel).pop();
-    if (b) out.push(() => b.click());
-  }
+  const list = shown('.dd22.open > .dd-cur').pop();
+  if (list) out.push(() => list.click());
+  for (const q of document.querySelectorAll('.dlg19-back')) out.push(() => q.hmDismiss());
+  const tour = shown('.tour-card .tc-x').pop();
+  if (tour) out.push(() => tour.click());
   for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
   for (const b of shown('#root [aria-expanded="true"]')
     .filter(b => !b.matches(IN_PLACE))
     .reverse())
     out.push(() => b.click());
-  for (const b of shown(SHEETS).reverse()) out.push(() => b.click());
+  for (const b of shown('#root [data-hm-back]').reverse()) out.push(() => b.click());
   return out;
 };
 const HM_API = {

@@ -542,7 +542,7 @@ function Paneles() {
       <div className=${cx('pframe', mode === 'edit' && 'editing')}>
         <div className="pf-head">${
           from && mode === 'use'
-            ? html`<button type="button" className="ib" onClick=${() => {
+            ? html`<button type="button" className="ib" data-hm-back="" onClick=${() => {
                 setPk(from);
                 setFrom('');
               }} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>`
@@ -592,7 +592,7 @@ function Paneles() {
     <aside className="panel">
       ${
         cur
-          ? html`<div className="sheet-head cp-head"><button type="button" className="ib" onClick=${() => setSel('')} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${tname(cur.title)}</b><span className="sub">${T(...(CATALOG19.find(c => c[0] === cur.type) || [0, 0, ['Bloque', 'Block']])[2])}</span></div><button type="button" className="ib danger" onClick=${() => setAsk(cur.id)} title=${T('Quitar bloque', 'Remove block')} aria-label=${T('Quitar bloque', 'Remove block')}><${Ic} n="trash" s=${17} /></button></div>
+          ? html`<div className="sheet-head cp-head"><button type="button" className="ib" data-hm-back="" onClick=${() => setSel('')} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${tname(cur.title)}</b><span className="sub">${T(...(CATALOG19.find(c => c[0] === cur.type) || [0, 0, ['Bloque', 'Block']])[2])}</span></div><button type="button" className="ib danger" onClick=${() => setAsk(cur.id)} title=${T('Quitar bloque', 'Remove block')} aria-label=${T('Quitar bloque', 'Remove block')}><${Ic} n="trash" s=${17} /></button></div>
       <div className="panel-body" data-view=${'block:' + cur.id}>
         ${
           ask === cur.id &&
@@ -734,7 +734,7 @@ function Paneles() {
         }
       </div>`
       }
-      ${adding !== null && !cur && html`<div className="addsheet"><div className="row" style=${{ justifyContent: 'space-between' }}><b>${T('Agregar en el lugar', 'Add at place')} ${adding + 1}</b><button type="button" className="ib sm" onClick=${() => setAdding(null)} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${15} w=${2} /></button></div>${catalog(adding)}</div>`}
+      ${adding !== null && !cur && html`<div className="addsheet"><div className="row" style=${{ justifyContent: 'space-between' }}><b>${T('Agregar en el lugar', 'Add at place')} ${adding + 1}</b><button type="button" className="ib sm" data-hm-back="" onClick=${() => setAdding(null)} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${15} w=${2} /></button></div>${catalog(adding)}</div>`}
     </aside>
   </div>`;
 }

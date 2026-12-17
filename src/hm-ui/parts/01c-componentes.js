@@ -2419,18 +2419,17 @@ function hmDialog19({ icon = 'warn', title, text, list, buttons }) {
     back.remove();
     document.removeEventListener('keydown', key);
   };
+  const dismiss = () => {
+    close();
+    if (!/danger/.test(buttons[0][1]) && buttons[0][2]) buttons[0][2]();
+  };
+  back.hmDismiss = dismiss;
   const key = e => {
-    if (e.key === 'Escape') {
-      close();
-      buttons[0][2] && buttons[0][2]();
-    }
+    if (e.key === 'Escape') dismiss();
   };
   back.innerHTML = `<div class="dlg19" role="alertdialog" aria-modal="true" aria-labelledby="dlg19-t"><span class="dlg-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span><b id="dlg19-t">${esc(title)}</b><p>${esc(text)}</p>${list && list.length ? `<ul class="dlg-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns">${buttons.map(([l, k], i) => `<button type="button" class="dbtn ${k}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
   back.addEventListener('pointerdown', e => {
-    if (e.target === back) {
-      close();
-      buttons[0][2] && buttons[0][2]();
-    }
+    if (e.target === back) dismiss();
   });
   back.querySelectorAll('[data-i]').forEach(b =>
     b.addEventListener('click', () => {

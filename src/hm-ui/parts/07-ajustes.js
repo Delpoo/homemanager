@@ -91,7 +91,7 @@ function AjFondo19({ toast }) {
   const hq = id => html`<${HelpBtn} open=${help === id} onClick=${() => setHelp(help === id ? '' : id)} />`;
   if (edit)
     return html`<div className="aj19 v15">
-    <div className="ajhead"><button type="button" className="ib" onClick=${() => setEdit(null)} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${edit.isNew ? T('Fondo nuevo', 'New background') : T('Editar fondo', 'Edit background')}</b>${!edit.isNew && html`<button type="button" className="ib danger" onClick=${() => setAsk('del')} title=${T('Borrar fondo', 'Delete background')} aria-label=${T('Borrar fondo', 'Delete background')}><${Ic} n="trash" s=${17} /></button>`}</div>
+    <div className="ajhead"><button type="button" className="ib" data-hm-back="" onClick=${() => setEdit(null)} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${edit.isNew ? T('Fondo nuevo', 'New background') : T('Editar fondo', 'Edit background')}</b>${!edit.isNew && html`<button type="button" className="ib danger" onClick=${() => setAsk('del')} title=${T('Borrar fondo', 'Delete background')} aria-label=${T('Borrar fondo', 'Delete background')}><${Ic} n="trash" s=${17} /></button>`}</div>
     ${
       ask === 'del' &&
       html`<${ConfirmBar} text=${T(`¿Borrar «${tname(edit.name)}»? Se pierden sus dos imágenes y su alineación.`, `Delete «${tname(edit.name)}»? Its two images and alignment are lost.`)} yes=${T('Borrar', 'Delete')} onYes=${() => {
@@ -149,7 +149,7 @@ function AjFondo19({ toast }) {
   </div>`;
   if (review)
     return html`<div className="aj19 v15">
-    <div className="ajhead"><button type="button" className="ib" onClick=${() => setReview(false)} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${T('Revisar espacios', 'Review spaces')}</b><span></span></div>
+    <div className="ajhead"><button type="button" className="ib" data-hm-back="" onClick=${() => setReview(false)} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${T('Revisar espacios', 'Review spaces')}</b><span></span></div>
     <div className="revhero"><${PlanThumb19} w=${150} h=${100} />${W('AjFondo19.outsideMarks', null)}</div>
     <div className="note warn"><${Ic} n="warn" s=${15} /><span>${T('Dos símbolos quedaron fuera de los espacios dibujados. Elegí en qué espacio va cada uno.', 'Two symbols ended up outside the drawn spaces. Choose the space for each one.')}</span><span></span></div>
     <div className="card">${W('AjFondo19.outside', []).map(([id, ic, n]) => html`<div key=${id} className="li rvrow"><i className="led warn"></i><span className="col" style=${{ minWidth: 0 }}><b className="ell"><${Ic} n=${ic} s=${14} /> ${T(...n)}</b><span className="sub">${T('Fuera de todos los espacios', 'Outside every space')}</span></span><select className="sel sm" value=${moveTo[id]} onChange=${e => setMoveTo(o => ({ ...o, [id]: e.target.value }))} aria-label=${T('Espacio', 'Space')}>${spaces.map(r => html`<option key=${r.id} value=${r.id}>${T(...r.name)}</option>`)}<option value="">${T('Sin espacio', 'No space')}</option></select></div>`)}</div>
@@ -212,7 +212,7 @@ function AjHomes19({ toast }) {
   const [nw, setNw] = useState(null);
   if (nw)
     return html`<div className="aj19 v15">
-    <div className="ajhead"><button type="button" className="ib" onClick=${() => (nw.step > 1 ? setNw({ ...nw, step: nw.step - 1 }) : setNw(null))} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${T('Hogar nuevo', 'New home')}</b><span className="sub">${nw.step} / 3</span></div>
+    <div className="ajhead"><button type="button" className="ib" data-hm-back="" onClick=${() => (nw.step > 1 ? setNw({ ...nw, step: nw.step - 1 }) : setNw(null))} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${T('Hogar nuevo', 'New home')}</b><span className="sub">${nw.step} / 3</span></div>
     ${nw.step === 1 && html`<${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${nw.name} onInput=${e => setNw({ ...nw, name: e.target.value })} placeholder=${T('Ej.: Departamento', 'E.g. Flat')} /><//>`}
     ${
       nw.step === 2 &&
@@ -356,7 +356,7 @@ function AjAlerts19({ toast }) {
     })}
     ${
       pick
-        ? html`<div className="card pad col" style=${{ gap: 8 }}><div className="row" style=${{ justifyContent: 'space-between' }}><b>${T('¿Qué querés vigilar?', 'What do you want to watch?')}</b><button type="button" className="ib sm" onClick=${() => setPick(false)} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${15} w=${2} /></button></div><div className="gtiles three">${[
+        ? html`<div className="card pad col" style=${{ gap: 8 }}><div className="row" style=${{ justifyContent: 'space-between' }}><b>${T('¿Qué querés vigilar?', 'What do you want to watch?')}</b><button type="button" className="ib sm" data-hm-back="" onClick=${() => setPick(false)} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${15} w=${2} /></button></div><div className="gtiles three">${[
             'state',
             'temp',
             'hum',

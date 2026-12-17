@@ -1,5 +1,5 @@
 // Fixes the program makes to the mockup's own code, each with its row in the port's list of differences.
-// scripts/ui-fork.mjs applies them to the mockup's main script (with in: 'ajustes', to the Ajustes script). The private side-by-side comparison applies the same
+// scripts/ui-fork.mjs applies them to the mockup's main script (with in: 'ajustes', to the Ajustes script; with in: 'tpl', to its template). The private side-by-side comparison applies the same
 // list to the mockup it shows, so the two keep comparing after each fix.
 // Each entry: { from, to, why, after? }. `from` must appear once in the mockup (once after `after`, when given).
 export const ARREGLOS = [
@@ -150,11 +150,105 @@ export const ARREGLOS = [
     why: 'la fila de Automatizaciones ya no nombra Comprobar ni Si falla (v23-14)',
   },
   // The ‹ of the full control in the sheet («Back to the sheet») only goes back, but it was not in the list of
-  // buttons that are not changes: coming back counted «1 unsaved change» and leaving asked to save.
+  // buttons that are not changes: coming back counted «1 unsaved change» and leaving asked to save. The same with
+  // what is pressed in that full control (it is the sheet's Use: it works the device, like Uso) and with a
+  // control's «?» (What each button does), anywhere.
   {
     from: "'.mhb, .item-hb, .ptab19, .gfield,",
-    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .gfield,",
-    why: 'volver del control completo a la ficha no es un cambio',
+    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .gfield,",
+    why: 'volver del control completo a la ficha, usarlo y mirar su ayuda no son cambios',
+  },
+  // Back of the browser and the phone closes first what lies open over the screen (HM_API.back). A view with its own
+  // ‹ or × says so with data-hm-back on that button, and the fork refuses a ‹ or × that is neither marked nor on its
+  // list of the ones that are not a view (scripts/ui-fork.mjs, NOT_A_VIEW): a list by hand had left two out.
+  ...[
+    ["onClick=${() => setSel('')} title=${T('Volver a Ahora'", 'la hoja del aparato en Uso'],
+    ["onClick=${() => set({ useView: '' })} title=", 'el control completo en la Ficha'],
+    ['onClick=${() => (s.dnew === c.id ? cancelNew()', 'la pieza elegida en el Editor'],
+    ["onClick=${cancelNew} title=${T('Cancelar', 'Cancel')}", 'el botón nuevo en el Editor'],
+    ['onClick=${() => setAdding(null)} title=', 'agregar en un lugar de Paneles'],
+    ["onClick=${() => { setPk(from); setFrom(''); }} title=", 'el panel al que se llegó desde otro, en Paneles'],
+    ["onClick=${() => setSel('')} title=${T('Volver', 'Back')}", 'el bloque elegido en Paneles'],
+    ['onClick=${() => setEdit(null)} title=', 'editar un fondo en Ajustes'],
+    ['onClick=${() => setReview(false)} title=', 'revisar espacios en Ajustes'],
+    ['onClick=${() => (nw.step > 1 ? setNw', 'hogar nuevo en Ajustes'],
+    ['onClick=${() => setPick(false)} aria-label=', '¿qué querés vigilar? en Ajustes'],
+  ].map(([from, what]) => ({ from, to: 'data-hm-back="" ' + from, why: 'Atrás cierra ' + what })),
+  {
+    from: "onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n=\"close\" s=${18}",
+    to: "data-hm-back=\"\" onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n=\"close\" s=${18}",
+    why: 'Atrás cierra agregar aparato en la Ficha',
+    after: 'function AddDevicePanel(',
+  },
+  // A question closed without an answer (Escape, a tap outside it, Back) did what its first button does. That is the
+  // one that loses nothing (Keep editing, Cancel) in every question but «There are unsaved changes», whose first one is
+  // Discard: closing it threw the changes away. A first button that loses something is not pressed: the question
+  // just closes. Back closes it the same way (hmDismiss).
+  {
+    from: "  const key = e => { if (e.key === 'Escape') { close(); buttons[0][2] && buttons[0][2](); } };",
+    to: "  const dismiss = () => { close(); if (!/danger/.test(buttons[0][1]) && buttons[0][2]) buttons[0][2](); };\n  back.hmDismiss = dismiss;\n  const key = e => { if (e.key === 'Escape') dismiss(); };",
+    why: 'cerrar una pregunta sin responder no descarta nada',
+  },
+  {
+    from: "back.addEventListener('pointerdown', e => { if (e.target === back) { close(); buttons[0][2] && buttons[0][2](); } });",
+    to: "back.addEventListener('pointerdown', e => { if (e.target === back) dismiss(); });",
+    why: 'cerrar una pregunta sin responder no descarta nada',
+  },
+  // The animation picker of a piece (Editor › Look) opens leftwards from its button, which sits near the panel's
+  // left edge: the panel cut it and hid its first choice, «No animation». It moves inward until it fits in the box
+  // that cuts it (measured as it is drawn, before it shows).
+  {
+    from: "  const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];",
+    to: "  const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];\n  const fit = el => { if (!el) return; el.style.transform = ''; let n = el.parentElement; while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host; const r = el.getBoundingClientRect(); const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth }; const dx = r.left < b.left + 6 ? b.left + 6 - r.left : r.right > b.right - 6 ? b.right - 6 - r.right : 0; if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`; };",
+    why: 'el selector de animación se corre hacia adentro del panel',
+  },
+  {
+    from: '${open && html`<span className="ipk-pop anpop">',
+    to: '${open && html`<span className="ipk-pop anpop" ref=${fit}>',
+    why: 'el selector de animación se corre hacia adentro del panel',
+  },
+  // Ajustes keeps its own steps too (stack): the ‹ of a section goes back one, to the list, or, with none and a
+  // screen before it, to that screen. A help box of a section closes with its own ×.
+  {
+    in: 'ajustes',
+    from: "goList: () => { const st = s.stack || []; if (st.length) this.setState({ view: st[st.length - 1], stack: st.slice(0, -1) }); else if (NAV.length) navBack(); else this.setState({ view: 'list' }); },",
+    to: "goList: () => { const st = s.stack || []; if (st.length) this.setState({ view: st[st.length - 1], stack: st.slice(0, -1) }); else if (NAV.length) navBack(); else this.setState({ view: 'list' }); },\n        backMark: (s.stack || []).length || !NAV.length ? '' : undefined,",
+    why: 'Atrás vuelve un paso dentro de Ajustes',
+  },
+  {
+    in: 'tpl',
+    from: '<button type="button" class="ib" onClick="{{ goList }}"',
+    to: '<button type="button" class="ib" data-hm-back="{{ backMark }}" onClick="{{ goList }}"',
+    why: 'Atrás vuelve un paso dentro de Ajustes',
+  },
+  ...['theme', 'layers', 'link', 'grid', 'sizes', 'initial'].map(k => ({
+    in: 'tpl',
+    from: `style="width: 26px; height: 26px" onClick="{{ HQ.${k} }}" aria-label="{{ L.close }}"`,
+    to: `style="width: 26px; height: 26px" data-hm-back="" onClick="{{ HQ.${k} }}" aria-label="{{ L.close }}"`,
+    why: 'Atrás cierra una ayuda de Ajustes',
+  })),
+  // Controles keeps its own steps (cpStack): its ‹ goes back one of them, or, with none and a screen before it, to
+  // that screen (NAV counts that one already).
+  {
+    from: '${back ? html`<button type="button" className="ib" onClick=${back2}',
+    to: '${back ? html`<button type="button" className="ib" data-hm-back=${(s.cpStack || []).length || !NAV.length ? \'\' : undefined} onClick=${back2}',
+    why: 'Atrás vuelve un paso dentro de Controles',
+  },
+  {
+    from: '<${CreateWizard} onCancel=${back2} toast=${setToast} />',
+    to: '<${CreateWizard} onCancel=${back2} toast=${setToast} sub=${(s.cpStack || []).length > 0 || !NAV.length} />',
+    why: 'Atrás vuelve un paso dentro de crear un control',
+  },
+  {
+    from: 'function CreateWizard({ onCancel, toast }) {',
+    to: 'function CreateWizard({ onCancel, toast, sub }) {',
+    why: 'Atrás vuelve un paso dentro de crear un control',
+  },
+  {
+    from: 'onClick=${goBack} title=',
+    to: "data-hm-back=${pos > 0 || sub ? '' : undefined} onClick=${goBack} title=",
+    why: 'Atrás vuelve un paso dentro de crear un control',
+    after: 'function CreateWizard({',
   },
 ];
 

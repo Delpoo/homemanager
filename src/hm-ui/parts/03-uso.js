@@ -501,7 +501,7 @@ function Uso() {
         dev
           ? html`
       <div className="sheet-head devhead">
-        <button type="button" className="ib" onClick=${() => setSel('')} title=${T('Volver a Ahora', 'Back to Now')} aria-label=${T('Volver a Ahora', 'Back to Now')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>
+        <button type="button" className="ib" data-hm-back="" onClick=${() => setSel('')} title=${T('Volver a Ahora', 'Back to Now')} aria-label=${T('Volver a Ahora', 'Back to Now')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>
         <span className="sym-icon-btn sm"><${Ic} n=${dev.icon} s=${22} /></span>
         <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${T(...dev.name)}</b><span className="sub"><${Ic} n="marker" s=${13} /> ${T(...dev.room)}</span></div>
         <button type="button" className="ib" onClick=${() => {

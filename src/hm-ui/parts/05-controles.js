@@ -85,7 +85,7 @@ function Controles() {
   };
   const buttons = rem ? [...rem[2], ...Object.keys(L.saved[rid] || {})] : [];
   const head = (title, sub, back, extra) => html`<div className="sheet-head cp-head">
-    ${back ? html`<button type="button" className="ib" onClick=${back2} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : html`<span className="sym-icon-btn sm"><${Ic} n="remote" s=${20} /></span>`}
+    ${back ? html`<button type="button" className="ib" data-hm-back=${(s.cpStack || []).length || !NAV.length ? '' : undefined} onClick=${back2} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : html`<span className="sym-icon-btn sm"><${Ic} n="remote" s=${20} /></span>`}
     <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${title}</b>${sub && html`<span className="sub ell">${sub}</span>`}</div>
     ${extra || html`<span></span>`}
   </div>`;
@@ -256,7 +256,8 @@ function Controles() {
       </div>`;
   };
 
-  const create = () => html`<${CreateWizard} onCancel=${back2} toast=${setToast} />`;
+  const create = () =>
+    html`<${CreateWizard} onCancel=${back2} toast=${setToast} sub=${(s.cpStack || []).length > 0 || !NAV.length} />`;
   const x19 = { s, set, rid, rem, rkind, buttons, L, l, go2, back2, setToast, head, badge, used, S };
   const panes = {
     '': list,
@@ -283,7 +284,7 @@ function Controles() {
 
 const HA19 = W('HA19', []);
 
-function CreateWizard({ onCancel, toast }) {
+function CreateWizard({ onCancel, toast, sub }) {
   const [w, setW] = useState({
     step: 1,
     kind: '',
@@ -488,7 +489,7 @@ function CreateWizard({ onCancel, toast }) {
       }
     </div>
   </div>`;
-  return html`<div className="sheet-head cp-head"><button type="button" className="ib" onClick=${goBack} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Control nuevo', 'New remote')}</b><span className="sub">${T('Paso', 'Step')} ${pos + 1} ${T('de', 'of')} ${STEPS.length} · ${STEPS[pos][1]}</span></div><span></span></div>
+  return html`<div className="sheet-head cp-head"><button type="button" className="ib" data-hm-back=${pos > 0 || sub ? '' : undefined} onClick=${goBack} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Control nuevo', 'New remote')}</b><span className="sub">${T('Paso', 'Step')} ${pos + 1} ${T('de', 'of')} ${STEPS.length} · ${STEPS[pos][1]}</span></div><span></span></div>
     <div className="wzbar">${STEPS.map(([n, l], i) => html`<span key=${n} className=${cx('wz', i < pos && 'done', i === pos && 'on')} title=${l}>${i < pos ? html`<${Ic} n="check" s=${11} w=${3} />` : i + 1}</span>`)}</div>
     <${SendBar19} last=${last} setLast=${setLast} />
     <div className="panel-body">
