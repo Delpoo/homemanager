@@ -2,6 +2,7 @@ import { showSection, openSettings } from '../browser/shell-helpers.mjs';
 import { chromium, expect } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const credentials = JSON.parse(readFileSync(process.env.HM_E2E_CREDENTIALS, 'utf8'));
 const base = credentials.hassUrl;
@@ -155,6 +156,16 @@ try {
     () => document.querySelector('home-assistant').hass.panels.homemanager.config._panel_custom.module_url,
   );
   assert.match(panelUrl, /^\/homemanager_files\/homemanager-app\.js\?v=/);
+  // The panel HA serves is the one this copy built (scripts/build.mjs copies it into the integration). Its
+  // fingerprint goes in the log, so a run says which build it checked.
+  const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  const served = fingerprint(Buffer.from(await (await fetch(base + panelUrl)).arrayBuffer()));
+  console.log(`Panel bundle served by Home Assistant: ${served}`);
+  assert.equal(
+    served,
+    fingerprint(readFileSync('custom_components/homemanager/frontend/homemanager-app.js')),
+    'Home Assistant serves the panel this copy built',
+  );
   const place = () =>
     app.evaluate(el => {
       const deep = sel => {

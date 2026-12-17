@@ -8,10 +8,21 @@ import path from 'node:path';
  * `cardBuild`: the fixture pages load the card through tests/browser/fixtures/harness.js. By default they get the card
  * as published (dist/homemanager.js, minified, without the previous sidebar panel). A test file that still needs the
  * previous panel or its RF page says `test.use({ cardBuild: 'old-panel' })` and gets the test build that keeps them
- * (.work/hm-ui/card-old-panel.js, scripts/build.mjs) until stage 7 removes them. */
+ * (.work/hm-ui/card-old-panel.js, scripts/build.mjs) until stage 7 removes them.
+ *
+ * `panelBuild`: the sidebar panel's pages (tests/browser/fixtures/hm-ui-harness.js) load the test build of the panel
+ * (.work/hm-ui/test-entry.js, not minified). With 'published' they get the panel as published instead
+ * (dist/homemanager-app.js, minified), plus the test build's small helpers (maxwOf, prefixedStorage, MAXW); the
+ * Playwright project «published panel» runs the panel's tests that way. */
+const PUBLISHED_PANEL = `// The sidebar panel as published, with the test build's helpers (tests/browser/local-test.mjs, panelBuild)
+import '/dist/homemanager-app.js';
+export const HomeManagerPanel = customElements.get('homemanager-app');
+export { maxwOf, prefixedStorage, MAXW } from '/.work/hm-ui/test-entry.js?helpers';
+`;
 export const test = base.extend({
   cardBuild: ['published', { option: true }],
-  page: async ({ page, cardBuild }, use) => {
+  panelBuild: ['test', { option: true }],
+  page: async ({ page, cardBuild, panelBuild }, use) => {
     if (process.env.HM_TEST_IN_PROCESS === '1') {
       const root = process.cwd();
       await page.route('**/*', async route => {
@@ -53,6 +64,11 @@ export const test = base.extend({
         }),
       );
     } else if (cardBuild !== 'old-panel') throw new Error('cardBuild: published or old-panel');
+    if (panelBuild === 'published')
+      await page.route(/\/\.work\/hm-ui\/test-entry\.js$/, route =>
+        route.fulfill({ status: 200, contentType: 'text/javascript', body: PUBLISHED_PANEL }),
+      );
+    else if (panelBuild !== 'test') throw new Error('panelBuild: test or published');
     await use(page);
   },
 });
