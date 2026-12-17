@@ -18,6 +18,22 @@ async function openPanel(page, opts = {}) {
 }
 const caught = page => page.evaluate(() => window.hm.caught);
 
+test('the panel under test is the build its project names: the test build, or the one published', async ({
+  page,
+}, info) => {
+  const loaded = [];
+  page.on('response', r => loaded.push(new URL(r.url()).pathname));
+  await openPanel(page);
+  const published = info.project.use.panelBuild === 'published';
+  expect(loaded.includes('/dist/homemanager-app.js')).toBe(published);
+  // the panel the harness mounts extends the one the published bundle registers
+  expect(
+    await page.evaluate(
+      () => Object.getPrototypeOf(customElements.get('homemanager-test')) === customElements.get('homemanager-app'),
+    ),
+  ).toBe(published);
+});
+
 test('starts without a home and draws every screen', async ({ page }) => {
   const errors = await openPanel(page);
   for (const id of SCREENS) {
@@ -150,7 +166,7 @@ test('the product lists are the ones of product-lists.json', async ({ page }) =>
 });
 
 test('widths are the panel’s, not the window’s', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  test.skip(!!info.project.use.isMobile, 'the side bar of a desktop');
   await page.setViewportSize({ width: 1280, height: 900 });
   await openPanel(page);
   const read = () =>
@@ -174,7 +190,7 @@ test('widths are the panel’s, not the window’s', async ({ page }, info) => {
 });
 
 test('a notice and a dialog are placed on the panel, not on the window', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  test.skip(!!info.project.use.isMobile, 'the side bar of a desktop');
   await page.setViewportSize({ width: 1024, height: 800 });
   await openPanel(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--bar', '256px'));
@@ -205,7 +221,7 @@ test('a notice and a dialog are placed on the panel, not on the window', async (
 });
 
 test('the guide’s card stays inside the panel, clear of Home Assistant’s bar', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  test.skip(!!info.project.use.isMobile, 'the side bar of a desktop');
   // a narrow window with the bar open: the panel is 344 px wide, less than the card
   await page.setViewportSize({ width: 600, height: 800 });
   await openPanel(page);
@@ -313,7 +329,7 @@ test('a button that only takes you somewhere, or tries something, is not a chang
 test('listeners on the page see the real element: a popover closes outside, also on Home Assistant’s bar', async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the side bar of a desktop');
+  test.skip(!!info.project.use.isMobile, 'the side bar of a desktop');
   await openPanel(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--bar', '200px'));
   const pop = () => page.evaluate(() => !!window.hm.root().querySelector('.hpop19'));
@@ -436,6 +452,121 @@ test('Back closes an open list first, also on the first screen, and stays in Hom
   expect(page.url()).toBe(at + '#hm/ficha');
 });
 
+test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
+  page,
+}) => {
+  await openPanel(page);
+  const at = page.url();
+  const state = sel =>
+    page.evaluate(sel => {
+      const t = [...window.hm.root().querySelectorAll('#root ' + sel)].find(e => e.getClientRects().length);
+      return {
+        screen: window.hm.api().screen(),
+        depth: window.hm.api().navDepth(),
+        hash: location.hash,
+        open: t?.getAttribute('aria-expanded') === 'true',
+      };
+    }, sel);
+  const press = sel =>
+    page.evaluate(sel => {
+      const t = [...window.hm.root().querySelectorAll('#root ' + sel)].find(e => e.getClientRects().length);
+      t.scrollIntoView({ block: 'center' });
+      t.click();
+    }, sel);
+  // each one on the first screen (no step behind) is the only step: Back closes it and stays in HomeManager
+  for (const [screen, sel] of [
+    ['uso', '.ub[aria-expanded]'],
+    ['ficha', '.cbtn'],
+    ['ficha', '.hq'],
+    ['paneles', '.ep-cur'],
+  ]) {
+    await page.evaluate(s => window.hm.api().tab(s), screen);
+    await expect.poll(() => state(sel), sel).toEqual({ screen, depth: 0, hash: '', open: false });
+    await press(sel);
+    await expect.poll(() => state(sel), sel).toEqual({ screen, depth: 1, hash: '#hm/' + screen, open: true });
+    await page.goBack();
+    await expect.poll(() => state(sel), sel).toEqual({ screen, depth: 0, hash: '', open: false });
+    expect(page.url()).toBe(at);
+  }
+  // with a screen behind: the picker, then the screen
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await press('.cbtn');
+  await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha', open: true });
+  await page.goBack();
+  await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
+  // one closed on the screen takes its step with it
+  await press('.cbtn');
+  await expect.poll(() => state('.cbtn')).toMatchObject({ depth: 2, open: true });
+  await press('.cbtn');
+  await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
+  await page.goBack();
+  await expect.poll(() => state('.cbtn')).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
+  expect(page.url()).toBe(at);
+});
+
+test('every popover that closes on a tap outside does so in the panel and on Home Assistant’s bar', async ({
+  page,
+}, info) => {
+  test.skip(!!info.project.use.isMobile, 'the side bar of a desktop');
+  await openPanel(page);
+  await page.evaluate(() => document.documentElement.style.setProperty('--bar', '200px'));
+  await page.evaluate(() => window.hm.api().tab('ficha'));
+  // a spot of the panel where a tap only closes: nothing there to press, and away from what is open
+  const calm = away =>
+    page.evaluate(away => {
+      const R = window.hm.root();
+      const skip = away ? R.querySelector(away).getBoundingClientRect() : null;
+      for (let y = 120; y < innerHeight - 20; y += 23)
+        for (let x = 220; x < innerWidth - 20; x += 31) {
+          if (skip && x > skip.left - 30 && x < skip.right + 30 && y > skip.top - 30 && y < skip.bottom + 30) continue;
+          const e = R.elementFromPoint(x, y);
+          if (e && !e.closest('button, input, select, textarea, label, a, [role], [tabindex], .dd22, .cbtn-w'))
+            return { x, y };
+        }
+      return null;
+    }, away);
+  const cases = [
+    // [what opens it, what opens, a spot inside it that does nothing]
+    ['.cbtn', '.cbtn-pop', '.cbtn-pop'],
+    ['.dd22 > .dd-cur', '.dd22.open .dd-list', null],
+    ['#tedit-chg', '.cpop19', '.cpop19 > b'],
+  ];
+  for (const [opener, open, inside] of cases) {
+    const shown = () => page.evaluate(sel => !!window.hm.root().querySelector(sel), open);
+    const press = () =>
+      page.evaluate(sel => {
+        const t = [...window.hm.root().querySelectorAll(sel)].find(e => e.getClientRects().length);
+        t.scrollIntoView({ block: 'center' });
+        t.click();
+      }, opener);
+    if (opener === '#tedit-chg') {
+      // the list of changes needs one: a choice in the Ficha's list
+      await page.evaluate(() => window.hm.root().querySelector('.dd22 > .dd-cur').click());
+      await page.evaluate(() => window.hm.root().querySelector('.dd22.open .dd-row:not(.on)').click());
+      await expect.poll(() => page.evaluate(() => !window.hm.root().querySelector('#tedit-chg').hidden)).toBe(true);
+    }
+    await press();
+    await expect.poll(shown, opener).toBe(true);
+    if (inside) {
+      const r = await page.evaluate(sel => {
+        const b = window.hm.root().querySelector(sel).getBoundingClientRect();
+        return { x: b.left + 4, y: b.top + 4 };
+      }, inside);
+      await page.mouse.click(r.x, r.y);
+      expect(await shown(), opener + ' inside').toBe(true);
+    }
+    const spot = await calm(open);
+    expect(spot, opener).not.toBeNull();
+    await page.mouse.click(spot.x, spot.y);
+    await expect.poll(shown, opener + ' in the panel').toBe(false);
+    await press();
+    await expect.poll(shown, opener).toBe(true);
+    await page.mouse.click(100, 400);
+    await expect.poll(shown, opener + ' on HA’s bar').toBe(false);
+  }
+});
+
 test('after reloading on a step the panel starts on its first entry: each Back is one step', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/hm-ui.html');
   const start = page.url();
@@ -458,33 +589,43 @@ test('after reloading on a step the panel starts on its first entry: each Back i
 });
 
 test('a list near the bottom of what scrolls opens upward and stays inside the panel', async ({ page }) => {
-  await openPanel(page);
+  // The panel is shorter than the window, as under a header: what scrolls it ends 600 px above the window's bottom,
+  // so a list that measured the window (or stopped at the panel's shadow root) would find room below and open down.
+  await page.setViewportSize({ width: page.viewportSize().width, height: 1400 });
+  await page.goto('/tests/browser/fixtures/hm-ui.html');
+  await page.waitForFunction(() => window.hm?.ready);
+  await page.evaluate(() => Object.assign(document.getElementById('slot').style, { flex: 'none', height: '800px' }));
+  await page.evaluate(() => window.hm.open({}));
+  await page.waitForFunction(() => window.hm.root(0).querySelector('#root')?.children.length > 0);
   await page.evaluate(() => window.hm.api().tab('ficha'));
   await page.waitForTimeout(200);
   const placed = await page.evaluate(async () => {
     const dd = [...window.hm.root().querySelectorAll('.dd22')].find(d => d.offsetParent !== null);
-    // the nearest box that scrolls, across the panel's shadow root, as the list measures it
+    // the nearest box that scrolls, across the panel's shadow root (here, the panel itself)
     let box = dd.parentElement;
     while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement || box.parentNode?.host;
     const fit = () => {
       const b = box.getBoundingClientRect();
-      box.scrollTop += dd.getBoundingClientRect().bottom - (Math.min(innerHeight, b.bottom) - 24);
+      box.scrollTop += dd.getBoundingClientRect().bottom - (b.bottom - 24);
     };
     fit();
     await new Promise(r => requestAnimationFrame(r));
     fit();
+    const before = dd.getBoundingClientRect();
     dd.querySelector('.dd-cur').click();
     await new Promise(r => setTimeout(r, 150));
     const list = dd.querySelector('.dd-list');
     const r = list.getBoundingClientRect();
     const b = box.getBoundingClientRect();
     return {
+      outside: box === window.hm.el(),
+      windowRoom: innerHeight - before.bottom >= 340,
       up: list.classList.contains('up'),
-      inside: r.top >= Math.max(0, b.top) - 1 && r.bottom <= Math.min(innerHeight, b.bottom) + 1,
+      inside: r.top >= Math.max(0, b.top) - 1 && r.bottom <= b.bottom + 1,
       above: r.bottom <= dd.getBoundingClientRect().top + 1,
     };
   });
-  expect(placed).toEqual({ up: true, inside: true, above: true });
+  expect(placed).toEqual({ outside: true, windowRoom: true, up: true, inside: true, above: true });
 });
 
 test('what a panel puts on window stays in that panel', async ({ page }) => {
@@ -557,7 +698,7 @@ test('the menu button also when the sidebar is hidden for good, and not inside a
 test('a quick tap does not leave the name tip armed: the next tap counts; holding still shows the name', async ({
   page,
 }, info) => {
-  test.skip(info.project.name !== 'mobile', 'a touch screen');
+  test.skip(!info.project.use.isMobile, 'a touch screen');
   await openPanel(page);
   const center = sel =>
     page.evaluate(s => {

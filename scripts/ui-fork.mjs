@@ -631,6 +631,12 @@ for (const r of worldRows) {
   if (!inv.pieces[e.i].keep) continue;
   worldNode(r.name, e.d.initializer, null, 'constante de mundo');
 }
+// Every kept constant that inv/datos.md §1 counts as mixed («mixto») needs its rule: without one, its example homes,
+// devices and readings would stay written in the program, and the wide check of fork/textos.json can explain those
+// words by their text elsewhere and let them pass. Checked before any rule is used (4c reads CMD_ES's).
+for (const r of datos.rows.filter(r => r.cat === 'mixto'))
+  if (decls.has(r.name) && inv.pieces[decls.get(r.name).i].keep && !campos.mezcla[r.name])
+    throw new Error(`mixed constant «${r.name}» missing in fork/campos.json «mezcla» (inv/datos.md §1)`);
 // 4b. mutations of world constants: they leave, and the world brings the final value
 const MUT_OUT = datos.muts.filter(m => m.cat === 'mundo' && worldRows.some(r => r.name === m.base));
 const MUT_IN = datos.muts.filter(m => (m.cat === 'mundo' || m.cat === 'mixto') && !MUT_OUT.includes(m));
@@ -702,12 +708,6 @@ function entriesToWorld(key, obj, props) {
   });
 }
 const mix = campos.mezcla;
-// Every kept constant that inv/datos.md §1 counts as mixed («mixto») needs its rule: without one, its example homes,
-// devices and readings would stay written in the program, and the wide check of fork/textos.json can explain those
-// words by their text elsewhere and let them pass.
-for (const r of datos.rows.filter(r => r.cat === 'mixto'))
-  if (decls.has(r.name) && inv.pieces[decls.get(r.name).i].keep && !mix[r.name])
-    throw new Error(`mixed constant «${r.name}» missing in fork/campos.json «mezcla» (inv/datos.md §1)`);
 for (const [name, rule] of Object.entries(mix)) {
   const e = decls.get(name);
   if (!e) throw new Error('mixed constant not found: ' + name);
@@ -1098,16 +1098,34 @@ const PRODUCT_LISTS = [
   .filter(n => decls.has(n))
   .sort();
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
-// screen does (PLAN §4.2): it closes an open drop-down list first (it lies on top, also inside a notice), then an open
-// notice, guide or popover; then it presses the open view's own ‹ (a block, a step, a section), which goes back a
-// screen when it is the screen's own; with no ‹, it goes back a screen. `navDepth` counts what Back can close: the
-// screens behind, plus one while a notice, guide or popover is open and one while a list is open (so on the first
-// screen Back closes them instead of leaving HomeManager). The host follows it as they open and close.
+// screen does (PLAN §4.2). First it closes what lies open over the view, innermost first (`opened`): a drop-down
+// list (on top, also inside a notice), a notice or the guide, a popover of the top bar, then whatever a button opened
+// and says so with aria-expanded (a picker, a piece's menu or keypad, the layers, the colours, a help box), save the
+// sections that unfold in place (IN_PLACE), and last a sheet with its own ‹ or × (a device's sheet in Use, the full
+// control in the sheet, Panels' add sheet). Then it presses the open view's own ‹ (a block, a step, a section), which
+// goes back a screen when it is the screen's own; with no ‹, it goes back a screen. `navDepth` counts what Back
+// can close: the screens behind plus each thing open (so on the first screen Back closes them instead of leaving
+// HomeManager). The host follows it as they open and close. Back draws what it changed before it returns
+// (flushSync), so the host counts the steps that are really left and a second Back at once sees the first done.
 const boot = inv.boot.stmt;
 pieceText.set(
   boot,
   pieceText.get(boot) +
     `
+const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .ep-h, .tbtn';
+const SHEETS = '.addsheet .row > .ib, .usehead > .ib:first-child, .devhead > .ib:first-child';
+const opened = () => {
+  const shown = sel => [...document.querySelectorAll(sel)].filter(b => b.getClientRects().length && !b.disabled);
+  const out = [];
+  for (const sel of ['.dd22.open > .dd-cur', '.dlg19 [data-i="0"]', '.tour-card .tc-x']) {
+    const b = shown(sel).pop();
+    if (b) out.push(() => b.click());
+  }
+  for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
+  for (const b of shown('#root [aria-expanded="true"]').filter(b => !b.matches(IN_PLACE)).reverse()) out.push(() => b.click());
+  for (const b of shown(SHEETS).reverse()) out.push(() => b.click());
+  return out;
+};
 const HM_API = {
   draw,
   go: id => go(id),
@@ -1116,22 +1134,17 @@ const HM_API = {
   screen: () => screen,
   setLang: l => { lang = l === 'en' ? 'en' : 'es'; draw(); },
   recover: () => hmRecover20(),
-  navDepth: () =>
-    NAV.length +
-    (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0) +
-    (document.querySelector('.dd22.open') ? 1 : 0),
-  back: () => {
-    const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
-    const list = near('.dd22.open > .dd-cur');
-    if (list) return list.click();
-    const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
-    if (shut) return shut.click();
-    const pop = document.querySelector('.hpop19, .apop20, .cpop19');
-    if (pop) return pop.remove();
-    const b = near('#root [aria-label="Volver"], #root [aria-label="Back"]');
-    if (b) b.click();
-    else navBack();
-  },
+  navDepth: () => NAV.length + opened().length,
+  back: () =>
+    ReactDOM.flushSync(() => {
+      const first = opened()[0];
+      if (first) return first();
+      const b = [...document.querySelectorAll('#root [aria-label="Volver"], #root [aria-label="Back"]')]
+        .filter(b => b.offsetParent !== null && !b.disabled)
+        .pop();
+      if (b) b.click();
+      else navBack();
+    }),
   unmount: () => root.unmount(),
 };
 env.expose?.({ ${PRODUCT_LISTS.join(', ')} });`,

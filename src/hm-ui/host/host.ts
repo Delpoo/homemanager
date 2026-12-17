@@ -256,8 +256,9 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     }, 1500);
     undo.add(() => window.clearTimeout(late));
   }
-  // A notice, guide, popover or open list is a step Back closes (navDepth counts it): its entry comes and goes with it.
-  // Dialogs and the guide hang from the page, popovers from #app; a list's button says aria-expanded, anywhere.
+  // Whatever Back closes before the screen (a notice, the guide, a popover, a list, a picker, a sheet: navDepth counts
+  // it) is an entry of the page's history that comes and goes with it. Most open by adding nodes and the rest say so
+  // with aria-expanded, anywhere in the panel: one observer on the whole shadow root sees both.
   const overlays = new MutationObserver(() => syncNav());
   undo.add(() => overlays.disconnect());
 
@@ -355,10 +356,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   };
   api = (opts.start ?? builtStart)(env);
   syncNav();
-  overlays.observe(body, { childList: true });
-  const appEl = shadow.getElementById('app');
-  if (appEl) overlays.observe(appEl, { childList: true });
-  overlays.observe(shadow, { subtree: true, attributes: true, attributeFilter: ['aria-expanded'] });
+  overlays.observe(shadow, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-expanded'] });
   const mounted = api;
   return {
     api: mounted,

@@ -149,6 +149,13 @@ export const ARREGLOS = [
     to: "pAutos: ['When → Do. Saved in Home Assistant.', 'Cuando → Hacer. Se guardan en Home Assistant.']",
     why: 'la fila de Automatizaciones ya no nombra Comprobar ni Si falla (v23-14)',
   },
+  // The ‹ of the full control in the sheet («Back to the sheet») only goes back, but it was not in the list of
+  // buttons that are not changes: coming back counted «1 unsaved change» and leaving asked to save.
+  {
+    from: "'.mhb, .item-hb, .ptab19, .gfield,",
+    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .gfield,",
+    why: 'volver del control completo a la ficha no es un cambio',
+  },
 ];
 
 // The same list over any text that holds the mockup (the comparison serves the whole page): each `from` once.

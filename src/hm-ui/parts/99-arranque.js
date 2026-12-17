@@ -27,6 +27,23 @@ try {
   $('#root').innerHTML = '<p class="boot">' + esc(e.message) + '</p>';
   throw e;
 }
+const IN_PLACE = '.dd-cur, .mhb, .more, .bl-main, .dex-fold, .item-hb, .pl-h, .eq-h, .ep-h, .tbtn';
+const SHEETS = '.addsheet .row > .ib, .usehead > .ib:first-child, .devhead > .ib:first-child';
+const opened = () => {
+  const shown = sel => [...document.querySelectorAll(sel)].filter(b => b.getClientRects().length && !b.disabled);
+  const out = [];
+  for (const sel of ['.dd22.open > .dd-cur', '.dlg19 [data-i="0"]', '.tour-card .tc-x']) {
+    const b = shown(sel).pop();
+    if (b) out.push(() => b.click());
+  }
+  for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
+  for (const b of shown('#root [aria-expanded="true"]')
+    .filter(b => !b.matches(IN_PLACE))
+    .reverse())
+    out.push(() => b.click());
+  for (const b of shown(SHEETS).reverse()) out.push(() => b.click());
+  return out;
+};
 const HM_API = {
   draw,
   go: id => go(id),
@@ -41,22 +58,17 @@ const HM_API = {
     draw();
   },
   recover: () => hmRecover20(),
-  navDepth: () =>
-    NAV.length +
-    (document.querySelector('.dlg19, .tour-card, .hpop19, .apop20, .cpop19') ? 1 : 0) +
-    (document.querySelector('.dd22.open') ? 1 : 0),
-  back: () => {
-    const near = sel => [...document.querySelectorAll(sel)].filter(b => b.offsetParent !== null && !b.disabled).pop();
-    const list = near('.dd22.open > .dd-cur');
-    if (list) return list.click();
-    const shut = near('.dlg19 [data-i="0"], .tour-card .tc-x');
-    if (shut) return shut.click();
-    const pop = document.querySelector('.hpop19, .apop20, .cpop19');
-    if (pop) return pop.remove();
-    const b = near('#root [aria-label="Volver"], #root [aria-label="Back"]');
-    if (b) b.click();
-    else navBack();
-  },
+  navDepth: () => NAV.length + opened().length,
+  back: () =>
+    ReactDOM.flushSync(() => {
+      const first = opened()[0];
+      if (first) return first();
+      const b = [...document.querySelectorAll('#root [aria-label="Volver"], #root [aria-label="Back"]')]
+        .filter(b => b.offsetParent !== null && !b.disabled)
+        .pop();
+      if (b) b.click();
+      else navBack();
+    }),
   unmount: () => root.unmount(),
 };
 env.expose?.({
