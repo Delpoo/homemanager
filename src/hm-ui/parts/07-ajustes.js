@@ -921,7 +921,7 @@ function AjAutos20({ toast }) {
       A.timers.length
         ? A.timers.map(
             t =>
-              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" onClick=${() =>
+              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" data-nav="1" onClick=${() =>
                 autoSet(S => {
                   S.timers = S.timers.filter(x => x.id !== t.id);
                 })} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,

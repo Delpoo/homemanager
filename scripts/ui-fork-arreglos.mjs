@@ -155,7 +155,7 @@ export const ARREGLOS = [
   // control's «?» (What each button does), anywhere.
   {
     from: "'.mhb, .item-hb, .ptab19, .gfield,",
-    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .gfield,",
+    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .el-head .ib, .gfield,",
     why: 'volver del control completo a la ficha, usarlo y mirar su ayuda no son cambios',
   },
   // Back of the browser and the phone closes first what lies open over the screen (HM_API.back). A view with its own
@@ -194,19 +194,26 @@ export const ARREGLOS = [
     to: "back.addEventListener('pointerdown', e => { if (e.target === back) dismiss(); });",
     why: 'cerrar una pregunta sin responder no descarta nada',
   },
-  // The animation picker of a piece (Editor › Look) opens leftwards from its button, which sits near the panel's
-  // left edge: the panel cut it and hid its first choice, «No animation». It moves inward until it fits in the box
-  // that cuts it (measured as it is drawn, before it shows).
+  // A box that pops open beside its button (the animation picker, the colours, the icons, Uso's layers) can open past
+  // the edge of the box around it that cuts it (audit of stage 1, round 3, finding 7, and round 4, finding 4): the
+  // panel hid the first choices, and on a phone most colours of a piece were off the screen. As it is drawn, before
+  // it shows, it moves inward until it fits inside that box and the screen (fitPop19); wider than both, its start
+  // shows.
   {
-    from: "  const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];",
-    to: "  const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];\n  const fit = el => { if (!el) return; el.style.transform = ''; let n = el.parentElement; while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host; const r = el.getBoundingClientRect(); const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth }; const dx = r.left < b.left + 6 ? b.left + 6 - r.left : r.right > b.right - 6 ? b.right - 6 - r.right : 0; if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`; };",
-    why: 'el selector de animación se corre hacia adentro del panel',
+    from: 'function ColorBtn({',
+    to: "function fitPop19(el) {\n  if (!el) return;\n  el.style.transform = '';\n  let n = el.parentElement;\n  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;\n  const r = el.getBoundingClientRect();\n  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };\n  const lo = Math.max(b.left, 0) + 6, hi = Math.min(b.right, innerWidth) - 6;\n  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;\n  if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;\n}\n\nfunction askInView19(el) {\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction ColorBtn({",
+    why: 'una caja que se abre se corre hacia adentro del panel y de la pantalla',
   },
-  {
-    from: '${open && html`<span className="ipk-pop anpop">',
-    to: '${open && html`<span className="ipk-pop anpop" ref=${fit}>',
-    why: 'el selector de animación se corre hacia adentro del panel',
-  },
+  ...[
+    ['${open && html`<span className="ipk-pop anpop">', 'el selector de animación'],
+    ["html`<span className=${cx('cbtn-pop', align === 'right' && 'r')}>", 'los colores'],
+    ['html`<span className="ipk-pop">', 'los íconos'],
+    ['<div className="ulpop" role="group"', 'las capas de Uso'],
+  ].map(([from, what]) => ({
+    from,
+    to: from.replace(/(className=(?:"[^"]*"|\$\{cx\([^}]*\)\}))/, '$1 ref=${fitPop19}'),
+    why: what + ' se corren hacia adentro del panel y de la pantalla',
+  })),
   // Ajustes keeps its own steps too (stack): the ‹ of a section goes back one, to the list, or, with none and a
   // screen before it, to that screen. A help box of a section closes with its own ×.
   {
@@ -231,8 +238,26 @@ export const ARREGLOS = [
   // that screen (NAV counts that one already).
   {
     from: '${back ? html`<button type="button" className="ib" onClick=${back2}',
-    to: '${back ? html`<button type="button" className="ib" data-hm-back=${(s.cpStack || []).length || !NAV.length ? \'\' : undefined} onClick=${back2}',
+    to: '${back ? html`<button type="button" className="ib" data-hm-back=${own || (s.cpStack || []).length || !NAV.length ? \'\' : undefined} onClick=${own || back2}',
     why: 'Atrás vuelve un paso dentro de Controles',
+  },
+  // The ‹ of a library goes back to the list of libraries, and that of an import too: head() took where to go back
+  // and called back2 anyway, which left Bibliotecas (audit of stage 1, round 4, finding 1). «‹ Marcas» goes back to
+  // the brands: Back does the same, one step each.
+  {
+    from: 'const head = (title, sub, back, extra) =>',
+    to: 'const head = (title, sub, back, extra, own) =>',
+    why: 'el ‹ de una biblioteca vuelve a la lista de bibliotecas',
+  },
+  ...["() => u({ open: '', brand: '' }))}", "() => u({ phase: 'list' }))}"].map(from => ({
+    from,
+    to: from.slice(0, -2) + ', undefined, ' + from.slice(0, -2) + ')}',
+    why: 'el ‹ de una biblioteca vuelve a la lista de bibliotecas',
+  })),
+  {
+    from: "onClick=${() => u({ brand: '' })}>‹",
+    to: 'data-hm-back="" onClick=${() => u({ brand: \'\' })}>‹',
+    why: 'Atrás vuelve de una marca a las marcas',
   },
   {
     from: '<${CreateWizard} onCancel=${back2} toast=${setToast} />',
@@ -249,6 +274,76 @@ export const ARREGLOS = [
     to: "data-hm-back=${pos > 0 || sub ? '' : undefined} onClick=${goBack} title=",
     why: 'Atrás vuelve un paso dentro de crear un control',
     after: 'function CreateWizard({',
+  },
+  // The legend «What each button does» of a control and the «?» of a step of the editor say they are open
+  // (aria-expanded), like every other help, so Back closes them before what is under them (audit of stage 1, round 4,
+  // finding 1). The legend said it with aria-pressed, which Back does not read.
+  {
+    from: 'aria-pressed=${helpOn}',
+    to: 'aria-expanded=${helpOn}',
+    why: 'Atrás cierra la leyenda de un control',
+  },
+  {
+    from: "className=${cx('hq', (s.dhelp || {}).form && 'on')}",
+    to: "className=${cx('hq', (s.dhelp || {}).form && 'on')} aria-expanded=${!!(s.dhelp || {}).form}",
+    why: 'Atrás cierra la ayuda de «Forma y tamaño»',
+  },
+  // Taps that change nothing count no change (audit of stage 1, round 4, finding 3): a question's Cancel, the new
+  // button and its Cancel, a step's Done in the editor (what it accepts was counted as it was done), a block's Done
+  // in Panels, the button that asks «Back to how it came?» (its answer counts), and cancelling a timer, which is an
+  // action in Home Assistant, not a change of the plan. NAV19 skips what says data-nav.
+  ...[
+    ['onClick=${onNo}>', 'el Cancelar de una pregunta'],
+    ['onClick=${() => startNew(false)}>', 'Botón nuevo'],
+    [
+      "onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button>",
+      'el Cancelar de un botón nuevo',
+      'function Disenador() {',
+    ],
+    [
+      "onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button>",
+      'el Cancelar de un botón nuevo',
+      '${!c && html`<div className="step-f">',
+    ],
+    ['onClick=${() => accept(id)}>', 'el Listo de un paso del Editor'],
+    ['onClick=${() => setSel(\'\')}><${Ic} n="check"', 'el Listo de un bloque de Paneles'],
+    ["onClick=${() => setAsk('reset')}", 'la pregunta «Volver a como venía»', 'function Paneles() {'],
+    ["onClick=${() => setAsk('reset')}", 'la pregunta «Volver a como venía»', "${pk === 'now' && html`<button"],
+    [
+      'onClick=${() => autoSet(S => { S.timers = S.timers.filter(x => x.id !== t.id); })}',
+      'cancelar un temporizador',
+      'function scrollBox23(el)',
+    ],
+  ].map(([from, what, after]) => ({
+    from,
+    to: 'data-nav="1" ' + from,
+    why: what + ' no es un cambio',
+    ...(after ? { after } : {}),
+  })),
+  // A tap that only opens a question in a bar (the trash of the Ficha, of a block, of an alert, «Back to how it came»…)
+  // is no change either: its «Yes» is. Each tap still counts at once, as before (what leaves a place checks it in
+  // the same tap); if it opened a question and that place had no changes before, the mark goes away on the next tick.
+  {
+    from: "if (b.closest(NAV19) || b.closest('.nbrow')) return; markDirty19(); }, true);",
+    to: "if (b.closest(NAV19) || b.closest('.nbrow')) return; const c = ctxNow(); const place = c && placeName19(); const was = c && DIRTY[c].has(place); const asks = document.querySelectorAll('#root .confirm').length; markDirty19(); if (c && !was) setTimeout(() => { if (document.querySelectorAll('#root .confirm').length > asks && DIRTY[c].has(place)) { DIRTY[c].delete(place); paintEdit19(); } }, 0); }, true);",
+    why: 'abrir una pregunta no es un cambio',
+  },
+  // In the Ficha a row that unfolds (a control, a datum, an alert) keeps «open» inside the data that Undo keeps: it
+  // lit Undo and «Cancel all changes». The history no longer sees it.
+  {
+    from: 'const sig = HIST_KEYS.map(k => s[k]);',
+    to: "const sig = [JSON.stringify(HIST_KEYS.map(k => s[k]), (k, v) => (k === 'open' ? undefined : v))];",
+    why: 'desplegar una fila de la Ficha no es un cambio',
+  },
+  // On a phone the Ficha's question («Delete device?») came out at the end of the sheet, far below what shows: the
+  // trash seemed to do nothing (audit of stage 1, round 4, finding 8). As it opens, the screen moves just enough to
+  // show it (askInView19, a ref that runs once: a later redraw does not pull the screen back). Sticking it to the
+  // bottom does not work there: the frame's box (.app) clips with overflow: hidden, and making it clip without that
+  // would also make the Ficha's preview and other footers stick on a phone, which nobody asked for.
+  {
+    from: 'html`<div className="askbar">',
+    to: 'html`<div className="askbar" ref=${askInView19}>',
+    why: 'la pregunta de la Ficha queda a la vista',
   },
 ];
 

@@ -68,21 +68,11 @@ const CMD_ICON = {
 function AnimPick({ value, icon, onChange }) {
   const [open, setOpen] = useState(false);
   const cur = OPT_ANIMS.find(a => a[0] === (value || '')) || OPT_ANIMS[0];
-  const fit = el => {
-    if (!el) return;
-    el.style.transform = '';
-    let n = el.parentElement;
-    while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;
-    const r = el.getBoundingClientRect();
-    const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };
-    const dx = r.left < b.left + 6 ? b.left + 6 - r.left : r.right > b.right - 6 ? b.right - 6 - r.right : 0;
-    if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
-  };
   return html`<span className="ipk anpk">
     <button type="button" className="icp" onClick=${() => setOpen(!open)} aria-expanded=${open} title=${T('Animación: ', 'Animation: ') + T(...cur[1])}><span className=${cx('m-ic go', 'an-' + (value || 'none'))}><${Ic} n=${value ? icon || 'sparkle' : 'nothing'} s=${16} /></span></button>
     ${
       open &&
-      html`<span className="ipk-pop anpop" ref=${fit}>${OPT_ANIMS.map(
+      html`<span className="ipk-pop anpop" ref=${fitPop19}>${OPT_ANIMS.map(
         ([v, n]) =>
           html`<button key=${v || 'none'} type="button" className=${cx('ipk-b', (value || '') === v && 'on')} onClick=${() => {
             onChange(v);
@@ -881,7 +871,7 @@ function Disenador() {
           ${
             isOpen &&
             html`<div className="step-b">
-            ${id === 'form' && html`<button type="button" className=${cx('hq', (s.dhelp || {}).form && 'on')} style=${{ alignSelf: 'flex-end' }} onClick=${() => set(o => ({ dhelp: { ...(o.dhelp || {}), form: !(o.dhelp || {}).form } }))} aria-label=${T('Ayuda', 'Help')} title=${T('Ayuda', 'Help')}><${Ic} n="help" s=${16} w=${2} /></button>`}
+            ${id === 'form' && html`<button type="button" className=${cx('hq', (s.dhelp || {}).form && 'on')} aria-expanded=${!!(s.dhelp || {}).form} style=${{ alignSelf: 'flex-end' }} onClick=${() => set(o => ({ dhelp: { ...(o.dhelp || {}), form: !(o.dhelp || {}).form } }))} aria-label=${T('Ayuda', 'Help')} title=${T('Ayuda', 'Help')}><${Ic} n="help" s=${16} w=${2} /></button>`}
             ${id === 'form' && (s.dhelp || {}).form && html`<${HelpBox} text=${T('Las formas que aparecen dependen de qué clase de dato maneja el control:\n• Prender / apagar (dos estados): interruptor, botón que se ilumina, botón redondo o píldora.\n• Un número entre un mínimo y un máximo (temperatura, brillo, posición): píldora para deslizar, barras, − valor +, perilla y, si son 8 valores o menos, escalones.\n• Subir / bajar sin saber el número exacto (volumen o canal por infrarrojo): tecla doble, píldora, − valor + o dos botones.\n• Una lista de opciones (modo, entrada, escena): botones, un botón que pasa al siguiente, lista o desplegable.\n• Una sola orden (volver, inicio, turbo): botón redondo, cuadrado, píldora o sólo ícono.\n• Un bloque de teclas (flechas, números, reproducción, colores) o información (valor, gráfica): sus propias formas.\nEso sale de cómo Home Assistant describe el dato, así funciona igual con cualquier aparato.', 'The forms offered depend on what kind of data the control handles:\n• On / off (two states): switch, button that lights up, round button or pill.\n• A number between a minimum and a maximum (temperature, brightness, position): swipe pill, bars, − value +, knob and, with 8 values or fewer, steps.\n• Up / down without knowing the exact number (infrared volume or channel): rocker, pill, − value + or two buttons.\n• A list of options (mode, input, scene): buttons, one button that cycles, list or dropdown.\n• A single order (back, home, turbo): round, square, pill or icon only.\n• A block of keys (arrows, numbers, playback, colours) or information (value, chart): their own forms.\nThis comes from how Home Assistant describes the data, so it works the same with any device.')} onClose=${() => set(o => ({ dhelp: { ...(o.dhelp || {}), form: false } }))} />`}
             ${stepBody(c, id) || (id === 'what' && catalogue(null))}
             ${
@@ -904,8 +894,8 @@ function Disenador() {
                     .join(' · ')}</span></div>`
                 : null
             }
-            ${c && html`<div className="step-f">${guide && id === ids[0] ? html`<button type="button" className="btn" onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button>` : html`<button type="button" className="btn" disabled=${!stepDirty(id)} onClick=${() => revertStep(id)} title=${base0 && base0.fn !== c.fn ? T('Vuelve todo el botón a como estaba', 'Takes the whole button back to how it was') : T('Deja este paso como estaba', 'Leaves this step as it was')}>${base0 && base0.fn !== c.fn ? T('Descartar todo', 'Discard all') : T('Descartar', 'Discard')}</button>`}<button type="button" className="btn pri" onClick=${() => accept(id)}><${Ic} n="check" s=${15} w=${2.4} />${ids.indexOf(id) === ids.length - 1 ? T('Listo', 'Done') : T('Aceptar', 'Accept')}</button></div>`}
-            ${!c && html`<div className="step-f"><button type="button" className="btn" onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button></div>`}
+            ${c && html`<div className="step-f">${guide && id === ids[0] ? html`<button type="button" className="btn" data-nav="1" onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button>` : html`<button type="button" className="btn" disabled=${!stepDirty(id)} onClick=${() => revertStep(id)} title=${base0 && base0.fn !== c.fn ? T('Vuelve todo el botón a como estaba', 'Takes the whole button back to how it was') : T('Deja este paso como estaba', 'Leaves this step as it was')}>${base0 && base0.fn !== c.fn ? T('Descartar todo', 'Discard all') : T('Descartar', 'Discard')}</button>`}<button type="button" className="btn pri" data-nav="1" onClick=${() => accept(id)}><${Ic} n="check" s=${15} w=${2.4} />${ids.indexOf(id) === ids.length - 1 ? T('Listo', 'Done') : T('Aceptar', 'Accept')}</button></div>`}
+            ${!c && html`<div className="step-f"><button type="button" className="btn" data-nav="1" onClick=${cancelNew}>${T('Cancelar', 'Cancel')}</button></div>`}
           </div>`
           }
         </section>`;
@@ -1080,7 +1070,7 @@ function ButtonsMod19({ s, set, select, startNew, placeLearned, open, onToggle }
   return html`<${Mod} id="d-buttons" icon="remote" title=${T('Botones', 'Buttons')} sum=${`${pieces.length} · ${ha ? 'Home Assistant' : remote ? remote[0].toUpperCase() : ''}`} open=${open} onToggle=${onToggle}>
     <${SendBar19} last=${last} setLast=${setLast} />
     <${ButtonsList19} pieces=${pieces} learned=${remote ? remote[2] : []} haOf=${ha ? cm => guessHa(s.kind, cm) && DOMAIN19[s.kind] + '.' + guessHa(s.kind, cm) : null} onSend=${(n, h) => send(n, 'a', h ? { ha: h } : {})} onPlace=${placeLearned} onSelect=${select} onHistory=${() => {}} toast=${t => set({ dtoast: t })} compact />
-    <div className="grid2"><button type="button" className="btn" onClick=${() => startNew(false)}><${Ic} n="plus" s=${16} w=${2.2} />${T('Botón nuevo', 'New button')}</button><button type="button" className="btn" onClick=${() => set({ dlearnOpen: true })}><${Ic} n="rf" s=${16} />${T('Aprender una señal', 'Learn a signal')}</button></div>
+    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => startNew(false)}><${Ic} n="plus" s=${16} w=${2.2} />${T('Botón nuevo', 'New button')}</button><button type="button" className="btn" onClick=${() => set({ dlearnOpen: true })}><${Ic} n="rf" s=${16} />${T('Aprender una señal', 'Learn a signal')}</button></div>
   <//>`;
 }
 

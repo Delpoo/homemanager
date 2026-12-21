@@ -1224,7 +1224,7 @@ function FichaInner({ kind, setKind, s }) {
       }
       ${
         s.ask &&
-        html`<div className="askbar"><${ConfirmBar} text=${s.ask.text} yes=${s.ask.label} onYes=${() => {
+        html`<div className="askbar" ref=${askInView19}><${ConfirmBar} text=${s.ask.text} yes=${s.ask.label} onYes=${() => {
           const y = s.ask.yes;
           set({ ask: null });
           y();
@@ -1755,7 +1755,12 @@ function PerifStage19({
   const H = useRef({ list: [], i: -1, applying: false, t: 0, first: null });
   const [, force] = useState(0);
   const snapNow = () => Object.fromEntries(HIST_KEYS.map(k => [k, s[k]]));
-  const sig = HIST_KEYS.map(k => s[k]);
+  const sig = [
+    JSON.stringify(
+      HIST_KEYS.map(k => s[k]),
+      (k, v) => (k === 'open' ? undefined : v),
+    ),
+  ];
   useEffect(() => {
     const h = H.current;
     if (h.kind !== s.kind) {

@@ -84,8 +84,8 @@ function Controles() {
     else set({ cpview: '' });
   };
   const buttons = rem ? [...rem[2], ...Object.keys(L.saved[rid] || {})] : [];
-  const head = (title, sub, back, extra) => html`<div className="sheet-head cp-head">
-    ${back ? html`<button type="button" className="ib" data-hm-back=${(s.cpStack || []).length || !NAV.length ? '' : undefined} onClick=${back2} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : html`<span className="sym-icon-btn sm"><${Ic} n="remote" s=${20} /></span>`}
+  const head = (title, sub, back, extra, own) => html`<div className="sheet-head cp-head">
+    ${back ? html`<button type="button" className="ib" data-hm-back=${own || (s.cpStack || []).length || !NAV.length ? '' : undefined} onClick=${own || back2} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : html`<span className="sym-icon-btn sm"><${Ic} n="remote" s=${20} /></span>`}
     <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${title}</b>${sub && html`<span className="sub ell">${sub}</span>`}</div>
     ${extra || html`<span></span>`}
   </div>`;
@@ -799,7 +799,13 @@ function Library19({ x }) {
   const lib = LIBS19.find(y => y.id === st.open);
   const BRANDS = W('Library19.brands', []);
   if (st.phase === 'scan' || st.phase === 'review')
-    return html`${head(T('Importar biblioteca', 'Import library'), st.name, () => u({ phase: 'list' }))}
+    return html`${head(
+      T('Importar biblioteca', 'Import library'),
+      st.name,
+      () => u({ phase: 'list' }),
+      undefined,
+      () => u({ phase: 'list' }),
+    )}
     <div className="panel-body">
       ${
         st.phase === 'scan'
@@ -845,14 +851,20 @@ function Library19({ x }) {
       setToast(T('Biblioteca agregada: 1.186 controles.', 'Library added: 1,186 remotes.'));
     }}><${Ic} n="check" s=${15} w=${2.4} />${T('Agregar a la biblioteca', 'Add to the library')}</button></div>`;
   if (lib)
-    return html`${head(lib.n, `${lib.fmt} · ${lib.remotes} ${T('controles', 'remotes')} · ${lib.count} ${T('botones', 'buttons')}`, () => u({ open: '', brand: '' }))}
+    return html`${head(
+      lib.n,
+      `${lib.fmt} · ${lib.remotes} ${T('controles', 'remotes')} · ${lib.count} ${T('botones', 'buttons')}`,
+      () => u({ open: '', brand: '' }),
+      undefined,
+      () => u({ open: '', brand: '' }),
+    )}
     <div className="panel-body">
       <label className="ep-q box"><${Ic} n="search" s=${15} /><input value=${st.q} onInput=${e => u({ q: e.target.value })} placeholder=${T('Buscar marca o modelo', 'Search brand or model')} aria-label=${T('Buscar', 'Search')} /></label>
       ${
         !st.brand
           ? html`<div className="card">${BRANDS.filter(b => !st.q || b[0].toLowerCase().includes(st.q.toLowerCase())).map(([b, k, c]) => html`<button key=${b} type="button" className="li rli" onClick=${() => u({ brand: b })}><span className="tile"><${Ic} n=${KINDS[k].icon} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b>${b}</b><span className="sub">${c} ${T('controles', 'remotes')}</span></span><span></span><${Ic} n="chevRight" s=${16} w=${2} c="#8A968F" /></button>`)}</div>`
           : html`
-        <button type="button" className="lnk" onClick=${() => u({ brand: '' })}>‹ ${T('Marcas', 'Brands')}</button>
+        <button type="button" className="lnk" data-hm-back="" onClick=${() => u({ brand: '' })}>‹ ${T('Marcas', 'Brands')}</button>
         <div className="card">${W('Library19.protocols', '').map(
           (m, i) =>
             html`<div key=${m} className="li lrow"><span className="tile"><${Ic} n="remote" s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b>${st.brand} ${['A', 'B', 'C'][i]}-${120 + i * 7}</b><span className="sub">${m} ${T('botones', 'buttons')}</span></span><button type="button" className="btn sm" onClick=${() => {

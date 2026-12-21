@@ -572,6 +572,122 @@ test('two steps of Back at once go back two steps', async ({ page }) => {
   await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
 });
 
+test('Back closes what closes in its own way first, and leaves what is under it open', async ({ page }) => {
+  // a control's legend and the help of a step say aria-expanded; a question in a bar closes with its Cancel
+  await openPanel(page);
+  const at = page.url();
+  const state = sel =>
+    page.evaluate(
+      sel => ({
+        screen: window.hm.api().screen(),
+        depth: window.hm.api().navDepth(),
+        shown: [...window.hm.root().querySelectorAll('#root ' + sel)].some(e => e.getClientRects().length),
+      }),
+      sel,
+    );
+  const press = (sel, name) =>
+    page.evaluate(
+      ([sel, name]) => {
+        const t = [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length)
+          .find(e => !name || (e.title || e.getAttribute('aria-label') || e.textContent).trim().startsWith(name));
+        t.scrollIntoView({ block: 'center' });
+        t.click();
+      },
+      [sel, name],
+    );
+  // [screen, what opens the thing under it, what opens it, what shows it, what shows the thing under it]
+  for (const [screen, under, open, shows, stays] of [
+    ['disenador', [['button', 'Try']], ['.cbhelp'], '.cbhelp[aria-expanded="true"]', '.cbhelp'],
+    [
+      'disenador',
+      [
+        ['.ib.sm', 'Edit the button'],
+        ['.step-h', 'Form and size'],
+      ],
+      ['.step-b .hq'],
+      '.step-b .help',
+      '.el-head',
+    ],
+    ['ficha', [], ['button', 'Delete device'], '.confirm', '.panel'],
+  ]) {
+    await page.evaluate(s => window.hm.api().tab(s), screen);
+    for (const [sel, name] of under) await press(sel, name);
+    const depth = (await state(shows)).depth;
+    await press(...open);
+    await expect.poll(() => state(shows), screen).toEqual({ screen, depth: depth + 1, shown: true });
+    await page.goBack();
+    await expect.poll(() => state(shows), screen).toEqual({ screen, depth, shown: false });
+    expect((await state(stays)).shown, screen).toBe(true);
+    // still in the panel: with something left open under it, the address keeps the screen
+    expect(page.url()).toBe(at + (depth ? '#hm/' + screen : ''));
+  }
+});
+
+test('what changes nothing counts no change: a piece of the editor, a new button, a row of the sheet', async ({
+  page,
+}) => {
+  await openPanel(page);
+  const changes = () =>
+    page.evaluate(() => {
+      const c = window.hm.root().querySelector('#tedit-chg');
+      return !!c && !c.hidden;
+    });
+  const press = (sel, name) =>
+    page.evaluate(
+      ([sel, name]) => {
+        const t = [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length)
+          .find(e => !name || (e.title || e.getAttribute('aria-label') || e.textContent).trim().startsWith(name));
+        t.scrollIntoView({ block: 'center' });
+        t.click();
+      },
+      [sel, name],
+    );
+  await page.evaluate(() => window.hm.api().go('disenador'));
+  // a piece, closed with its ‹ and with Back; a new button, closed with its ‹
+  await press('.ib.sm', 'Edit the button');
+  await press('.el-head .ib');
+  await press('.ib.sm', 'Edit the button');
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.el-head'))).toBe(false);
+  await press('button', 'New button');
+  await press('.el-head .ib');
+  expect(await changes()).toBe(false);
+  // leaving asks nothing
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => window.hm.api().screen())).toBe('uso');
+  expect(await page.evaluate(() => !!window.hm.root().querySelector('.dlg19'))).toBe(false);
+  // a row of the sheet that unfolds is not a change Undo can undo
+  await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await press('.item-hb');
+  await page.waitForTimeout(600);
+  expect(await changes()).toBe(false);
+  expect(
+    await page.evaluate(() => [...window.hm.root().querySelectorAll('.ps-tl button')].every(b => b.disabled)),
+  ).toBe(true);
+  // the trash only asks, and the question's Cancel is no change; the question says only its words and its buttons
+  await press('button', 'Delete device');
+  await expect.poll(() => page.evaluate(() => window.hm.root().querySelectorAll('#root .confirm').length)).toBe(1);
+  expect(await changes()).toBe(false);
+  const words = await page.evaluate(() =>
+    [...window.hm.root().querySelector('#root .confirm').childNodes].map(n => n.textContent.trim()).filter(Boolean),
+  );
+  expect(words.slice(1)).toEqual(['Cancel', 'Delete']);
+  expect(words[0]).toMatch(/^Delete «.*» from the plan\?/);
+  await press('.confirm .btn', 'Cancel');
+  await expect.poll(() => page.evaluate(() => window.hm.root().querySelectorAll('#root .confirm').length)).toBe(0);
+  expect(await changes()).toBe(false);
+  // a trash that counts as it is tapped (a module's) is no change while it only asks either
+  await press('.mhb', 'Devices');
+  await press('button', 'Remove module');
+  await expect.poll(() => page.evaluate(() => window.hm.root().querySelectorAll('#root .confirm').length)).toBe(1);
+  expect(await changes()).toBe(false);
+  await press('.confirm .btn', 'Cancel');
+  await expect.poll(() => page.evaluate(() => window.hm.root().querySelectorAll('#root .confirm').length)).toBe(0);
+  expect(await changes()).toBe(false);
+});
+
 test('a question closed without an answer loses nothing: Back, Escape and a tap outside', async ({ page }) => {
   // «There are unsaved changes» has Discard first; closing it used to press it
   await openPanel(page);

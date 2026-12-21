@@ -668,7 +668,7 @@ function Paneles() {
         ${cur.type === 'autos' && html`<${AutosEd22} b=${cur} upd=${p => upd(cur.id, p)} />`}
         ${cur.type === 'timers' && html`<${TimersEd22} b=${cur} upd=${p => upd(cur.id, p)} />`}
       </div>
-      <div className="wzfoot"><span></span><button type="button" className="btn pri" onClick=${() => setSel('')}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>`
+      <div className="wzfoot"><span></span><button type="button" className="btn pri" data-nav="1" onClick=${() => setSel('')}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>`
           : html`
       <div className="sheet-head cp-head"><button type="button" className="ib" onClick=${() => navBack(() => go('uso'))} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Paneles', 'Panels')}</b><span className="sub">${T('Ahora y la pantalla de cada aparato', 'Now and each device’s screen')}</span></div><button type="button" className="ib tour-btn" onClick=${() => tour20('paneles')} title=${T('Guía', 'Guide')} aria-label=${T('Guía', 'Guide')}><${Ic} n="help" s=${18} /></button></div>
       <div className="panel-body" data-view=${'list:' + pk}>
@@ -722,9 +722,9 @@ function Paneles() {
               }} label=${T('Usar en otro símbolo', 'Use on another symbol')} />`
             : null;
         })()}
-        <button type="button" className="btn w" onClick=${() => setAsk('reset')}><${Ic} n="reset" s=${15} />${T('Volver a como venía', 'Back to how it came')}</button>`
+        <button type="button" className="btn w" data-nav="1" onClick=${() => setAsk('reset')}><${Ic} n="reset" s=${15} />${T('Volver a como venía', 'Back to how it came')}</button>`
         }
-        ${pk === 'now' && html`<button type="button" className="btn w" onClick=${() => setAsk('reset')}><${Ic} n="reset" s=${15} />${T('Volver a como venía', 'Back to how it came')}</button>`}
+        ${pk === 'now' && html`<button type="button" className="btn w" data-nav="1" onClick=${() => setAsk('reset')}><${Ic} n="reset" s=${15} />${T('Volver a como venía', 'Back to how it came')}</button>`}
         ${
           ask === 'reset' &&
           html`<${ConfirmBar} text=${T('¿Volver a como venía? Se pierden los bloques que cambiaste.', 'Back to how it came? The blocks you changed are lost.')} yes=${T('Volver', 'Go back')} icon="reset" tone="warn" onYes=${() => {

@@ -248,7 +248,7 @@ function changesPop19() {
 }
 
 const NAV19 =
-  '.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .gfield, .ep-cur, .bl-main, .hq, .cp-head .ib, .ajhead .ib, .sheet-head .ib, .blk-b, .set-e, .pptile, .ppick .ep-cur, .ps-tr, .ps-bl, .ps-tl, .act19, .li.rli, .gtile, .tour-btn, [aria-expanded], [title="Volver"], [aria-label="Volver"], [aria-label="Cerrar"], [title="Editar el botón"], [title^="Probar"], [aria-label^="Probar"], [title="Back"], [aria-label="Back"], [aria-label="Close"], [title="Edit the button"], [title^="Try"], [aria-label^="Try"], [aria-label="Abrir en Controles"], [aria-label="Open in Controls"], .step-h, .lnk.cf-chg, [data-nav]';
+  '.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .el-head .ib, .gfield, .ep-cur, .bl-main, .hq, .cp-head .ib, .ajhead .ib, .sheet-head .ib, .blk-b, .set-e, .pptile, .ppick .ep-cur, .ps-tr, .ps-bl, .ps-tl, .act19, .li.rli, .gtile, .tour-btn, [aria-expanded], [title="Volver"], [aria-label="Volver"], [aria-label="Cerrar"], [title="Editar el botón"], [title^="Probar"], [aria-label^="Probar"], [title="Back"], [aria-label="Back"], [aria-label="Close"], [title="Edit the button"], [title^="Try"], [aria-label^="Try"], [aria-label="Abrir en Controles"], [aria-label="Open in Controls"], .step-h, .lnk.cf-chg, [data-nav]';
 
 function homesPop19() {
   const old = document.querySelector('.hpop19');

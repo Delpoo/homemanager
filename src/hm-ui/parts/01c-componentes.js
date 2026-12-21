@@ -32,6 +32,23 @@ function Swatches({ value, onChange, allowDefault, defaultLabel }) {
   </div>`;
 }
 
+function fitPop19(el) {
+  if (!el) return;
+  el.style.transform = '';
+  let n = el.parentElement;
+  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;
+  const r = el.getBoundingClientRect();
+  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };
+  const lo = Math.max(b.left, 0) + 6,
+    hi = Math.min(b.right, innerWidth) - 6;
+  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;
+  if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
+}
+
+function askInView19(el) {
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
 function ColorBtn({ value, onChange, label, allowDefault, defaultLabel, align }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -47,7 +64,7 @@ function ColorBtn({ value, onChange, label, allowDefault, defaultLabel, align })
     <button type="button" className=${cx('cbtn', open && 'on')} onClick=${() => setOpen(!open)} title=${label} aria-label=${label} aria-expanded=${open}><span className=${cx('cdot2', !value && 'auto')} style=${value ? { background: value } : null}></span><${Ic} n=${open ? 'chevUp' : 'chevDown'} s=${13} w=${2} c="#6B7A72" /></button>
     ${
       open &&
-      html`<span className=${cx('cbtn-pop', align === 'right' && 'r')}><${Swatches} value=${value} allowDefault=${allowDefault} defaultLabel=${defaultLabel} onChange=${c => {
+      html`<span className=${cx('cbtn-pop', align === 'right' && 'r')} ref=${fitPop19}><${Swatches} value=${value} allowDefault=${allowDefault} defaultLabel=${defaultLabel} onChange=${c => {
         onChange(c);
         setOpen(false);
       }} /></span>`
@@ -61,7 +78,7 @@ function IconPick({ value, onChange, none }) {
     <button type="button" className="icp" onClick=${() => setOpen(!open)} aria-expanded=${open} title=${T('Elegir ícono', 'Choose icon')} aria-label=${T('Elegir ícono', 'Choose icon')}>${value ? html`<${Ic} n=${value} s=${17} />` : html`<span className="sub">—</span>`}</button>
     ${
       open &&
-      html`<span className="ipk-pop">
+      html`<span className="ipk-pop" ref=${fitPop19}>
       ${
         none &&
         html`<button type="button" className=${cx('ipk-b', !value && 'on')} onClick=${() => {
@@ -148,7 +165,7 @@ function ConfirmBar({ text, yes, onYes, onNo, icon = 'trash', tone = 'danger' })
   return html`<div className="confirm" role="alertdialog" aria-label=${text}>
     <${Ic} n="warn" s=${17} w=${2} c="#B23B32" />
     <span>${text}</span>
-    <button type="button" className="btn" onClick=${onNo}>${T('Cancelar', 'Cancel')}</button>
+    <button type="button" className="btn" data-nav="1" onClick=${onNo}>${T('Cancelar', 'Cancel')}</button>
     <button type="button" className=${'btn ' + tone} onClick=${onYes}><${Ic} n=${icon} s=${15} />${yes || T('Quitar', 'Remove')}</button>
   </div>`;
 }
@@ -2075,7 +2092,7 @@ function ControlBody({
     })}
   </div>`;
   if (!helpBtn) return body;
-  return html`<div className="cbwrap">${body}<button type="button" className=${cx('cbhelp', helpOn && 'on')} onClick=${() => setHelpOn(!helpOn)} title=${T('Qué hace cada botón', 'What each button does')} aria-pressed=${helpOn}><${Ic} n=${helpOn ? 'close' : 'help'} s=${15} w=${2.2} /></button>${helpOn && html`<div className="cblegend" style=${{ width: W }}>${order.map((c, i) => html`<div key=${c.id} className="cbl-row"><i className="hnum">${i + 1}</i><span className="col" style=${{ minWidth: 0 }}><b>${ctlName(c)}</b><span>${helpOf(c)}</span></span></div>`)}</div>`}</div>`;
+  return html`<div className="cbwrap">${body}<button type="button" className=${cx('cbhelp', helpOn && 'on')} onClick=${() => setHelpOn(!helpOn)} title=${T('Qué hace cada botón', 'What each button does')} aria-expanded=${helpOn}><${Ic} n=${helpOn ? 'close' : 'help'} s=${15} w=${2.2} /></button>${helpOn && html`<div className="cblegend" style=${{ width: W }}>${order.map((c, i) => html`<div key=${c.id} className="cbl-row"><i className="hnum">${i + 1}</i><span className="col" style=${{ minWidth: 0 }}><b>${ctlName(c)}</b><span>${helpOf(c)}</span></span></div>`)}</div>`}</div>`;
 }
 
 function useNow() {

@@ -490,7 +490,7 @@ function Uso() {
         GS.layers !== false &&
         html`<div className="ulayers">
         <button type="button" className=${cx('ub', layOpen && 'on')} onClick=${() => setLayOpen(!layOpen)} aria-expanded=${layOpen} title=${T('Capas', 'Layers')} aria-label=${T('Capas', 'Layers')}><${Ic} n="layers" s=${18} />${anyOff && html`<i></i>`}</button>
-        ${layOpen && html`<div className="ulpop" role="group" aria-label=${T('Capas', 'Layers')}>${LAYERS.map(([k, n, ic]) => html`<div key=${k} className=${cx('lr', layOff[k] && 'off')}><${Ic} n=${ic} s=${16} /><span>${T(...n)}</span><${Tog} on=${!layOff[k]} onChange=${v => setLayOff(o => ({ ...o, [k]: !v }))} label=${T('Mostrar', 'Show') + ' ' + T(...n)} /></div>`)}</div>`}
+        ${layOpen && html`<div className="ulpop" ref=${fitPop19} role="group" aria-label=${T('Capas', 'Layers')}>${LAYERS.map(([k, n, ic]) => html`<div key=${k} className=${cx('lr', layOff[k] && 'off')}><${Ic} n=${ic} s=${16} /><span>${T(...n)}</span><${Tog} on=${!layOff[k]} onChange=${v => setLayOff(o => ({ ...o, [k]: !v }))} label=${T('Mostrar', 'Show') + ' ' + T(...n)} /></div>`)}</div>`}
       </div>`
       }
       <span className="stage-hint">${T('Tocá un símbolo: su pantalla · mantenelo apretado: su control · deslizá sobre los controles del plano', 'Tap a symbol: its screen · hold it: its control · swipe over the plan controls')}</span>

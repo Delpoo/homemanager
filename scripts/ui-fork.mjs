@@ -1103,14 +1103,14 @@ const PRODUCT_LISTS = [
   .sort();
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
 // screen does (PLAN §4.2). First it closes what lies open over the view, innermost first (`opened`): a drop-down
-// list (on top, also inside a question), a question (closed without an answer, as Escape does: hmDismiss), the
-// guide, a popover of the top bar, then whatever a button opened and says so with aria-expanded (a picker, a piece's
-// menu or keypad, the layers, the colours, a help box), save the sections that unfold in place (IN_PLACE), and last
-// a view with its own ‹ or × (data-hm-back: a device's sheet in Use, the full control in the sheet, a piece in the
-// editor, Add device, a step of Controles…; scripts/ui-fork-arreglos.mjs marks them and the fork refuses a ‹ or ×
-// that is neither marked nor in NOT_A_VIEW). Then it presses the screen's own ‹, which goes back a screen; with no
-// ‹, it goes back a screen. `navDepth` counts what Back
-// can close: the screens behind plus each thing open (so on the first screen Back closes them instead of leaving
+// list (on top, also inside a question), a question (closed without an answer, as Escape does: hmDismiss), a
+// question in a bar (its Cancel), the guide, a popover of the top bar, then whatever a button opened and says so with
+// aria-expanded (a picker, a piece's menu or keypad, the layers, the colours, a help box, a control's legend), save
+// the sections that unfold in place (IN_PLACE), and last a view with its own ‹ or × (data-hm-back: a device's sheet
+// in Use, the full control in the sheet, a piece in the editor, Add device, a step of Controles, a library and a
+// brand in it…; scripts/ui-fork-arreglos.mjs marks them and the fork refuses a ‹ or × that is neither marked, nor
+// open with aria-expanded, nor in NOT_A_VIEW). Then it presses the screen's own ‹, which goes back a screen; with no
+// ‹, it goes back a screen. `navDepth` counts what Back can close: the screens behind plus each thing open (so on the first screen Back closes them instead of leaving
 // HomeManager). The host follows it as they open and close. Back draws what it changed before it returns
 // (flushSync), so the host counts the steps that are really left and a second Back at once sees the first done.
 const boot = inv.boot.stmt;
@@ -1125,6 +1125,7 @@ const opened = () => {
   const list = shown('.dd22.open > .dd-cur').pop();
   if (list) out.push(() => list.click());
   for (const q of document.querySelectorAll('.dlg19-back')) out.push(() => q.hmDismiss());
+  for (const q of shown('#root .confirm').reverse()) out.push(() => q.querySelector('.btn').click());
   const tour = shown('.tour-card .tc-x').pop();
   if (tour) out.push(() => tour.click());
   for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
@@ -1347,40 +1348,110 @@ for (const m of assembled.matchAll(/go2\('(\w+)'/g))
   if ([...VIEWS, 'rset'].includes(m[1])) problems.push('botón a una vista que sale: ' + m[0]);
 for (const m of assembled.matchAll(/cpview: [^,}]*'(\w+)'/g))
   if ([...VIEWS, 'rset'].includes(m[1])) problems.push('botón a una vista que sale: ' + m[0]);
-// Every ‹ or × of the program is one of three: the screen's own (it calls navBack: NAV counts it), a view's own
-// (data-hm-back: Back closes it before the screen, HM_API.opened), or one of these, which close no view. Each is
-// found in the button's own tag; «near:» in what comes just before it (two buttons with the same tag).
+// Every ‹ or × of the program is one of four: the screen's own (it calls navBack: NAV counts it), a view's own
+// (data-hm-back: Back closes it before the screen, HM_API.opened), the × of something that says it is open
+// (aria-expanded: Back closes it the same way), or one of these, which close no view. A ‹ or × is the icon (also one
+// chosen by an expression that can give it), or the character written as text; its button is the <button> or the
+// element with role="button" around it, and one outside any is a problem too. Each entry is found in the button's own
+// tag («near:», in what comes just before it: two buttons with the same tag) and must match exactly that many
+// buttons, so a new button that happens to look like one of them stops the fork (audit of stage 1, round 4,
+// finding 2).
 const NOT_A_VIEW = [
-  ["onClick=${onClose} aria-label=${T('Cerrar', 'Close')}", 'la ayuda de un módulo: su «?» la abre con aria-expanded'],
-  ['onClick=${() => setLast(null)}', 'la línea «Enviado» debajo de un control: no tapa nada'],
-  ['onClick=${() => setLearn(null)}', 'deja de aprender un botón: una acción'],
-  ['onClick=${() => leaveEdit19()}', 'la × de la Ficha misma, como su ‹: sale de la pantalla'],
-  ['near:className="smap-h"', 'las partes del símbolo: nadie las abre en la maqueta v24 (s.map)'],
-  ["title=${T('Quitar", 'quita una fila'],
-  ['seq: x.seq.filter((q, j) => j !== i)', 'quita un paso de una secuencia'],
-  ["title=${T('No es ese', 'Not that one')}", 'una respuesta'],
-  ["title=${T('Cancelar temporizador', 'Cancel timer')}", 'una acción'],
-  ["title=${T('Que tenga su propio panel', 'Give it its own panel')}", 'una acción'],
-  ["title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}", 'cancela algo en marcha: una acción'],
+  [
+    "onClick=${onClose} aria-label=${T('Cerrar', 'Close')}",
+    'la × de una ayuda (HelpBox): su «?» dice aria-expanded (lo comprueba abajo)',
+    1,
+  ],
+  ['onClick=${() => setLast(null)}', 'la línea «Enviado» debajo de un control: no tapa nada', 1],
+  ['onClick=${() => setLearn(null)}', 'deja de aprender un botón: una acción', 1],
+  ['onClick=${() => leaveEdit19()}', 'la × de la Ficha misma, como su ‹: sale de la pantalla', 1],
+  ['near:className="smap-h"', 'las partes del símbolo: nadie las abre en la maqueta v24 (s.map)', 1],
+  ["title=${T('Quitar", 'quita una fila', 6],
+  ['seq: x.seq.filter((q, j) => j !== i)', 'quita un paso de una secuencia', 1],
+  ["title=${T('No es ese', 'Not that one')}", 'una respuesta', 1],
+  ["title=${T('Cancelar temporizador', 'Cancel timer')}", 'una acción en Home Assistant', 1],
+  ["title=${T('Que tenga su propio panel', 'Give it its own panel')}", 'una acción', 1],
+  [
+    "title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}",
+    'deja de aprender o cancela un temporizador de Paneles: acciones',
+    2,
+  ],
+  ['class="tc-x"', 'la × de la guía: HM_API.opened la cierra por su clase', 1],
+  ['onClick=${() => setMin(!min)}', 'pliega la lista de espacios de Uso en su lugar', 1],
 ];
 {
-  const used = new Set();
-  for (const m of assembled.matchAll(/<\$\{Ic\} n="(chevLeft|close)"/g)) {
-    const start = assembled.lastIndexOf('<button', m.index);
-    const tag = assembled.slice(start, m.index);
-    if (start < 0 || tag.includes('</button>')) continue;
-    if (tag.includes('data-hm-back') || tag.includes('navBack(')) continue;
+  // the opening tag that starts at `start`, up to its own «>» (a ${…} inside it may hold «>», quotes and braces)
+  const tagAt = (text, start) => {
+    let depth = 0;
+    for (let k = start; k < text.length; k++) {
+      const c = text[k];
+      if (c === '$' && text[k + 1] === '{') (depth++, k++);
+      else if (c === '{' && depth) depth++;
+      else if (c === '}' && depth) depth--;
+      else if (c === '>' && !depth) return text.slice(start, k + 1);
+    }
+    return text.slice(start);
+  };
+  // where the ‹ and × are: the icons, an icon chosen by an expression that can be one, and the characters as text
+  const closers = [];
+  for (const m of assembled.matchAll(/<\$\{Ic\} n="(chevLeft|close)"/g)) closers.push(m.index);
+  for (const m of assembled.matchAll(/<\$\{Ic\} n=\$\{/g)) {
+    const tag = tagAt(assembled, m.index);
+    if (/'(chevLeft|close)'/.test(tag)) closers.push(m.index);
+  }
+  for (const m of assembled.matchAll(/>\s*[‹×]/g)) closers.push(m.index + 1);
+  const counts = new Map();
+  for (const at of closers.sort((a, b) => a - b)) {
+    // the button around it: the last <button, or the last tag with role="button", still open at that point
+    const b = assembled.lastIndexOf('<button', at);
+    const r = assembled.lastIndexOf('role="button"', at);
+    const start = r > b ? assembled.lastIndexOf('<', r) : b;
+    const tag = start < 0 ? '' : tagAt(assembled, start);
+    const name = start < 0 ? '' : tag.match(/^<([\w$]+)/)[1];
+    const between = start < 0 ? '' : assembled.slice(start + tag.length, at);
+    if (
+      start < 0 ||
+      start + tag.length > at ||
+      between.includes('</' + name) ||
+      (name === 'button' && between.includes('</button>'))
+    ) {
+      problems.push(
+        'un ‹ o × fuera de un botón: ' + assembled.slice(Math.max(0, at - 120), at + 30).replace(/\s+/g, ' '),
+      );
+      continue;
+    }
+    if (/data-hm-back|navBack\(|aria-expanded=/.test(tag)) continue;
     const near = assembled.slice(Math.max(0, start - 600), start);
     const hit = NOT_A_VIEW.filter(([s]) => (s.startsWith('near:') ? near.includes(s.slice(5)) : tag.includes(s)));
-    hit.forEach(([s]) => used.add(s));
+    for (const [s] of hit) counts.set(s, (counts.get(s) || 0) + 1);
     if (!hit.length)
       problems.push(
-        'un ‹ o × que no dice qué cierra (data-hm-back o NOT_A_VIEW): ' + tag.replace(/\s+/g, ' ').slice(0, 160),
+        'un ‹ o × que no dice qué cierra (data-hm-back, aria-expanded o NOT_A_VIEW): ' +
+          tag.replace(/\s+/g, ' ').slice(0, 160),
       );
   }
-  for (const [s] of NOT_A_VIEW) if (!used.has(s)) problems.push('NOT_A_VIEW tiene un botón que ya no está: ' + s);
+  for (const [s, , n] of NOT_A_VIEW)
+    if ((counts.get(s) || 0) !== n) problems.push(`NOT_A_VIEW: «${s}» es ${counts.get(s) || 0} botones, no ${n}`);
+  // what the entry of HelpBox says: every «?» that opens a help says whether it is open
+  for (const m of assembled.matchAll(/<button\b/g)) {
+    const tag = tagAt(assembled, m.index);
+    if (/className=(?:"hq[ "]|\$\{cx\('hq')/.test(tag) && !tag.includes('aria-expanded'))
+      problems.push('un «?» que no dice si su ayuda está abierta: ' + tag.replace(/\s+/g, ' ').slice(0, 160));
+  }
+  // what the code changes add to a tag (a mark, a ref) lands inside the tag: one put before it shows as text on the
+  // screen and does nothing (round 4: the mark of a question's Cancel came out in front of the button)
+  for (const m of assembled.matchAll(/\s(data-nav|data-hm-back|aria-expanded|ref)=/g)) {
+    let start = -1;
+    for (const o of assembled.slice(0, m.index).matchAll(/<[A-Za-z$]/g)) start = o.index;
+    const tag = start < 0 ? '' : tagAt(assembled, start);
+    if (start < 0 || start + tag.length <= m.index)
+      problems.push(
+        `un ${m[1]} fuera de su etiqueta: ` +
+          assembled.slice(Math.max(0, m.index - 80), m.index + 60).replace(/\s+/g, ' '),
+      );
+  }
   // the same in the template of Ajustes: its × closes the screen (closePanel) or the notice under it (clearToast)
-  for (const m of TPL.matchAll(/\{\{ I\.(back|close) \}\}/g)) {
+  for (const m of TPL.matchAll(/\{\{ I\.(back|close) \}\}|>\s*[‹×]/g)) {
     const tag = TPL.slice(TPL.lastIndexOf('<button', m.index), m.index);
     if (!/data-hm-back|\{\{ (closePanel|clearToast) \}\}/.test(tag))
       problems.push('un ‹ o × de Ajustes que no dice qué cierra: ' + tag.replace(/\s+/g, ' ').slice(0, 160));

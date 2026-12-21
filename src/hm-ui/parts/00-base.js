@@ -84,7 +84,18 @@ document.addEventListener(
     const b = e.target.closest('#root button, #root input[type=checkbox], #root .tog');
     if (!b || !b.closest('.panel, .ps-board, .sc-ajustes .aj19, .sc-ajustes .v15')) return;
     if (b.closest(NAV19) || b.closest('.nbrow')) return;
+    const c = ctxNow();
+    const place = c && placeName19();
+    const was = c && DIRTY[c].has(place);
+    const asks = document.querySelectorAll('#root .confirm').length;
     markDirty19();
+    if (c && !was)
+      setTimeout(() => {
+        if (document.querySelectorAll('#root .confirm').length > asks && DIRTY[c].has(place)) {
+          DIRTY[c].delete(place);
+          paintEdit19();
+        }
+      }, 0);
   },
   true,
 );
