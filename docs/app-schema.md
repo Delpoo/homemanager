@@ -532,7 +532,7 @@ shortcut, which someone presses while looking, `power` stays toggle first, like 
 button. In `world-demo.json` and `world-demo-ha.json`: the air with `encender` turns on in 30 min
 with that button; the IR air with only `on-off` and no state has no `power` in its timers (with a
 measured state it would press `on-off` only if off); the air with a toggle and a `climate` entity
-calls `climate.turn_on`, as does a climate without buttons.
+calls `climate.turn_on`, and so would one with no buttons; `app-schema.test.mjs` checks each case.
 
 **What `full` draws.** A control block in `full` draws the symbol's whole (main) control, and
 `keys` adds extra buttons under it; `null` = none (`ids = b.keys || (mode === 'keys' ?
