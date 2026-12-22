@@ -508,7 +508,8 @@
     },
     "cover": {
       "off": [
-        "coverPad.close"
+        "coverPad.close",
+        "position.down"
       ],
       "open": [
         "coverPad.open",

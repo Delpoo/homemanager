@@ -541,7 +541,8 @@ the functions that serve it, best first (`schema.ts`): `power` ← `power` (a
 toggle) or `power.on`; `off` ← `power.off` only (a single toggle never serves `off` or `pause`, so
 «Apagar» never turns a device on); `temp_up` ← `temp.up`, `acTemp.up`, `acStep.up`; `cool` ←
 `acMode.cool`; `open` ← `coverPad.open`, `position.up` and `close` ← `coverPad.close`,
-`position.down` (a position piece's Open and Close, m:3916); a fan's `light` ← `lightOn`,
+`position.down` (a position piece's Open and Close, m:3916), and a cover's `off` serves the same
+functions as its `close`; a fan's `light` ← `lightOn`,
 `lightOn.on`; `speed_3` ←
 `speed.3` (an RF speed role, or a `speed` sent by level), `fanSpeed6.3`, `fanSpeed5.3`; a
 purifier's `auto`, `night`, `favorite` ← `purMode.auto`, `purMode.sleep`, `purMode.manual` (the

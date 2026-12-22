@@ -505,6 +505,7 @@ test('a key presses the button whose function serves it, else calls the main ent
   assert.deepEqual(resolveKey(steps, 'close', stepsOf), { control: 'ir:blind-steps', button: 'cerrar' });
   assert.equal(resolveKey(steps, 'stop', stepsOf), null);
   assert.deepEqual(resolveKey(steps, 'close', stepsOf, 'timer'), { control: 'ir:blind-steps', button: 'cerrar' });
+  assert.deepEqual(resolveKey(steps, 'off', stepsOf, 'timer'), { control: 'ir:blind-steps', button: 'cerrar' });
   assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
 });
 

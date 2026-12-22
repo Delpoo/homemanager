@@ -228,8 +228,8 @@ TYPE_KEYS = {
         "light": ["lightOn", "lightOn.on"], "direction": ["direction"],
     },
     "cover": {
-        "off": ["coverPad.close"], "open": ["coverPad.open", "position.up"], "stop": ["coverPad.stop"],
-        "close": ["coverPad.close", "position.down"], "favorite": ["favorite"],
+        "off": ["coverPad.close", "position.down"], "open": ["coverPad.open", "position.up"],
+        "stop": ["coverPad.stop"], "close": ["coverPad.close", "position.down"], "favorite": ["favorite"],
     },
     "purifier": {
         "off": ["power.off"], "power": ["power", "power.on"], "auto": ["purMode.auto"], "night": ["purMode.sleep"],

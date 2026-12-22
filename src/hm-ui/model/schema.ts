@@ -775,7 +775,7 @@ export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly
     direction: ['direction'],
   },
   cover: {
-    off: ['coverPad.close'],
+    off: ['coverPad.close', 'position.down'],
     open: ['coverPad.open', 'position.up'],
     stop: ['coverPad.stop'],
     close: ['coverPad.close', 'position.down'],
