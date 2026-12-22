@@ -128,12 +128,15 @@ SHORTCUT_DO = ("scene", "automation", "open", "key", "service")
 DEVICE_DO = ("key", "service")
 ACTION_DATA_KEYS = ("brightness_pct", "percentage", "position", "volume_level", "temperature", "hvac_mode")
 RULE_OPS = (">", "<", "=", "!=")
-# Link schemes that never open from a gesture (only https and app links do, maqueta.html:6096).
+# Link schemes that never open from a gesture (only https and app links do, maqueta.html:6096): the browser's
+# own and its extensions', plain http, the ones that run code or read files, and Windows' launchers attacks used.
 WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about", "filesystem", "ftp", "ws", "wss", "view-source",
-               "chrome", "chrome-extension", "edge", "opera", "brave", "vivaldi", "moz-extension")
+               "chrome", "chrome-extension", "edge", "opera", "brave", "vivaldi", "moz-extension", "devtools",
+               "chrome-untrusted", "chrome-search", "edge-extension", "resource", "jar", "safari-extension",
+               "safari-web-extension", "ms-msdt", "search-ms", "search", "ms-officecmd", "ms-appinstaller", "ms-its")
 
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-# A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as ``lounge_ac``.
+# A symbol's id: internal, never shown; made from the main entity's object id (``lounge_ac``) or the name.
 SYMBOL_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 # What a reading of a symbol measures (its id), and an action of a symbol (a block's key or a timer's).
 READING_ID = re.compile(r"[a-z][a-z0-9_]{0,39}")
@@ -152,17 +155,19 @@ FORM = re.compile(r"[a-z][a-zA-Z0-9]{0,23}")
 NOTIFY = re.compile(r"notify\.[a-z0-9_]+")
 AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 SCENE = re.compile(r"scene\.[a-z0-9_]+")
-PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f]*")
-URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f]+")
-HTTPS = re.compile(r"[^:]+://[A-Za-z0-9\[]")
-# Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
-# the bidirectional and other format controls that change how text around them reads (U+202E…).
-FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]")
-# A text made only of these shows nothing: spaces of every width, zero-width, filler and tag characters,
-# and the left-to-right and right-to-left marks (allowed inside a text, never alone).
+PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f\ud800-\udfff]*")
+URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f\ud800-\udfff]+")
+HTTPS = re.compile(r"[^:]+://(?:[A-Za-z0-9]|\[[0-9A-Fa-f:])")
+# Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators, the
+# bidirectional and other format controls that change how text around them reads (U+202E…), and half of a
+# UTF-16 pair on its own (HA's JSON refuses it; json.loads joins a whole pair, an emoji, into one character).
+FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb\ud800-\udfff]")
+# A text made only of these shows nothing: spaces of every width, zero-width, filler, tag and language-tag
+# characters, variation selectors (U+FE0F after ❤ is fine, alone it shows nothing) and the left-to-right and
+# right-to-left marks (allowed inside a text, never alone).
 INVISIBLE = re.compile(
-    r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200f\u202f\u205f-\u2064"
-    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\U0001d173-\U0001d17a\U000e0020-\U000e007f]*"
+    r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u202f\u205f-\u2065"
+    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f\U000e0100-\U000e01ef]*"
 )
 UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
 
@@ -209,24 +214,26 @@ TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none
 TYPE_KEYS = {
     "ac": {
         "off": ["power.off"], "power": ["power", "power.on"], "cool": ["acMode.cool"], "heat": ["acMode.heat"],
-        "dry": ["acMode.dry"], "fan_only": ["acMode.fan"], "temp_up": ["temp.up"], "temp_down": ["temp.down"],
-        "turbo": ["turbo"], "eco": ["eco"], "swing": ["swing"], "resend": ["sendState"],
+        "dry": ["acMode.dry"], "fan_only": ["acMode.fan"], "temp_up": ["temp.up", "acTemp.up", "acStep.up"],
+        "temp_down": ["temp.down", "acTemp.down", "acStep.down"], "turbo": ["turbo"], "eco": ["eco"],
+        "swing": ["swing"], "resend": ["sendState"],
     },
     "light": {
         "off": ["power.off"], "power": ["power", "power.on"], "read": ["scene.read"], "relax": ["scene.relax"],
         "night": ["scene.night"],
     },
     "fan": {
-        "off": ["power.off"], "power": ["power", "power.on"], "speed_1": ["speed.1"], "speed_3": ["speed.3"],
-        "speed_6": ["speed.6"], "light": ["light", "light.on"], "direction": ["direction"],
+        "off": ["power.off"], "power": ["power", "power.on"], "speed_1": ["speed.1", "fanSpeed6.1", "fanSpeed5.1"],
+        "speed_3": ["speed.3", "fanSpeed6.3", "fanSpeed5.3"], "speed_6": ["speed.6", "fanSpeed6.6"],
+        "light": ["lightOn", "lightOn.on"], "direction": ["direction"],
     },
     "cover": {
         "off": ["coverPad.close"], "open": ["coverPad.open"], "stop": ["coverPad.stop"], "close": ["coverPad.close"],
         "favorite": ["favorite"],
     },
     "purifier": {
-        "off": ["power.off"], "power": ["power", "power.on"], "auto": ["fanMode.auto"], "night": ["fanMode.night"],
-        "favorite": ["fanMode.favorite"],
+        "off": ["power.off"], "power": ["power", "power.on"], "auto": ["purMode.auto"], "night": ["purMode.sleep"],
+        "favorite": ["purMode.manual"],
     },
     "tv": {
         "off": ["power.off"], "power": ["power", "power.on"], "volume_up": ["volume.up"], "mute": ["mute"],

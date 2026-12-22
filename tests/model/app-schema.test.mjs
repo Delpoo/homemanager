@@ -11,6 +11,9 @@ import {
   SYMBOL_TYPES,
   SYMBOL_TYPE_IDS,
   FIELD_DEFAULTS,
+  KEY_SERVICES,
+  TIMER_KEYS,
+  TOGGLE_FUNCTIONS,
   TYPE_KEYS,
   VOCABULARIES,
   designButtonIds,
@@ -18,10 +21,11 @@ import {
   normalizeHome,
   proposeSymbolType,
   resolveKey,
+  svgSize,
   validateHome,
   withDefaults,
 } from '../../.work/hm-ui/model/schema.js';
-import { readingId, readingsOf, sizeHome } from '../fixtures/app-schema/make.mjs';
+import { readingId, readingsOf, sizeHome, symbolId } from '../fixtures/app-schema/make.mjs';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const BASES = {
@@ -256,7 +260,7 @@ const infoOf = entities =>
     ]),
   );
 
-test('a reading id is the device class, else the translation key, else the object id without the device', () => {
+test('a reading id: the main entity is state, another its class, translation key or object id', () => {
   const doc = read(BASES['world-demo']);
   for (const s of doc.symbols) {
     assert.deepEqual(
@@ -273,12 +277,92 @@ test('a reading id is the device class, else the translation key, else the objec
     }).map(r => r.id),
     ['state', 'temperature', 'temperature_2', 'unit'],
   );
+  // the main entity is state whatever its class, so two blinds, a door and a window, a tv and a remote match
+  for (const [main, deviceClass] of [
+    ['cover.a_blind', 'blind'],
+    ['cover.a_shutter', 'shutter'],
+    ['cover.a_curtain', undefined],
+    ['binary_sensor.a_door', 'door'],
+    ['binary_sensor.a_window', 'window'],
+    ['sensor.a_meter_power', 'power'],
+    ['media_player.a_tv', 'tv'],
+    ['remote.a_tv', undefined],
+  ])
+    assert.equal(readingsOf([main], { [main]: { device_class: deviceClass } })[0].id, 'state', main);
+  // and only the main entity is: another `state` is `state_2`
+  assert.deepEqual(
+    readingsOf(['switch.plug', 'sensor.plug_state'], { 'switch.plug': { device_class: 'outlet' } }).map(r => r.id),
+    ['state', 'state_2'],
+  );
+  // the demo's blinds and lounge tv have a class in its HA and still read `state`
+  for (const id of ['lounge-blind', 'office-shutter', 'lounge-tv']) {
+    const s = doc.symbols.find(x => x.id === id);
+    assert.ok(HA.states[s.entities[0]].attributes.device_class, id);
+    assert.equal(s.readings[0].id, 'state', id);
+  }
   assert.equal(readingId('batteryLevel'), 'battery_level');
   assert.equal(readingId('Filter life'), 'filter_life');
   assert.equal(readingId('PM2.5'), 'pm2_5');
   assert.equal(readingId('2nd floor'), 'r_2nd_floor');
   assert.equal(readingId('°'), 'value');
   assert.equal(readingId('x'.repeat(60)), 'x'.repeat(40));
+  // accents go, as in a symbol's id; a capital run ends before its last capital when a lowercase follows
+  assert.equal(readingId('Température'), 'temperature');
+  assert.equal(readingId('Última actualización'), 'ultima_actualizacion');
+  assert.equal(readingId('Ångström'), 'angstrom');
+  assert.equal(readingId('HTTPServer'), 'http_server');
+  assert.equal(readingId('lastUpdatedAt'), 'last_updated_at');
+  assert.equal(readingId('CO2Level'), 'co2_level');
+  assert.equal(readingId('PM25'), 'pm25');
+});
+
+test('a new symbol id comes from the main entity, else the name, and is always a valid id', () => {
+  assert.equal(symbolId('climate.lounge_ac', 'Anything'), 'lounge_ac');
+  assert.equal(symbolId('', 'Desk lamp'), 'desk-lamp');
+  assert.equal(symbolId('', 'Lámpara'), 'lampara');
+  assert.equal(symbolId('', '🙂 Lámpara'), 'lampara');
+  assert.equal(symbolId('', '-a'), 'a');
+  assert.equal(symbolId('', '__x'), 'x');
+  assert.equal(symbolId('', '🙂'), 'symbol');
+  assert.equal(symbolId('', '🙂', new Set(['symbol'])), 'symbol-2');
+  assert.equal(symbolId('', 'Desk lamp', new Set(['desk-lamp', 'desk-lamp-2'])), 'desk-lamp-3');
+  const long = 'a'.repeat(70);
+  assert.equal(symbolId('', long), 'a'.repeat(64));
+  assert.equal(symbolId('', long, new Set(['a'.repeat(64)])), `${'a'.repeat(62)}-2`);
+  assert.equal(symbolId(`sensor.${'b'.repeat(70)}`, ''), 'b'.repeat(64));
+  const taken = new Set(
+    Array.from({ length: 12 }, (_, n) => (n ? `${'c'.repeat(64 - `-${n + 1}`.length)}-${n + 1}` : 'c'.repeat(64))),
+  );
+  assert.equal(symbolId('', 'c'.repeat(80), taken), `${'c'.repeat(61)}-13`);
+  const SYMBOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+  for (const name of ['🙂 Lámpara', '-a', '__x', '🙂', long, ' Ölçer ', 'A/B', '...', '_', '- -'])
+    for (const t of [new Set(), new Set([symbolId('', name)])]) assert.match(symbolId('', name, t), SYMBOL_ID, name);
+});
+
+test('an SVG is stored at its viewBox scaled to fit both size limits, keeping its shape', () => {
+  assert.deepEqual(svgSize(800, 600), { w: 800, h: 600 });
+  assert.deepEqual(svgSize(10000, 10000), { w: 6324, h: 6324 });
+  assert.deepEqual(svgSize(32768, 1000), { w: 16384, h: 500 });
+  assert.deepEqual(svgSize(100000, 10), { w: 16384, h: 1 });
+  assert.deepEqual(svgSize(0.4, 0.4), { w: 1, h: 1 });
+  for (const [w, h] of [
+    [0, 10],
+    [10, -1],
+    [NaN, 10],
+    [Infinity, 10],
+  ])
+    assert.equal(svgSize(w, h), null);
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5000; i++) {
+    const w = 1 + rnd() * 60000;
+    const h = 1 + rnd() * (i % 2 ? 60000 : 3000);
+    const r = svgSize(w, h);
+    assert.ok(r.w <= LIMITS.imagePixels && r.h <= LIMITS.imagePixels && r.w * r.h <= LIMITS.imageArea, `${w} ${h}`);
+    if (r.w >= 100 && r.h >= 100) assert.ok(Math.abs(r.w / r.h / (w / h) - 1) < 0.02, `${w} ${h}`);
+    if (w <= LIMITS.imagePixels && h <= LIMITS.imagePixels && w * h <= LIMITS.imageArea)
+      assert.deepEqual(r, { w: Math.floor(w), h: Math.floor(h) });
+  }
 });
 
 test('every entity and control the demo home names is in its HA', () => {
@@ -411,38 +495,197 @@ test('a key presses the button whose function serves it, else calls the main ent
   assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
 });
 
-test('in a timer, power turns the device on and a toggle needs a known state', () => {
+/**
+ * The mockup's `FN` catalogue for the seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the
+ * real pieces of m:7820–7824; the app brands m:3967, m:5150): each function's kind and the parts a button of it
+ * may be (docs/app-schema.md, «Parts»). The information pieces and the custom ones are left out: no key uses
+ * them; a colour's options are colours, no key's either.
+ */
+const ACT = ['action', []];
+const ONOFF = ['toggle', ['on', 'off']];
+const UPDOWN = ['value', ['up', 'down']];
+const levels = n => Array.from({ length: n }, (_, k) => String(k + 1));
+const FN = {
+  power: ONOFF,
+  temp: UPDOWN,
+  acTemp: UPDOWN,
+  acStep: ['rel', ['up', 'down']],
+  acMode: ['options', ['cool', 'heat', 'dry', 'fan', 'auto']],
+  acFan: ['options', ['auto', 'low', 'mid', 'high']],
+  vane: ['options', ['auto', ...levels(5), 'swing']],
+  swing: ONOFF,
+  eco: ONOFF,
+  turbo: ACT,
+  sleep: ONOFF,
+  timer: ['options', ['0', '1', '2', '4', '8']],
+  acPresets: ['pad', []],
+  sendState: ACT,
+  smartSet: ACT,
+  tmStop: ACT,
+  tmStart: ACT,
+  tmTime: ['rel', ['up', 'down']],
+  oneMode: ACT,
+  ambilight: ACT,
+  sources: ACT,
+  guide: ACT,
+  tvInfo: ACT,
+  volume: ['rel', ['up', 'down']],
+  channel: ['rel', ['up', 'down']],
+  mute: ONOFF,
+  exit: ACT,
+  dpad: ['pad', ['up', 'down', 'left', 'right', 'ok']],
+  media: ['pad', ['prev', 'rew', 'play_pause', 'ff', 'next']],
+  numpad: ['pad', ['0', ...levels(9)]],
+  back: ACT,
+  home: ACT,
+  menu: ACT,
+  colors: ['pad', ['red', 'green', 'yellow', 'blue']],
+  source: ['options', ['tv', 'hdmi1', 'hdmi2', 'apps']],
+  cBrand: ['brand', ['films', 'music', 'videos', 'news', 'netflix', 'youtube', 'prime', 'apps']],
+  bright: UPDOWN,
+  ct: UPDOWN,
+  color: ['options', []],
+  scene: ['options', ['read', 'relax', 'night', 'party']],
+  speed: ['value', ['up', 'down', ...levels(5)]],
+  fanSpeed6: ['value', ['up', 'down', ...levels(6)]],
+  fanSpeed5: ['value', ['up', 'down', ...levels(5)]],
+  fanMode: ['options', ['normal', 'natural', 'night']],
+  oscillate: ONOFF,
+  direction: ONOFF,
+  lightOn: ONOFF,
+  purMode: ['options', ['auto', 'sleep', 'manual', 'level']],
+  clean: ['toggle', ['start', 'pause']],
+  dock: ACT,
+  programs: ['pad', []],
+  rooms: ['options', ['kitchen', 'living', 'bed', 'bath']],
+  cleanRooms: ACT,
+  suction: ['options', ['quiet', 'std', 'turbo', 'max']],
+  mopLevel: ['options', ['0', 'low', 'mid', 'high']],
+  spot: ACT,
+  locate: ACT,
+  coverPad: ['pad', ['open', 'stop', 'close']],
+  position: UPDOWN,
+  tilt: UPDOWN,
+  favorite: ACT,
+};
+/** What an RF part's roles become (rf_model.py `ROLES`, 12 speeds at most): a fan's, and a fan remote's light. */
+const RF_FUNCTIONS = [
+  'power',
+  'power.on',
+  'power.off',
+  'speed.up',
+  'speed.down',
+  'direction',
+  ...levels(12).map(n => `speed.${n}`),
+  'lightOn',
+  'lightOn.on',
+  'lightOn.off',
+];
+const validFunction = name => {
+  if (RF_FUNCTIONS.includes(name)) return true;
+  const [fn, part, ...rest] = name.split('.');
+  if (!Object.hasOwn(FN, fn) || rest.length) return false;
+  const [kind, parts] = FN[fn];
+  return part === undefined ? kind === 'toggle' || kind === 'action' : parts.includes(part);
+};
+
+test('every function a key looks for is one the FN catalogue or an RF role gives', () => {
+  for (const [type, keys] of Object.entries(TYPE_KEYS))
+    for (const [key, fns] of Object.entries(keys))
+      for (const fn of fns) assert.ok(validFunction(fn), `${type} ${key} ${fn}`);
+  for (const [id, control] of Object.entries(HA.controls))
+    for (const b of control.buttons) assert.ok(validFunction(b.fn), `${id} ${b.id} ${b.fn}`);
+  // the names the first table had, which no button can have
+  for (const fn of ['light', 'light.on', 'fanMode.auto', 'fanMode.favorite', 'speed.x', 'acMode.cool.x', 'coverPad'])
+    assert.equal(validFunction(fn), false, fn);
+  // the toggles a timer never presses blindly are the bare FN toggles the keys use
+  const bare = Object.values(TYPE_KEYS)
+    .flatMap(keys => Object.values(keys).flat())
+    .filter(fn => !fn.includes('.') && FN[fn][0] === 'toggle');
+  assert.deepEqual([...new Set(bare)].sort(), [...TOGGLE_FUNCTIONS].sort());
+});
+
+test('in a timer a key never toggles blindly', () => {
   const doc = read(BASES['world-demo']);
   const symbol = id => doc.symbols.find(s => s.id === id);
-  const timer = (s, key = 'power') => resolveKey(s, key, buttonsOf, 'timer');
-  // an air with a «power.on» button: that button, in a block and in a timer
+  const spare = {
+    'ir:fan-light': [
+      { id: 'light', fn: 'lightOn' },
+      { id: 'light-on', fn: 'lightOn.on' },
+    ],
+    'ir:robot': [{ id: 'clean', fn: 'clean' }],
+    'ir:robot-2': [
+      { id: 'clean', fn: 'clean' },
+      { id: 'start', fn: 'clean.start' },
+    ],
+    'ir:air': [
+      { id: 'on-off', fn: 'power' },
+      { id: 'swing', fn: 'swing' },
+      { id: 'eco', fn: 'eco' },
+    ],
+    'ir:fan': [
+      { id: 'on-off', fn: 'power' },
+      { id: 'dir', fn: 'direction' },
+    ],
+  };
+  const bo = control => spare[control] ?? buttonsOf(control);
+  const timer = (s, key = 'power') => resolveKey(s, key, bo, 'timer');
+  const block = (s, key) => resolveKey(s, key, bo);
+  const known = { entity: '', attribute: '', readingType: 'measured', sensor: 'sensor.den_ac_power', threshold: 10 };
+  const make = (type, controls, entities = []) => ({ type, controls, entities, stateSource: known });
+  // power turns on: a «power.on» button, else the main entity's turn_on, even beside a toggle
   assert.deepEqual(timer(symbol('office-ac')), { control: 'ir:office-ac', button: 'encender' });
-  // an IR air with only a toggle and no state source: no «power» in its timers, the toggle in its blocks
-  assert.equal(symbol('den-ac').stateSource.readingType, 'sendOnly');
-  assert.equal(timer(symbol('den-ac')), null);
-  assert.deepEqual(resolveKey(symbol('den-ac'), 'power', buttonsOf), { control: 'ir:den-ac', button: 'on-off' });
-  // the same air with a measured state: the toggle, pressed only if the air is off then
-  const measured = {
-    ...symbol('den-ac'),
-    stateSource: { entity: '', attribute: '', readingType: 'measured', sensor: 'sensor.den_ac_power', threshold: 10 },
-  };
-  assert.deepEqual(timer(measured), { control: 'ir:den-ac', button: 'on-off', whenOff: true });
-  // a climate without buttons, and one whose control has only a toggle: the entity's turn_on
-  const bare = {
-    type: 'ac',
-    controls: [],
-    entities: ['climate.lounge_ac'],
-    stateSource: symbol('lounge-ac').stateSource,
-  };
-  assert.deepEqual(timer(bare), { entity: 'climate.lounge_ac', service: 'turn_on' });
   assert.deepEqual(timer(symbol('lounge-ac')), { entity: 'climate.lounge_ac', service: 'turn_on' });
-  assert.deepEqual(resolveKey(symbol('lounge-ac'), 'power', buttonsOf), { control: 'ir:lounge-ac', button: 'power' });
-  // a tv whose main entity is a remote, a light only of HA, a fan with a toggle and its own state
+  assert.deepEqual(block(symbol('lounge-ac'), 'power'), { control: 'ir:lounge-ac', button: 'power' });
+  assert.deepEqual(timer(make('ac', [], ['climate.lounge_ac'])), { entity: 'climate.lounge_ac', service: 'turn_on' });
   assert.deepEqual(timer(symbol('kitchen-tv')), { entity: 'remote.kitchen_tv', service: 'turn_on' });
   assert.deepEqual(timer(symbol('reading-lamp')), { entity: 'light.reading_lamp', service: 'turn_on' });
   assert.deepEqual(timer(symbol('ceiling-fan')), { entity: 'fan.ceiling_fan', service: 'turn_on' });
-  // the other keys are the same in a timer
+  // off turns off: a «power.off» button, else the main entity's turn_off
   assert.deepEqual(timer(symbol('office-ac'), 'off'), { control: 'ir:office-ac', button: 'apagar' });
+  assert.deepEqual(timer(symbol('ceiling-fan'), 'off'), { control: 'rf:ceiling-fan', button: 'fan-off' });
+  assert.deepEqual(timer(symbol('den-tv'), 'off'), { control: 'ir:den-tv', button: 'off' });
+  assert.deepEqual(timer(symbol('lounge-ac'), 'off'), { entity: 'climate.lounge_ac', service: 'turn_off' });
+  // an IR air with only a toggle and no state: neither power nor off in its timers; the toggle in its blocks
+  assert.equal(symbol('den-ac').stateSource.readingType, 'sendOnly');
+  assert.equal(timer(symbol('den-ac')), null);
   assert.equal(timer(symbol('den-ac'), 'off'), null);
+  assert.deepEqual(block(symbol('den-ac'), 'power'), { control: 'ir:den-ac', button: 'on-off' });
+  assert.equal(block(symbol('den-ac'), 'off'), null);
+  // the same air with a measured state: the toggle, pressed only if the air is off (power) or on (off) then
+  const measured = { ...symbol('den-ac'), stateSource: known };
+  assert.deepEqual(timer(measured), { control: 'ir:den-ac', button: 'on-off', when: 'off' });
+  assert.deepEqual(timer(measured, 'off'), { control: 'ir:den-ac', button: 'on-off', when: 'on' });
+  // keys that only toggle are left out of timers, even with a known state; a direct button serves
+  assert.deepEqual(block(symbol('ceiling-fan'), 'light'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  assert.equal(timer(symbol('ceiling-fan'), 'light'), null);
+  assert.deepEqual(block(make('fan', ['ir:fan-light']), 'light'), { control: 'ir:fan-light', button: 'light' });
+  assert.deepEqual(timer(make('fan', ['ir:fan-light']), 'light'), { control: 'ir:fan-light', button: 'light-on' });
+  assert.deepEqual(block(make('robot', ['ir:robot']), 'clean'), { control: 'ir:robot', button: 'clean' });
+  assert.equal(timer(make('robot', ['ir:robot']), 'clean'), null);
+  assert.deepEqual(timer(make('robot', ['ir:robot'], ['vacuum.spare']), 'clean'), {
+    entity: 'vacuum.spare',
+    service: 'start',
+  });
+  assert.deepEqual(timer(make('robot', ['ir:robot-2']), 'clean'), { control: 'ir:robot-2', button: 'start' });
+  assert.deepEqual(block(symbol('lounge-tv'), 'mute'), { control: 'ir:lounge-tv', button: 'mute' });
+  assert.equal(timer(symbol('lounge-tv'), 'mute'), null);
+  for (const key of ['swing', 'eco']) {
+    assert.deepEqual(block(make('ac', ['ir:air']), key), { control: 'ir:air', button: key });
+    assert.equal(timer(make('ac', ['ir:air']), key), null, key);
+  }
+  assert.deepEqual(block(make('fan', ['ir:fan']), 'direction'), { control: 'ir:fan', button: 'dir' });
+  assert.equal(timer(make('fan', ['ir:fan']), 'direction'), null);
+  // the other keys are the same in a timer
+  assert.deepEqual(timer(symbol('office-ac'), 'temp_down'), { control: 'ir:office-ac', button: 'temp-2' });
+  assert.deepEqual(timer(symbol('den-ac'), 'cool'), { control: 'ir:den-ac', button: 'mode-cool' });
   assert.deepEqual(timer(symbol('lounge-blind'), 'close'), { control: 'rf:lounge-blind', button: 'down' });
+  assert.deepEqual(timer(symbol('vacuum'), 'clean'), { entity: 'vacuum.vacuum_robot', service: 'start' });
+  assert.deepEqual(timer(symbol('vacuum'), 'dock'), { entity: 'vacuum.vacuum_robot', service: 'return_to_base' });
+  // no service a timer calls toggles, and the cover type, which has no power, has no toggle either
+  for (const [key, services] of Object.entries(KEY_SERVICES))
+    if (key !== 'power') for (const service of Object.values(services)) assert.notEqual(service, 'toggle', key);
+  for (const t of Object.values(TIMER_KEYS))
+    for (const service of Object.values(t.services)) assert.notEqual(service, 'toggle');
+  assert.equal(Object.hasOwn(KEY_SERVICES.power, 'cover'), false);
 });

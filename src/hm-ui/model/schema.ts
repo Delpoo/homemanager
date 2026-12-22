@@ -173,8 +173,9 @@ export const ACTION_DATA_KEYS = [
 export const RULE_OPS = ['>', '<', '=', '!='] as const;
 /**
  * Link schemes that never open from a gesture: the help of Gestos says only https and app links open
- * (maqueta.html:6096). These are the browser's own schemes, plain http, and the ones that run code or read
- * files; any other scheme is an app's (`intent:`, `tel:`, `spotify:`…).
+ * (maqueta.html:6096). These are the browser's own schemes and its extensions', plain http, the ones that run
+ * code or read files, and Windows' launchers that attacks have used (`ms-msdt`, `search-ms`…); any other
+ * scheme is an app's (`intent:`, `tel:`, `spotify:`…).
  */
 export const WEB_SCHEMES = [
   'http',
@@ -196,6 +197,20 @@ export const WEB_SCHEMES = [
   'brave',
   'vivaldi',
   'moz-extension',
+  'devtools',
+  'chrome-untrusted',
+  'chrome-search',
+  'edge-extension',
+  'resource',
+  'jar',
+  'safari-extension',
+  'safari-web-extension',
+  'ms-msdt',
+  'search-ms',
+  'search',
+  'ms-officecmd',
+  'ms-appinstaller',
+  'ms-its',
 ] as const;
 
 /**
@@ -325,6 +340,17 @@ export function proposeSymbolType(entities: readonly EntityHint[]): SymbolTypeId
 export type Pt = [number, number];
 export type Ring = Pt[];
 export type Geom = Ring[];
+
+/**
+ * The size an SVG is stored with (the `w`, `h` of its ImageRef): its `viewBox`, scaled down (never up) to fit
+ * LIMITS.imagePixels on each side and LIMITS.imageArea in all, keeping its proportions, rounded down, at least
+ * 1. `null` for a `viewBox` that is not two positive numbers: the interface refuses that SVG.
+ */
+export function svgSize(width: number, height: number): { w: number; h: number } | null {
+  if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) return null;
+  const k = Math.min(1, LIMITS.imagePixels / Math.max(width, height), Math.sqrt(LIMITS.imageArea / (width * height)));
+  return { w: Math.max(1, Math.floor(width * k)), h: Math.max(1, Math.floor(height * k)) };
+}
 
 export interface ImageRef {
   scope: string;
@@ -710,12 +736,12 @@ export function designButtonIds(design: ControlDesign): string[] {
 /**
  * The keys of each product type, in the order the interface offers them (`DEVKEYS20` m:8754, with «Apagar»
  * first as `AKEYS20` m:9863), and the button functions that serve each one, best first. A button's function
- * is what the Editor's «Qué botón es» chose for it from the mockup's `FN` catalogue (m:3880): `<fn>` for a
- * button of one command, `<fn>.<part>` for one of several (`temp.up`, `acMode.cool`, `coverPad.open`). The
- * roles of an RF part say the same (`on` → `power.on`, `off` → `power.off`, `toggle` → `power`,
- * `speed_<n>` → `speed.<n>`; the light part of a fan → `light`, `light.on`, `light.off`). A single
- * toggle never serves `off` or `pause`, so «Apagar en 20 min» never turns a device on. The other types
- * have no keys.
+ * is what the Editor's «Qué botón es» chose for it from the mockup's `FN` catalogue (m:3880, m:3953, m:5128,
+ * m:5257, m:7820): `<fn>` for a button of one command, `<fn>.<part>` for one of several (`temp.up`,
+ * `acMode.cool`, `coverPad.open`, `fanSpeed6.3`; the parts are in docs/app-schema.md). The roles of an RF
+ * part say the same (`on` → `power.on`, `off` → `power.off`, `toggle` → `power`, `speed_<n>` → `speed.<n>`;
+ * the light part of a fan's remote → `lightOn`, `lightOn.on`, `lightOn.off`). A single toggle never serves
+ * `off` or `pause`, so «Apagar en 20 min» never turns a device on. The other types have no keys.
  */
 export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
   ac: {
@@ -725,8 +751,8 @@ export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly
     heat: ['acMode.heat'],
     dry: ['acMode.dry'],
     fan_only: ['acMode.fan'],
-    temp_up: ['temp.up'],
-    temp_down: ['temp.down'],
+    temp_up: ['temp.up', 'acTemp.up', 'acStep.up'],
+    temp_down: ['temp.down', 'acTemp.down', 'acStep.down'],
     turbo: ['turbo'],
     eco: ['eco'],
     swing: ['swing'],
@@ -742,10 +768,10 @@ export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly
   fan: {
     off: ['power.off'],
     power: ['power', 'power.on'],
-    speed_1: ['speed.1'],
-    speed_3: ['speed.3'],
-    speed_6: ['speed.6'],
-    light: ['light', 'light.on'],
+    speed_1: ['speed.1', 'fanSpeed6.1', 'fanSpeed5.1'],
+    speed_3: ['speed.3', 'fanSpeed6.3', 'fanSpeed5.3'],
+    speed_6: ['speed.6', 'fanSpeed6.6'],
+    light: ['lightOn', 'lightOn.on'],
     direction: ['direction'],
   },
   cover: {
@@ -758,9 +784,9 @@ export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly
   purifier: {
     off: ['power.off'],
     power: ['power', 'power.on'],
-    auto: ['fanMode.auto'],
-    night: ['fanMode.night'],
-    favorite: ['fanMode.favorite'],
+    auto: ['purMode.auto'],
+    night: ['purMode.sleep'],
+    favorite: ['purMode.manual'],
   },
   tv: {
     off: ['power.off'],
@@ -818,7 +844,6 @@ export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, strin
     climate: 'toggle',
     remote: 'toggle',
     input_boolean: 'toggle',
-    cover: 'toggle',
   },
   open: { cover: 'open_cover' },
   stop: { cover: 'stop_cover' },
@@ -837,33 +862,44 @@ export interface ControlButton {
 }
 
 /**
- * What a key does in a timer (and later in an automation's action), where nobody sees the device: `power`
- * turns it on. First a button whose function is `power.on`, else the main entity's `turn_on`, else a toggle
- * (`power`) only when the symbol's state is known (its state source is not «sendOnly»): stage 4 presses it
- * only if the device is off when the timer fires. With no known state and only a toggle, `power` is left out
- * of timers for that symbol. The other keys are the same as in a control block.
+ * Functions that toggle (a button of one command that turns something on and off): the bare names of the
+ * `FN` toggles the keys use (`power`, `swing`, `eco`, `mute`, `direction`, `clean` m:3880, `lightOn` m:5135)
+ * and an RF part's `toggle` role. A timer never presses one blindly.
  */
-export const TIMER_KEYS: Readonly<
-  Record<string, { functions: readonly string[]; services: Readonly<Record<string, string>>; toggle: string }>
-> = {
-  power: {
-    functions: ['power.on'],
-    services: {
-      light: 'turn_on',
-      switch: 'turn_on',
-      fan: 'turn_on',
-      media_player: 'turn_on',
-      climate: 'turn_on',
-      remote: 'turn_on',
-      input_boolean: 'turn_on',
-    },
-    toggle: 'power',
-  },
-};
+export const TOGGLE_FUNCTIONS: readonly string[] = ['power', 'lightOn', 'clean', 'mute', 'swing', 'eco', 'direction'];
 
-/** A button to press (`whenOff`: only if the device is off then), a service to call, or nothing. */
+/**
+ * What a key does in a timer (and later in an automation's action), where nobody watches the device: it never
+ * toggles blindly. A key presses only its direct functions (TYPE_KEYS without TOGGLE_FUNCTIONS: `power.on`,
+ * `lightOn.on`, `clean.start`…), else calls a service of the main entity: these for `power` (turn on) and
+ * `off`, KEY_SERVICES for the others (never a `toggle`). Then only `power` and `off`, on a type with `power`
+ * and a symbol whose state is known (its state source is not «sendOnly»), press the toggle `power` with
+ * `when`: stage 4 presses it only if the device is off (`power`) or on (`off`) when the timer fires.
+ * Otherwise the key is left out of that symbol's timers.
+ */
+export const TIMER_KEYS: Readonly<Record<string, { services: Readonly<Record<string, string>>; when: 'off' | 'on' }>> =
+  {
+    power: {
+      services: {
+        light: 'turn_on',
+        switch: 'turn_on',
+        fan: 'turn_on',
+        media_player: 'turn_on',
+        climate: 'turn_on',
+        remote: 'turn_on',
+        input_boolean: 'turn_on',
+      },
+      when: 'off',
+    },
+    off: { services: KEY_SERVICES.off, when: 'on' },
+  };
+
+/**
+ * A button to press (`when`: only if the device is `off` / `on` when the timer fires), a service to call, or
+ * nothing.
+ */
 export type ResolvedKey =
-  | { control: string; button: string; whenOff?: true }
+  | { control: string; button: string; when?: 'off' | 'on' }
   | { entity: string; service: string }
   | null;
 
@@ -871,7 +907,7 @@ export type ResolvedKey =
  * A key of a block or a timer on one symbol: the first function of the key (TYPE_KEYS of the symbol's type)
  * that a button of the symbol's controls has (controls in the symbol's order, buttons in the control's), else
  * the service of its main entity (KEY_SERVICES), else nothing (the key is left out for this symbol, as is a
- * key its type does not have). `use: 'timer'` follows TIMER_KEYS for the keys it names (`power` turns on).
+ * key its type does not have). `use: 'timer'` follows TIMER_KEYS: never a toggle blindly.
  * `buttonsOf` gives a control's buttons as the server lists them.
  */
 export function resolveKey(
@@ -895,12 +931,17 @@ export function resolveKey(
     const domain = main.split('.')[0];
     return main !== '' && own(services, domain) ? { entity: main, service: services[domain] } : null;
   };
-  if (use === 'timer' && own(TIMER_KEYS, key)) {
-    const timer = TIMER_KEYS[key];
-    const toggle = symbol.stateSource.readingType !== 'sendOnly' ? press([timer.toggle]) : null;
-    return press(timer.functions) ?? call(timer.services) ?? (toggle && { ...toggle, whenOff: true as const });
-  }
-  return press(TYPE_KEYS[symbol.type][key]) ?? (own(KEY_SERVICES, key) ? call(KEY_SERVICES[key]) : null);
+  const fns = TYPE_KEYS[symbol.type][key];
+  if (use === 'block') return press(fns) ?? (own(KEY_SERVICES, key) ? call(KEY_SERVICES[key]) : null);
+  const direct = press(fns.filter(fn => !TOGGLE_FUNCTIONS.includes(fn)));
+  if (direct) return direct;
+  const timer = own(TIMER_KEYS, key) ? TIMER_KEYS[key] : undefined;
+  const services = timer ? timer.services : own(KEY_SERVICES, key) ? KEY_SERVICES[key] : undefined;
+  const called = services ? call(services) : null;
+  if (called || !timer || !own(TYPE_KEYS[symbol.type], 'power') || symbol.stateSource.readingType === 'sendOnly')
+    return called;
+  const toggle = press(['power']);
+  return toggle && { ...toggle, when: timer.when };
 }
 
 // —— Validation —————————————————————————————————————————————————————————————————
@@ -926,7 +967,7 @@ export interface Problem {
 }
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as `lounge_ac`. */
+/** A symbol's id: internal, never shown; made from the main entity's object id (`lounge_ac`) or the name. */
 const SYMBOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 /** What a reading of a symbol measures (SymbolReading.id). */
 const READING_ID = /^[a-z][a-z0-9_]{0,39}$/;
@@ -946,20 +987,22 @@ const FORM = /^[a-z][a-zA-Z0-9]{0,23}$/;
 const NOTIFY = /^notify\.[a-z0-9_]+$/;
 const AUTOMATION = /^automation\.[a-z0-9_]+$/;
 const SCENE = /^scene\.[a-z0-9_]+$/;
-const PATH = /^\/[^ \t\r\n\u0000-\u001f\u007f]*$/;
-const URL_RE = /^([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\u0000-\u001f\u007f]+$/;
-const HTTPS = /^[^:]+:\/\/[A-Za-z0-9[]/;
+const PATH = /^\/[^ \t\r\n\u0000-\u001f\u007f\ud800-\udfff]*$/u;
+const URL_RE = /^([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\u0000-\u001f\u007f\ud800-\udfff]+$/u;
+const HTTPS = /^[^:]+:\/\/(?:[A-Za-z0-9]|\[[0-9A-Fa-f:])/;
 /**
- * Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
- * the bidirectional and other format controls that change how text around them reads (U+202E…).
+ * Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators, the
+ * bidirectional and other format controls that change how text around them reads (U+202E…), and half of a
+ * UTF-16 pair on its own (HA's JSON refuses it; the `u` flag leaves whole pairs, an emoji, alone).
  */
-const FORBIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]/;
+const FORBIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb\ud800-\udfff]/u;
 /**
- * A text made only of these shows nothing: spaces of every width, zero-width, filler and tag characters,
- * and the left-to-right and right-to-left marks (allowed inside a text, never alone).
+ * A text made only of these shows nothing: spaces of every width, zero-width, filler, tag and language-tag
+ * characters, variation selectors (U+FE0F after ❤ is fine, alone it shows nothing) and the left-to-right and
+ * right-to-left marks (allowed inside a text, never alone).
  */
 const INVISIBLE =
-  /^[\t\n\u000b\u000c\r \u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200f\u202f\u205f-\u2064\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\u{1d173}-\u{1d17a}\u{e0020}-\u{e007f}]*$/u;
+  /^[\t\n\u000b\u000c\r \u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u202f\u205f-\u2065\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]*$/u;
 const UNSAFE_KEYS = ['__proto__', 'prototype', 'constructor'];
 
 type Obj = Record<string, unknown>;

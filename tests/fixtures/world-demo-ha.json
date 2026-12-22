@@ -45,12 +45,14 @@
     "cover.lounge_blind": {
       "state": "open",
       "attributes": {
+        "device_class": "blind",
         "current_position": 80
       }
     },
     "cover.office_shutter": {
       "state": "closed",
       "attributes": {
+        "device_class": "shutter",
         "current_position": 0
       }
     },
@@ -86,7 +88,9 @@
     },
     "media_player.lounge_tv": {
       "state": "off",
-      "attributes": {}
+      "attributes": {
+        "device_class": "tv"
+      }
     },
     "remote.den_tv": {
       "state": "on",
@@ -376,7 +380,7 @@
         },
         {
           "id": "lamp",
-          "fn": "light"
+          "fn": "lightOn"
         }
       ],
       "pieces": [

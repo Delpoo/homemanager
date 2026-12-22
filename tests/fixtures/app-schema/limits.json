@@ -383,7 +383,21 @@
       "opera",
       "brave",
       "vivaldi",
-      "moz-extension"
+      "moz-extension",
+      "devtools",
+      "chrome-untrusted",
+      "chrome-search",
+      "edge-extension",
+      "resource",
+      "jar",
+      "safari-extension",
+      "safari-web-extension",
+      "ms-msdt",
+      "search-ms",
+      "search",
+      "ms-officecmd",
+      "ms-appinstaller",
+      "ms-its"
     ]
   },
   "defaults": {
@@ -422,10 +436,14 @@
         "acMode.fan"
       ],
       "temp_up": [
-        "temp.up"
+        "temp.up",
+        "acTemp.up",
+        "acStep.up"
       ],
       "temp_down": [
-        "temp.down"
+        "temp.down",
+        "acTemp.down",
+        "acStep.down"
       ],
       "turbo": [
         "turbo"
@@ -467,17 +485,22 @@
         "power.on"
       ],
       "speed_1": [
-        "speed.1"
+        "speed.1",
+        "fanSpeed6.1",
+        "fanSpeed5.1"
       ],
       "speed_3": [
-        "speed.3"
+        "speed.3",
+        "fanSpeed6.3",
+        "fanSpeed5.3"
       ],
       "speed_6": [
-        "speed.6"
+        "speed.6",
+        "fanSpeed6.6"
       ],
       "light": [
-        "light",
-        "light.on"
+        "lightOn",
+        "lightOn.on"
       ],
       "direction": [
         "direction"
@@ -509,13 +532,13 @@
         "power.on"
       ],
       "auto": [
-        "fanMode.auto"
+        "purMode.auto"
       ],
       "night": [
-        "fanMode.night"
+        "purMode.sleep"
       ],
       "favorite": [
-        "fanMode.favorite"
+        "purMode.manual"
       ]
     },
     "tv": {

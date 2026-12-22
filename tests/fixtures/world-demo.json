@@ -1690,7 +1690,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "moisture",
+          "id": "state",
           "entity": "sensor.herb_pot_moisture",
           "attribute": ""
         }
@@ -1819,7 +1819,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "power",
+          "id": "state",
           "entity": "sensor.main_meter_power",
           "attribute": ""
         }
@@ -2021,7 +2021,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "door",
+          "id": "state",
           "entity": "binary_sensor.back_door",
           "attribute": ""
         }
@@ -2114,7 +2114,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "temperature",
+          "id": "state",
           "entity": "sensor.hall_temperature",
           "attribute": ""
         },
@@ -2367,7 +2367,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "window",
+          "id": "state",
           "entity": "binary_sensor.side_window",
           "attribute": ""
         }
@@ -2742,7 +2742,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "moisture",
+          "id": "state",
           "entity": "sensor.fern_moisture",
           "attribute": ""
         },
@@ -2839,7 +2839,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "power",
+          "id": "state",
           "entity": "sensor.solar_meter_power",
           "attribute": ""
         }
@@ -2931,7 +2931,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "temperature",
+          "id": "state",
           "entity": "sensor.freezer_temperature",
           "attribute": ""
         }
@@ -3024,7 +3024,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "temperature",
+          "id": "state",
           "entity": "sensor.terrace_temperature",
           "attribute": ""
         },
@@ -3738,7 +3738,7 @@
             "size": "full",
             "show": true,
             "source": {
-              "reading": "moisture"
+              "reading": "state"
             },
             "period": "7d",
             "style": "bars",
@@ -3899,7 +3899,7 @@
         "symbol": "back-door",
         "name": "Back door left open",
         "source": {
-          "reading": "door"
+          "reading": "state"
         },
         "op": "=",
         "value": "on",
@@ -3913,7 +3913,7 @@
         "symbol": "herb-pot",
         "name": "Herb pot needs water",
         "source": {
-          "reading": "moisture"
+          "reading": "state"
         },
         "op": "<",
         "value": 20,
@@ -3927,7 +3927,7 @@
         "symbol": "main-meter",
         "name": "High load",
         "source": {
-          "reading": "power"
+          "reading": "state"
         },
         "op": ">",
         "value": 3500,

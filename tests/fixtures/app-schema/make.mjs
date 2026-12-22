@@ -113,13 +113,18 @@ export const sidePiece = (id, control, piece, extra = {}) => ({
 });
 
 /**
- * A reading id from a word (docs/app-schema.md, «Readings»): lowercase snake (`batteryLevel` →
- * `battery_level`, every run of other characters → `_`), `value` if nothing is left, `r_` before a
- * leading digit, 40 characters at most.
+ * A reading id from a word (docs/app-schema.md, «Readings»): accents dropped (`Température` →
+ * `temperature`); a new word starts at a capital after a lowercase letter or a digit (`batteryLevel` →
+ * `battery_level`) and at the last capital of a run before a lowercase letter (`HTTPServer` → `http_server`);
+ * lowercase; every run of other characters → `_`, none first or last; `value` if nothing is left, `r_` before
+ * a leading digit, 40 characters at most.
  */
 export const readingId = word => {
   const snake = word
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1_$2')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
@@ -128,10 +133,11 @@ export const readingId = word => {
 };
 
 /**
- * The readings a new symbol offers, one per entity: the HA device class; else (not for the main entity) the
- * entity's translation key, else its object id without the device's prefix (here the main entity's object
- * id: `sensor.unit_1_temperature` → `temperature`); the main entity with no class is `state`; `_2`, `_3`…
- * for a second one of a kind. `info` gives `device_class` and `translation_key` by entity.
+ * The readings a new symbol offers, one per entity: the main entity is always `state` (its class stays in
+ * its HA information); another entity is its HA device class, else its translation key, else its object id
+ * without the device's prefix (here the main entity's object id: `sensor.unit_1_temperature` →
+ * `temperature`); `_2`, `_3`… for a second one of a kind. `info` gives `device_class` and `translation_key`
+ * by entity.
  */
 export const readingsOf = (entities, info = {}) => {
   const seen = new Set();
@@ -140,12 +146,32 @@ export const readingsOf = (entities, info = {}) => {
     const object = entity.split('.')[1];
     const { device_class: deviceClass, translation_key: translationKey } = info[entity] || {};
     const rest = object.startsWith(prefix) && object.length > prefix.length ? object.slice(prefix.length) : object;
-    const base = readingId(deviceClass || (k === 0 ? 'state' : translationKey || rest));
+    const base = readingId(k === 0 ? 'state' : deviceClass || translationKey || rest);
     let id = base;
     for (let n = 2; seen.has(id); n++) id = `${base.slice(0, 40 - `_${n}`.length).replace(/_+$/, '')}_${n}`;
     seen.add(id);
     return { id, entity, attribute: '' };
   });
+};
+
+/**
+ * A new symbol's id (docs/app-schema.md, «The symbol's id»): the main entity's object id, else the name in
+ * lowercase without accents, spaces as `-`, every other character outside `a-z`, `0-9`, `_`, `-` dropped;
+ * no `-` or `_` first; cut to 64; `symbol` if nothing is left; then `-2`, `-3`… if taken, the id cut to leave
+ * room for it (64 in all).
+ */
+export const symbolId = (entity, name, taken = new Set()) => {
+  const raw = entity
+    ? entity.split('.')[1]
+    : name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s/g, '-');
+  const base =
+    raw
+      .replace(/[^a-z0-9_-]/g, '')
+      .replace(/^[-_]+/, '')
+      .slice(0, 64) || 'symbol';
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base.slice(0, 64 - `-${n}`.length)}-${n}`;
+  return id;
 };
 
 /**

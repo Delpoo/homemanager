@@ -7581,5 +7581,863 @@
       }
     ],
     "expect": []
+  },
+  {
+    "name": "a name with half of an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "name"
+        ],
+        "value": "Aire \ud800"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a title with the second half of an emoji alone",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "\udc00 Alerts"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a title of half an emoji only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "\ud83d"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a name with a whole emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "name"
+        ],
+        "value": "Aire 😀"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a shortcut name with half of an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          0,
+          "name"
+        ],
+        "value": "Evening \ude00"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[0].name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an attribute with half of an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "stateSource",
+          "attribute"
+        ],
+        "value": "mode\ud800"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].stateSource.attribute",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with half of an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/\ud800"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a whole emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/😀"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a page path with half of an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy\udfff"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an SVG plan at its viewBox of 10000 × 10000",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "format"
+        ],
+        "value": "svg"
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "w"
+        ],
+        "value": 10000
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "h"
+        ],
+        "value": 10000
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].light",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "an SVG plan of 10000 × 10000 scaled to fit",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "format"
+        ],
+        "value": "svg"
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "w"
+        ],
+        "value": 6324
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "h"
+        ],
+        "value": 6324
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a link of the devtools scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "devtools://network"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the chrome-untrusted scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "chrome-untrusted://terminal"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the chrome-search scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "chrome-search://local-ntp"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the edge-extension scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "edge-extension://abc/x.html"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the resource scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "resource://gre/x.js"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the jar scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "jar:file:///x.zip!/y"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the safari-extension scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "safari-extension://abc/x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the safari-web-extension scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "safari-web-extension://abc/x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the ms-msdt scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "ms-msdt:/id%20PCWDiagnostic"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the search-ms scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "search-ms:query=x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the search scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "search:query=x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the ms-officecmd scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "ms-officecmd:x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the ms-appinstaller scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "ms-appinstaller:?source=x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the ms-its scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "ms-its:x.chm::/y.htm"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link of the MS-MSDT scheme",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "MS-MSDT:x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an empty address after [",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://["
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a name in brackets",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://[x]/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an IPv6 address",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://[fe80::1]:8123/lovelace"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a link to a numbered IPv6 address",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://[2001:db8::1]/"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a title of an invisible operator only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "⁥"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of a language tag only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "󠀁"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of a variation selector supplement only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "󠄀󠇯"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of a Mongolian selector only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "᠏"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of an emoji selector only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "️"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title with a heart and its emoji selector",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "❤️"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a title with a letter and a variation selector",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "A󠄀"
+      }
+    ],
+    "expect": []
   }
 ]
