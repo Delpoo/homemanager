@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 
 from .absolute_profiles import MITSUBISHI, decode_signal
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .control_revision import NOT_SENT
 from .errors import ModelError
 from .ir import DATA_IR
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
@@ -59,16 +60,22 @@ def ws_resources(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("layout"): vol.Any(None, vol.All(list, vol.Length(max=160))),
         vol.Optional("program_id"): ID, vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
     },
+    # Optional: the `updated_at` the client read (remotes/absolute/state). With it, a control changed in
+    # between is not touched (`revision_conflict`) and the answer adds `updated_at`.
+    vol.Optional("expected_updated_at"): vol.Any(None, vol.All(str, vol.Length(max=40))),
 })
 @websocket_api.async_response
 async def ws_absolute(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
         manager = _manager(hass)
-        work = manager.async_command(msg["command"], msg.get("control_id"), msg["fields"])
+        work = manager.async_command(msg["command"], msg.get("control_id"), msg["fields"],
+                                     msg.get("expected_updated_at", NOT_SENT))
         result = await asyncio.shield(hass.async_create_task(work, "HomeManager absolute control"))
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
     else:
+        if "expected_updated_at" in msg and result:
+            result = {**result, "updated_at": manager.items[result["id"]].get("updated_at")}
         connection.send_result(msg["id"], result)
 
 

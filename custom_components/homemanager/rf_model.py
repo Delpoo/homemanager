@@ -24,6 +24,7 @@ import hashlib
 import re
 from typing import Any
 
+from .control_revision import stored
 from .model import ModelError
 from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_ids
 from .rf_codec import MAX_BITS, MIN_BITS, PROTOCOLS
@@ -336,6 +337,8 @@ class Remote:
     buttons: dict[str, Button] = field(default_factory=dict)
     parts: dict[str, Part] = field(default_factory=dict)
     layout: list[dict[str, Any]] | None = None
+    # Revision (control_revision.py): when this remote last changed; None until it does.
+    updated_at: str | None = None
 
     @classmethod
     def from_input(cls, remote_id: str, raw: dict[str, Any], previous: Remote | None = None) -> Remote:
@@ -359,6 +362,7 @@ class Remote:
             buttons=dict(previous.buttons) if previous else {},
             parts=dict(previous.parts) if previous else {},
             layout=previous.layout if previous else None,
+            updated_at=previous.updated_at if previous else None,
         )
         remote.validate()
         return remote
@@ -459,12 +463,15 @@ class Remote:
         return {"name": self.name, "icon": self.icon, "description": self.description, **self.settings()}
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             **self._about(),
             "buttons": {key: button.as_dict() for key, button in self.buttons.items()},
             "parts": {key: part.as_dict() for key, part in self.parts.items()},
             "layout": self.layout,
         }
+        if self.updated_at is not None:
+            data["updated_at"] = self.updated_at
+        return data
 
     def public(self) -> dict[str, Any]:
         return {
@@ -486,6 +493,7 @@ class Remote:
             buttons={_id(key, "button id"): Button(key, _text(item["name"], "name"), item["code"], _icon(item.get("icon"))) for key, item in raw.get("buttons", {}).items()},
             parts={key: Part.from_dict(key, item) for key, item in (raw.get("parts") or {}).items()},
             layout=raw.get("layout"),
+            updated_at=stored(raw.get("updated_at")),
             **{key: raw[key] for key in ("transmitter", "protocol", "nbits", "pulse_us", "repeats", "wait_us")},
         )
         remote.validate()

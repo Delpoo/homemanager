@@ -37,6 +37,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
+from .control_revision import NOT_SENT, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
 from .rf_model import Library, Remote, fingerprint, migrate_remote_v1, validate_layout
@@ -121,6 +122,13 @@ class Candidate:
             "fingerprint": fingerprint(self.bits),
             "known_as": known,
         }
+
+
+def _content(remote: Remote) -> dict[str, Any]:
+    """A remote's stored record without its revision."""
+    data = remote.as_dict()
+    data.pop("updated_at", None)
+    return data
 
 
 class _RfStore(Store[dict[str, Any]]):
@@ -219,10 +227,15 @@ class RfManager:
             self.library.default_receiver = None
 
     async def _commit(self, change: Callable[[], Any]) -> Any:
-        """Applies a change and persists it, restoring the previous state on failure."""
+        """Applies a change and persists it, restoring the previous state on failure.
+        Every remote whose stored record changed gets a new `updated_at`."""
         before = self.library.copy()
         try:
             result = change()
+            for remote_id, remote in self.library.remotes.items():
+                previous = before.remotes.get(remote_id)
+                if previous is None or _content(previous) != _content(remote):
+                    remote.updated_at = stamp(previous.updated_at if previous else remote.updated_at)
             await self._store.async_save(self.library.as_dict())
         except Exception:
             self.library = before
@@ -321,8 +334,16 @@ class RfManager:
 
     # Library ------------------------------------------------------------
 
-    async def async_put_remote(self, remote_id: str | None, raw: dict[str, Any]) -> Remote:
-        return await self._commit(lambda: self.library.put_remote(remote_id, raw))
+    def _check(self, remote_id: str | None, expected: Any) -> None:
+        current = self.library.remotes.get(remote_id) if remote_id is not None else None
+        check(expected, current.updated_at if current else None)
+
+    async def async_put_remote(self, remote_id: str | None, raw: dict[str, Any], expected: Any = NOT_SENT) -> Remote:
+        def change() -> Remote:
+            self._check(remote_id, expected)
+            return self.library.put_remote(remote_id, raw)
+
+        return await self._commit(change)
 
     async def async_duplicate_remote(self, remote_id: str, name: str, transmitter: str | None) -> Remote:
         return await self._commit(lambda: self.library.duplicate(remote_id, name, transmitter))
@@ -349,13 +370,18 @@ class RfManager:
         self.library.get(remote_id)
         await self._commit(lambda: self.library.get(remote_id).delete_button(button_id))
 
-    async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]]) -> dict[str, Any]:
+    async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
+        def change() -> None:
+            self._check(remote_id, expected)
+            self.library.get(remote_id).put_parts(parts)
+
         self.library.get(remote_id)
-        await self._commit(lambda: self.library.get(remote_id).put_parts(parts))
+        await self._commit(change)
         return self.library.get(remote_id).public()
 
-    async def async_put_layout(self, remote_id: str, layout: list[dict[str, Any]] | None) -> dict[str, Any]:
+    async def async_put_layout(self, remote_id: str, layout: list[dict[str, Any]] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
         def change() -> None:
+            self._check(remote_id, expected)
             remote = self.library.get(remote_id)
             remote.layout = validate_layout(layout, remote.buttons)
 

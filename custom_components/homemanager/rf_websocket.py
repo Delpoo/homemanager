@@ -17,6 +17,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
+from .control_revision import NOT_SENT
 from .model import ModelError
 from .rf import MAX_CAPTURE_SECONDS, RfManager
 from .rf_model import MAX_DESCRIPTION, MAX_NAME
@@ -31,6 +32,9 @@ SETTINGS = {
     vol.Optional("repeats"): int,
     vol.Optional("wait_us"): int,
 }
+# Optional on saves of a remote's settings, parts or design: the `updated_at` the client read.
+# With it, a remote changed in between is not saved (`revision_conflict`) and the answer adds `updated_at`.
+REVISION = {vol.Optional("expected_updated_at"): vol.Any(None, vol.All(str, vol.Length(max=40)))}
 ABOUT = {
     vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
     vol.Optional("description"): vol.Any(None, vol.All(str, vol.Length(max=MAX_DESCRIPTION))),
@@ -75,6 +79,13 @@ def async_register(hass: HomeAssistant) -> None:
         ws_capture,
     ):
         websocket_api.async_register_command(hass, command)
+
+
+def _revised(hass: HomeAssistant, msg: dict[str, Any], result: dict[str, Any], remote_id: str) -> dict[str, Any]:
+    """The answer of a save that sent `expected_updated_at` also carries the new one."""
+    if "expected_updated_at" not in msg:
+        return result
+    return {**result, "updated_at": _rf(hass).library.get(remote_id).updated_at}
 
 
 async def _run(connection: websocket_api.ActiveConnection, msg_id: int, work: Any) -> None:
@@ -152,12 +163,14 @@ async def ws_default_receiver(hass: HomeAssistant, connection: websocket_api.Act
         # Omitted: a new remote whose id is derived from its name.
         vol.Optional("remote_id"): ITEM_ID,
         vol.Required("remote"): {vol.Required("name"): vol.All(str, vol.Length(max=MAX_NAME)), **SETTINGS, **ABOUT},
+        **REVISION,
     }
 )
 @websocket_api.async_response
 async def ws_remote_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def work() -> dict[str, Any]:
-        return (await _rf(hass).async_put_remote(msg.get("remote_id"), msg["remote"])).public()
+        remote = await _rf(hass).async_put_remote(msg.get("remote_id"), msg["remote"], msg.get("expected_updated_at", NOT_SENT))
+        return _revised(hass, msg, remote.public(), remote.remote_id)
 
     await _run(connection, msg["id"], work())
 
@@ -197,12 +210,14 @@ async def ws_remote_delete(hass: HomeAssistant, connection: websocket_api.Active
         vol.Required("remote_id"): ITEM_ID,
         # The whole list: what Home Assistant gets from this remote.
         vol.Required("parts"): [dict],
+        **REVISION,
     }
 )
 @websocket_api.async_response
 async def ws_parts_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def work() -> dict[str, Any]:
-        return await _rf(hass).async_put_parts(msg["remote_id"], msg["parts"])
+        result = await _rf(hass).async_put_parts(msg["remote_id"], msg["parts"], msg.get("expected_updated_at", NOT_SENT))
+        return _revised(hass, msg, result, msg["remote_id"])
 
     await _run(connection, msg["id"], work())
 
@@ -214,12 +229,14 @@ async def ws_parts_save(hass: HomeAssistant, connection: websocket_api.ActiveCon
         vol.Required("remote_id"): ITEM_ID,
         # null returns to the default drawing.
         vol.Required("layout"): vol.Any(None, [dict]),
+        **REVISION,
     }
 )
 @websocket_api.async_response
 async def ws_layout_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def work() -> dict[str, Any]:
-        return await _rf(hass).async_put_layout(msg["remote_id"], msg["layout"])
+        result = await _rf(hass).async_put_layout(msg["remote_id"], msg["layout"], msg.get("expected_updated_at", NOT_SENT))
+        return _revised(hass, msg, result, msg["remote_id"])
 
     await _run(connection, msg["id"], work())
 

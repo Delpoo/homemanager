@@ -11,6 +11,7 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
 from .const import MAX_SUBSCRIPTIONS_TOTAL
+from .control_revision import NOT_SENT
 from .errors import ModelError
 from .ir import DATA_IR, IrManager
 from .ir_model import MAX_CARRIER_HZ
@@ -33,6 +34,9 @@ REMOTE_EDIT = {
     vol.Optional("emitter"): TARGET_ID,
     vol.Optional("layout"): vol.Any(None, vol.All(list, vol.Length(max=MAX_WIDGETS))),
 }
+# Optional on edits of a remote or its buttons: the `updated_at` the client read. With it, a remote
+# changed in between is not saved (`revision_conflict`) and the answer adds `updated_at`.
+REVISION = {vol.Optional("expected_updated_at"): vol.Any(None, vol.All(str, vol.Length(max=40)))}
 BUTTON_EDIT = {
     vol.Optional("name"): NAME,
     vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
@@ -134,10 +138,14 @@ def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 
 async def _edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        result = await _manager(hass).async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"])
+        manager = _manager(hass)
+        result = await manager.async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"],
+                                          msg.get("expected_updated_at", NOT_SENT))
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
         return
+    if "expected_updated_at" in msg and result is not None:
+        result = {**result, "updated_at": manager._library.ir_updated_at(msg["remote_id"])}
     connection.send_result(msg["id"], result)
 
 
@@ -146,6 +154,7 @@ async def _edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     vol.Required("type"): "homemanager/remotes/ir/remote/edit",
     vol.Required("remote_id"): ITEM_ID,
     vol.Required("changes"): vol.Any(None, REMOTE_EDIT),
+    **REVISION,
 })
 @websocket_api.async_response
 async def ws_remote_edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -175,6 +184,7 @@ async def ws_remote_duplicate(hass: HomeAssistant, connection: websocket_api.Act
     vol.Required("type"): "homemanager/remotes/ir/button/edit",
     vol.Required("remote_id"): ITEM_ID, vol.Required("button_id"): ITEM_ID,
     vol.Required("changes"): vol.Any(None, BUTTON_EDIT),
+    **REVISION,
 })
 @websocket_api.async_response
 async def ws_button_edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:

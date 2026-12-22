@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
+from .control_revision import NOT_SENT
 from .errors import ModelError
 from .ir_model import IrSignal
 from .ir_proxy import IrProxy
@@ -176,14 +177,15 @@ class IrManager:
             self._forget_candidate(candidate_id)
             return {"id": saved_id}
 
-    async def async_edit(self, remote_id: str, button_id: str | None, changes: dict[str, Any] | None) -> dict[str, Any] | None:
+    async def async_edit(self, remote_id: str, button_id: str | None, changes: dict[str, Any] | None,
+                         expected: Any = NOT_SENT) -> dict[str, Any] | None:
         async def commit() -> dict[str, Any] | None:
             async with self._save_lock:
                 if self._hass.is_stopping:
                     raise ModelError("ir_save_failed", "Home Assistant is shutting down")
                 if button_id is not None:
-                    return await self._library.async_edit_ir_button(remote_id, button_id, changes)
-                return await self._library.async_edit_ir_remote(remote_id, changes)
+                    return await self._library.async_edit_ir_button(remote_id, button_id, changes, expected)
+                return await self._library.async_edit_ir_remote(remote_id, changes, expected)
 
         return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR edit"))
 

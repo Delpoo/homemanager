@@ -14,6 +14,7 @@ from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
+from .control_revision import NOT_SENT, check, stamp, stored
 from .ir_model import IrRemote, IrSignal
 from .model import ModelError
 from .rf import RfManager
@@ -25,6 +26,11 @@ IR_STORAGE_VERSION = 1
 MAX_IR_TIMINGS = 1_000_000
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _content(raw: dict[str, Any]) -> dict[str, Any]:
+    """A stored remote without its revision."""
+    return {key: value for key, value in raw.items() if key != "updated_at"}
 
 
 def _retired(raw: Any) -> list[str]:
@@ -90,6 +96,11 @@ class RemotesLibrary:
     def ir_remotes(self) -> tuple[IrRemote, ...]:
         return tuple(self._ir.values())
 
+    def ir_updated_at(self, remote_id: str) -> str | None:
+        """Revision of an infrared remote (control_revision.py); None until it changes."""
+        raw = self._ir_data["remotes"].get(remote_id)
+        return stored(raw.get("updated_at")) if isinstance(raw, dict) else None
+
     def ir_capture(self, remote_id: str, button_id: str) -> dict[str, Any]:
         capture = self._ir_data["remotes"][remote_id]["buttons"][button_id].get("capture")
         return capture if isinstance(capture, dict) else {}
@@ -98,9 +109,13 @@ class RemotesLibrary:
         self._ir_listeners.add(listener)
         return lambda: self._ir_listeners.discard(listener)
 
-    async def _replace_ir(self, remote_id: str, raw: dict[str, Any] | None) -> IrRemote | None:
+    async def _replace_ir(self, remote_id: str, raw: dict[str, Any] | None, expected: Any = NOT_SENT) -> IrRemote | None:
         if not self._ir_writable:
             raise ModelError("ir_save_failed", "the infrared library is unavailable for editing")
+        check(expected, self.ir_updated_at(remote_id))
+        previous = self._ir_data["remotes"].get(remote_id)
+        if raw is not None and (not isinstance(previous, dict) or _content(previous) != _content(raw)):
+            raw = {**raw, "updated_at": stamp(stored(raw.get("updated_at")))}
         remote = IrRemote.from_dict(remote_id, raw) if raw is not None else None
         remotes = dict(self._ir_data["remotes"])
         data = {**self._ir_data, "remotes": remotes}
@@ -232,14 +247,15 @@ class RemotesLibrary:
         assert remote is not None
         return remote.public()
 
-    async def async_edit_ir_remote(self, remote_id: str, changes: dict[str, Any] | None) -> dict[str, Any] | None:
+    async def async_edit_ir_remote(self, remote_id: str, changes: dict[str, Any] | None,
+                                   expected: Any = NOT_SENT) -> dict[str, Any] | None:
         self.ir_remote(remote_id)
         raw = self._ir_data["remotes"][remote_id]
-        remote = await self._replace_ir(remote_id, {**raw, **changes} if changes is not None else None)
+        remote = await self._replace_ir(remote_id, {**raw, **changes} if changes is not None else None, expected)
         return remote.public() if remote else None
 
     async def async_edit_ir_button(self, remote_id: str, button_id: str,
-                                   changes: dict[str, Any] | None) -> dict[str, Any]:
+                                   changes: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
         remote = self.ir_remote(remote_id)
         if button_id not in remote.buttons:
             raise ModelError("button_not_found", "unknown infrared button")
@@ -255,7 +271,7 @@ class RemotesLibrary:
             fields = dict(changes)
             signal = {**buttons[button_id]["signal"], **{key: fields.pop(key) for key in ("carrier_hz", "carrier_source") if key in fields}}
             buttons[button_id] = {**buttons[button_id], **fields, "signal": signal}
-        updated = await self._replace_ir(remote_id, {**raw, **patch})
+        updated = await self._replace_ir(remote_id, {**raw, **patch}, expected)
         assert updated is not None
         return updated.public()
 
