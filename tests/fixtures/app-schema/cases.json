@@ -8439,5 +8439,940 @@
       }
     ],
     "expect": []
+  },
+  {
+    "name": "a link with a no-break space (U+00A0)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an ogham space (U+1680)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an em space (U+2003)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a narrow no-break space (U+202F)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a medium mathematical space (U+205F)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an ideographic space (U+3000)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a　b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a zero-width space (U+200B)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a​b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a left-to-right mark (U+200E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a‎b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a right-to-left mark (U+200F)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a‏b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a line separator (U+2028)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a paragraph separator (U+2029)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a next-line character (U+0085)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/ab"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a left-to-right embedding (U+202A)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a‪b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a right-to-left override (U+202E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a‮b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a left-to-right isolate (U+2066)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a⁦b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a pop directional isolate (U+2069)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a⁩b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a byte-order mark (U+FEFF)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a﻿b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a no-break space (U+00A0)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a no-break space (U+00A0)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a no-break space (U+00A0)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with an ideographic space (U+3000)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa　mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with an ideographic space (U+3000)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open　boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with an ideographic space (U+3000)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy　x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a zero-width space (U+200B)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa​mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a zero-width space (U+200B)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open​boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a zero-width space (U+200B)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy​x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a line separator (U+2028)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a line separator (U+2028)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a line separator (U+2028)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a right-to-left override (U+202E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa‮mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a right-to-left override (U+202E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open‮boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a right-to-left override (U+202E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy‮x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a byte-order mark (U+FEFF)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa﻿mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a byte-order mark (U+FEFF)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open﻿boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a byte-order mark (U+FEFF)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy﻿x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a joined emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/👨‍👩‍👧"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a page path with an accent and an emoji",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/lovelace/salón-😀"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a title of shorthand format controls only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "𛲠𛲣"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of an unassigned tag only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "󠀀"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title of a tag at the end of its block only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "󠀂󠿿"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a title with a letter and a shorthand format control",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "A𛲠"
+      }
+    ],
+    "expect": []
   }
 ]

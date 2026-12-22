@@ -12,6 +12,7 @@ import {
   SYMBOL_TYPE_IDS,
   FIELD_DEFAULTS,
   KEY_SERVICES,
+  KEY_VALUE_SERVICES,
   TIMER_KEYS,
   TOGGLE_FUNCTIONS,
   TYPE_KEYS,
@@ -284,11 +285,38 @@ test('a reading id: the main entity is state, another its class, translation key
     ['cover.a_curtain', undefined],
     ['binary_sensor.a_door', 'door'],
     ['binary_sensor.a_window', 'window'],
-    ['sensor.a_meter_power', 'power'],
     ['media_player.a_tv', 'tv'],
     ['remote.a_tv', undefined],
+    ['sensor.a_counter', undefined],
   ])
     assert.equal(readingsOf([main], { [main]: { device_class: deviceClass } })[0].id, 'state', main);
+  // except a main sensor with a class, which is what it measures: a meter's power, a plant's moisture
+  for (const [main, deviceClass] of [
+    ['sensor.a_meter_power', 'power'],
+    ['sensor.a_meter_energy', 'energy'],
+    ['sensor.a_pot', 'moisture'],
+  ])
+    assert.equal(readingsOf([main], { [main]: { device_class: deviceClass } })[0].id, deviceClass, main);
+  // so a climate reads temperature and humidity whichever comes first
+  const classes = {
+    'sensor.c_temperature': { device_class: 'temperature' },
+    'sensor.c_humidity': { device_class: 'humidity' },
+  };
+  assert.deepEqual(
+    readingsOf(['sensor.c_temperature', 'sensor.c_humidity'], classes).map(r => r.id),
+    ['temperature', 'humidity'],
+  );
+  assert.deepEqual(
+    readingsOf(['sensor.c_humidity', 'sensor.c_temperature'], classes).map(r => r.id),
+    ['humidity', 'temperature'],
+  );
+  const idsOf = id => doc.symbols.find(x => x.id === id).readings.map(r => r.id);
+  assert.deepEqual(idsOf('pantry-climate'), ['humidity', 'temperature']);
+  assert.deepEqual(idsOf('hall-climate'), ['temperature', 'humidity']);
+  // a plant reads moisture from a moisture sensor, or from a plant entity's attribute (its main entity is state)
+  assert.deepEqual(idsOf('herb-pot'), ['moisture']);
+  assert.deepEqual(idsOf('basil'), ['state', 'moisture']);
+  assert.equal(doc.symbols.find(x => x.id === 'basil').readings[1].attribute, 'moisture');
   // and only the main entity is: another `state` is `state_2`
   assert.deepEqual(
     readingsOf(['switch.plug', 'sensor.plug_state'], { 'switch.plug': { device_class: 'outlet' } }).map(r => r.id),
@@ -313,6 +341,9 @@ test('a reading id: the main entity is state, another its class, translation key
   assert.equal(readingId('HTTPServer'), 'http_server');
   assert.equal(readingId('lastUpdatedAt'), 'last_updated_at');
   assert.equal(readingId('CO2Level'), 'co2_level');
+  // letters that are not a letter and an accent are written with plain letters
+  assert.equal(readingId('Straße'), 'strasse');
+  assert.equal(readingId('Øresund'), 'oresund');
   assert.equal(readingId('PM25'), 'pm25');
 });
 
@@ -323,6 +354,9 @@ test('a new symbol id comes from the main entity, else the name, and is always a
   assert.equal(symbolId('', '🙂 Lámpara'), 'lampara');
   assert.equal(symbolId('', '-a'), 'a');
   assert.equal(symbolId('', '__x'), 'x');
+  assert.equal(symbolId('', '«  Lámpara  »'), 'lampara');
+  assert.equal(symbolId('', 'Łódź'), 'lodz');
+  assert.equal(symbolId('', 'Straße'), 'strasse');
   assert.equal(symbolId('', '🙂'), 'symbol');
   assert.equal(symbolId('', '🙂', new Set(['symbol'])), 'symbol-2');
   assert.equal(symbolId('', 'Desk lamp', new Set(['desk-lamp', 'desk-lamp-2'])), 'desk-lamp-3');
@@ -509,6 +543,103 @@ test('a key presses the button whose function serves it, else calls the main ent
   assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
 });
 
+test('a key presses only buttons of its own part, and only buttons that have their signal', () => {
+  const doc = read(BASES['world-demo']);
+  const known = { entity: '', attribute: '', readingType: 'reported', sensor: '', threshold: 10 };
+  const make = (type, controls, entities = []) => ({ type, controls, entities, stateSource: known });
+  const b = (id, fn, part = '', partKind = '', partEntity = '', hasSignal = true) => ({
+    id,
+    fn,
+    part,
+    partKind,
+    partEntity,
+    hasSignal,
+  });
+  const remotes = {
+    // two lamps on one RF remote: two light parts, each with its entity
+    'rf:two-lamps': [
+      b('a-on', 'power.on', 'lamp-a', 'light', 'light.lamp_a'),
+      b('a-off', 'power.off', 'lamp-a', 'light', 'light.lamp_a'),
+      b('b-on', 'power.on', 'lamp-b', 'light', 'light.lamp_b'),
+      b('b-off', 'power.off', 'lamp-b', 'light', 'light.lamp_b'),
+    ],
+    // two fans and their lights on one remote
+    'rf:two-fans': [
+      b('f1-off', 'power.off', 'fan-1', 'fan', 'fan.fan_1'),
+      b('l1', 'power', 'light-1', 'light', 'light.fan_1_light'),
+      b('f2-off', 'power.off', 'fan-2', 'fan', 'fan.fan_2'),
+      b('l2', 'power', 'light-2', 'light', 'light.fan_2_light'),
+    ],
+    // a new hm: control: its buttons have their functions and no signal yet
+    'hm:new-ac': [b('power', 'power', '', '', '', false), b('off', 'power.off', '', '', '', false)],
+  };
+  const bo = control => remotes[control] ?? buttonsOf(control);
+  const r = (s, key, use) => resolveKey(s, key, bo, use);
+  // two parts of the same kind: each lamp presses its own part, in a block and in a timer
+  const lampA = make('light', ['rf:two-lamps'], ['light.lamp_a']);
+  const lampB = make('light', ['rf:two-lamps'], ['light.lamp_b']);
+  assert.deepEqual(r(lampA, 'power'), { control: 'rf:two-lamps', button: 'a-on' });
+  assert.deepEqual(r(lampB, 'power'), { control: 'rf:two-lamps', button: 'b-on' });
+  assert.deepEqual(r(lampB, 'off'), { control: 'rf:two-lamps', button: 'b-off' });
+  assert.deepEqual(r(lampB, 'off', 'timer'), { control: 'rf:two-lamps', button: 'b-off' });
+  // a symbol that names neither of two parts of a kind presses neither
+  assert.equal(r(make('light', ['rf:two-lamps']), 'power'), null);
+  // the second fan of a remote with two, and its light
+  const fan2 = make('fan', ['rf:two-fans'], ['fan.fan_2', 'light.fan_2_light']);
+  assert.deepEqual(r(fan2, 'off'), { control: 'rf:two-fans', button: 'f2-off' });
+  assert.deepEqual(r(fan2, 'light'), { control: 'rf:two-fans', button: 'l2' });
+  // the ceiling fan's remote (world-demo-ha.json) has a fan part and a light part: a light symbol made for its
+  // light presses the light, its toggle read as `power`, never the fan; the fan symbol reads it as `lightOn`
+  assert.deepEqual(buttonsOf('rf:ceiling-fan').find(x => x.id === 'lamp').fn, 'power');
+  const fanLight = make('light', ['rf:ceiling-fan'], ['light.ceiling_fan_light']);
+  assert.deepEqual(r(fanLight, 'power'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  assert.deepEqual(r(fanLight, 'off'), { entity: 'light.ceiling_fan_light', service: 'turn_off' });
+  assert.deepEqual(r(fanLight, 'off', 'timer'), { entity: 'light.ceiling_fan_light', service: 'turn_off' });
+  const ceilingFan = doc.symbols.find(s => s.id === 'ceiling-fan');
+  assert.deepEqual(ceilingFan.entities, ['fan.ceiling_fan', 'light.ceiling_fan_light']);
+  assert.deepEqual(r(ceilingFan, 'power'), { control: 'rf:ceiling-fan', button: 'fan' });
+  assert.deepEqual(r(ceilingFan, 'light'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  // naming no part entity, the single part of each kind is the symbol's; a fan part never serves a light
+  const bareLight = { ...make('light', ['rf:ceiling-fan']), stateSource: { ...known, readingType: 'sendOnly' } };
+  assert.deepEqual(r(bareLight, 'power'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  assert.equal(r(bareLight, 'off'), null);
+  assert.deepEqual(r(make('fan', ['rf:ceiling-fan']), 'light'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  // a fan symbol that names only its fan: the light part is another symbol's
+  assert.equal(r(make('fan', ['rf:ceiling-fan'], ['fan.ceiling_fan']), 'light'), null);
+  // a button still waiting for its signal is never pressed: a new hm: control beside a climate calls the climate
+  const newAc = make('ac', ['hm:new-ac'], ['climate.spare_ac']);
+  assert.deepEqual(r(newAc, 'off'), { entity: 'climate.spare_ac', service: 'turn_off' });
+  assert.deepEqual(r(newAc, 'power'), { entity: 'climate.spare_ac', service: 'toggle' });
+  assert.deepEqual(r(newAc, 'power', 'timer'), { entity: 'climate.spare_ac', service: 'turn_on' });
+  assert.equal(r(make('ac', ['hm:new-ac']), 'power'), null);
+  // other functions of the mockup's catalogue that serve a key: «Un modo (Frío)», Lamas › Oscilar (an option,
+  // so a timer presses it too) and a fan's night mode on a purifier
+  const one = (type, fn, key, use) => resolveKey(make(type, ['ir:x']), key, () => [b('x', fn)], use);
+  assert.deepEqual(one('ac', 'oneMode', 'cool'), { control: 'ir:x', button: 'x' });
+  assert.deepEqual(one('ac', 'vane.swing', 'swing'), { control: 'ir:x', button: 'x' });
+  assert.deepEqual(one('ac', 'vane.swing', 'swing', 'timer'), { control: 'ir:x', button: 'x' });
+  assert.deepEqual(one('purifier', 'fanMode.night', 'night'), { control: 'ir:x', button: 'x' });
+});
+
+test('services with values are stage 4 data: they complete «Completo» of an air or a purifier only of HA', () => {
+  for (const [key, byDomain] of Object.entries(KEY_VALUE_SERVICES)) {
+    assert.ok(
+      Object.values(TYPE_KEYS).some(keys => Object.hasOwn(keys, key)),
+      key,
+    );
+    for (const domain of Object.keys(byDomain)) assert.ok(['climate', 'fan'].includes(domain), `${key} ${domain}`);
+  }
+  const served = (key, domain) =>
+    Object.hasOwn(KEY_SERVICES[key] || {}, domain) || Object.hasOwn(KEY_VALUE_SERVICES[key] || {}, domain);
+  for (const key of FULL_KEYS.ac) assert.ok(served(key, 'climate'), key);
+  for (const key of FULL_KEYS.purifier) assert.ok(served(key, 'fan'), key);
+  // a fan's light is its own light entity, not a service of the fan
+  assert.deepEqual(
+    FULL_KEYS.fan.filter(key => !served(key, 'fan')),
+    ['light'],
+  );
+});
+
 /**
  * The mockup's `FN` catalogue for the seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the
  * real pieces of m:7820–7824; the app brands m:3967, m:5150): each function's kind and the parts a button of it
@@ -549,7 +680,7 @@ const FN = {
   exit: ACT,
   dpad: ['pad', ['up', 'down', 'left', 'right', 'ok']],
   media: ['pad', ['prev', 'rew', 'play_pause', 'ff', 'next']],
-  numpad: ['pad', ['0', ...levels(9)]],
+  numpad: ['pad', ['0_9']],
   back: ACT,
   home: ACT,
   menu: ACT,
@@ -582,7 +713,10 @@ const FN = {
   tilt: UPDOWN,
   favorite: ACT,
 };
-/** What an RF part's roles become (rf_model.py `ROLES`, 12 speeds at most): a fan's, and a fan remote's light. */
+/**
+ * What an RF part's roles become (rf_model.py `ROLES`, 12 speeds at most): a fan part's, and a light part's,
+ * which a symbol that is not a light reads as `lightOn…`.
+ */
 const RF_FUNCTIONS = [
   'power',
   'power.on',
@@ -595,12 +729,17 @@ const RF_FUNCTIONS = [
   'lightOn.on',
   'lightOn.off',
 ];
+/**
+ * A function's id is before the first dot and its part after it (a level may have its own dot, `temp.24.5`). A
+ * bare id: a toggle, an action, or a value or options sent by one button that advances.
+ */
 const validFunction = name => {
   if (RF_FUNCTIONS.includes(name)) return true;
-  const [fn, part, ...rest] = name.split('.');
-  if (!Object.hasOwn(FN, fn) || rest.length) return false;
+  const dot = name.indexOf('.');
+  const fn = dot < 0 ? name : name.slice(0, dot);
+  if (!Object.hasOwn(FN, fn)) return false;
   const [kind, parts] = FN[fn];
-  return part === undefined ? kind === 'toggle' || kind === 'action' : parts.includes(part);
+  return dot < 0 ? ['toggle', 'action', 'value', 'options'].includes(kind) : parts.includes(name.slice(dot + 1));
 };
 
 test('every function a key looks for is one the FN catalogue or an RF role gives', () => {
@@ -608,10 +747,15 @@ test('every function a key looks for is one the FN catalogue or an RF role gives
     for (const [key, fns] of Object.entries(keys))
       for (const fn of fns) assert.ok(validFunction(fn), `${type} ${key} ${fn}`);
   for (const [id, control] of Object.entries(HA.controls))
-    for (const b of control.buttons) assert.ok(validFunction(b.fn), `${id} ${b.id} ${b.fn}`);
+    for (const b of control.buttons) {
+      assert.ok(validFunction(b.fn), `${id} ${b.id} ${b.fn}`);
+      assert.deepEqual(Object.keys(b), ['id', 'fn', 'part', 'partKind', 'partEntity', 'hasSignal'], `${id} ${b.id}`);
+    }
   // the names the first table had, which no button can have
   for (const fn of ['light', 'light.on', 'fanMode.auto', 'fanMode.favorite', 'speed.x', 'acMode.cool.x', 'coverPad'])
     assert.equal(validFunction(fn), false, fn);
+  // a level sent by advancing or cyclic options are one button, the bare id; no key uses them
+  for (const fn of ['speed', 'fanMode', 'numpad.0_9']) assert.equal(validFunction(fn), true, fn);
   // the toggles a timer never presses blindly are the bare FN toggles the keys use
   const bare = Object.values(TYPE_KEYS)
     .flatMap(keys => Object.values(keys).flat())
@@ -682,6 +826,7 @@ test('in a timer a key never toggles blindly', () => {
     service: 'start',
   });
   assert.deepEqual(timer(make('robot', ['ir:robot-2']), 'clean'), { control: 'ir:robot-2', button: 'start' });
+  assert.deepEqual(block(make('robot', ['ir:robot-2']), 'clean'), { control: 'ir:robot-2', button: 'clean' });
   assert.deepEqual(block(symbol('lounge-tv'), 'mute'), { control: 'ir:lounge-tv', button: 'mute' });
   assert.equal(timer(symbol('lounge-tv'), 'mute'), null);
   for (const key of ['swing', 'eco']) {

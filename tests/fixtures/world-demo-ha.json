@@ -1,5 +1,5 @@
 {
-  "about": "Invented Home Assistant states, registry entries and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type. Button ids are what the server makes from invented names (slugs with hyphens); `fn` is the function chosen in «Qué botón es».",
+  "about": "Invented Home Assistant states, registry entries and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type. Buttons are listed as the server lists them: the id it makes from an invented name (a slug with hyphens), `fn` the function chosen in «Qué botón es» or given by a part role, `part`, `partKind` and `partEntity` the part of the control the button belongs to (`''` for a loose button), `hasSignal` whether it has its signal.",
   "states": {
     "automation.morning_blinds": {
       "state": "on",
@@ -80,6 +80,10 @@
         "percentage": 0
       }
     },
+    "light.ceiling_fan_light": {
+      "state": "off",
+      "attributes": {}
+    },
     "light.reading_lamp": {
       "state": "on",
       "attributes": {
@@ -90,6 +94,13 @@
       "state": "off",
       "attributes": {
         "device_class": "tv"
+      }
+    },
+    "plant.basil": {
+      "state": "ok",
+      "attributes": {
+        "moisture": 38,
+        "temperature": 19
       }
     },
     "remote.den_tv": {
@@ -181,6 +192,20 @@
         "unit_of_measurement": "µg/m³"
       }
     },
+    "sensor.pantry_humidity": {
+      "state": "64",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.pantry_temperature": {
+      "state": "15.5",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
     "sensor.solar_meter_power": {
       "state": "1180",
       "attributes": {
@@ -243,23 +268,43 @@
       "buttons": [
         {
           "id": "on-off",
-          "fn": "power"
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "mode-cool",
-          "fn": "acMode.cool"
+          "fn": "acMode.cool",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "mode-heat",
-          "fn": "acMode.heat"
+          "fn": "acMode.heat",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "warmer",
-          "fn": "temp.up"
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "cooler",
-          "fn": "temp.down"
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": []
@@ -268,23 +313,43 @@
       "buttons": [
         {
           "id": "on",
-          "fn": "power.on"
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "off",
-          "fn": "power.off"
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "volume-up",
-          "fn": "volume.up"
+          "fn": "volume.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "volume-down",
-          "fn": "volume.down"
+          "fn": "volume.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "mute",
-          "fn": "mute"
+          "fn": "mute",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": []
@@ -293,23 +358,43 @@
       "buttons": [
         {
           "id": "power",
-          "fn": "power"
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "cool",
-          "fn": "acMode.cool"
+          "fn": "acMode.cool",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "heat",
-          "fn": "acMode.heat"
+          "fn": "acMode.heat",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "temp-up",
-          "fn": "temp.up"
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "temp-down",
-          "fn": "temp.down"
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": [
@@ -320,19 +405,35 @@
       "buttons": [
         {
           "id": "power",
-          "fn": "power"
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "vol",
-          "fn": "volume.up"
+          "fn": "volume.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "vol-2",
-          "fn": "volume.down"
+          "fn": "volume.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "mute",
-          "fn": "mute"
+          "fn": "mute",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": [
@@ -343,19 +444,35 @@
       "buttons": [
         {
           "id": "encender",
-          "fn": "power.on"
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "apagar",
-          "fn": "power.off"
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "temp",
-          "fn": "temp.up"
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "temp-2",
-          "fn": "temp.down"
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": []
@@ -364,23 +481,43 @@
       "buttons": [
         {
           "id": "fan",
-          "fn": "power"
+          "fn": "power",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
         },
         {
           "id": "fan-off",
-          "fn": "power.off"
+          "fn": "power.off",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
         },
         {
           "id": "speed-1",
-          "fn": "speed.1"
+          "fn": "speed.1",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
         },
         {
           "id": "speed-3",
-          "fn": "speed.3"
+          "fn": "speed.3",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
         },
         {
           "id": "lamp",
-          "fn": "lightOn"
+          "fn": "power",
+          "part": "light",
+          "partKind": "light",
+          "partEntity": "light.ceiling_fan_light",
+          "hasSignal": true
         }
       ],
       "pieces": [
@@ -391,11 +528,19 @@
       "buttons": [
         {
           "id": "light-on",
-          "fn": "power.on"
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "light-off",
-          "fn": "power.off"
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": []
@@ -404,15 +549,27 @@
       "buttons": [
         {
           "id": "up",
-          "fn": "coverPad.open"
+          "fn": "coverPad.open",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "stop",
-          "fn": "coverPad.stop"
+          "fn": "coverPad.stop",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         },
         {
           "id": "down",
-          "fn": "coverPad.close"
+          "fn": "coverPad.close",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
         }
       ],
       "pieces": []

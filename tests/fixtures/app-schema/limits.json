@@ -424,7 +424,8 @@
         "power.on"
       ],
       "cool": [
-        "acMode.cool"
+        "acMode.cool",
+        "oneMode"
       ],
       "heat": [
         "acMode.heat"
@@ -452,7 +453,8 @@
         "eco"
       ],
       "swing": [
-        "swing"
+        "swing",
+        "vane.swing"
       ],
       "resend": [
         "sendState"
@@ -538,7 +540,8 @@
         "purMode.auto"
       ],
       "night": [
-        "purMode.sleep"
+        "purMode.sleep",
+        "fanMode.night"
       ],
       "favorite": [
         "purMode.manual"
@@ -570,8 +573,8 @@
         "dock"
       ],
       "clean": [
-        "clean.start",
-        "clean"
+        "clean",
+        "clean.start"
       ],
       "pause": [
         "clean.pause"

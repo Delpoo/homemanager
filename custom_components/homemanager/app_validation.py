@@ -155,19 +155,25 @@ FORM = re.compile(r"[a-z][a-zA-Z0-9]{0,23}")
 NOTIFY = re.compile(r"notify\.[a-z0-9_]+")
 AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 SCENE = re.compile(r"scene\.[a-z0-9_]+")
-PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f\ud800-\udfff]*")
-URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f\ud800-\udfff]+")
+# Links and page paths hold no space of any width, no character a text may not hold (FORBIDDEN_CHARS) and no
+# zero-width space, direction mark or byte-order mark: nothing that hides or reorders what the link says.
+LINK_REFUSED = (
+    r"\x00-\x20\x7f-\xa0\u061c\u1680\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f\u2066-\u206f\u3000\ufeff"
+    r"\ufff9-\ufffb\ud800-\udfff"
+)
+PATH = re.compile(rf"/[^{LINK_REFUSED}]*")
+URL = re.compile(rf"([A-Za-z][A-Za-z0-9+.-]*):[^{LINK_REFUSED}]+")
 HTTPS = re.compile(r"[^:]+://(?:[A-Za-z0-9]|\[[0-9A-Fa-f:])")
 # Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators, the
 # bidirectional and other format controls that change how text around them reads (U+202E…), and half of a
 # UTF-16 pair on its own (HA's JSON refuses it; json.loads joins a whole pair, an emoji, into one character).
 FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb\ud800-\udfff]")
-# A text made only of these shows nothing: spaces of every width, zero-width, filler, tag and language-tag
-# characters, variation selectors (U+FE0F after ❤ is fine, alone it shows nothing) and the left-to-right and
-# right-to-left marks (allowed inside a text, never alone).
+# A text made only of these shows nothing: spaces of every width, zero-width, filler, shorthand format, tag
+# and language-tag characters (all of U+E0000-U+E0FFF), variation selectors (U+FE0F after ❤ is fine, alone it
+# shows nothing) and the left-to-right and right-to-left marks (allowed inside a text, never alone).
 INVISIBLE = re.compile(
     r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u202f\u205f-\u2065"
-    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\U0001d173-\U0001d17a\U000e0001\U000e0020-\U000e007f\U000e0100-\U000e01ef]*"
+    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]*"
 )
 UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
 
@@ -213,10 +219,10 @@ TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none
 # schema.ts (resolveKey) and "typeKeys" in the shared limits.json. Here only the keys are checked.
 TYPE_KEYS = {
     "ac": {
-        "off": ["power.off"], "power": ["power", "power.on"], "cool": ["acMode.cool"], "heat": ["acMode.heat"],
-        "dry": ["acMode.dry"], "fan_only": ["acMode.fan"], "temp_up": ["temp.up", "acTemp.up", "acStep.up"],
-        "temp_down": ["temp.down", "acTemp.down", "acStep.down"], "turbo": ["turbo"], "eco": ["eco"],
-        "swing": ["swing"], "resend": ["sendState"],
+        "off": ["power.off"], "power": ["power", "power.on"], "cool": ["acMode.cool", "oneMode"],
+        "heat": ["acMode.heat"], "dry": ["acMode.dry"], "fan_only": ["acMode.fan"],
+        "temp_up": ["temp.up", "acTemp.up", "acStep.up"], "temp_down": ["temp.down", "acTemp.down", "acStep.down"],
+        "turbo": ["turbo"], "eco": ["eco"], "swing": ["swing", "vane.swing"], "resend": ["sendState"],
     },
     "light": {
         "off": ["power.off"], "power": ["power", "power.on"], "read": ["scene.read"], "relax": ["scene.relax"],
@@ -232,15 +238,15 @@ TYPE_KEYS = {
         "stop": ["coverPad.stop"], "close": ["coverPad.close", "position.down"], "favorite": ["favorite"],
     },
     "purifier": {
-        "off": ["power.off"], "power": ["power", "power.on"], "auto": ["purMode.auto"], "night": ["purMode.sleep"],
-        "favorite": ["purMode.manual"],
+        "off": ["power.off"], "power": ["power", "power.on"], "auto": ["purMode.auto"],
+        "night": ["purMode.sleep", "fanMode.night"], "favorite": ["purMode.manual"],
     },
     "tv": {
         "off": ["power.off"], "power": ["power", "power.on"], "volume_up": ["volume.up"], "mute": ["mute"],
         "youtube": ["cBrand.youtube"], "home": ["home"],
     },
     "robot": {
-        "off": ["dock"], "clean": ["clean.start", "clean"], "pause": ["clean.pause"], "dock": ["dock"],
+        "off": ["dock"], "clean": ["clean", "clean.start"], "pause": ["clean.pause"], "dock": ["dock"],
         "locate": ["locate"],
     },
 }

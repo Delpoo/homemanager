@@ -888,7 +888,8 @@
       "infra": false,
       "panel": "",
       "entities": [
-        "fan.ceiling_fan"
+        "fan.ceiling_fan",
+        "light.ceiling_fan_light"
       ],
       "haDevices": [],
       "controls": [
@@ -899,6 +900,11 @@
         {
           "id": "state",
           "entity": "fan.ceiling_fan",
+          "attribute": ""
+        },
+        {
+          "id": "light",
+          "entity": "light.ceiling_fan_light",
           "attribute": ""
         }
       ],
@@ -1690,7 +1696,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "moisture",
           "entity": "sensor.herb_pot_moisture",
           "attribute": ""
         }
@@ -1819,7 +1825,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "power",
           "entity": "sensor.main_meter_power",
           "attribute": ""
         }
@@ -2114,7 +2120,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "temperature",
           "entity": "sensor.hall_temperature",
           "attribute": ""
         },
@@ -2742,7 +2748,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "moisture",
           "entity": "sensor.fern_moisture",
           "attribute": ""
         },
@@ -2839,7 +2845,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "power",
           "entity": "sensor.solar_meter_power",
           "attribute": ""
         }
@@ -2931,7 +2937,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "temperature",
           "entity": "sensor.freezer_temperature",
           "attribute": ""
         }
@@ -3024,7 +3030,7 @@
       "standalone": false,
       "readings": [
         {
-          "id": "state",
+          "id": "temperature",
           "entity": "sensor.terrace_temperature",
           "attribute": ""
         },
@@ -3128,6 +3134,201 @@
       ],
       "stateSource": {
         "entity": "switch.water_pump",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "pantry-climate",
+      "type": "climate",
+      "name": "Pantry climate",
+      "icon": "thermo",
+      "space": "kitchen",
+      "position": {
+        "x": 0.45,
+        "y": 0.85
+      },
+      "mobility": "fixed",
+      "infra": true,
+      "panel": "",
+      "entities": [
+        "sensor.pantry_humidity",
+        "sensor.pantry_temperature"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "humidity",
+          "entity": "sensor.pantry_humidity",
+          "attribute": ""
+        },
+        {
+          "id": "temperature",
+          "entity": "sensor.pantry_temperature",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "sensor.pantry_humidity",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "basil",
+      "type": "plant",
+      "name": "Basil",
+      "icon": "leaf",
+      "space": "terrace",
+      "position": {
+        "x": 0.75,
+        "y": 0.88
+      },
+      "mobility": "portable",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "plant.basil"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "state",
+          "entity": "plant.basil",
+          "attribute": ""
+        },
+        {
+          "id": "moisture",
+          "entity": "plant.basil",
+          "attribute": "moisture"
+        }
+      ],
+      "stateSource": {
+        "entity": "plant.basil",
         "attribute": "",
         "readingType": "reported",
         "sensor": "",
@@ -3738,7 +3939,7 @@
             "size": "full",
             "show": true,
             "source": {
-              "reading": "state"
+              "reading": "moisture"
             },
             "period": "7d",
             "style": "bars",
@@ -3751,6 +3952,46 @@
             "size": "full",
             "show": true,
             "symbol": ""
+          }
+        ]
+      },
+      "climate": {
+        "blocks": [
+          {
+            "id": "t-tiles",
+            "type": "tiles",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "items": [
+              {
+                "name": "Temperature",
+                "source": {
+                  "reading": "temperature"
+                },
+                "sub": null
+              },
+              {
+                "name": "Humidity",
+                "source": {
+                  "reading": "humidity"
+                },
+                "sub": null
+              }
+            ]
+          },
+          {
+            "id": "t-chart",
+            "type": "chart",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "source": {
+              "reading": "temperature"
+            },
+            "period": "7d",
+            "style": "bars",
+            "color": "#4F8FBF"
           }
         ]
       }
@@ -3913,7 +4154,7 @@
         "symbol": "herb-pot",
         "name": "Herb pot needs water",
         "source": {
-          "reading": "state"
+          "reading": "moisture"
         },
         "op": "<",
         "value": 20,
@@ -3927,7 +4168,7 @@
         "symbol": "main-meter",
         "name": "High load",
         "source": {
-          "reading": "state"
+          "reading": "power"
         },
         "op": ">",
         "value": 3500,
