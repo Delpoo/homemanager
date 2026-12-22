@@ -115,36 +115,6 @@ button {
   letter-spacing: 0.08em;
   color: var(--muted);
 }
-.screens {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  flex: 1;
-  min-width: 0;
-}
-.screens button {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.screens button[aria-current='true'] {
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
-}
-.screens button b {
-  font-variant-numeric: tabular-nums;
-  margin-right: 4px;
-  color: var(--muted);
-}
-.screens button[aria-current='true'] b {
-  color: inherit;
-  opacity: 0.7;
-}
 
 .app {
   flex: 1;
@@ -290,12 +260,6 @@ button {
 @media (max-width: 760px) {
   .clock {
     display: none;
-  }
-  .screens {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    flex-basis: 100%;
-    order: 3;
   }
 }
 

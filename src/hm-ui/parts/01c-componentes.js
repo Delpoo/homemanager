@@ -32,6 +32,20 @@ function Swatches({ value, onChange, allowDefault, defaultLabel }) {
   </div>`;
 }
 
+function clipBox19(el) {
+  let top = 0,
+    bottom = innerHeight;
+  for (let n = el.parentElement || el.parentNode?.host; n; n = n.parentElement || n.parentNode?.host) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+      const b = n.getBoundingClientRect();
+      top = Math.max(top, b.top);
+      bottom = Math.min(bottom, b.bottom);
+    }
+  }
+  return { top, bottom };
+}
+
 function fitPop19(el) {
   if (!el) return;
   el.style.transform = '';
@@ -42,11 +56,55 @@ function fitPop19(el) {
   const lo = Math.max(b.left, 0) + 6,
     hi = Math.min(b.right, innerWidth) - 6;
   const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;
-  if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;
+  const v = clipBox19(el),
+    top = v.top + 6,
+    bot = v.bottom - 6;
+  const a = el.offsetParent && el.offsetParent.getBoundingClientRect();
+  const flip = a && r.top >= a.top && r.top - a.top <= 80 && a.top - 4 - r.height >= top;
+  const dy = r.bottom <= bot ? 0 : flip ? a.top - 4 - r.height - r.top : Math.max(bot - r.bottom, top - r.top);
+  if (dx || dy) el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
+}
+
+function fitDrop19(el) {
+  if (!el) return;
+  const st = el.style;
+  st.top = st.bottom = st.maxHeight = '';
+  const r = el.getBoundingClientRect(),
+    a = el.parentElement.getBoundingClientRect(),
+    v = clipBox19(el);
+  if (r.top >= v.top + 4 && r.bottom <= v.bottom - 4) return;
+  const below = v.bottom - a.bottom - 10,
+    above = a.top - v.top - 10;
+  const down = r.height <= below || (r.height > above && below >= above);
+  st.top = down ? 'calc(100% + 4px)' : 'auto';
+  st.bottom = down ? 'auto' : 'calc(100% + 4px)';
+  if (r.height > (down ? below : above)) st.maxHeight = Math.max(120, down ? below : above) + 'px';
 }
 
 function askInView19(el) {
   if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
+function leaveInView19(el) {
+  leaveInView19.el = el;
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
+function leaveAgain19() {
+  const el = leaveInView19.el;
+  if (el && el.isConnected) el.scrollIntoView({ block: 'nearest' });
+}
+
+const NEW19 = { was: true };
+
+function dirtyHere19() {
+  const c = ctxNow();
+  return !c || DIRTY[c].has(placeName19());
+}
+
+function undirtyHere19() {
+  const c = ctxNow();
+  if (c && DIRTY[c].delete(placeName19())) paintEdit19();
 }
 
 function ColorBtn({ value, onChange, label, allowDefault, defaultLabel, align }) {
@@ -162,7 +220,7 @@ function Tiles({ options, value, onChange, label, max, wrap }) {
 }
 
 function ConfirmBar({ text, yes, onYes, onNo, icon = 'trash', tone = 'danger' }) {
-  return html`<div className="confirm" role="alertdialog" aria-label=${text}>
+  return html`<div className="confirm" role="alertdialog" aria-label=${text} ref=${askInView19}>
     <${Ic} n="warn" s=${17} w=${2} c="#B23B32" />
     <span>${text}</span>
     <button type="button" className="btn" data-nav="1" onClick=${onNo}>${T('Cancelar', 'Cancel')}</button>
@@ -2043,6 +2101,7 @@ function ControlBody({
       const dx = Math.round((ev.clientX - sx) / (cell + cv.gap)),
         dy = Math.round((ev.clientY - sy) / (cell + cv.gap));
       if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
+      if (!moved) markDirty19();
       moved = true;
       set(o => {
         const g =
@@ -2682,7 +2741,7 @@ function Drop22({ value, groups, onChange, label, icon, compact, placeholder, wi
     </button>
     ${
       open &&
-      html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} role="listbox" aria-label=${label}>${groups.map(
+      html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} ref=${fitDrop19} role="listbox" aria-label=${label}>${groups.map(
         ([g, opts], gi) =>
           opts.length
             ? html`<div key=${gi} className="dd-g">${g ? html`<span className="dd-gt">${g}</span>` : null}${opts.map(
@@ -2775,7 +2834,7 @@ function Drop23({ value, groups, onChange, label, icon, placeholder, wide, compa
     </button>
     ${
       open &&
-      html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} role="listbox" aria-label=${label}>
+      html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} ref=${fitDrop19} role="listbox" aria-label=${label}>
       ${search && html`<label className="dd-q"><${Ic} n="search" s=${14} /><input value=${q} onInput=${e => setQ(e.target.value)} placeholder=${T('Buscar', 'Search')} aria-label=${T('Buscar', 'Search')} autoFocus /></label>`}
       ${gs.map(([g, opts], gi) =>
         opts.length

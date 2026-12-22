@@ -728,6 +728,203 @@ test('what a question’s answer does is a change: Delete a device, Remove a mod
   }
 });
 
+test('what really changes something counts, and what only opens or goes back does not', async ({ page }) => {
+  test.setTimeout(120000);
+  // round 4 took the taps that only open, accept or go back out of the count; four real changes went with them
+  const changes = () =>
+    page.evaluate(() => {
+      const c = window.hm.root().querySelector('#tedit-chg');
+      return !!c && !c.hidden;
+    });
+  // a tap as a person does it: the first shown element that matches and, if given, whose text or name has `name`
+  const tap = async (sel, name) => {
+    const h = await page.evaluateHandle(
+      ([sel, name]) =>
+        [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length && !e.disabled)
+          .find(
+            e =>
+              !name ||
+              (e.textContent + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).includes(name),
+          ),
+      [sel, name],
+    );
+    expect(h.asElement(), sel + ' ' + (name || '')).not.toBeNull();
+    await h.asElement().scrollIntoViewIfNeeded();
+    await h.asElement().click();
+    await page.waitForTimeout(350);
+  };
+  const acceptAll = async () => {
+    for (let i = 0; i < 8; i++) {
+      const more = await page.evaluate(
+        () => !![...window.hm.root().querySelectorAll('#root .step-f .btn.pri')].find(e => e.getClientRects().length),
+      );
+      if (!more) return;
+      await tap('.step-f .btn.pri');
+    }
+  };
+  const piece = () => tap('button[title="Edit the button"]');
+  // a remote of the Sheet's preview, or a piece of the Editor, moved by the pointer as a person drags it
+  const drag = sel => async () => {
+    const box = await page.evaluate(sel => {
+      const e = [...window.hm.root().querySelectorAll('#root ' + sel)].find(x => x.getClientRects().length);
+      e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, sel);
+    await page.mouse.move(box.x, box.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 12, box.y + 10, { steps: 4 });
+    await page.mouse.move(box.x + 70, box.y + 20, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+  };
+  const want = {};
+  const got = {};
+  for (const [name, screen, steps, changed] of [
+    ['Panels: a block from the catalogue › Done', 'paneles', [['.cat19 .gtile'], ['.wzfoot .btn.pri']], true],
+    ['Panels: a block › Done', 'paneles', [['.blk-b'], ['button', 'Done']], false],
+    [
+      'Editor: New button › a kind › every Accept',
+      'disenador',
+      [['.grid2 > button.btn', 'New button'], ['.gtiles .gtile.cat'], acceptAll],
+      true,
+    ],
+    [
+      'Editor: New button › a kind › Cancel',
+      'disenador',
+      [['.grid2 > button.btn', 'New button'], ['.gtiles .gtile.cat'], ['.step-f button', 'Cancel']],
+      false,
+    ],
+    [
+      'Editor: New button › Cancel',
+      'disenador',
+      [
+        ['.grid2 > button.btn', 'New button'],
+        ['.step-f button', 'Cancel'],
+      ],
+      false,
+    ],
+    [
+      'Editor: a piece › another kind › Accept',
+      'disenador',
+      [piece, ['.step-h', 'What'], ['.gtiles .gtile.cat:not(.on)'], ['.step-f .btn.pri']],
+      true,
+    ],
+    ['Editor: a piece › Duplicate', 'disenador', [piece, ['.el-head button[title="Duplicate"]']], true],
+    ['Sheet: tap the symbol in the preview', 'ficha', [['.ps-board .sym-body']], false],
+    ['Editor: the design already chosen', 'disenador', [['.dpick .dpk.on']], false],
+    ['Sheet: tap a remote in the preview', 'ficha', [['.ps-board .pctl']], false],
+    ['Sheet: drag a remote in the preview', 'ficha', [drag('.ps-board .pctl')], true],
+    ['Editor: drag a piece', 'disenador', [drag('.dstage .cel.edit')], true],
+    [
+      'Panels: a block › Remove › Remove',
+      'paneles',
+      [['.blk-b'], ['button', 'Remove'], ['.confirm .btn.danger']],
+      true,
+    ],
+  ]) {
+    await openPanel(page);
+    if (screen === 'ficha') await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+    else await page.evaluate(s => window.hm.api().go(s), screen);
+    await page.waitForTimeout(300);
+    expect(await changes(), name + ': on opening').toBe(false);
+    for (const step of steps) await (typeof step === 'function' ? step() : tap(...step));
+    await page.waitForTimeout(500);
+    want[name] = changed;
+    got[name] = await changes();
+    await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  }
+  // every case in one table, so a failure shows all that went wrong and not only the first
+  expect(got).toEqual(want);
+});
+
+test('a question shows where it is seen, also asked again, and Back closes it', async ({ page }) => {
+  // round 5: «This button has unaccepted changes» came up 200 to 540 px below the screen, and Back pressed the same ‹
+  // again without anything to see; «Back to how it came?» was cut at the bottom of the phone
+  const tap = async (sel, name) => {
+    const h = await page.evaluateHandle(
+      ([sel, name]) =>
+        [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length && !e.disabled)
+          .find(
+            e =>
+              !name ||
+              (e.textContent + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).includes(name),
+          ),
+      [sel, name],
+    );
+    expect(h.asElement(), sel + ' ' + (name || '')).not.toBeNull();
+    await h.asElement().scrollIntoViewIfNeeded();
+    await h.asElement().click();
+    await page.waitForTimeout(350);
+  };
+  // whole inside the screen and inside every box around it that cuts what leaves it
+  const seen = sel =>
+    page.evaluate(sel => {
+      const e = [...window.hm.root().querySelectorAll('#root ' + sel)].find(x => x.getClientRects().length);
+      if (!e) return 'not there';
+      let top = 0,
+        bottom = innerHeight;
+      for (let n = e.parentElement || e.parentNode.host; n; n = n.parentElement || n.parentNode?.host) {
+        const cs = getComputedStyle(n);
+        if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
+          const b = n.getBoundingClientRect();
+          top = Math.max(top, b.top);
+          bottom = Math.min(bottom, b.bottom);
+        }
+      }
+      const r = e.getBoundingClientRect();
+      return r.top >= top - 1 && r.bottom <= bottom + 1
+        ? 'seen'
+        : `${Math.round(r.top)}–${Math.round(r.bottom)} in ${Math.round(top)}–${Math.round(bottom)}`;
+    }, sel);
+  // every box that scrolls back to its top: the question is out of sight again
+  const away = sel =>
+    page.evaluate(sel => {
+      const e = [...window.hm.root().querySelectorAll('#root ' + sel)].find(x => x.getClientRects().length);
+      for (let n = e.parentElement || e.parentNode.host; n; n = n.parentElement || n.parentNode?.host)
+        if (n.scrollHeight > n.clientHeight) n.scrollTop = 0;
+      window.scrollTo(0, 0);
+    }, sel);
+
+  await openPanel(page);
+  await page.evaluate(() => window.hm.api().go('disenador'));
+  await page.waitForTimeout(300);
+  await tap('button[title="Edit the button"]');
+  await tap('.step-h', 'Look');
+  const input = await page.evaluateHandle(() =>
+    [...window.hm.root().querySelectorAll('#root .step-b input')].find(e => e.getClientRects().length),
+  );
+  await input.asElement().click();
+  await page.keyboard.type('x');
+  await page.waitForTimeout(300);
+  await tap('.el-head button', 'Back to the whole control');
+  expect.soft(await seen('.leavebar'), 'unaccepted changes').toBe('seen');
+  await away('.leavebar');
+  await tap('.el-head button', 'Back to the whole control');
+  expect.soft(await seen('.leavebar'), 'unaccepted changes, asked again by its ‹').toBe('seen');
+  // Back closes the question as its Keep editing does: the piece stays open with its change
+  await page.goBack();
+  await page.waitForTimeout(500);
+  expect
+    .soft(
+      await page.evaluate(() => ({
+        asks: [...window.hm.root().querySelectorAll('#root .leavebar')].some(e => e.getClientRects().length),
+        piece: [...window.hm.root().querySelectorAll('#root .el-head')].some(e => e.getClientRects().length),
+      })),
+      'Back over the question',
+    )
+    .toEqual({ asks: false, piece: true });
+
+  await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  await openPanel(page);
+  await page.evaluate(() => window.hm.api().go('paneles'));
+  await page.waitForTimeout(300);
+  await tap('button.btn.w', 'Back to how it came');
+  expect.soft(await seen('.confirm'), 'Back to how it came?').toBe('seen');
+});
+
 test('a question closed without an answer loses nothing: Back, Escape and a tap outside', async ({ page }) => {
   // «There are unsaved changes» has Discard first; closing it used to press it
   await openPanel(page);

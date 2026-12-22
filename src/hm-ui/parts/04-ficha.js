@@ -1773,6 +1773,7 @@ function PerifStage19({
       h.applying = false;
       return;
     }
+    if (h.first && screen === 'ficha') markDirty19();
     clearTimeout(h.t);
     h.t = setTimeout(() => {
       const snapS = snapNow();

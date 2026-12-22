@@ -100,14 +100,6 @@ document.addEventListener(
   true,
 );
 
-document.addEventListener(
-  'pointerdown',
-  e => {
-    if (e.target.closest && e.target.closest('#root .ps-board .pctl.edit, #root .stage .pctl.edit')) markDirty19();
-  },
-  true,
-);
-
 document.addEventListener('keydown', e => {
   const c = ctxNow();
   if (!c) return;

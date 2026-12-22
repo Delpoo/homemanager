@@ -144,7 +144,10 @@ function Disenador() {
   const mode = s.dmode || 'edit';
   const sel = s.controls.find(c => c.id === s.dsel);
   const pending = s.dnew === 'pending';
-  const commit = fn => set(o => ({ dundo: [...(o.dundo || []).slice(-29), o.controls], dredo: [], ...fn(o) }));
+  const commit = fn => (
+    markDirty19(),
+    set(o => ({ dundo: [...(o.dundo || []).slice(-29), o.controls], dredo: [], ...fn(o) }))
+  );
   const up = (id, patch) =>
     commit(o => ({
       controls: o.controls.map(x => (x.id === id ? { ...x, ...(typeof patch === 'function' ? patch(x) : patch) } : x)),
@@ -276,8 +279,10 @@ function Disenador() {
     );
   const revert = () => revertStep(s.dstep);
   const leave = next => {
-    if (dirty) set({ dleave: next });
-    else next();
+    if (dirty) {
+      set({ dleave: next });
+      setTimeout(leaveAgain19, 0);
+    } else next();
   };
   const select = id =>
     leave(() =>
@@ -298,6 +303,7 @@ function Disenador() {
               nx();
             },
           });
+          setTimeout(leaveAgain19, 0);
           return true;
         }
       : null;
@@ -374,9 +380,10 @@ function Disenador() {
     };
   };
   const startNew = plan =>
-    leave(() =>
-      set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }),
-    );
+    leave(() => {
+      NEW19.was = dirtyHere19();
+      set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null });
+    });
 
   const pickFn = (fn, extra = {}, keep) => {
     if (pending || !sel) {
@@ -451,7 +458,7 @@ function Disenador() {
     });
   };
   const cancelNew = () => {
-    if (sel && s.dnew === sel.id)
+    if (sel && s.dnew === sel.id) {
       set(o => ({
         controls: o.controls.filter(x => x.id !== o.dnew),
         dsel: '',
@@ -460,7 +467,8 @@ function Disenador() {
         dsnap: null,
         dleave: null,
       }));
-    else set({ dnew: '', dstep: '', dsnap: null, dleave: null });
+      if (!NEW19.was) undirtyHere19();
+    } else set({ dnew: '', dstep: '', dsnap: null, dleave: null });
   };
 
   const catalogue = c => {
@@ -876,7 +884,7 @@ function Disenador() {
             ${stepBody(c, id) || (id === 'what' && catalogue(null))}
             ${
               false &&
-              html`<div className="leavebar"><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T('Hay cambios sin aceptar en este paso.', 'This step has unaccepted changes.')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T('Seguir', 'Keep editing')}</button><button type="button" className="btn" onClick=${() => {
+              html`<div className="leavebar" ref=${askInView19}><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T('Hay cambios sin aceptar en este paso.', 'This step has unaccepted changes.')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T('Seguir', 'Keep editing')}</button><button type="button" className="btn" onClick=${() => {
                 const n = s.dleave;
                 revert();
                 n();
@@ -903,7 +911,7 @@ function Disenador() {
       ${c && !guide && dirty && !s.dleave && html`<div className="allbar"><i className="dirty"></i><span>${dirtySteps.length === 1 ? T('1 paso con cambios', '1 step with changes') : dirtySteps.length + ' ' + T('pasos con cambios', 'steps with changes')}</span><button type="button" className="btn" onClick=${revertAll}>${T('Descartar todo', 'Discard all')}</button><button type="button" className="btn pri" onClick=${acceptAll}><${Ic} n="dblCheck" s=${16} w=${2.4} />${T('Aceptar todo', 'Accept all')}</button></div>`}
       ${
         s.dleave &&
-        html`<div className="leavebar"><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T('Este botón tiene cambios sin aceptar.', 'This button has unaccepted changes.')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T('Seguir', 'Keep editing')}</button><button type="button" className="btn" onClick=${() => {
+        html`<div className="leavebar" ref=${leaveInView19}><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T('Este botón tiene cambios sin aceptar.', 'This button has unaccepted changes.')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T('Seguir', 'Keep editing')}</button><button type="button" className="btn" onClick=${() => {
           const n = s.dleave;
           revertAll();
           n();

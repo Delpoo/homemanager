@@ -155,8 +155,8 @@ export const ARREGLOS = [
   // control's «?» (What each button does), anywhere.
   {
     from: "'.mhb, .item-hb, .ptab19, .gfield,",
-    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .el-head .ib, .gfield,",
-    why: 'volver del control completo a la ficha, usarlo y mirar su ayuda no son cambios',
+    to: "'.mhb, .item-hb, .ptab19, .usehead .ib, .usebody, .cbhelp, .el-head .ib, .ps-board .ps-sym, .ps-board .pctl, .dpick .dpk, .gfield,",
+    why: 'volver del control completo a la ficha, usarlo y mirar su ayuda no son cambios; tocar el símbolo o un control de la vista previa de la Ficha tampoco (moverlos sí: lo cuenta el historial de la Ficha), ni tocar el diseño ya elegido (otro diseño pregunta, y su «Cambiar» cuenta)',
   },
   // Back of the browser and the phone closes first what lies open over the screen (HM_API.back). A view with its own
   // ‹ or × says so with data-hm-back on that button, and the fork refuses a ‹ or × that is neither marked nor on its
@@ -198,11 +198,15 @@ export const ARREGLOS = [
   // the edge of the box around it that cuts it (audit of stage 1, round 3, finding 7, and round 4, finding 4): the
   // panel hid the first choices, and on a phone most colours of a piece were off the screen. As it is drawn, before
   // it shows, it moves inward until it fits inside that box and the screen (fitPop19); wider than both, its start
-  // shows.
+  // shows. Downwards too (round 5, finding 3: the icons of a shortcut ended 74 px under a phone's screen): one that
+  // does not fit below opens above its button if it fits there, or moves up until it fits. A drop-down list
+  // (fitDrop19) opens up or down where it fits inside every box that cuts it, not only the window and the box that
+  // scrolls («Add an action» hid «If… / else…» under the edge of its card); where it fits neither way, it scrolls on
+  // the side with more room. clipBox19 is what is left of the screen after every box around that cuts.
   {
     from: 'function ColorBtn({',
-    to: "function fitPop19(el) {\n  if (!el) return;\n  el.style.transform = '';\n  let n = el.parentElement;\n  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;\n  const r = el.getBoundingClientRect();\n  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };\n  const lo = Math.max(b.left, 0) + 6, hi = Math.min(b.right, innerWidth) - 6;\n  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;\n  if (dx) el.style.transform = `translateX(${Math.round(dx)}px)`;\n}\n\nfunction askInView19(el) {\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction ColorBtn({",
-    why: 'una caja que se abre se corre hacia adentro del panel y de la pantalla',
+    to: "function clipBox19(el) {\n  let top = 0, bottom = innerHeight;\n  for (let n = el.parentElement || el.parentNode?.host; n; n = n.parentElement || n.parentNode?.host) {\n    const cs = getComputedStyle(n);\n    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {\n      const b = n.getBoundingClientRect();\n      top = Math.max(top, b.top);\n      bottom = Math.min(bottom, b.bottom);\n    }\n  }\n  return { top, bottom };\n}\n\nfunction fitPop19(el) {\n  if (!el) return;\n  el.style.transform = '';\n  let n = el.parentElement;\n  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;\n  const r = el.getBoundingClientRect();\n  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };\n  const lo = Math.max(b.left, 0) + 6, hi = Math.min(b.right, innerWidth) - 6;\n  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;\n  const v = clipBox19(el), top = v.top + 6, bot = v.bottom - 6;\n  const a = el.offsetParent && el.offsetParent.getBoundingClientRect();\n  const flip = a && r.top >= a.top && r.top - a.top <= 80 && a.top - 4 - r.height >= top;\n  const dy = r.bottom <= bot ? 0 : flip ? a.top - 4 - r.height - r.top : Math.max(bot - r.bottom, top - r.top);\n  if (dx || dy) el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;\n}\n\nfunction fitDrop19(el) {\n  if (!el) return;\n  const st = el.style;\n  st.top = st.bottom = st.maxHeight = '';\n  const r = el.getBoundingClientRect(), a = el.parentElement.getBoundingClientRect(), v = clipBox19(el);\n  if (r.top >= v.top + 4 && r.bottom <= v.bottom - 4) return;\n  const below = v.bottom - a.bottom - 10, above = a.top - v.top - 10;\n  const down = r.height <= below || (r.height > above && below >= above);\n  st.top = down ? 'calc(100% + 4px)' : 'auto';\n  st.bottom = down ? 'auto' : 'calc(100% + 4px)';\n  if (r.height > (down ? below : above)) st.maxHeight = Math.max(120, down ? below : above) + 'px';\n}\n\nfunction askInView19(el) {\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveInView19(el) {\n  leaveInView19.el = el;\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveAgain19() {\n  const el = leaveInView19.el;\n  if (el && el.isConnected) el.scrollIntoView({ block: 'nearest' });\n}\n\nconst NEW19 = { was: true };\n\nfunction dirtyHere19() {\n  const c = ctxNow();\n  return !c || DIRTY[c].has(placeName19());\n}\n\nfunction undirtyHere19() {\n  const c = ctxNow();\n  if (c && DIRTY[c].delete(placeName19())) paintEdit19();\n}\n\nfunction ColorBtn({",
+    why: 'una caja que se abre se corre hacia adentro del panel y de la pantalla, también para arriba; una lista desplegable abre donde entra',
   },
   ...[
     ['${open && html`<span className="ipk-pop anpop">', 'el selector de animación'],
@@ -345,6 +349,96 @@ export const ARREGLOS = [
     to: 'html`<div className="askbar" ref=${askInView19}>',
     why: 'la pregunta de la Ficha queda a la vista',
   },
+  // The other questions too (round 5, finding 2): a question in a bar (Remove a block, «Back to how it came?»…) and
+  // the Editor's «This button has unaccepted changes», which came out 200 px under the window, so its ‹ and Back
+  // seemed to do nothing. Asking again (the ‹, Back) shows it again.
+  {
+    from: 'return html`<div className="confirm" role="alertdialog" aria-label=${text}>',
+    to: 'return html`<div className="confirm" role="alertdialog" aria-label=${text} ref=${askInView19}>',
+    why: 'una pregunta en una barra queda a la vista',
+  },
+  {
+    from: '${s.dleave && html`<div className="leavebar">',
+    to: '${s.dleave && html`<div className="leavebar" ref=${leaveInView19}>',
+    why: '«Este botón tiene cambios sin aceptar» queda a la vista',
+  },
+  {
+    from: '<div className="leavebar"><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T(\'Hay cambios sin aceptar en este paso.\'',
+    to: '<div className="leavebar" ref=${askInView19}><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T(\'Hay cambios sin aceptar en este paso.\'',
+    why: '«Este paso tiene cambios sin aceptar» queda a la vista',
+  },
+  {
+    from: 'const leave = next => { if (dirty) set({ dleave: next }); else next(); };',
+    to: 'const leave = next => { if (dirty) { set({ dleave: next }); setTimeout(leaveAgain19, 0); } else next(); };',
+    why: 'preguntar otra vez por los cambios sin aceptar muestra la pregunta',
+  },
+  {
+    from: "set({ dleave: () => { set({ dsnap: null, dsel: '' }); nx(); } }); return true; }",
+    to: "set({ dleave: () => { set({ dsnap: null, dsel: '' }); nx(); } }); setTimeout(leaveAgain19, 0); return true; }",
+    why: 'Atrás con cambios sin aceptar muestra la pregunta',
+  },
+  // A drop-down list opens where it fits (fitDrop19, above).
+  ...['const below = window.innerHeight - r.bottom;', 'const box = scrollBox23(ref.current); const below'].map(
+    after => ({
+      from: "${open && html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} role=\"listbox\" aria-label=${label}>",
+      to: "${open && html`<div className=${cx('dd-list', up && 'up', rt && 'rt')} ref=${fitDrop19} role=\"listbox\" aria-label=${label}>",
+      why: 'una lista desplegable abre donde entra',
+      after,
+    }),
+  ),
+  // What really changes something counts (round 5, finding 1). Taps that only open, accept or go back say data-nav
+  // (round 4, finding 3), and with them went four real changes that only those taps had counted: a block added from
+  // the catalogue, a new button, a piece's new kind, a duplicated piece. A change counts where it is made: in the
+  // Editor every change of its pieces (commit, and a piece dragged), in Panels every change of its blocks, in the
+  // Ficha every change its history keeps, while the Ficha is the screen (screens stay drawn when hidden, and the
+  // Ficha's history also sees the Editor's pieces). A new button cancelled leaves the place as it was before it.
+  {
+    from: 'const commit = fn => set(o => ({ dundo: [...(o.dundo || []).slice(-29), o.controls], dredo: [], ...fn(o) }));',
+    to: 'const commit = fn => (markDirty19(), set(o => ({ dundo: [...(o.dundo || []).slice(-29), o.controls], dredo: [], ...fn(o) })));',
+    why: 'un cambio de las piezas del Editor cuenta',
+  },
+  {
+    from: '      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;\n      moved = true;\n      set(o => {',
+    to: '      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;\n      if (!moved) markDirty19();\n      moved = true;\n      set(o => {',
+    why: 'mover o agrandar una pieza del Editor cuenta',
+  },
+  {
+    from: "const startNew = plan => leave(() => set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }));",
+    to: "const startNew = plan => leave(() => { NEW19.was = dirtyHere19(); set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }); });",
+    why: 'cancelar un botón nuevo deja el lugar como estaba',
+  },
+  {
+    from: "if (sel && s.dnew === sel.id) set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null }));",
+    to: "if (sel && s.dnew === sel.id) { set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null })); if (!NEW19.was) undirtyHere19(); }",
+    why: 'cancelar un botón nuevo deja el lugar como estaba',
+  },
+  {
+    from: 'const [panels, setPanels] = useState(',
+    to: 'const [panels, setPanels0] = useState(',
+    why: 'un cambio de los bloques de Paneles cuenta',
+  },
+  {
+    from: 'const setBlocks = fn => setPanels(o => ({ ...o, [pk]: fn(o[pk]) }));',
+    to: 'const setPanels = f => (markDirty19(), setPanels0(f));\n  const setBlocks = fn => setPanels(o => ({ ...o, [pk]: fn(o[pk]) }));',
+    why: 'un cambio de los bloques de Paneles cuenta',
+  },
+  {
+    from: 'if (h.applying) { h.applying = false; return; }',
+    to: "if (h.applying) { h.applying = false; return; }\n    if (h.first && screen === 'ficha') markDirty19();",
+    why: 'un cambio que guarda el historial de la Ficha cuenta',
+  },
+  // A control of the Ficha's preview counted on being pressed, also when a tap only opens its card (round 5, finding
+  // 4). Moved, it changes the controls, and the Ficha's history above counts that.
+  {
+    from: "document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#root .ps-board .pctl.edit, #root .stage .pctl.edit')) markDirty19(); }, true);",
+    to: '',
+    why: 'tocar un control de la vista previa sin moverlo no es un cambio',
+  },
+  // Opening «Review spaces» and the zones editor changes nothing (round 5, finding 4): Apply does.
+  ...[
+    ['onClick=${() => setReview(true)}><${Ic} n="eye"', 'abrir «Revisar espacios»'],
+    ["onClick=${() => toast(T('Abre el editor de zonas;", 'abrir el editor de zonas'],
+  ].map(([from, what]) => ({ from, to: 'data-nav="1" ' + from, why: what + ' no es un cambio' })),
 ];
 
 // The same list over any text that holds the mockup (the comparison serves the whole page): each `from` once.

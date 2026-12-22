@@ -1104,7 +1104,7 @@ const PRODUCT_LISTS = [
 // The program's API for its host. `back`, Back of the browser or the phone, does what the nearest way back on
 // screen does (PLAN §4.2). First it closes what lies open over the view, innermost first (`opened`): a drop-down
 // list (on top, also inside a question), a question (closed without an answer, as Escape does: hmDismiss), a
-// question in a bar (its Cancel), the guide, a popover of the top bar, then whatever a button opened and says so with
+// question in a bar (its Cancel; the Editor's unaccepted-changes bar, its Keep editing), the guide, a popover of the top bar, then whatever a button opened and says so with
 // aria-expanded (a picker, a piece's menu or keypad, the layers, the colours, a help box, a control's legend), save
 // the sections that unfold in place (IN_PLACE), and last a view with its own ‹ or × (data-hm-back: a device's sheet
 // in Use, the full control in the sheet, a piece in the editor, Add device, a step of Controles, a library and a
@@ -1125,7 +1125,7 @@ const opened = () => {
   const list = shown('.dd22.open > .dd-cur').pop();
   if (list) out.push(() => list.click());
   for (const q of document.querySelectorAll('.dlg19-back')) out.push(() => q.hmDismiss());
-  for (const q of shown('#root .confirm').reverse()) out.push(() => q.querySelector('.btn').click());
+  for (const q of shown('#root .confirm, #root .leavebar').reverse()) out.push(() => q.querySelector('.btn').click());
   const tour = shown('.tour-card .tc-x').pop();
   if (tour) out.push(() => tour.click());
   for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
@@ -1176,8 +1176,9 @@ FRAME = FRAME.replaceAll('"Configuración"', '"Ajustes"')
 // the program carries those classes (the boot below checks it), so a selector that names one matches nothing: it
 // leaves, and a rule with no selector left leaves whole. One that names it inside :is()/:not()/:where() stops the fork.
 // By name, not by prefix: «.rv-*» took «.rv-out» too, the dot of a symbol outside every space in Ajustes › Review
-// spaces, which the program draws (checked below: no class of a rule that left is in the program or its data).
-const DEAD_CLASSES = ['casa', 'notes', 'editband', 'review', 'rv-title', 'rv-btn', 'langs', 'kindbar'];
+// spaces, which the program draws (checked below: no class of a rule that left is in the program or its data). The
+// mockup's bar of screens (.screens) leaves too: the program's frame has its own.
+const DEAD_CLASSES = ['casa', 'notes', 'editband', 'review', 'rv-title', 'rv-btn', 'langs', 'kindbar', 'screens'];
 const DEAD_CSS = new RegExp(`\\.(?:${DEAD_CLASSES.join('|')})(?![\\w-])`);
 const DEAD_DOM = DEAD_CLASSES.map(c => '.' + c).join(', ');
 let cssPruned = 0;
@@ -1303,11 +1304,16 @@ writeFileSync(
 const assembled = assemble({ root });
 const problems = [];
 // a rule that left names only what the program does not draw: none of its classes is in a class of the program's
-// code, its Ajustes or its template, nor of the mockup's data it shows (the world)
+// code, its Ajustes or its template, nor of the mockup's data it shows (the world): written in a tag (class=,
+// className=), set from code (x.className = '…') or added (classList.add, toggle, replace)
 {
   const used = [assembled, AJ, TPL, JSON.stringify(WORLD)].join('\n');
   for (const c of DEAD_CLASSES)
-    if (new RegExp(`class(?:Name)?=(?:\\\\?"[^"\\\\]*|'[^']*|\\$\\{[^}]*)(?<![\\w-])${c}(?![\\w-])`).test(used))
+    if (
+      new RegExp(
+        `(?:class(?:Name)?\\s*=\\s*|classList\\.(?:add|toggle|replace)\\(\\s*)(?:\\\\?"[^"\\\\]*|'[^']*|\`[^\`]*|\\$\\{[^}]*)(?<![\\w-])${c}(?![\\w-])`,
+      ).test(used)
+    )
       problems.push(`una regla que salió es de una clase que el programa usa: .${c}`);
 }
 {
@@ -1402,14 +1408,18 @@ const NOT_A_VIEW = [
     }
     return text.slice(start);
   };
-  // where the ‹ and × are: the icons, an icon chosen by an expression that can be one, and the characters as text
+  // where the ‹ and × are: the icons, an icon chosen by an expression that can give it (also through a constant that
+  // holds one), and the characters as text, also inside a translated text (T('‹ …'), round 5, finding 5)
   const closers = [];
+  const closeNames = [...assembled.matchAll(/\bconst\s+(\w+)\s*=\s*['"](?:chevLeft|close)['"]/g)].map(m => m[1]);
+  const closeIn = new RegExp(`'(?:chevLeft|close)'${closeNames.map(n => `|\\b${n}\\b`).join('')}`);
   for (const m of assembled.matchAll(/<\$\{Ic\} n="(chevLeft|close)"/g)) closers.push(m.index);
   for (const m of assembled.matchAll(/<\$\{Ic\} n=\$\{/g)) {
     const tag = tagAt(assembled, m.index);
-    if (/'(chevLeft|close)'/.test(tag)) closers.push(m.index);
+    if (closeIn.test(tag)) closers.push(m.index);
   }
   for (const m of assembled.matchAll(/>\s*[‹×]/g)) closers.push(m.index + 1);
+  for (const m of assembled.matchAll(/\b(?:T|L19)\(\s*['"`][‹×]/g)) closers.push(m.index);
   const counts = new Map();
   for (const at of closers.sort((a, b) => a - b)) {
     // the button around it: the last <button, or the last tag with role="button", still open at that point
@@ -1449,7 +1459,9 @@ const NOT_A_VIEW = [
       problems.push('un «?» que no dice si su ayuda está abierta: ' + tag.replace(/\s+/g, ' ').slice(0, 160));
   }
   // what the code changes add to a tag (a mark, a ref) lands inside the tag: one put before it shows as text on the
-  // screen and does nothing (round 4: the mark of a question's Cancel came out in front of the button)
+  // screen and does nothing (round 4: the mark of a question's Cancel came out in front of the button). A mark that
+  // says what a tap is (data-nav, data-hm-back, aria-expanded) goes in the tag of what is tapped, a <button> or an
+  // element with role="button": in its icon's tag it marks nothing (round 5, finding 5).
   for (const m of assembled.matchAll(/\s(data-nav|data-hm-back|aria-expanded|ref)=/g)) {
     let start = -1;
     for (const o of assembled.slice(0, m.index).matchAll(/<[A-Za-z$]/g)) start = o.index;
@@ -1459,6 +1471,28 @@ const NOT_A_VIEW = [
         `un ${m[1]} fuera de su etiqueta: ` +
           assembled.slice(Math.max(0, m.index - 80), m.index + 60).replace(/\s+/g, ' '),
       );
+    else if (m[1] !== 'ref' && !/^<button\b/.test(tag) && !tag.includes('role="button"'))
+      problems.push(`un ${m[1]} en una etiqueta que no es un botón: ` + tag.replace(/\s+/g, ' ').slice(0, 160));
+  }
+  // Back closes a question in a bar by pressing its first button (HM_API.back): in a ConfirmBar that must be its
+  // Cancel, in the Editor's unaccepted-changes bar its Keep editing, the buttons that close it doing nothing. Each bar
+  // the program draws is looked at (round 5: Back over the Editor's bar).
+  const QUESTION_BARS = [
+    ['confirm', 'onClick=${onNo}'],
+    ['leavebar', 'onClick=${() => set({ dleave: null })}'],
+  ];
+  for (const [bar, closes] of QUESTION_BARS) {
+    const at = [...assembled.matchAll(new RegExp(`className="${bar}"`, 'g'))];
+    if (!at.length) problems.push(`no hay ninguna barra «${bar}»: ¿cambió su nombre? (Atrás la cierra por él)`);
+    for (const m of at) {
+      const b = assembled.indexOf('<button', m.index);
+      const tag = b < 0 ? '' : tagAt(assembled, b);
+      if (!tag.includes(closes))
+        problems.push(
+          `el primer botón de una barra «${bar}» no es el que la cierra sin hacer nada: ` +
+            tag.replace(/\s+/g, ' ').slice(0, 160),
+        );
+    }
   }
   // the same in the template of Ajustes: its × closes the screen (closePanel) or the notice under it (clearToast)
   for (const m of TPL.matchAll(/\{\{ I\.(back|close) \}\}|>\s*[‹×]/g)) {

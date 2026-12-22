@@ -421,7 +421,7 @@ const PANS23 = {};
 
 function Paneles() {
   const [pk, setPk] = useState(() => PANS23.pk || 'now');
-  const [panels, setPanels] = useState(
+  const [panels, setPanels0] = useState(
     () => PANS23.panels || Object.fromEntries(PANEL_KINDS.map(([k]) => [k, template19(k)])),
   );
   const [sel, setSel] = useState('');
@@ -457,6 +457,7 @@ function Paneles() {
     return () => clearTimeout(t);
   }, [toastMsg]);
   const blocks = panels[pk];
+  const setPanels = f => (markDirty19(), setPanels0(f));
   const setBlocks = fn => setPanels(o => ({ ...o, [pk]: fn(o[pk]) }));
   const upd = (id, p) =>
     setBlocks(list => list.map(b => (b.id === id ? { ...b, ...(typeof p === 'function' ? p(b) : p) } : b)));

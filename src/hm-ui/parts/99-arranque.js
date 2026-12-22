@@ -34,7 +34,7 @@ const opened = () => {
   const list = shown('.dd22.open > .dd-cur').pop();
   if (list) out.push(() => list.click());
   for (const q of document.querySelectorAll('.dlg19-back')) out.push(() => q.hmDismiss());
-  for (const q of shown('#root .confirm').reverse()) out.push(() => q.querySelector('.btn').click());
+  for (const q of shown('#root .confirm, #root .leavebar').reverse()) out.push(() => q.querySelector('.btn').click());
   const tour = shown('.tour-card .tc-x').pop();
   if (tour) out.push(() => tour.click());
   for (const p of document.querySelectorAll('.hpop19, .apop20, .cpop19')) out.push(() => p.remove());
