@@ -37,6 +37,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
+from homeassistant.helpers.service import async_set_service_schema
 from homeassistant.util import dt as dt_util
 
 from . import native_api
@@ -62,6 +63,13 @@ RF_SEND_SCHEMA = vol.Schema(
     }
 )
 RF_CAPTURE_SCHEMA = vol.Schema({vol.Required("seconds"): vol.Coerce(int)})
+# Field descriptions as ESPHome publishes them for a device action.
+_STRING = {"example": "Example text", "selector": {"text": None}}
+_INT = {"example": "42", "selector": {"number": {"mode": "box"}}}
+RF_FIELDS = {
+    RF_SEND_ACTION: {"code": _STRING, "protocol": _INT, "pulse_length": _INT, "repeats": _INT, "wait_us": _INT},
+    RF_CAPTURE_ACTION: {"seconds": _INT},
+}
 
 
 def node_mac(name: str) -> str:
@@ -229,6 +237,10 @@ class FakeNode:
     def _register(self, action: str, handler: Callable[[ServiceCall], Any], schema: vol.Schema) -> None:
         service = f"{self.node_id}_{action}"
         self.hass.services.async_register(ESPHOME, service, handler, schema)
+        async_set_service_schema(self.hass, ESPHOME, service, {
+            "description": f"Performs the action {action} of the node {self.name}",
+            "fields": {name: {"name": name, "required": True, "description": "", **meta} for name, meta in RF_FIELDS[action].items()},
+        })
         self._services.append(service)
 
     @callback

@@ -14,6 +14,7 @@ import pytest
 
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.service import async_get_all_descriptions
 
 from custom_components.homemanager.rf_websocket import DATA_RF
 
@@ -49,6 +50,11 @@ async def test_standard_world(hass: HomeAssistant, ha_fake) -> None:
     # ESPHome's device actions of the RF package, only on nodes with RF.
     assert {name for name in hass.services.async_services_for_domain("esphome")} == {
         f"{node}_homemanager_rf_{action}" for node in ("test_rf_node", "test_combo_node") for action in ("send", "capture")}
+    # Every service has a description, as `get_services` gives them to the panel.
+    descriptions = await async_get_all_descriptions(hass)
+    assert set(descriptions["hm_fake"]) == set(hass.services.async_services_for_domain("hm_fake"))
+    assert set(descriptions["esphome"]["test_rf_node_homemanager_rf_send"]["fields"]) == {"code", "protocol", "pulse_length", "repeats", "wait_us"}
+    assert descriptions["roborock"]["get_maps"]["response"] == {"optional": False}
 
 
 @pytest.mark.parametrize("ha_fake_config", [{"nodes": [{"name": "lab-node", "rf": "transmitter"}], "record_services": ["light"]}])
