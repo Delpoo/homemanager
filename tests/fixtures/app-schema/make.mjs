@@ -165,7 +165,7 @@ export function symbol(id, type, name, icon, spaceId, x, y, extra = {}) {
 }
 
 const BLOCK = {
-  hero: { scene: 'window', source: null, read: null },
+  hero: { scene: 'window', source: null, read: null, win: 'roller', winSide: 'l', land: 'garden', time: 'auto', fabric: '' },
   tiles: { items: [] },
   chart: { source: { reading: 'state' }, period: '24h', style: 'line', color: '#4F7A5A' },
   energy: { source: { reading: 'state' } },

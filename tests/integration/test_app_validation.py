@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from custom_components.homemanager import app_validation
-from custom_components.homemanager.app_validation import LIMITS, SCHEMA_VERSION, home_bytes, validate_home
+from custom_components.homemanager.app_validation import (
+    FIELD_DEFAULTS,
+    LIMITS,
+    SCHEMA_VERSION,
+    home_bytes,
+    validate_home,
+    with_defaults,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 BASES = {
@@ -48,7 +55,7 @@ def _build(case):
             raise AssertionError(f"unknown edit in {case['name']}")
     if case.get("pad"):
         doc["padding"] = "x" * case["pad"]
-    return doc
+    return with_defaults(doc) if case.get("defaults") else doc
 
 
 @pytest.mark.parametrize("name", sorted(BASES))
@@ -75,6 +82,7 @@ def test_never_raises():
 def test_limits_and_lists_match_the_shared_copy():
     assert SHARED["schemaVersion"] == SCHEMA_VERSION
     assert SHARED["limits"] == LIMITS
+    assert SHARED["defaults"] == FIELD_DEFAULTS
     for name, values in SHARED["vocabularies"].items():
         assert list(getattr(app_validation, name)) == values, name
 
@@ -93,3 +101,20 @@ def test_integral_floats_count_as_whole_numbers():
     assert validate_home(doc) == []
     doc["schemaVersion"] = 1.0
     assert validate_home(doc) == []
+
+
+def test_with_defaults_fills_a_copy_and_never_raises():
+    doc = _read(BASES["world-demo"])
+    del doc["panels"]["own"][0]["name"]
+    del doc["panels"]["types"]["ac"]["blocks"][0]["win"]
+    before = json.dumps(doc)
+    filled = with_defaults(doc)
+    assert json.dumps(doc) == before
+    assert filled["panels"]["own"][0]["name"] == ""
+    assert filled["panels"]["types"]["ac"]["blocks"][0]["win"] == "roller"
+    assert validate_home(filled) == []
+    for odd in (None, 42, "home", [], {}, {"panels": []}, {"panels": {"now": 1, "types": [], "own": {}}}):
+        assert with_defaults(odd) == odd
+    assert with_defaults({"panels": {"own": [None, {"blocks": [1, {"type": "hero"}]}]}}) == {
+        "panels": {"own": [None, {"name": "", "blocks": [1, {"type": "hero", **FIELD_DEFAULTS["blocks"]["hero"]}]}]}
+    }

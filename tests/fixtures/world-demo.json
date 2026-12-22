@@ -2622,7 +2622,12 @@
             "show": true,
             "scene": "ac",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2663,7 +2668,12 @@
             "show": true,
             "scene": "tv",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2691,7 +2701,12 @@
             "show": true,
             "scene": "light",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2719,7 +2734,12 @@
             "show": true,
             "scene": "fan",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2747,7 +2767,12 @@
             "show": true,
             "scene": "robot",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2857,7 +2882,12 @@
             "show": true,
             "scene": "purifier",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -2903,7 +2933,12 @@
             "show": true,
             "scene": "plant",
             "source": null,
-            "read": null
+            "read": null,
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "chart",
@@ -2945,7 +2980,12 @@
             "source": null,
             "read": {
               "reading": "state"
-            }
+            },
+            "win": "roller",
+            "winSide": "l",
+            "land": "garden",
+            "time": "auto",
+            "fabric": ""
           },
           {
             "id": "controls",
@@ -3003,7 +3043,7 @@
       },
       {
         "id": "movie-tv",
-        "name": "Movie TV",
+        "name": "",
         "type": "tv",
         "blocks": [
           {

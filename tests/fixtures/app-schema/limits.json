@@ -376,5 +376,19 @@
       "wss",
       "view-source"
     ]
+  },
+  "defaults": {
+    "ownPanel": {
+      "name": ""
+    },
+    "blocks": {
+      "hero": {
+        "win": "roller",
+        "winSide": "l",
+        "land": "garden",
+        "time": "auto",
+        "fabric": ""
+      }
+    }
   }
 }

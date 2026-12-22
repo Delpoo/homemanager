@@ -177,7 +177,7 @@ PIECE = (
 RULE = ("id", "symbol", "name", "source", "op", "value", "minutes", "severity", "notify", "on")
 BLOCK_COMMON = ("id", "type", "title", "size", "show")
 BLOCK_FIELDS = {
-    "hero": (("scene", "source", "read"), ("win", "winSide", "land", "time", "fabric")),
+    "hero": (("scene", "source", "read", "win", "winSide", "land", "time", "fabric"), ()),
     "tiles": (("items",), ()),
     "chart": (("source", "period", "style", "color"), ()),
     "energy": (("source",), ()),
@@ -199,6 +199,53 @@ ACTION_FIELDS = {
     "service": ("entity", "service", "data"),
 }
 TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none"
+
+
+# Fields that may be missing from a stored home, with the value they take then: a field added after
+# schemaVersion 1 arrives here, so homes saved before it still load (docs/app-schema.md, «How the document
+# grows»). The same object as FIELD_DEFAULTS in schema.ts and "defaults" in the shared limits.json.
+FIELD_DEFAULTS = {
+    "ownPanel": {"name": ""},
+    "blocks": {
+        "hero": {"win": "roller", "winSide": "l", "land": "garden", "time": "auto", "fabric": ""},
+    },
+}
+
+
+def with_defaults(doc: Any) -> Any:
+    """The home with every missing FIELD_DEFAULTS field filled, to run on each home read or received before
+    validate_home. Leaves ``doc`` unchanged (copies what it fills) and never raises: whatever is not the
+    shape it expects is left for validate_home."""
+    if not _is_obj(doc) or not _is_obj(doc.get("panels")):
+        return doc
+
+    def fill(item: dict, defaults: dict) -> dict:
+        out = dict(item)
+        for key, value in defaults.items():
+            out.setdefault(key, value)
+        return out
+
+    def blocks(items: Any) -> Any:
+        if not isinstance(items, list):
+            return items
+        return [
+            fill(block, FIELD_DEFAULTS["blocks"][block["type"]])
+            if _is_obj(block) and isinstance(block.get("type"), str) and block["type"] in FIELD_DEFAULTS["blocks"]
+            else block
+            for block in items
+        ]
+
+    def with_blocks(item: dict) -> dict:
+        return {**item, "blocks": blocks(item["blocks"])} if "blocks" in item else item
+
+    panels = dict(doc["panels"])
+    if _is_obj(panels.get("now")):
+        panels["now"] = with_blocks(panels["now"])
+    if _is_obj(panels.get("types")):
+        panels["types"] = {key: with_blocks(value) if _is_obj(value) else value for key, value in panels["types"].items()}
+    if isinstance(panels.get("own"), list):
+        panels["own"] = [with_blocks(fill(own, FIELD_DEFAULTS["ownPanel"])) if _is_obj(own) else own for own in panels["own"]]
+    return {**doc, "panels": panels}
 
 
 def home_bytes(doc: Any) -> int:
@@ -1167,7 +1214,7 @@ class _Check:
                 if "id" in own:
                     self.id(own["id"], _at(path, "id"))
                 if "name" in own:
-                    self.text(own["name"], _at(path, "name"), 1, L["shortName"])
+                    self.text(own["name"], _at(path, "name"), 0, L["shortName"])
                 if "type" in own:
                     self.one_of(own["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
                 if "blocks" in own:

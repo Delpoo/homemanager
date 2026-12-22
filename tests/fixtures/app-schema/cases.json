@@ -4335,7 +4335,12 @@
           "show": true,
           "scene": "ac",
           "source": null,
-          "read": null
+          "read": null,
+          "win": "roller",
+          "winSide": "l",
+          "land": "garden",
+          "time": "auto",
+          "fabric": ""
         }
       }
     ],
@@ -5310,5 +5315,345 @@
       }
     ],
     "expect": []
+  },
+  {
+    "name": "an own panel with no name field",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "own",
+          0,
+          "name"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].name",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "an own panel with no name field, with defaults",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "own",
+          0,
+          "name"
+        ]
+      }
+    ],
+    "expect": [],
+    "defaults": true
+  },
+  {
+    "name": "a scene saved before its window fields",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "win"
+        ]
+      },
+      {
+        "delete": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "fabric"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[0].win",
+        "required"
+      ],
+      [
+        "panels.types.cover.blocks[0].fabric",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "a scene saved before its window fields, with defaults",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "win"
+        ]
+      },
+      {
+        "delete": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "fabric"
+        ]
+      },
+      {
+        "delete": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          0,
+          "land"
+        ]
+      }
+    ],
+    "expect": [],
+    "defaults": true
+  },
+  {
+    "name": "defaults keep a wrong value",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "win"
+        ],
+        "value": "shutter"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[0].win",
+        "enum"
+      ]
+    ],
+    "defaults": true
+  },
+  {
+    "name": "defaults leave a panel that is not an object",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          1
+        ],
+        "value": "movie"
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0
+        ],
+        "value": null
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[1]",
+        "type"
+      ],
+      [
+        "panels.now.blocks[0]",
+        "type"
+      ],
+      [
+        "symbols[3].panel",
+        "reference"
+      ]
+    ],
+    "defaults": true
+  },
+  {
+    "name": "defaults do not add a field to another block",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "now",
+          "blocks",
+          2,
+          "source"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[2].source",
+        "required"
+      ]
+    ],
+    "defaults": true
+  },
+  {
+    "name": "defaults still reject an unknown field",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "subtitle"
+        ],
+        "value": "Quiet"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].subtitle",
+        "unknown"
+      ]
+    ],
+    "defaults": true
+  },
+  {
+    "name": "an own panel name of spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "name"
+        ],
+        "value": "  "
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a rule that waits more than a day",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "minutes"
+        ],
+        "value": 1441
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[0].minutes",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a rule that fires at once",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "minutes"
+        ],
+        "value": 0
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "offline after zero minutes",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "general",
+          "offline",
+          "minutes"
+        ],
+        "value": 0
+      }
+    ],
+    "expect": [
+      [
+        "alerts.general.offline.minutes",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a timer of two and a half minutes",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          0,
+          "minutes"
+        ],
+        "value": 2.5
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[0].minutes",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a rule wait as text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          1,
+          "minutes"
+        ],
+        "value": "15"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[1].minutes",
+        "type"
+      ]
+    ]
   }
 ]

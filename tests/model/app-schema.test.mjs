@@ -9,12 +9,14 @@ import {
   SCHEMA_VERSION,
   SYMBOL_TYPES,
   SYMBOL_TYPE_IDS,
+  FIELD_DEFAULTS,
   VOCABULARIES,
   designButtonIds,
   homeBytes,
   proposeSymbolType,
   resolveKey,
   validateHome,
+  withDefaults,
 } from '../../.work/hm-ui/model/schema.js';
 import { sizeHome } from '../fixtures/app-schema/make.mjs';
 
@@ -52,7 +54,7 @@ function build(c) {
     } else throw new Error(`unknown edit in ${c.name}`);
   }
   if (c.pad) doc.padding = 'x'.repeat(c.pad);
-  return doc;
+  return c.defaults ? withDefaults(doc) : doc;
 }
 
 test('the valid fixtures have no problems', () => {
@@ -98,6 +100,7 @@ test('the validator never throws', () => {
 test('the limits and lists match the shared copy the Python validator reads', () => {
   assert.equal(SHARED.schemaVersion, SCHEMA_VERSION);
   assert.deepEqual(SHARED.limits, { ...LIMITS });
+  assert.deepEqual(SHARED.defaults, JSON.parse(JSON.stringify(FIELD_DEFAULTS)));
   assert.deepEqual(SHARED.vocabularies, JSON.parse(JSON.stringify(VOCABULARIES)));
   assert.deepEqual(Object.keys(SYMBOL_TYPES), [...SYMBOL_TYPE_IDS]);
 });
@@ -158,6 +161,23 @@ test('a control design names its buttons once each', () => {
     ],
   };
   assert.deepEqual(designButtonIds(design), ['power_on', 'power_off', 'temp_up', 'temp_down', 'mode_night']);
+});
+
+test('withDefaults fills a copy and never throws', () => {
+  const doc = read(BASES['world-demo']);
+  delete doc.panels.own[0].name;
+  delete doc.panels.types.ac.blocks[0].win;
+  const before = JSON.stringify(doc);
+  const filled = withDefaults(doc);
+  assert.equal(JSON.stringify(doc), before);
+  assert.equal(filled.panels.own[0].name, '');
+  assert.equal(filled.panels.types.ac.blocks[0].win, 'roller');
+  assert.deepEqual(validateHome(filled), []);
+  for (const odd of [null, undefined, 42, 'home', [], {}, { panels: [] }, { panels: { now: 1, types: [], own: {} } }])
+    assert.deepEqual(withDefaults(odd), odd);
+  assert.deepEqual(withDefaults({ panels: { own: [null, { blocks: [1, { type: 'hero' }] }] } }), {
+    panels: { own: [null, { name: '', blocks: [1, { type: 'hero', ...FIELD_DEFAULTS.blocks.hero }] }] },
+  });
 });
 
 // —— world-demo-ha.json: the invented HA the demo home lives in ——

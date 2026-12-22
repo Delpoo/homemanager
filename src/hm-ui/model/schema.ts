@@ -534,11 +534,12 @@ export type Block = BlockBase &
         source: SourceRef | null;
         /** One more value under the scene, or null. */
         read: SourceRef | null;
-        win?: (typeof WINDOWS)[number];
-        winSide?: (typeof WINDOW_SIDES)[number];
-        land?: (typeof LANDS)[number];
-        time?: (typeof SKIES)[number];
-        fabric?: string;
+        /** The window scene's look (winOf24, maqueta.html:10534); FIELD_DEFAULTS fills them when missing. */
+        win: (typeof WINDOWS)[number];
+        winSide: (typeof WINDOW_SIDES)[number];
+        land: (typeof LANDS)[number];
+        time: (typeof SKIES)[number];
+        fabric: string;
       }
     | { type: 'tiles'; items: { name: string; source: SourceRef; sub: SourceRef | null }[] }
     | {
@@ -574,6 +575,7 @@ export type Block = BlockBase &
 export interface Panels {
   now: { followSpace: boolean; blocks: Block[] };
   types: Partial<Record<SymbolTypeId, { blocks: Block[] }>>;
+  /** `name: ''` = the symbol's name (the header shows it, «Que tenga su propio panel», maqueta.html:8959). */
   own: { id: string; name: string; type: SymbolTypeId; blocks: Block[] }[];
 }
 
@@ -785,6 +787,55 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const codePoints = (s: string) => Array.from(s).length;
 const at = (path: string, key: string | number) =>
   typeof key === 'number' ? `${path}[${key}]` : path ? `${path}.${key}` : key;
+
+// —— How the document grows ——————————————————————————————————————————————————————————————
+
+/**
+ * Fields that may be missing from a stored home, with the value they take then. A field added after
+ * schemaVersion 1 arrives here, so homes saved before it still load; only a change that cannot be filled
+ * this way bumps SCHEMA_VERSION, with an upgrade step in both languages. tests/fixtures/app-schema/limits.json
+ * holds the same object for the Python copy (`FIELD_DEFAULTS` in app_validation.py).
+ */
+export const FIELD_DEFAULTS = {
+  /** An own panel shows its symbol's name when it has none. */
+  ownPanel: { name: '' },
+  /** Fields a block may lack, by block type. */
+  blocks: {
+    hero: { win: 'roller', winSide: 'l', land: 'garden', time: 'auto', fabric: '' },
+  },
+} as const;
+
+/**
+ * The home with every missing FIELD_DEFAULTS field filled; the server runs it on each home it reads or
+ * receives and the browser on each home it gets, both before validateHome. Leaves `doc` unchanged (copies
+ * what it fills) and never throws: whatever is not the shape it expects is left for validateHome.
+ */
+export function withDefaults<T>(doc: T): T {
+  if (!isObj(doc) || !isObj(doc.panels)) return doc;
+  const fill = (o: Obj, defaults: Readonly<Record<string, unknown>>): Obj => {
+    const out = { ...o };
+    for (const [k, v] of Object.entries(defaults)) if (!has(out, k)) out[k] = v;
+    return out;
+  };
+  const blocks = (list: unknown) =>
+    Array.isArray(list)
+      ? list.map(b =>
+          isObj(b) && typeof b.type === 'string' && has(FIELD_DEFAULTS.blocks, b.type)
+            ? fill(b, FIELD_DEFAULTS.blocks[b.type as keyof typeof FIELD_DEFAULTS.blocks])
+            : b,
+        )
+      : list;
+  const withBlocks = (o: Obj): Obj => (has(o, 'blocks') ? { ...o, blocks: blocks(o.blocks) } : o);
+  const panels: Obj = { ...doc.panels };
+  if (isObj(panels.now)) panels.now = withBlocks(panels.now);
+  if (isObj(panels.types))
+    panels.types = Object.fromEntries(
+      Object.entries(panels.types).map(([k, t]) => [k, isObj(t) ? withBlocks(t) : t]),
+    );
+  if (Array.isArray(panels.own))
+    panels.own = panels.own.map(o => (isObj(o) ? withBlocks(fill(o, FIELD_DEFAULTS.ownPanel)) : o));
+  return { ...doc, panels } as T;
+}
 
 /** The size the server measures: compact JSON in UTF-8, as validation.py does for the old homes. */
 export function homeBytes(doc: unknown): number {
@@ -1543,7 +1594,7 @@ function check(doc: unknown, out: Problem[]): void {
     if (has(v, 'action')) action(v.action, at(p, 'action'), where, DEVICE_DO);
   };
   const BLOCK_FIELDS: Record<BlockType, { required: string[]; optional?: string[] }> = {
-    hero: { required: ['scene', 'source', 'read'], optional: ['win', 'winSide', 'land', 'time', 'fabric'] },
+    hero: { required: ['scene', 'source', 'read', 'win', 'winSide', 'land', 'time', 'fabric'] },
     tiles: { required: ['items'] },
     chart: { required: ['source', 'period', 'style', 'color'] },
     energy: { required: ['source'] },
@@ -1726,7 +1777,7 @@ function check(doc: unknown, out: Problem[]): void {
         const op = at('panels.own', i);
         if (!fields(o, op, ['id', 'name', 'type', 'blocks'])) return;
         if (has(o, 'id')) id(o.id, at(op, 'id'));
-        if (has(o, 'name')) text(o.name, at(op, 'name'), 1, LIMITS.shortName);
+        if (has(o, 'name')) text(o.name, at(op, 'name'), 0, LIMITS.shortName);
         if (has(o, 'type')) oneOf(o.type, at(op, 'type'), SYMBOL_TYPE_IDS);
         if (has(o, 'blocks')) blocks(o.blocks, at(op, 'blocks'), 'own');
       });
