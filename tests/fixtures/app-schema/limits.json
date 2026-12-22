@@ -4,6 +4,7 @@
     "homeBytes": 3145728,
     "images": 48,
     "imagePixels": 16384,
+    "imageArea": 40000000,
     "planSizeMin": 100,
     "planSizeMax": 20000,
     "backgrounds": 24,
@@ -39,6 +40,7 @@
     "ownPanels": 60,
     "blocks": 30,
     "blockItems": 12,
+    "tileItems": 48,
     "blockKeys": 24,
     "alertsMax": 10,
     "rules": 300,
@@ -374,7 +376,14 @@
       "ftp",
       "ws",
       "wss",
-      "view-source"
+      "view-source",
+      "chrome",
+      "chrome-extension",
+      "edge",
+      "opera",
+      "brave",
+      "vivaldi",
+      "moz-extension"
     ]
   },
   "defaults": {
@@ -389,6 +398,164 @@
         "time": "auto",
         "fabric": ""
       }
+    }
+  },
+  "typeKeys": {
+    "ac": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "cool": [
+        "acMode.cool"
+      ],
+      "heat": [
+        "acMode.heat"
+      ],
+      "dry": [
+        "acMode.dry"
+      ],
+      "fan_only": [
+        "acMode.fan"
+      ],
+      "temp_up": [
+        "temp.up"
+      ],
+      "temp_down": [
+        "temp.down"
+      ],
+      "turbo": [
+        "turbo"
+      ],
+      "eco": [
+        "eco"
+      ],
+      "swing": [
+        "swing"
+      ],
+      "resend": [
+        "sendState"
+      ]
+    },
+    "light": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "read": [
+        "scene.read"
+      ],
+      "relax": [
+        "scene.relax"
+      ],
+      "night": [
+        "scene.night"
+      ]
+    },
+    "fan": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "speed_1": [
+        "speed.1"
+      ],
+      "speed_3": [
+        "speed.3"
+      ],
+      "speed_6": [
+        "speed.6"
+      ],
+      "light": [
+        "light",
+        "light.on"
+      ],
+      "direction": [
+        "direction"
+      ]
+    },
+    "cover": {
+      "off": [
+        "coverPad.close"
+      ],
+      "open": [
+        "coverPad.open"
+      ],
+      "stop": [
+        "coverPad.stop"
+      ],
+      "close": [
+        "coverPad.close"
+      ],
+      "favorite": [
+        "favorite"
+      ]
+    },
+    "purifier": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "auto": [
+        "fanMode.auto"
+      ],
+      "night": [
+        "fanMode.night"
+      ],
+      "favorite": [
+        "fanMode.favorite"
+      ]
+    },
+    "tv": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "volume_up": [
+        "volume.up"
+      ],
+      "mute": [
+        "mute"
+      ],
+      "youtube": [
+        "cBrand.youtube"
+      ],
+      "home": [
+        "home"
+      ]
+    },
+    "robot": {
+      "off": [
+        "dock"
+      ],
+      "clean": [
+        "clean.start",
+        "clean"
+      ],
+      "pause": [
+        "clean.pause"
+      ],
+      "dock": [
+        "dock"
+      ],
+      "locate": [
+        "locate"
+      ]
     }
   }
 }

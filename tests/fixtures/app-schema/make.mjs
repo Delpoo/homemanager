@@ -113,15 +113,36 @@ export const sidePiece = (id, control, piece, extra = {}) => ({
 });
 
 /**
- * The readings a new symbol offers: `state` for its main entity, then each other entity by the last word
- * of its object id (`sensor.unit_1_temperature` → `temperature`), `_2` for a second one of a kind.
+ * A reading id from a word (docs/app-schema.md, «Readings»): lowercase snake (`batteryLevel` →
+ * `battery_level`, every run of other characters → `_`), `value` if nothing is left, `r_` before a
+ * leading digit, 40 characters at most.
  */
-export const readingsOf = entities => {
+export const readingId = word => {
+  const snake = word
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const id = !snake ? 'value' : /^[a-z]/.test(snake) ? snake : `r_${snake}`;
+  return id.slice(0, 40).replace(/_+$/, '');
+};
+
+/**
+ * The readings a new symbol offers, one per entity: the HA device class; else (not for the main entity) the
+ * entity's translation key, else its object id without the device's prefix (here the main entity's object
+ * id: `sensor.unit_1_temperature` → `temperature`); the main entity with no class is `state`; `_2`, `_3`…
+ * for a second one of a kind. `info` gives `device_class` and `translation_key` by entity.
+ */
+export const readingsOf = (entities, info = {}) => {
   const seen = new Set();
+  const prefix = entities.length ? `${entities[0].split('.')[1]}_` : '';
   return entities.map((entity, k) => {
-    const word = k === 0 ? 'state' : entity.split('_').pop();
-    let id = /^[a-z][a-z0-9]*$/.test(word) ? word : 'value';
-    for (let n = 2; seen.has(id); n++) id = `${word}_${n}`;
+    const object = entity.split('.')[1];
+    const { device_class: deviceClass, translation_key: translationKey } = info[entity] || {};
+    const rest = object.startsWith(prefix) && object.length > prefix.length ? object.slice(prefix.length) : object;
+    const base = readingId(deviceClass || (k === 0 ? 'state' : translationKey || rest));
+    let id = base;
+    for (let n = 2; seen.has(id); n++) id = `${base.slice(0, 40 - `_${n}`.length).replace(/_+$/, '')}_${n}`;
     seen.add(id);
     return { id, entity, attribute: '' };
   });
@@ -223,6 +244,7 @@ export const emptyHome = (id, name) => ({
 });
 
 const SCENES = ['fan', 'light', 'ac', 'purifier', 'plant', 'tv', 'robot'];
+const KEYED = ['ac', 'tv', 'light', 'fan', 'robot', 'cover', 'purifier'];
 const TYPES = [
   'ac',
   'tv',
@@ -299,7 +321,7 @@ export function sizeHome() {
     const main = `${DOMAIN[type]}.unit_${n}`;
     const entities = [main, `sensor.unit_${n}_temperature`, `sensor.unit_${n}_humidity`, `sensor.unit_${n}_power`];
     const hasControl = ['ac', 'tv', 'fan', 'cover', 'light', 'purifier'].includes(type);
-    const control = `remote-${n}`;
+    const control = `${['ac', 'tv'].includes(type) ? 'ir' : 'rf'}:remote-${n}`;
     const s = symbol(
       `unit-${n}`,
       type,
@@ -363,20 +385,22 @@ export function sizeHome() {
       on: true,
     });
   }
+  // template blocks have fixed ids `t-<type>` (docs/app-schema.md, «Panels»)
   const typed = type => [
-    block('hero', 'hero', { scene: SCENES.includes(type) ? type : 'window' }),
-    block('controls', 'controls'),
-    block('chart', 'chart', { source: { reading: 'temperature' }, period: '7d' }),
-    block('tiles', 'tiles', {
+    block('t-hero', 'hero', { scene: SCENES.includes(type) ? type : 'window' }),
+    block('t-controls', 'controls'),
+    block('t-chart', 'chart', { source: { reading: 'temperature' }, period: '7d' }),
+    block('t-tiles', 'tiles', {
       size: 'half',
       items: [{ name: 'Humidity', source: { reading: 'humidity' }, sub: { reading: 'power' } }],
     }),
-    block('timers', 'timers', {
+    block('t-timers', 'timers', {
       size: 'half',
-      shortcuts: [{ minutes: 30, action: { do: 'key', symbol: '', key: 'off' } }],
+      // only the types with keys (TYPE_KEYS in schema.ts) have an «off»
+      shortcuts: KEYED.includes(type) ? [{ minutes: 30, action: { do: 'key', symbol: '', key: 'off' } }] : [],
     }),
-    block('readings', 'readings', { size: 'half' }),
-    block('log', 'log', { size: 'half' }),
+    block('t-readings', 'readings', { size: 'half' }),
+    block('t-log', 'log', { size: 'half' }),
   ];
   for (const type of TYPES) home.panels.types[type] = { blocks: typed(type) };
   for (let k = 0; k < 10; k++) {
@@ -386,13 +410,13 @@ export function sizeHome() {
   home.panels.now = {
     followSpace: true,
     blocks: [
-      block('alerts', 'alerts'),
-      block('on', 'on'),
-      block('autos', 'autos'),
-      block('timers', 'timers', {
+      block('t-alerts', 'alerts'),
+      block('t-on', 'on'),
+      block('t-autos', 'autos'),
+      block('t-timers', 'timers', {
         shortcuts: [{ minutes: 30, action: { do: 'key', symbol: 'unit-1', key: 'off' } }],
       }),
-      block('shortcuts', 'shortcuts', {
+      block('t-shortcuts', 'shortcuts', {
         items: Array.from({ length: 12 }, (_, k) => ({
           name: `Shortcut ${k + 1}`,
           icon: 'star',

@@ -5,20 +5,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  FULL_KEYS,
   LIMITS,
   SCHEMA_VERSION,
   SYMBOL_TYPES,
   SYMBOL_TYPE_IDS,
   FIELD_DEFAULTS,
+  TYPE_KEYS,
   VOCABULARIES,
   designButtonIds,
   homeBytes,
+  normalizeHome,
   proposeSymbolType,
   resolveKey,
   validateHome,
   withDefaults,
 } from '../../.work/hm-ui/model/schema.js';
-import { sizeHome } from '../fixtures/app-schema/make.mjs';
+import { readingId, readingsOf, sizeHome } from '../fixtures/app-schema/make.mjs';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const BASES = {
@@ -112,8 +115,27 @@ test('the limits and lists match the shared copy the Python validator reads', ()
   assert.equal(SHARED.schemaVersion, SCHEMA_VERSION);
   assert.deepEqual(SHARED.limits, { ...LIMITS });
   assert.deepEqual(SHARED.defaults, JSON.parse(JSON.stringify(FIELD_DEFAULTS)));
+  assert.deepEqual(SHARED.typeKeys, JSON.parse(JSON.stringify(TYPE_KEYS)));
   assert.deepEqual(SHARED.vocabularies, JSON.parse(JSON.stringify(VOCABULARIES)));
   assert.deepEqual(Object.keys(SYMBOL_TYPES), [...SYMBOL_TYPE_IDS]);
+  for (const [type, keys] of Object.entries(FULL_KEYS))
+    for (const key of keys) assert.ok(TYPE_KEYS[type][key], `${type} ${key}`);
+});
+
+test('every field with a default has a case that leaves it out', () => {
+  const left = (field, list) =>
+    CASES.some(c => c.defaults && (c.edits || []).some(e => e.delete && e.delete.at(-1) === field && list(e.delete)));
+  for (const field of Object.keys(FIELD_DEFAULTS.ownPanel))
+    assert.ok(
+      left(field, p => p.at(-3) === 'own'),
+      `ownPanel.${field}`,
+    );
+  for (const [type, fields] of Object.entries(FIELD_DEFAULTS.blocks))
+    for (const field of Object.keys(fields))
+      assert.ok(
+        left(field, p => p.at(-3) === 'blocks'),
+        `blocks.${type}.${field}`,
+      );
 });
 
 test('the size fixture is what make.mjs builds and stays well under the limit', () => {
@@ -125,11 +147,11 @@ test('the size fixture is what make.mjs builds and stays well under the limit', 
   assert.ok(homeBytes(doc) < LIMITS.homeBytes / 8, `size home is ${homeBytes(doc)} bytes`);
 });
 
-test('the demo home has two symbols of each full type and some of the others', () => {
+test('the demo home has two symbols of each type and two on each type panel', () => {
   const doc = read(BASES['world-demo']);
-  const count = type => doc.symbols.filter(s => s.type === type).length;
-  for (const type of ['ac', 'tv', 'light', 'fan', 'robot', 'cover']) assert.equal(count(type), 2, type);
-  assert.ok(doc.symbols.some(s => !['ac', 'tv', 'light', 'fan', 'robot', 'cover'].includes(s.type)));
+  for (const type of SYMBOL_TYPE_IDS) assert.ok(doc.symbols.filter(s => s.type === type).length >= 2, type);
+  for (const type of Object.keys(doc.panels.types))
+    assert.ok(doc.symbols.filter(s => s.type === type && s.panel === '').length >= 2, type);
   assert.ok(doc.spaces.length >= 3);
   assert.equal(doc.plan.backgrounds.length, 2);
   assert.ok(doc.panels.own.length >= 2);
@@ -159,19 +181,19 @@ test('Agregar aparato proposes a type from the entities, controlled ones first',
 test('a control design names its buttons once each', () => {
   const design = {
     pieces: [
-      { id: 'power', fn: 'toggle', buttons: ['power_on', 'power_off'], holdButton: '', sequence: [] },
-      { id: 'temp', fn: 'stepper', buttons: ['temp_up', 'temp_down'], holdButton: 'temp_up', sequence: [] },
+      { id: 'power', fn: 'toggle', buttons: ['power-on', 'power-off'], holdButton: '', sequence: [] },
+      { id: 'temp', fn: 'stepper', buttons: ['temp-up', 'temp-down'], holdButton: 'temp-up', sequence: [] },
       {
         id: 'night',
         fn: 'sequence',
         buttons: [],
         holdButton: '',
-        sequence: [{ button: 'power_on' }, { wait: 500 }, { button: 'mode_night' }],
+        sequence: [{ button: 'power-on' }, { wait: 500 }, { button: 'mode-night' }],
       },
       { id: 'blank', fn: 'action', buttons: [''], holdButton: '', sequence: [] },
     ],
   };
-  assert.deepEqual(designButtonIds(design), ['power_on', 'power_off', 'temp_up', 'temp_down', 'mode_night']);
+  assert.deepEqual(designButtonIds(design), ['power-on', 'power-off', 'temp-up', 'temp-down', 'mode-night']);
 });
 
 test('withDefaults fills a copy and never throws', () => {
@@ -191,10 +213,73 @@ test('withDefaults fills a copy and never throws', () => {
   });
 });
 
+test('normalizeHome rounds the shares to 5 decimals, as normalize_home does', () => {
+  for (const [value, rounded] of read('app-schema/rounding.json')) {
+    const doc = { symbols: [{ position: { x: value, y: value } }], spaces: [{ zone: [[[value, value]]] }] };
+    const out = normalizeHome(doc);
+    assert.deepEqual(out.symbols[0].position, { x: rounded, y: rounded }, String(value));
+    assert.deepEqual(out.spaces[0].zone, [[[rounded, rounded]]], String(value));
+  }
+  const doc = read(BASES['world-demo']);
+  doc.symbols[0].position.x = 0.123456789;
+  doc.spaces[0].zone[0][0] = [0.0000049, 0.9999951];
+  const before = JSON.stringify(doc);
+  const out = normalizeHome(doc);
+  assert.equal(JSON.stringify(doc), before);
+  assert.equal(out.symbols[0].position.x, 0.12346);
+  assert.deepEqual(out.spaces[0].zone[0][0], [0, 1]);
+  assert.deepEqual(validateHome(out), []);
+  assert.equal(normalizeHome(read(BASES.size)).symbols.length, 40);
+  assert.deepEqual(normalizeHome(read(BASES.size)), read(BASES.size));
+  for (const odd of [
+    null,
+    undefined,
+    42,
+    'home',
+    [],
+    {},
+    { symbols: 1, spaces: [null, { zone: 7 }, { zone: [1, [2]] }] },
+  ])
+    assert.deepEqual(normalizeHome(odd), odd);
+});
+
 // —— world-demo-ha.json: the invented HA the demo home lives in ——
 
 const HA = read('world-demo-ha.json');
 const buttonsOf = control => HA.controls[control]?.buttons;
+/** What HA says of an entity, for the reading ids: its device class (state) and translation key (registry). */
+const infoOf = entities =>
+  Object.fromEntries(
+    entities.map(e => [
+      e,
+      { device_class: HA.states[e]?.attributes.device_class, translation_key: HA.registry[e]?.translation_key },
+    ]),
+  );
+
+test('a reading id is the device class, else the translation key, else the object id without the device', () => {
+  const doc = read(BASES['world-demo']);
+  for (const s of doc.symbols) {
+    assert.deepEqual(
+      s.readings.filter(r => r.attribute === ''),
+      readingsOf(s.entities, infoOf(s.entities)),
+      s.id,
+    );
+    for (const r of s.readings.filter(x => x.attribute !== '')) assert.equal(r.id, readingId(r.attribute), s.id);
+  }
+  assert.deepEqual(
+    readingsOf(['climate.unit', 'sensor.unit_temperature', 'sensor.outside_temperature', 'switch.unit'], {
+      'sensor.unit_temperature': { device_class: 'temperature' },
+      'sensor.outside_temperature': { device_class: 'temperature' },
+    }).map(r => r.id),
+    ['state', 'temperature', 'temperature_2', 'unit'],
+  );
+  assert.equal(readingId('batteryLevel'), 'battery_level');
+  assert.equal(readingId('Filter life'), 'filter_life');
+  assert.equal(readingId('PM2.5'), 'pm2_5');
+  assert.equal(readingId('2nd floor'), 'r_2nd_floor');
+  assert.equal(readingId('°'), 'value');
+  assert.equal(readingId('x'.repeat(60)), 'x'.repeat(40));
+});
 
 test('every entity and control the demo home names is in its HA', () => {
   const doc = read(BASES['world-demo']);
@@ -231,40 +316,59 @@ test('a type panel serves every symbol of its type: its keys and readings resolv
   };
   const sourcesOf = b =>
     [b.source, b.read, ...(b.items || []).flatMap(x => [x.source, x.sub])].filter(x => x && 'reading' in x);
-  const keysOf = b => [
-    ...(b.type === 'controls' && b.control === '' ? b.keys || [] : []),
+  // a control block: in `full` the whole control, or the type's FULL_KEYS on a symbol with none, plus `keys`
+  const keysOf = (b, symbol, type) => [
+    ...(b.type === 'controls' && b.mode === 'full' && !symbol.controls.length ? FULL_KEYS[type] || [] : []),
+    ...(b.type === 'controls' ? b.keys || [] : []),
     ...(b.type === 'timers' ? b.shortcuts.filter(t => t.action.do === 'key').map(t => t.action.key) : []),
   ];
   const leftOut = [];
   const resolved = {};
   for (const [type, panel] of Object.entries(doc.panels.types))
-    for (const symbol of doc.symbols.filter(s => s.type === type))
+    for (const symbol of doc.symbols.filter(s => s.type === type && s.panel === ''))
       for (const b of panel.blocks) {
         for (const src of sourcesOf(b)) if (!readingOf(symbol, src.reading)) leftOut.push([symbol.id, src.reading]);
-        for (const key of keysOf(b)) {
+        for (const key of keysOf(b, symbol, type)) {
           const r = resolveKey(symbol, key, buttonsOf);
           if (r) resolved[`${symbol.id} ${key}`] = r;
           else leftOut.push([symbol.id, key]);
         }
       }
   // one blind has a control and one has none: the same panel opens both
-  assert.deepEqual(resolved['lounge-blind open'], { control: 'lounge-blind-rf', button: 'open' });
+  assert.deepEqual(resolved['lounge-blind open'], { control: 'rf:lounge-blind', button: 'up' });
   assert.deepEqual(resolved['office-shutter open'], { entity: 'cover.office_shutter', service: 'open_cover' });
   assert.deepEqual(resolved['office-shutter close'], { entity: 'cover.office_shutter', service: 'close_cover' });
+  // a tv whose main entity is a remote: power toggles it
+  assert.deepEqual(resolved['kitchen-tv power'], { entity: 'remote.kitchen_tv', service: 'toggle' });
+  assert.deepEqual(resolved['lounge-tv mute'], { control: 'ir:lounge-tv', button: 'mute' });
   assert.ok(
     readingOf(
       doc.symbols.find(s => s.id === 'office-shutter'),
       'current_position',
     ),
   );
-  // a block whose reading a symbol does not have is left out for that symbol only
+  // a block whose reading or key a symbol does not have is left out for that symbol only; in `full`, a
+  // symbol with no control draws only the keys its entity has a service for (KEY_SERVICES needs no values)
   assert.deepEqual(leftOut, [
-    ['office-ac', 'temperature'],
+    ['den-ac', 'temperature'],
+    ['kitchen-tv', 'volume_up'],
+    ['kitchen-tv', 'mute'],
+    ['tower-fan', 'speed_1'],
+    ['tower-fan', 'speed_3'],
+    ['tower-fan', 'speed_6'],
+    ['tower-fan', 'light'],
     ['mop', 'battery'],
+    ['den-purifier', 'auto'],
+    ['den-purifier', 'night'],
+    ['den-purifier', 'favorite'],
+    ['office-purifier', 'auto'],
+    ['office-purifier', 'night'],
+    ['office-purifier', 'favorite'],
+    ['office-purifier', 'uv'],
   ]);
 });
 
-test('the keys Now and the own panels name resolve on their symbols', () => {
+test('a key presses the button whose function serves it, else calls the main entity', () => {
   const doc = read(BASES['world-demo']);
   const symbol = id => doc.symbols.find(s => s.id === id);
   const keys = [];
@@ -282,10 +386,22 @@ test('the keys Now and the own panels name resolve on their symbols', () => {
       }
   assert.ok(keys.length >= 8);
   for (const [id, key] of keys) assert.ok(resolveKey(symbol(id), key, buttonsOf), `${id} ${key}`);
-  assert.deepEqual(resolveKey(symbol('lounge-ac'), 'off', buttonsOf), {
-    entity: 'climate.lounge_ac',
-    service: 'turn_off',
-  });
-  assert.deepEqual(resolveKey(symbol('ceiling-fan'), 'off', buttonsOf), { control: 'ceiling-fan-rf', button: 'off' });
-  assert.equal(resolveKey(symbol('fridge'), 'off', buttonsOf), null);
+  const r = (id, key) => resolveKey(symbol(id), key, buttonsOf);
+  // button ids are slugs of the names the owner gave; the function finds them
+  assert.deepEqual(r('office-ac', 'power'), { control: 'ir:office-ac', button: 'encender' });
+  assert.deepEqual(r('office-ac', 'temp_down'), { control: 'ir:office-ac', button: 'temp-2' });
+  assert.deepEqual(r('den-ac', 'power'), { control: 'ir:den-ac', button: 'on-off' });
+  assert.deepEqual(r('den-ac', 'cool'), { control: 'ir:den-ac', button: 'mode-cool' });
+  assert.deepEqual(r('den-tv', 'power'), { control: 'ir:den-tv', button: 'on' });
+  assert.deepEqual(r('ceiling-fan', 'light'), { control: 'rf:ceiling-fan', button: 'lamp' });
+  // a button before the entity's service; a single toggle never serves «off»
+  assert.deepEqual(r('office-ac', 'off'), { control: 'ir:office-ac', button: 'apagar' });
+  assert.deepEqual(r('ceiling-fan', 'off'), { control: 'rf:ceiling-fan', button: 'fan-off' });
+  assert.deepEqual(r('lounge-ac', 'off'), { entity: 'climate.lounge_ac', service: 'turn_off' });
+  assert.equal(r('den-ac', 'off'), null);
+  // a key of no function and no service, and a type with no keys
+  assert.equal(r('den-ac', 'dry'), null);
+  assert.equal(r('fridge', 'off'), null);
+  assert.equal(r('water-pump', 'power'), null);
+  assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
 });

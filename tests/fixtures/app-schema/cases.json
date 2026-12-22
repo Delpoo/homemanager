@@ -2167,7 +2167,7 @@
           "hold",
           "control"
         ],
-        "value": "other-ir"
+        "value": "ir:other"
       }
     ],
     "expect": [
@@ -2233,7 +2233,7 @@
           0,
           "control"
         ],
-        "value": "den-tv-ir"
+        "value": "ir:den-tv"
       }
     ],
     "expect": [
@@ -2333,7 +2333,7 @@
         ],
         "value": {
           "id": "side-power-2",
-          "control": "lounge-ac-ir",
+          "control": "ir:lounge-ac",
           "piece": "power",
           "at": "",
           "dx": 0,
@@ -2378,7 +2378,7 @@
         "value": [
           {
             "id": "side-a",
-            "control": "lounge-ac-ir",
+            "control": "ir:lounge-ac",
             "piece": "a",
             "at": "",
             "dx": 0,
@@ -2403,7 +2403,7 @@
           },
           {
             "id": "side-b",
-            "control": "lounge-ac-ir",
+            "control": "ir:lounge-ac",
             "piece": "b",
             "at": "",
             "dx": 0,
@@ -2428,7 +2428,7 @@
           },
           {
             "id": "side-c",
-            "control": "lounge-ac-ir",
+            "control": "ir:lounge-ac",
             "piece": "c",
             "at": "",
             "dx": 0,
@@ -2453,7 +2453,7 @@
           },
           {
             "id": "side-d",
-            "control": "lounge-ac-ir",
+            "control": "ir:lounge-ac",
             "piece": "d",
             "at": "",
             "dx": 0,
@@ -2478,7 +2478,7 @@
           },
           {
             "id": "side-e",
-            "control": "lounge-ac-ir",
+            "control": "ir:lounge-ac",
             "piece": "e",
             "at": "",
             "dx": 0,
@@ -2631,7 +2631,7 @@
           1,
           "id"
         ],
-        "value": "alerts"
+        "value": "t-alerts"
       }
     ],
     "expect": [
@@ -2653,7 +2653,7 @@
           3,
           "control"
         ],
-        "value": "lounge-ac-ir"
+        "value": "ir:lounge-ac"
       }
     ],
     "expect": [
@@ -4045,7 +4045,7 @@
           1,
           "control"
         ],
-        "value": "den-tv-ir"
+        "value": "ir:den-tv"
       }
     ],
     "expect": [
@@ -4448,7 +4448,7 @@
           3,
           "control"
         ],
-        "value": "lounge-ac-ir"
+        "value": "ir:lounge-ac"
       },
       {
         "set": [
@@ -5708,5 +5708,1878 @@
         "length"
       ]
     ]
+  },
+  {
+    "name": "a control id without its source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "controls",
+          0
+        ],
+        "value": "lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].controls[0]",
+        "pattern"
+      ],
+      [
+        "symbols[0].pieces[0].control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control id of an unknown source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "controls",
+          0
+        ],
+        "value": "zb:lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].controls[0]",
+        "pattern"
+      ],
+      [
+        "symbols[0].pieces[0].control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control source in capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "controls",
+          0
+        ],
+        "value": "IR:lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].controls[0]",
+        "pattern"
+      ],
+      [
+        "symbols[0].pieces[0].control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control id too long after its source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          5,
+          "controls",
+          0
+        ],
+        "value": "rf:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[5].controls[0]",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a HomeManager control",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          5,
+          "controls"
+        ],
+        "value": "hm:desk-spare"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a side piece naming a control without its source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "control"
+        ],
+        "value": "lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].pieces[0].control",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a gesture naming a control without its source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          2,
+          "gestures",
+          "hold",
+          "control"
+        ],
+        "value": "lounge-tv"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[2].gestures.hold.control",
+        "pattern"
+      ],
+      [
+        "symbols[2].gestures.hold.control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control block naming a control without its source",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "symbol"
+        ],
+        "value": ""
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "control"
+        ],
+        "value": "lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].control",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel key its type does not have",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          1,
+          "keys",
+          0
+        ],
+        "value": "power"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[1].keys[0]",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "all the keys of an air",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          1,
+          "mode"
+        ],
+        "value": "keys"
+      },
+      {
+        "set": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          1,
+          "keys"
+        ],
+        "value": [
+          "off",
+          "power",
+          "cool",
+          "heat",
+          "dry",
+          "fan_only",
+          "temp_up",
+          "temp_down",
+          "turbo",
+          "eco",
+          "swing",
+          "resend"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a key of another type in Now",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "keys",
+          1
+        ],
+        "value": "open"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].keys[1]",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a timer key of another type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          0,
+          "action",
+          "key"
+        ],
+        "value": "clean"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[0].action.key",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a key of a type with no keys",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          3,
+          "action",
+          "symbol"
+        ],
+        "value": "fridge"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[3].action.key",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a key name of another type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          1,
+          "names"
+        ],
+        "value": {
+          "open": "Open"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[1].names.open",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a key icon of another type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          1,
+          "icons"
+        ],
+        "value": {
+          "clean": "plus"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[1].icons.clean",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a key of the symbol an own panel names, not of the panel",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "action",
+          "symbol"
+        ],
+        "value": "lounge-blind"
+      },
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "action",
+          "key"
+        ],
+        "value": "temp_up"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[2].shortcuts[0].action.key",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "an own panel of an unknown type checks only the form of its keys",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          1,
+          "type"
+        ],
+        "value": "boat"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[1].type",
+        "enum"
+      ],
+      [
+        "symbols[3].panel",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "names left empty take the default name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "names"
+        ],
+        "value": {
+          "power": ""
+        }
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          4,
+          "items",
+          0,
+          "name"
+        ],
+        "value": ""
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          0,
+          "name"
+        ],
+        "value": ""
+      },
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          0,
+          "label"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a key name of spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "names"
+        ],
+        "value": {
+          "power": "  "
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].names.power",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a shortcut name of spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          0,
+          "name"
+        ],
+        "value": "  "
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[0].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a link with no host",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://?q=1"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with only a user",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://@"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with only a port",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://:8123"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link to an IPv6 address",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://[::1]:8123/lovelace"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a browser settings link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "chrome://settings"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an Edge settings link in capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "EDGE://settings"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an extension link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "moz-extension://abc/page.html"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a scene saved before its window side and sky, with defaults",
+    "base": "world-demo",
+    "defaults": true,
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          0,
+          "winSide"
+        ]
+      },
+      {
+        "delete": [
+          "panels",
+          "types",
+          "tv",
+          "blocks",
+          0,
+          "time"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a scene with no window side",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          0,
+          "winSide"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.ac.blocks[0].winSide",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "an attribute with spaces and capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "source"
+        ],
+        "value": {
+          "entity": "sensor.lounge_temperature",
+          "attribute": "Last Update-Time"
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "an attribute too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "source"
+        ],
+        "value": {
+          "entity": "sensor.lounge_temperature",
+          "attribute": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].source.attribute",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "an attribute with a line break",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "source"
+        ],
+        "value": {
+          "entity": "sensor.lounge_temperature",
+          "attribute": "a\nb"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].source.attribute",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an attribute of spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          10,
+          "readings",
+          1,
+          "attribute"
+        ],
+        "value": "   "
+      }
+    ],
+    "expect": [
+      [
+        "symbols[10].readings[1].attribute",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a reading id in camel case",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          10,
+          "readings",
+          1,
+          "id"
+        ],
+        "value": "currentPosition"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[10].readings[1].id",
+        "pattern"
+      ],
+      [
+        "symbols[10].data[0].source.reading",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a tiles block of 48 tiles",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "purifier",
+          "blocks",
+          2,
+          "items"
+        ],
+        "value": [
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          }
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a tiles block of 49 tiles",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "purifier",
+          "blocks",
+          2,
+          "items"
+        ],
+        "value": [
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "pm25"
+            },
+            "sub": null
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.purifier.blocks[2].items",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a switches block of 13 switches",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "purifier",
+          "blocks",
+          3,
+          "items"
+        ],
+        "value": [
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          },
+          {
+            "name": "",
+            "source": {
+              "reading": "uv"
+            },
+            "icon": ""
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.purifier.blocks[3].items",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "direction marks inside a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "חדר‏"
+      },
+      {
+        "set": [
+          "symbols",
+          1,
+          "name"
+        ],
+        "value": "Office‎ 2"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a name of direction marks only",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "‏‎"
+      }
+    ],
+    "expect": [
+      [
+        "spaces[1].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name of tag characters",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "󠁁󠁂"
+      }
+    ],
+    "expect": [
+      [
+        "spaces[1].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name of musical formatting characters",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "𝅳𝅺"
+      }
+    ],
+    "expect": [
+      [
+        "spaces[1].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a flag made with tag characters is a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "an image of more than 40 million pixels",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "w"
+        ],
+        "value": 16384
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "h"
+        ],
+        "value": 16384
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].light",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "an image of 40 million pixels",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "w"
+        ],
+        "value": 8000
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "h"
+        ],
+        "value": 5000
+      }
+    ],
+    "expect": []
   }
 ]

@@ -16,6 +16,8 @@ export const LIMITS = {
   homeBytes: 3 * 1024 * 1024,
   images: 48,
   imagePixels: 16384,
+  /** Width × height of one image at most, as images.py checks a PNG or a JPEG. */
+  imageArea: 40000000,
   planSizeMin: 100,
   planSizeMax: 20000,
   backgrounds: 24,
@@ -51,6 +53,8 @@ export const LIMITS = {
   ownPanels: 60,
   blocks: 30,
   blockItems: 12,
+  /** A tiles block holds more: Now's climate shows one tile per space. */
+  tileItems: 48,
   blockKeys: 24,
   alertsMax: 10,
   rules: 300,
@@ -185,6 +189,13 @@ export const WEB_SCHEMES = [
   'ws',
   'wss',
   'view-source',
+  'chrome',
+  'chrome-extension',
+  'edge',
+  'opera',
+  'brave',
+  'vivaldi',
+  'moz-extension',
 ] as const;
 
 /**
@@ -365,8 +376,10 @@ export type SourceRef = ReadingRef | SymbolReadingRef;
 
 /**
  * A reading the symbol offers. Its id says what it measures, so a panel of the type finds the same kind of
- * reading on every symbol: the HA device class of a sensor (`temperature`, `pm25`…), `state` for another
- * entity's own state, or the attribute's name (`current_position`); a second one of a kind ends in `_2`.
+ * reading on every symbol: the entity's HA device class (`temperature`, `pm25`…); else, for an entity that is
+ * not the main one, its translation key (`child_lock`) or else its object id without the device's prefix
+ * (`switch.den_purifier_uv` → `uv`); `state` for the main entity with no class; an attribute's name in lowercase
+ * snake (`batteryLevel` → `battery_level`); a second one of a kind ends in `_2` (docs/app-schema.md).
  */
 export interface SymbolReading {
   id: string;
@@ -443,6 +456,7 @@ export interface Gesture {
   url: string;
   mobile: string;
   fallback: (typeof FALLBACKS)[number];
+  /** A control of the symbol (`rf:…`, `ir:…`, `hm:…`) and one of its pieces, for `@piece`. */
   control: string;
   piece: string;
   options: ChooseOption[];
@@ -450,6 +464,7 @@ export interface Gesture {
 
 export interface SidePiece {
   id: string;
+  /** A control of the symbol: `rf:…`, `ir:…` or `hm:…`, as controls.py names them. */
   control: string;
   piece: string;
   at: '' | (typeof POS8)[number];
@@ -486,6 +501,7 @@ export interface HomeSymbol {
   panel: string;
   entities: string[];
   haDevices: string[];
+  /** The symbol's controls, by the program's one list of controls: `rf:…`, `ir:…` or `hm:…` (controls.py). */
   controls: string[];
   standalone: boolean;
   readings: SymbolReading[];
@@ -557,6 +573,11 @@ export type Block = BlockBase &
         color: string;
       }
     | { type: 'energy'; source: SourceRef }
+    /**
+     * A symbol's keys (TYPE_KEYS of its type) or a named control's buttons (their ids). `full`: the whole
+     * control (FULL_KEYS on a symbol with none) plus `keys` as extra buttons; `keys`: those, `null` = the first
+     * three; `one`: one big button. `names` and `icons` by key, `''` = the default name.
+     */
     | {
         type: 'controls';
         symbol: string;
@@ -687,24 +708,104 @@ export function designButtonIds(design: ControlDesign): string[] {
 // —— Keys: an action of a symbol, resolved per symbol ——————————————————————————————————
 
 /**
- * What a key does on a symbol's main entity when none of its controls has a button with that id: a service
- * of the entity's own domain. The first list, for the demo and the tests; stage 3's adapter completes it.
+ * The keys of each product type, in the order the interface offers them (`DEVKEYS20` m:8754, with «Apagar»
+ * first as `AKEYS20` m:9863), and the button functions that serve each one, best first. A button's function
+ * is what the Editor's «Qué botón es» chose for it from the mockup's `FN` catalogue (m:3880): `<fn>` for a
+ * button of one command, `<fn>.<part>` for one of several (`temp.up`, `acMode.cool`, `coverPad.open`). The
+ * roles of an RF part say the same (`on` → `power.on`, `off` → `power.off`, `toggle` → `power`,
+ * `speed_<n>` → `speed.<n>`; the light part of a fan → `light`, `light.on`, `light.off`). A single
+ * toggle never serves `off` or `pause`, so «Apagar en 20 min» never turns a device on. The other types
+ * have no keys.
+ */
+export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  ac: {
+    off: ['power.off'],
+    power: ['power', 'power.on'],
+    cool: ['acMode.cool'],
+    heat: ['acMode.heat'],
+    dry: ['acMode.dry'],
+    fan_only: ['acMode.fan'],
+    temp_up: ['temp.up'],
+    temp_down: ['temp.down'],
+    turbo: ['turbo'],
+    eco: ['eco'],
+    swing: ['swing'],
+    resend: ['sendState'],
+  },
+  light: {
+    off: ['power.off'],
+    power: ['power', 'power.on'],
+    read: ['scene.read'],
+    relax: ['scene.relax'],
+    night: ['scene.night'],
+  },
+  fan: {
+    off: ['power.off'],
+    power: ['power', 'power.on'],
+    speed_1: ['speed.1'],
+    speed_3: ['speed.3'],
+    speed_6: ['speed.6'],
+    light: ['light', 'light.on'],
+    direction: ['direction'],
+  },
+  cover: {
+    off: ['coverPad.close'],
+    open: ['coverPad.open'],
+    stop: ['coverPad.stop'],
+    close: ['coverPad.close'],
+    favorite: ['favorite'],
+  },
+  purifier: {
+    off: ['power.off'],
+    power: ['power', 'power.on'],
+    auto: ['fanMode.auto'],
+    night: ['fanMode.night'],
+    favorite: ['fanMode.favorite'],
+  },
+  tv: {
+    off: ['power.off'],
+    power: ['power', 'power.on'],
+    volume_up: ['volume.up'],
+    mute: ['mute'],
+    youtube: ['cBrand.youtube'],
+    home: ['home'],
+  },
+  robot: {
+    off: ['dock'],
+    clean: ['clean.start', 'clean'],
+    pause: ['clean.pause'],
+    dock: ['dock'],
+    locate: ['locate'],
+  },
+};
+
+/**
+ * What `full` draws for a symbol with no control: these keys of its type that resolve on its main entity (the
+ * mockup's `FULLHAS22` m:8984, the buttons a full remote of the type has). A symbol with a control draws the
+ * whole control; `keys` adds extra buttons under it in both cases.
+ */
+export const FULL_KEYS: Readonly<Record<string, readonly string[]>> = {
+  ac: ['power', 'cool', 'heat', 'dry', 'fan_only', 'temp_up', 'temp_down'],
+  light: ['power'],
+  fan: ['power', 'speed_1', 'speed_3', 'speed_6', 'light'],
+  cover: ['open', 'stop', 'close'],
+  purifier: ['power', 'auto', 'night', 'favorite'],
+  tv: ['power', 'volume_up'],
+  robot: ['clean', 'pause', 'dock', 'locate'],
+};
+
+/**
+ * What a key does on a symbol's main entity when no button of its controls serves it: a service of the
+ * entity's own domain. The first list, for the demo and the tests; stage 3's adapter completes it.
  */
 export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  on: {
-    light: 'turn_on',
-    switch: 'turn_on',
-    fan: 'turn_on',
-    media_player: 'turn_on',
-    climate: 'turn_on',
-    input_boolean: 'turn_on',
-  },
   off: {
     light: 'turn_off',
     switch: 'turn_off',
     fan: 'turn_off',
     media_player: 'turn_off',
     climate: 'turn_off',
+    remote: 'turn_off',
     input_boolean: 'turn_off',
     cover: 'close_cover',
     vacuum: 'return_to_base',
@@ -714,33 +815,49 @@ export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, strin
     switch: 'toggle',
     fan: 'toggle',
     media_player: 'toggle',
+    climate: 'toggle',
+    remote: 'toggle',
     input_boolean: 'toggle',
     cover: 'toggle',
   },
   open: { cover: 'open_cover' },
-  stop: { cover: 'stop_cover', vacuum: 'stop' },
+  stop: { cover: 'stop_cover' },
   close: { cover: 'close_cover' },
+  volume_up: { media_player: 'volume_up' },
   clean: { vacuum: 'start' },
   pause: { vacuum: 'pause' },
   dock: { vacuum: 'return_to_base' },
   locate: { vacuum: 'locate' },
 };
 
+/** A button of a control as the server lists it: its id (a slug of its name) and its function. */
+export interface ControlButton {
+  id: string;
+  fn: string;
+}
+
 export type ResolvedKey = { control: string; button: string } | { entity: string; service: string } | null;
 
 /**
- * A key of a block or a timer on one symbol: the first of the symbol's controls that has a button with
- * that id, else the service of its main entity (KEY_SERVICES), else nothing (the key is left out for this
- * symbol). `buttonsOf` gives a control's button ids as the server lists them.
+ * A key of a block or a timer on one symbol: the first function of the key (TYPE_KEYS of the symbol's type)
+ * that a button of the symbol's controls has (controls in the symbol's order, buttons in the control's), else
+ * the service of its main entity (KEY_SERVICES), else nothing (the key is left out for this symbol, as is a
+ * key its type does not have).
+ * `buttonsOf` gives a control's buttons as the server lists them.
  */
 export function resolveKey(
-  symbol: Pick<HomeSymbol, 'controls' | 'entities'>,
+  symbol: Pick<HomeSymbol, 'type' | 'controls' | 'entities'>,
   key: string,
-  buttonsOf: (control: string) => readonly string[] | undefined,
+  buttonsOf: (control: string) => readonly ControlButton[] | undefined,
 ): ResolvedKey {
-  for (const control of symbol.controls) if (buttonsOf(control)?.includes(key)) return { control, button: key };
-  const main = symbol.entities[0];
   const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!own(TYPE_KEYS, symbol.type) || !own(TYPE_KEYS[symbol.type], key)) return null;
+  for (const fn of TYPE_KEYS[symbol.type][key])
+    for (const control of symbol.controls) {
+      const button = buttonsOf(control)?.find(b => b.fn === fn);
+      if (button) return { control, button: button.id };
+    }
+  const main = symbol.entities[0];
   if (!main || !own(KEY_SERVICES, key)) return null;
   const domain = main.split('.')[0];
   return own(KEY_SERVICES[key], domain) ? { entity: main, service: KEY_SERVICES[key][domain] } : null;
@@ -777,8 +894,9 @@ const READING_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const KEY = /^[a-z][a-z0-9_]{0,31}$/;
 const SERVICE = /^[a-z0-9_]+$/;
 const SERVER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** A control of the program's one list: `rf:`, `ir:` (today's remotes) or `hm:` (HomeManager's own), as controls.py. */
+const CONTROL_ID = /^(rf|ir|hm):[a-z0-9][a-z0-9_-]{0,63}$/;
 const ENTITY = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
-const ATTRIBUTE = /^[A-Za-z0-9_]{1,80}$/;
 const AREA = /^[a-z0-9_]{1,64}$/;
 const HA_DEVICE = /^[A-Za-z0-9_-]{1,64}$/;
 const ICON = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
@@ -790,15 +908,18 @@ const AUTOMATION = /^automation\.[a-z0-9_]+$/;
 const SCENE = /^scene\.[a-z0-9_]+$/;
 const PATH = /^\/[^ \t\r\n\u0000-\u001f\u007f]*$/;
 const URL_RE = /^([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\u0000-\u001f\u007f]+$/;
-const HTTPS = /^[^:]+:\/\/[^/]/;
+const HTTPS = /^[^:]+:\/\/[A-Za-z0-9[]/;
 /**
  * Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
  * the bidirectional and other format controls that change how text around them reads (U+202E…).
  */
-const FORBIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]/;
-/** A text made only of these shows nothing: spaces of every width, zero-width and filler characters. */
+const FORBIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]/;
+/**
+ * A text made only of these shows nothing: spaces of every width, zero-width, filler and tag characters,
+ * and the left-to-right and right-to-left marks (allowed inside a text, never alone).
+ */
 const INVISIBLE =
-  /^[\t\n\u000b\u000c\r \u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200d\u202f\u205f-\u2064\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0]*$/;
+  /^[\t\n\u000b\u000c\r \u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200f\u202f\u205f-\u2064\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\u{1d173}-\u{1d17a}\u{e0020}-\u{e007f}]*$/u;
 const UNSAFE_KEYS = ['__proto__', 'prototype', 'constructor'];
 
 type Obj = Record<string, unknown>;
@@ -828,8 +949,9 @@ export const FIELD_DEFAULTS = {
 
 /**
  * The home with every missing FIELD_DEFAULTS field filled; the server runs it on each home it reads or
- * receives and the browser on each home it gets, both before validateHome. Leaves `doc` unchanged (copies
- * what it fills) and never throws: whatever is not the shape it expects is left for validateHome.
+ * receives and the browser on each home it gets, both before validateHome. Leaves `doc` as it was, copies
+ * only what it fills (treat both as unchanging: never edit either) and never throws: whatever is not the
+ * shape it expects is left for validateHome.
  */
 export function withDefaults<T>(doc: T): T {
   if (!isObj(doc) || !isObj(doc.panels)) return doc;
@@ -854,6 +976,39 @@ export function withDefaults<T>(doc: T): T {
   if (Array.isArray(panels.own))
     panels.own = panels.own.map(o => (isObj(o) ? withBlocks(fill(o, FIELD_DEFAULTS.ownPanel)) : o));
   return { ...doc, panels } as T;
+}
+
+/** A share (0–1) rounded to 5 decimals, half up; anything else is left for validateHome. */
+const round5 = (v: unknown) => (typeof v === 'number' && v >= 0 && v <= 1 ? Math.round(v * 1e5) / 1e5 : v);
+
+/**
+ * The home with its shares rounded to 5 decimals (symbol positions and zone points: one pixel of a 20000 px
+ * plan is 0.00005), as the server stores it (normalize_home in app_validation.py). The interface runs it
+ * before sending. Copies only what it rounds (treat both as unchanging: never edit either), leaves `doc`
+ * as it was and never throws: whatever is not the shape it expects is left for validateHome.
+ */
+export function normalizeHome<T>(doc: T): T {
+  if (!isObj(doc)) return doc;
+  const out: Obj = { ...doc };
+  if (Array.isArray(doc.symbols))
+    out.symbols = doc.symbols.map(s => {
+      if (!isObj(s) || !isObj(s.position)) return s;
+      const position: Obj = { ...s.position };
+      for (const k of ['x', 'y']) if (has(position, k)) position[k] = round5(position[k]);
+      return { ...s, position };
+    });
+  if (Array.isArray(doc.spaces))
+    out.spaces = doc.spaces.map(sp =>
+      isObj(sp) && Array.isArray(sp.zone)
+        ? {
+            ...sp,
+            zone: sp.zone.map(ring =>
+              Array.isArray(ring) ? ring.map(pt => (Array.isArray(pt) ? pt.map(round5) : pt)) : ring,
+            ),
+          }
+        : sp,
+    );
+  return out as T;
 }
 
 /** The size the server measures: compact JSON in UTF-8, as validation.py does for the old homes. */
@@ -956,6 +1111,9 @@ function check(doc: unknown, out: Problem[]): void {
   const id = (v: unknown, path: string) => pattern(v, path, ID, 64);
   const symbolId = (v: unknown, path: string, empty = false) => pattern(v, path, SYMBOL_ID, 64, empty);
   const serverId = (v: unknown, path: string, empty = false) => pattern(v, path, SERVER_ID, 64, empty);
+  const controlId = (v: unknown, path: string, empty = false) => pattern(v, path, CONTROL_ID, 67, empty);
+  /** An attribute as HA stores it: any text of 1–80 characters, `''` = the main state. */
+  const attribute = (v: unknown, path: string) => text(v, path, 0, 80);
   const entity = (v: unknown, path: string, empty = false) => pattern(v, path, ENTITY, LIMITS.entity, empty);
   const icon = (v: unknown, path: string, empty = false) => pattern(v, path, ICON, 40, empty);
   const colour = (v: unknown, path: string, empty = false) => pattern(v, path, COLOUR, 7, empty);
@@ -1048,7 +1206,7 @@ function check(doc: unknown, out: Problem[]): void {
   const reading = (v: unknown, p: string): v is Obj => {
     if (!fields(v, p, ['entity', 'attribute'])) return false;
     if (has(v, 'entity')) entity(v.entity, at(p, 'entity'));
-    if (has(v, 'attribute')) pattern(v.attribute, at(p, 'attribute'), ATTRIBUTE, 80, true);
+    if (has(v, 'attribute')) attribute(v.attribute, at(p, 'attribute'));
     return true;
   };
   /** A SourceRef: says which form it has, '' when it is not an object. */
@@ -1132,6 +1290,11 @@ function check(doc: unknown, out: Problem[]): void {
             .filter((x): x is string => typeof x === 'string'),
         ),
       );
+  // the type of each symbol, for its keys (the first of two symbols with one id counts)
+  const symbolTypes = new Map<string, string>();
+  for (const s of entries(doc.symbols))
+    if (typeof s.id === 'string' && !symbolTypes.has(s.id))
+      symbolTypes.set(s.id, typeof s.type === 'string' && has(SYMBOL_TYPES, s.type) ? s.type : '');
 
   // —— plan ——
   if (has(doc, 'plan') && fields(doc.plan, 'plan', ['size', 'backgrounds', 'active'])) {
@@ -1157,7 +1320,10 @@ function check(doc: unknown, out: Problem[]): void {
           const okScope = has(img, 'scope') && pattern(img.scope, at(ip, 'scope'), ID, 64);
           const okSha = has(img, 'sha256') && pattern(img.sha256, at(ip, 'sha256'), SHA256, 64);
           if (has(img, 'format')) oneOf(img.format, at(ip, 'format'), IMAGE_FORMATS);
-          for (const k of ['w', 'h']) if (has(img, k)) num(img[k], at(ip, k), 1, LIMITS.imagePixels, true);
+          let sides = 0;
+          for (const k of ['w', 'h']) if (has(img, k) && num(img[k], at(ip, k), 1, LIMITS.imagePixels, true)) sides++;
+          if (sides === 2 && (img.w as number) * (img.h as number) > LIMITS.imageArea)
+            add(ip, 'rule', `an image may have ${LIMITS.imageArea} pixels at most`);
           if (okScope && okSha) images.add(`${img.scope}/${img.sha256}`);
         }
         if (has(b, 'light') && has(b, 'dark') && b.light === null && b.dark === null)
@@ -1219,7 +1385,7 @@ function check(doc: unknown, out: Problem[]): void {
     if (has(g, 'url')) url(g.url, at(p, 'url'));
     if (has(g, 'mobile')) url(g.mobile, at(p, 'mobile'));
     if (has(g, 'fallback')) oneOf(g.fallback, at(p, 'fallback'), FALLBACKS);
-    if (has(g, 'control')) serverId(g.control, at(p, 'control'), true);
+    if (has(g, 'control')) controlId(g.control, at(p, 'control'), true);
     if (has(g, 'piece')) serverId(g.piece, at(p, 'piece'), true);
     let nOptions = -1;
     if (has(g, 'options') && list(g.options, at(p, 'options'), LIMITS.chooseOptionsMax)) {
@@ -1227,7 +1393,7 @@ function check(doc: unknown, out: Problem[]): void {
       g.options.forEach((o, i) => {
         const op = at(at(p, 'options'), i);
         if (!fields(o, op, ['label', 'do', 'path', 'url'])) return;
-        if (has(o, 'label')) text(o.label, at(op, 'label'), 1, LIMITS.itemName);
+        if (has(o, 'label')) text(o.label, at(op, 'label'), 0, LIMITS.itemName);
         const okO = has(o, 'do') && oneOf(o.do, at(op, 'do'), CHOICE_DO);
         if (has(o, 'path')) path(o.path, at(op, 'path'));
         if (has(o, 'url')) url(o.url, at(op, 'url'));
@@ -1308,7 +1474,7 @@ function check(doc: unknown, out: Problem[]): void {
       const ctls = new Set<string>();
       if (has(s, 'controls') && list(s.controls, at(p, 'controls'), LIMITS.symbolControls)) {
         s.controls.forEach((c, k) => {
-          if (serverId(c, at(at(p, 'controls'), k))) ctls.add(c as string);
+          if (controlId(c, at(at(p, 'controls'), k))) ctls.add(c as string);
         });
         uniqueStrings(s.controls, at(p, 'controls'));
       }
@@ -1328,7 +1494,7 @@ function check(doc: unknown, out: Problem[]): void {
           if (has(r, 'id')) pattern(r.id, at(rp, 'id'), READING_ID, 40);
           if (typeof r.id === 'string') readingIds.add(r.id);
           if (has(r, 'entity')) entity(r.entity, at(rp, 'entity'));
-          if (has(r, 'attribute')) pattern(r.attribute, at(rp, 'attribute'), ATTRIBUTE, 80, true);
+          if (has(r, 'attribute')) attribute(r.attribute, at(rp, 'attribute'));
           if (typeof r.entity === 'string' && typeof r.attribute === 'string') {
             const key = `${r.entity}|${r.attribute}`;
             if (seen.has(key)) add(rp, 'duplicate', 'repeats an earlier one');
@@ -1343,7 +1509,7 @@ function check(doc: unknown, out: Problem[]): void {
         const ss = s.stateSource;
         if (fields(ss, sp, ['entity', 'attribute', 'readingType', 'sensor', 'threshold'])) {
           if (has(ss, 'entity')) entity(ss.entity, at(sp, 'entity'), true);
-          if (has(ss, 'attribute')) pattern(ss.attribute, at(sp, 'attribute'), ATTRIBUTE, 80, true);
+          if (has(ss, 'attribute')) attribute(ss.attribute, at(sp, 'attribute'));
           const okRt = has(ss, 'readingType') && oneOf(ss.readingType, at(sp, 'readingType'), READING_TYPES);
           if (has(ss, 'sensor')) entity(ss.sensor, at(sp, 'sensor'), true);
           if (has(ss, 'threshold')) num(ss.threshold, at(sp, 'threshold'), 0, LIMITS.thresholdMax);
@@ -1504,7 +1670,7 @@ function check(doc: unknown, out: Problem[]): void {
           ];
           if (!fields(c, cp, PIECE)) return;
           if (has(c, 'id')) id(c.id, at(cp, 'id'));
-          if (has(c, 'control') && serverId(c.control, at(cp, 'control')))
+          if (has(c, 'control') && controlId(c.control, at(cp, 'control')))
             ref(c.control, at(cp, 'control'), ctls, 'control of this symbol');
           if (has(c, 'piece')) serverId(c.piece, at(cp, 'piece'));
           if (has(c, 'at')) oneOf(c.at, at(cp, 'at'), ['', ...POS8]);
@@ -1541,9 +1707,22 @@ function check(doc: unknown, out: Problem[]): void {
 
   // —— panels ——
   // Where a block is: Now has no symbol of its own; a type's panel serves every symbol of its type, so it
-  // names no symbol, control or entity, only the symbol's readings and keys; an own panel may do both.
+  // names no symbol, control or entity of a symbol, only the symbol's readings and keys; an own panel may do both.
   type Where = 'now' | 'type' | 'own';
   const TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none";
+  // the type of the panel whose blocks are being checked (null in Now, or when the own panel's type is wrong)
+  let panelType: string | null = null;
+  /** The keys a key may be: those of the type of the symbol it names, or of the panel's type when it names none. */
+  const keysFor = (symbol: unknown): Readonly<Record<string, readonly string[]>> | null => {
+    const type = typeof symbol === 'string' && symbol !== '' ? symbolTypes.get(symbol) || null : panelType;
+    return type === null ? null : has(TYPE_KEYS, type) ? TYPE_KEYS[type] : {};
+  };
+  /** A key of a symbol (resolveKey): a word, and one of its type's keys when the type is known. */
+  const typeKey = (k: string, p: string, keys: Readonly<Record<string, readonly string[]>> | null) => {
+    if (keys === null || has(keys, k)) return true;
+    add(p, 'enum', 'is not a key of this type');
+    return false;
+  };
   const panelSource = (v: unknown, p: string, where: Where) => {
     const form = sourceRef(v, p);
     if (where === 'type' && form === 'entity') add(p, 'rule', "a type's panel reads the readings of its symbol");
@@ -1593,7 +1772,8 @@ function check(doc: unknown, out: Problem[]): void {
     } else if (v.do === 'key') {
       const ok = has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true);
       if (ok) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
-      if (has(v, 'key')) pattern(v.key, at(p, 'key'), KEY, 32);
+      if (has(v, 'key') && pattern(v.key, at(p, 'key'), KEY, 32))
+        typeKey(v.key as string, at(p, 'key'), keysFor(v.symbol));
       if (ok && where === 'type' && v.symbol !== '') add(at(p, 'symbol'), 'rule', TYPE_NAMES_NONE);
       if (ok && where === 'now' && v.symbol === '') add(at(p, 'symbol'), 'rule', 'in Now a key names its symbol');
     } else {
@@ -1679,7 +1859,7 @@ function check(doc: unknown, out: Problem[]): void {
         if (has(b, 'fabric')) colour(b.fabric, at(bp, 'fabric'), true);
       } else if (t === 'tiles') {
         items(
-          LIMITS.blockItems,
+          LIMITS.tileItems,
           (x, xp) => {
             if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
             if (has(x, 'source')) panelSource(x.source, at(xp, 'source'), where);
@@ -1697,7 +1877,7 @@ function check(doc: unknown, out: Problem[]): void {
       } else if (t === 'controls') {
         const okS = has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true);
         if (okS) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
-        const okC = has(b, 'control') && serverId(b.control, at(bp, 'control'), true);
+        const okC = has(b, 'control') && controlId(b.control, at(bp, 'control'), true);
         if (where === 'type') {
           if (okS && b.symbol !== '') add(at(bp, 'symbol'), 'rule', TYPE_NAMES_NONE);
           if (okC && b.control !== '') add(at(bp, 'control'), 'rule', TYPE_NAMES_NONE);
@@ -1710,27 +1890,19 @@ function check(doc: unknown, out: Problem[]): void {
         // the keys are buttons of the control the block names, or else keys of the symbol (resolveKey)
         const named = okC && b.control !== '';
         const keyRe = named ? SERVER_ID : KEY;
+        const keys = named ? null : keysFor(b.symbol);
+        const keyOk = (k: string, kp: string) => keyPattern(k, kp, keyRe) && typeKey(k, kp, keys);
         if (has(b, 'mode')) oneOf(b.mode, at(bp, 'mode'), CONTROL_MODES);
         if (has(b, 'keys') && b.keys !== null && list(b.keys, at(bp, 'keys'), LIMITS.blockKeys)) {
-          b.keys.forEach((k, j) => pattern(k, at(at(bp, 'keys'), j), keyRe, named ? 64 : 32));
+          b.keys.forEach((k, j) => {
+            const kp = at(at(bp, 'keys'), j);
+            if (pattern(k, kp, keyRe, named ? 64 : 32)) typeKey(k as string, kp, keys);
+          });
           uniqueStrings(b.keys, at(bp, 'keys'));
         }
         if (has(b, 'names'))
-          map(
-            b.names,
-            at(bp, 'names'),
-            LIMITS.blockKeys,
-            (k, kp) => keyPattern(k, kp, keyRe),
-            (x, xp) => text(x, xp, 1, LIMITS.itemName),
-          );
-        if (has(b, 'icons'))
-          map(
-            b.icons,
-            at(bp, 'icons'),
-            LIMITS.blockKeys,
-            (k, kp) => keyPattern(k, kp, keyRe),
-            (x, xp) => icon(x, xp),
-          );
+          map(b.names, at(bp, 'names'), LIMITS.blockKeys, keyOk, (x, xp) => text(x, xp, 0, LIMITS.itemName));
+        if (has(b, 'icons')) map(b.icons, at(bp, 'icons'), LIMITS.blockKeys, keyOk, (x, xp) => icon(x, xp));
         if (has(b, 'icon')) icon(b.icon, at(bp, 'icon'), true);
       } else if (t === 'switches') {
         items(
@@ -1755,7 +1927,7 @@ function check(doc: unknown, out: Problem[]): void {
         items(
           LIMITS.blockItems,
           (x, xp) => {
-            if (has(x, 'name')) text(x.name, at(xp, 'name'), 1, LIMITS.itemName);
+            if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
             if (has(x, 'icon')) icon(x.icon, at(xp, 'icon'), true);
             if (has(x, 'action')) action(x.action, at(xp, 'action'), where, SHORTCUT_DO);
           },
@@ -1782,6 +1954,7 @@ function check(doc: unknown, out: Problem[]): void {
     if (has(panels, 'now') && fields(panels.now, 'panels.now', ['followSpace', 'blocks'])) {
       const now = panels.now as Obj;
       if (has(now, 'followSpace')) bool(now.followSpace, 'panels.now.followSpace');
+      panelType = null;
       if (has(now, 'blocks')) blocks(now.blocks, 'panels.now.blocks', 'now');
     }
     if (has(panels, 'types'))
@@ -1794,6 +1967,7 @@ function check(doc: unknown, out: Problem[]): void {
             add(kp, 'enum', 'is not a symbol type');
             return false;
           }
+          panelType = k; // the panel checked next
           return true;
         },
         (x, xp) => {
@@ -1807,7 +1981,8 @@ function check(doc: unknown, out: Problem[]): void {
         if (!fields(o, op, ['id', 'name', 'type', 'blocks'])) return;
         if (has(o, 'id')) id(o.id, at(op, 'id'));
         if (has(o, 'name')) text(o.name, at(op, 'name'), 0, LIMITS.shortName);
-        if (has(o, 'type')) oneOf(o.type, at(op, 'type'), SYMBOL_TYPE_IDS);
+        const okType = has(o, 'type') && oneOf(o.type, at(op, 'type'), SYMBOL_TYPE_IDS);
+        panelType = okType ? (o.type as string) : null;
         if (has(o, 'blocks')) blocks(o.blocks, at(op, 'blocks'), 'own');
       });
     }

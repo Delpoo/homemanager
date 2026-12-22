@@ -224,7 +224,7 @@
         "dev0lounge0ac"
       ],
       "controls": [
-        "lounge-ac-ir"
+        "ir:lounge-ac"
       ],
       "standalone": false,
       "readings": [
@@ -360,7 +360,7 @@
       "pieces": [
         {
           "id": "side-power",
-          "control": "lounge-ac-ir",
+          "control": "ir:lounge-ac",
           "piece": "power",
           "at": "e",
           "dx": 44,
@@ -403,7 +403,7 @@
       ],
       "haDevices": [],
       "controls": [
-        "office-ac-ir"
+        "ir:office-ac"
       ],
       "standalone": false,
       "readings": [
@@ -497,7 +497,7 @@
       ],
       "haDevices": [],
       "controls": [
-        "lounge-tv-ir"
+        "ir:lounge-tv"
       ],
       "standalone": false,
       "readings": [
@@ -566,7 +566,7 @@
           "url": "",
           "mobile": "",
           "fallback": "more-info",
-          "control": "lounge-tv-ir",
+          "control": "ir:lounge-tv",
           "piece": "power",
           "options": []
         }
@@ -591,7 +591,7 @@
       ],
       "haDevices": [],
       "controls": [
-        "den-tv-ir"
+        "ir:den-tv"
       ],
       "standalone": false,
       "readings": [
@@ -804,7 +804,7 @@
       "entities": [],
       "haDevices": [],
       "controls": [
-        "desk-light-rf"
+        "rf:desk-light"
       ],
       "standalone": false,
       "readings": [],
@@ -892,7 +892,7 @@
       ],
       "haDevices": [],
       "controls": [
-        "ceiling-fan-rf"
+        "rf:ceiling-fan"
       ],
       "standalone": false,
       "readings": [
@@ -969,7 +969,7 @@
       "pieces": [
         {
           "id": "side-speed",
-          "control": "ceiling-fan-rf",
+          "control": "rf:ceiling-fan",
           "piece": "speed",
           "at": "s",
           "dx": 0,
@@ -1330,7 +1330,7 @@
       ],
       "haDevices": [],
       "controls": [
-        "lounge-blind-rf"
+        "rf:lounge-blind"
       ],
       "standalone": false,
       "readings": [
@@ -1548,7 +1548,9 @@
       "panel": "",
       "entities": [
         "fan.den_purifier",
-        "sensor.den_purifier_pm25"
+        "sensor.den_purifier_pm25",
+        "switch.den_purifier_child_lock",
+        "switch.den_purifier_uv"
       ],
       "haDevices": [],
       "controls": [],
@@ -1562,6 +1564,16 @@
         {
           "id": "pm25",
           "entity": "sensor.den_purifier_pm25",
+          "attribute": ""
+        },
+        {
+          "id": "child_lock",
+          "entity": "switch.den_purifier_child_lock",
+          "attribute": ""
+        },
+        {
+          "id": "uv",
+          "entity": "switch.den_purifier_uv",
           "attribute": ""
         }
       ],
@@ -2425,6 +2437,760 @@
         }
       },
       "pieces": []
+    },
+    {
+      "id": "den-ac",
+      "type": "ac",
+      "name": "Den AC",
+      "icon": "ac",
+      "space": "den",
+      "position": {
+        "x": 0.9,
+        "y": 0.2
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [],
+      "haDevices": [],
+      "controls": [
+        "ir:den-ac"
+      ],
+      "standalone": false,
+      "readings": [],
+      "stateSource": {
+        "entity": "",
+        "attribute": "",
+        "readingType": "sendOnly",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "ripple",
+        "while": "waves",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "kitchen-tv",
+      "type": "tv",
+      "name": "Kitchen TV",
+      "icon": "tv",
+      "space": "kitchen",
+      "position": {
+        "x": 0.25,
+        "y": 0.7
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "remote.kitchen_tv"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "state",
+          "entity": "remote.kitchen_tv",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "remote.kitchen_tv",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "soft",
+        "while": "glow",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "office-purifier",
+      "type": "purifier",
+      "name": "Office purifier",
+      "icon": "wind",
+      "space": "office",
+      "position": {
+        "x": 0.65,
+        "y": 0.2
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "fan.office_purifier",
+        "sensor.office_purifier_pm25",
+        "switch.office_purifier_child_lock"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "state",
+          "entity": "fan.office_purifier",
+          "attribute": ""
+        },
+        {
+          "id": "pm25",
+          "entity": "sensor.office_purifier_pm25",
+          "attribute": ""
+        },
+        {
+          "id": "child_lock",
+          "entity": "switch.office_purifier_child_lock",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "fan.office_purifier",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "fern",
+      "type": "plant",
+      "name": "Fern",
+      "icon": "leaf",
+      "space": "terrace",
+      "position": {
+        "x": 0.85,
+        "y": 0.82
+      },
+      "mobility": "portable",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "sensor.fern_moisture",
+        "sensor.fern_illuminance"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "moisture",
+          "entity": "sensor.fern_moisture",
+          "attribute": ""
+        },
+        {
+          "id": "illuminance",
+          "entity": "sensor.fern_illuminance",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "sensor.fern_moisture",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "solar-meter",
+      "type": "energy",
+      "name": "Solar meter",
+      "icon": "meter",
+      "space": "terrace",
+      "position": {
+        "x": 0.95,
+        "y": 0.75
+      },
+      "mobility": "fixed",
+      "infra": true,
+      "panel": "",
+      "entities": [
+        "sensor.solar_meter_power"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "power",
+          "entity": "sensor.solar_meter_power",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "sensor.solar_meter_power",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "freezer",
+      "type": "fridge",
+      "name": "Freezer",
+      "icon": "fridge",
+      "space": "kitchen",
+      "position": {
+        "x": 0.4,
+        "y": 0.7
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "sensor.freezer_temperature"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "temperature",
+          "entity": "sensor.freezer_temperature",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "sensor.freezer_temperature",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "terrace-climate",
+      "type": "climate",
+      "name": "Terrace climate",
+      "icon": "thermo",
+      "space": "terrace",
+      "position": {
+        "x": 0.8,
+        "y": 0.95
+      },
+      "mobility": "fixed",
+      "infra": true,
+      "panel": "",
+      "entities": [
+        "sensor.terrace_temperature",
+        "sensor.terrace_humidity"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "temperature",
+          "entity": "sensor.terrace_temperature",
+          "attribute": ""
+        },
+        {
+          "id": "humidity",
+          "entity": "sensor.terrace_humidity",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "sensor.terrace_temperature",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
+    },
+    {
+      "id": "water-pump",
+      "type": "custom",
+      "name": "Water pump",
+      "icon": "fire",
+      "space": "terrace",
+      "position": {
+        "x": 0.92,
+        "y": 0.95
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "switch.water_pump"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "state",
+          "entity": "switch.water_pump",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "switch.water_pump",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
     }
   ],
   "panels": {
@@ -2432,7 +3198,7 @@
       "followSpace": true,
       "blocks": [
         {
-          "id": "alerts",
+          "id": "t-alerts",
           "type": "alerts",
           "title": "",
           "size": "full",
@@ -2442,7 +3208,7 @@
           "max": 3
         },
         {
-          "id": "on",
+          "id": "t-on",
           "type": "on",
           "title": "",
           "size": "half",
@@ -2451,7 +3217,7 @@
           "allOff": true
         },
         {
-          "id": "energy",
+          "id": "t-energy",
           "type": "energy",
           "title": "",
           "size": "half",
@@ -2462,7 +3228,7 @@
           }
         },
         {
-          "id": "lounge-ac-keys",
+          "id": "b-7k2m9q",
           "type": "controls",
           "title": "",
           "size": "full",
@@ -2479,7 +3245,7 @@
           "icon": ""
         },
         {
-          "id": "switches",
+          "id": "b-r5w1zc",
           "type": "switches",
           "title": "",
           "size": "full",
@@ -2496,7 +3262,7 @@
           ]
         },
         {
-          "id": "shortcuts",
+          "id": "t-shortcuts",
           "type": "shortcuts",
           "title": "",
           "size": "full",
@@ -2548,7 +3314,7 @@
           ]
         },
         {
-          "id": "autos",
+          "id": "t-autos",
           "type": "autos",
           "title": "",
           "size": "full",
@@ -2556,7 +3322,7 @@
           "switches": true
         },
         {
-          "id": "timers",
+          "id": "t-timers",
           "type": "timers",
           "title": "",
           "size": "full",
@@ -2602,7 +3368,7 @@
           "other": true
         },
         {
-          "id": "vacuum-log",
+          "id": "b-x4n8p1",
           "type": "log",
           "title": "",
           "size": "half",
@@ -2615,7 +3381,7 @@
       "ac": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2630,7 +3396,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2644,7 +3410,7 @@
             "icon": ""
           },
           {
-            "id": "chart",
+            "id": "t-chart",
             "type": "chart",
             "title": "",
             "size": "full",
@@ -2661,7 +3427,7 @@
       "tv": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2676,7 +3442,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2684,7 +3450,9 @@
             "symbol": "",
             "control": "",
             "mode": "full",
-            "keys": null,
+            "keys": [
+              "mute"
+            ],
             "names": {},
             "icons": {},
             "icon": ""
@@ -2694,7 +3462,7 @@
       "light": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2709,7 +3477,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2727,7 +3495,7 @@
       "fan": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2742,7 +3510,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2760,7 +3528,7 @@
       "robot": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2775,7 +3543,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2789,7 +3557,7 @@
             "icon": ""
           },
           {
-            "id": "tiles",
+            "id": "t-tiles",
             "type": "tiles",
             "title": "",
             "size": "full",
@@ -2805,7 +3573,7 @@
             ]
           },
           {
-            "id": "readings",
+            "id": "t-readings",
             "type": "readings",
             "title": "",
             "size": "full",
@@ -2818,7 +3586,7 @@
       "cover": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2835,7 +3603,7 @@
             "fabric": "#C9B79C"
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2853,7 +3621,7 @@
             "icon": ""
           },
           {
-            "id": "timers",
+            "id": "t-timers",
             "type": "timers",
             "title": "",
             "size": "full",
@@ -2875,7 +3643,7 @@
       "purifier": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2890,7 +3658,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -2904,7 +3672,7 @@
             "icon": ""
           },
           {
-            "id": "tiles",
+            "id": "t-tiles",
             "type": "tiles",
             "title": "",
             "size": "full",
@@ -2920,13 +3688,36 @@
                 }
               }
             ]
+          },
+          {
+            "id": "t-switches",
+            "type": "switches",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "items": [
+              {
+                "name": "",
+                "source": {
+                  "reading": "uv"
+                },
+                "icon": ""
+              },
+              {
+                "name": "",
+                "source": {
+                  "reading": "child_lock"
+                },
+                "icon": ""
+              }
+            ]
           }
         ]
       },
       "plant": {
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2941,7 +3732,7 @@
             "fabric": ""
           },
           {
-            "id": "chart",
+            "id": "t-chart",
             "type": "chart",
             "title": "",
             "size": "full",
@@ -2954,7 +3745,7 @@
             "color": "#4F7A5A"
           },
           {
-            "id": "log",
+            "id": "t-log",
             "type": "log",
             "title": "",
             "size": "full",
@@ -2971,7 +3762,7 @@
         "type": "ac",
         "blocks": [
           {
-            "id": "hero",
+            "id": "t-hero",
             "type": "hero",
             "title": "",
             "size": "full",
@@ -2988,7 +3779,7 @@
             "fabric": ""
           },
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "",
             "size": "full",
@@ -3011,7 +3802,7 @@
             "icon": ""
           },
           {
-            "id": "timers",
+            "id": "b-q3r8t5",
             "type": "timers",
             "title": "",
             "size": "full",
@@ -3047,7 +3838,7 @@
         "type": "tv",
         "blocks": [
           {
-            "id": "controls",
+            "id": "t-controls",
             "type": "controls",
             "title": "Movie",
             "size": "full",

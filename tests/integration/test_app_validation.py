@@ -11,7 +11,9 @@ from custom_components.homemanager.app_validation import (
     FIELD_DEFAULTS,
     LIMITS,
     SCHEMA_VERSION,
+    TYPE_KEYS,
     home_bytes,
+    normalize_home,
     validate_home,
     with_defaults,
 )
@@ -100,8 +102,24 @@ def test_limits_and_lists_match_the_shared_copy():
     assert SHARED["schemaVersion"] == SCHEMA_VERSION
     assert SHARED["limits"] == LIMITS
     assert SHARED["defaults"] == FIELD_DEFAULTS
+    assert SHARED["typeKeys"] == TYPE_KEYS
     for name, values in SHARED["vocabularies"].items():
         assert list(getattr(app_validation, name)) == values, name
+
+
+def test_every_field_with_a_default_has_a_case_that_leaves_it_out():
+    def left(field, where):
+        return any(
+            case.get("defaults") and any("delete" in edit and edit["delete"][-1] == field and edit["delete"][-3] == where
+                                         for edit in case.get("edits", []))
+            for case in CASES
+        )
+
+    for field in FIELD_DEFAULTS["ownPanel"]:
+        assert left(field, "own"), f"ownPanel.{field}"
+    for kind, fields in FIELD_DEFAULTS["blocks"].items():
+        for field in fields:
+            assert left(field, "blocks"), f"blocks.{kind}.{field}"
 
 
 def test_size_fixture_stays_well_under_the_limit():
@@ -135,3 +153,23 @@ def test_with_defaults_fills_a_copy_and_never_raises():
     assert with_defaults({"panels": {"own": [None, {"blocks": [1, {"type": "hero"}]}]}}) == {
         "panels": {"own": [None, {"name": "", "blocks": [1, {"type": "hero", **FIELD_DEFAULTS["blocks"]["hero"]}]}]}
     }
+
+
+def test_normalize_home_rounds_the_shares_as_normalize_home_in_typescript():
+    for value, rounded in _read("app-schema/rounding.json"):
+        doc = {"symbols": [{"position": {"x": value, "y": value}}], "spaces": [{"zone": [[[value, value]]]}]}
+        out = normalize_home(doc)
+        assert out["symbols"][0]["position"] == {"x": rounded, "y": rounded}, value
+        assert out["spaces"][0]["zone"] == [[[rounded, rounded]]], value
+    doc = _read(BASES["world-demo"])
+    doc["symbols"][0]["position"]["x"] = 0.123456789
+    doc["spaces"][0]["zone"][0][0] = [0.0000049, 0.9999951]
+    before = json.dumps(doc)
+    out = normalize_home(doc)
+    assert json.dumps(doc) == before
+    assert out["symbols"][0]["position"]["x"] == 0.12346
+    assert out["spaces"][0]["zone"][0][0] == [0, 1]
+    assert validate_home(out) == []
+    assert normalize_home(_read(BASES["size"])) == _read(BASES["size"])
+    for odd in (None, 42, "home", [], {}, {"symbols": 1, "spaces": [None, {"zone": 7}, {"zone": [1, [2]]}]}, {"symbols": [{"position": {"x": True}}]}):
+        assert normalize_home(odd) == odd

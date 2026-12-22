@@ -18,6 +18,7 @@ LIMITS = {
     "homeBytes": 3 * 1024 * 1024,
     "images": 48,
     "imagePixels": 16384,
+    "imageArea": 40000000,
     "planSizeMin": 100,
     "planSizeMax": 20000,
     "backgrounds": 24,
@@ -53,6 +54,7 @@ LIMITS = {
     "ownPanels": 60,
     "blocks": 30,
     "blockItems": 12,
+    "tileItems": 48,
     "blockKeys": 24,
     "alertsMax": 10,
     "rules": 300,
@@ -127,7 +129,8 @@ DEVICE_DO = ("key", "service")
 ACTION_DATA_KEYS = ("brightness_pct", "percentage", "position", "volume_level", "temperature", "hvac_mode")
 RULE_OPS = (">", "<", "=", "!=")
 # Link schemes that never open from a gesture (only https and app links do, maqueta.html:6096).
-WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about", "filesystem", "ftp", "ws", "wss", "view-source")
+WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about", "filesystem", "ftp", "ws", "wss", "view-source",
+               "chrome", "chrome-extension", "edge", "opera", "brave", "vivaldi", "moz-extension")
 
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as ``lounge_ac``.
@@ -137,8 +140,9 @@ READING_ID = re.compile(r"[a-z][a-z0-9_]{0,39}")
 KEY = re.compile(r"[a-z][a-z0-9_]{0,31}")
 SERVICE = re.compile(r"[a-z0-9_]+")
 SERVER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+# A control of the program's one list: `rf:`, `ir:` (today's remotes) or `hm:` (HomeManager's own), as controls.py.
+CONTROL_ID = re.compile(r"(rf|ir|hm):[a-z0-9][a-z0-9_-]{0,63}")
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
-ATTRIBUTE = re.compile(r"[A-Za-z0-9_]{1,80}")
 AREA = re.compile(r"[a-z0-9_]{1,64}")
 HA_DEVICE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 ICON = re.compile(r"[a-zA-Z][a-zA-Z0-9]{0,39}")
@@ -150,14 +154,15 @@ AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 SCENE = re.compile(r"scene\.[a-z0-9_]+")
 PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f]*")
 URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f]+")
-HTTPS = re.compile(r"[^:]+://[^/]")
+HTTPS = re.compile(r"[^:]+://[A-Za-z0-9\[]")
 # Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
 # the bidirectional and other format controls that change how text around them reads (U+202E…).
-FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]")
-# A text made only of these shows nothing: spaces of every width, zero-width and filler characters.
+FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]")
+# A text made only of these shows nothing: spaces of every width, zero-width, filler and tag characters,
+# and the left-to-right and right-to-left marks (allowed inside a text, never alone).
 INVISIBLE = re.compile(
-    r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200d\u202f\u205f-\u2064"
-    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0]*"
+    r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200f\u202f\u205f-\u2064"
+    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0\U0001d173-\U0001d17a\U000e0020-\U000e007f]*"
 )
 UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
 
@@ -199,6 +204,39 @@ ACTION_FIELDS = {
     "service": ("entity", "service", "data"),
 }
 TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none"
+# The keys of each product type and the button functions that serve each one, best first: TYPE_KEYS in
+# schema.ts (resolveKey) and "typeKeys" in the shared limits.json. Here only the keys are checked.
+TYPE_KEYS = {
+    "ac": {
+        "off": ["power.off"], "power": ["power", "power.on"], "cool": ["acMode.cool"], "heat": ["acMode.heat"],
+        "dry": ["acMode.dry"], "fan_only": ["acMode.fan"], "temp_up": ["temp.up"], "temp_down": ["temp.down"],
+        "turbo": ["turbo"], "eco": ["eco"], "swing": ["swing"], "resend": ["sendState"],
+    },
+    "light": {
+        "off": ["power.off"], "power": ["power", "power.on"], "read": ["scene.read"], "relax": ["scene.relax"],
+        "night": ["scene.night"],
+    },
+    "fan": {
+        "off": ["power.off"], "power": ["power", "power.on"], "speed_1": ["speed.1"], "speed_3": ["speed.3"],
+        "speed_6": ["speed.6"], "light": ["light", "light.on"], "direction": ["direction"],
+    },
+    "cover": {
+        "off": ["coverPad.close"], "open": ["coverPad.open"], "stop": ["coverPad.stop"], "close": ["coverPad.close"],
+        "favorite": ["favorite"],
+    },
+    "purifier": {
+        "off": ["power.off"], "power": ["power", "power.on"], "auto": ["fanMode.auto"], "night": ["fanMode.night"],
+        "favorite": ["fanMode.favorite"],
+    },
+    "tv": {
+        "off": ["power.off"], "power": ["power", "power.on"], "volume_up": ["volume.up"], "mute": ["mute"],
+        "youtube": ["cBrand.youtube"], "home": ["home"],
+    },
+    "robot": {
+        "off": ["dock"], "clean": ["clean.start", "clean"], "pause": ["clean.pause"], "dock": ["dock"],
+        "locate": ["locate"],
+    },
+}
 
 
 # Fields that may be missing from a stored home, with the value they take then: a field added after
@@ -214,8 +252,8 @@ FIELD_DEFAULTS = {
 
 def with_defaults(doc: Any) -> Any:
     """The home with every missing FIELD_DEFAULTS field filled, to run on each home read or received before
-    validate_home. Leaves ``doc`` unchanged (copies what it fills) and never raises: whatever is not the
-    shape it expects is left for validate_home."""
+    validate_home. Leaves ``doc`` as it was, copies only what it fills (treat both as unchanging: never edit
+    either) and never raises: whatever is not the shape it expects is left for validate_home."""
     if not _is_obj(doc) or not _is_obj(doc.get("panels")):
         return doc
 
@@ -246,6 +284,44 @@ def with_defaults(doc: Any) -> Any:
     if isinstance(panels.get("own"), list):
         panels["own"] = [with_blocks(fill(own, FIELD_DEFAULTS["ownPanel"])) if _is_obj(own) else own for own in panels["own"]]
     return {**doc, "panels": panels}
+
+
+def _round5(value: Any) -> Any:
+    """A share (0–1) rounded to 5 decimals, half up, as JavaScript's Math.round(value * 1e5) / 1e5; anything
+    else is left for validate_home (whole numbers stay as they are)."""
+    if type(value) is not float or not 0 <= value <= 1:
+        return value
+    scaled = value * 100000
+    whole = math.floor(scaled)
+    return (whole + (1 if scaled - whole >= 0.5 else 0)) / 100000
+
+
+def normalize_home(doc: Any) -> Any:
+    """The home with its shares rounded to 5 decimals (symbol positions and zone points: one pixel of a
+    20000 px plan is 0.00005), to run on each home saved, as normalizeHome in schema.ts does before sending.
+    Copies only what it rounds (treat both as unchanging: never edit either), leaves ``doc`` as it was and
+    never raises: whatever is not the shape it expects is left for validate_home."""
+    if not _is_obj(doc):
+        return doc
+    out = dict(doc)
+    if isinstance(doc.get("symbols"), list):
+        def symbol(item: Any) -> Any:
+            if not _is_obj(item) or not _is_obj(item.get("position")):
+                return item
+            position = {key: _round5(value) if key in ("x", "y") else value for key, value in item["position"].items()}
+            return {**item, "position": position}
+        out["symbols"] = [symbol(item) for item in doc["symbols"]]
+    if isinstance(doc.get("spaces"), list):
+        def ring(points: Any) -> Any:
+            if not isinstance(points, list):
+                return points
+            return [[_round5(n) for n in point] if isinstance(point, list) else point for point in points]
+        out["spaces"] = [
+            {**space, "zone": [ring(item) for item in space["zone"]]}
+            if _is_obj(space) and isinstance(space.get("zone"), list) else space
+            for space in doc["spaces"]
+        ]
+    return out
 
 
 def home_bytes(doc: Any) -> int:
@@ -298,6 +374,9 @@ class _Check:
         self.space_ids: set[str] = set()
         self.symbol_ids: set[str] = set()
         self.reading_ids_of: dict[str, set[str]] = {}
+        self.symbol_types: dict[str, str] = {}
+        # the type of the panel whose blocks are being checked (None in Now, or when the own panel's type is wrong)
+        self.panel_type: str | None = None
         self.own_panels: dict[str, Any] = {}
 
     def add(self, path: str, code: str, message: str) -> None:
@@ -376,6 +455,13 @@ class _Check:
 
     def server_id(self, value: Any, path: str, empty: bool = False) -> bool:
         return self.pattern(value, path, SERVER_ID, 64, empty)
+
+    def control_id(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, CONTROL_ID, 67, empty)
+
+    def attribute(self, value: Any, path: str) -> bool:
+        """An attribute as HA stores it: any text of 1–80 characters, '' = the main state."""
+        return self.text(value, path, 0, 80)
 
     def entity(self, value: Any, path: str, empty: bool = False) -> bool:
         return self.pattern(value, path, ENTITY, L["entity"], empty)
@@ -470,7 +556,7 @@ class _Check:
         if "entity" in value:
             self.entity(value["entity"], _at(path, "entity"))
         if "attribute" in value:
-            self.pattern(value["attribute"], _at(path, "attribute"), ATTRIBUTE, 80, True)
+            self.attribute(value["attribute"], _at(path, "attribute"))
         return True
 
     def source_ref(self, value: Any, path: str) -> str:
@@ -527,6 +613,12 @@ class _Check:
                 self.reading_ids_of[item["id"]] = {
                     reading["id"] for reading in _entries(item.get("readings")) if isinstance(reading.get("id"), str)
                 }
+        # the type of each symbol, for its keys (the first of two symbols with one id counts)
+        self.symbol_types = {}
+        for item in _entries(doc.get("symbols")):
+            if isinstance(item.get("id"), str) and item["id"] not in self.symbol_types:
+                kind = item.get("type")
+                self.symbol_types[item["id"]] = kind if isinstance(kind, str) and kind in SYMBOL_TYPE_IDS else ""
 
         if "plan" in doc:
             self.plan(doc["plan"])
@@ -576,9 +668,12 @@ class _Check:
                     ok_sha = "sha256" in image and self.pattern(image["sha256"], _at(image_path, "sha256"), SHA256, 64)
                     if "format" in image:
                         self.one_of(image["format"], _at(image_path, "format"), IMAGE_FORMATS)
+                    sides = 0
                     for key in ("w", "h"):
-                        if key in image:
-                            self.num(image[key], _at(image_path, key), 1, L["imagePixels"], True)
+                        if key in image and self.num(image[key], _at(image_path, key), 1, L["imagePixels"], True):
+                            sides += 1
+                    if sides == 2 and image["w"] * image["h"] > L["imageArea"]:
+                        self.add(image_path, "rule", f"an image may have {L['imageArea']} pixels at most")
                     if ok_scope and ok_sha:
                         images.add(f"{image['scope']}/{image['sha256']}")
                 if "light" in background and "dark" in background and background["light"] is None and background["dark"] is None:
@@ -650,7 +745,7 @@ class _Check:
         if "fallback" in gesture:
             self.one_of(gesture["fallback"], _at(path, "fallback"), FALLBACKS)
         if "control" in gesture:
-            self.server_id(gesture["control"], _at(path, "control"), True)
+            self.control_id(gesture["control"], _at(path, "control"), True)
         if "piece" in gesture:
             self.server_id(gesture["piece"], _at(path, "piece"), True)
         options = -1
@@ -661,7 +756,7 @@ class _Check:
                 if not self.fields(option, option_path, ("label", "do", "path", "url")):
                     continue
                 if "label" in option:
-                    self.text(option["label"], _at(option_path, "label"), 1, L["itemName"])
+                    self.text(option["label"], _at(option_path, "label"), 0, L["itemName"])
                 ok_option = "do" in option and self.one_of(option["do"], _at(option_path, "do"), CHOICE_DO)
                 if "path" in option:
                     self.path(option["path"], _at(option_path, "path"))
@@ -725,7 +820,7 @@ class _Check:
         controls: set[str] = set()
         if "controls" in symbol and self.list(symbol["controls"], _at(path, "controls"), L["symbolControls"]):
             for index, item in enumerate(symbol["controls"]):
-                if self.server_id(item, _at(_at(path, "controls"), index)):
+                if self.control_id(item, _at(_at(path, "controls"), index)):
                     controls.add(item)
             self.unique_strings(symbol["controls"], _at(path, "controls"))
         if "standalone" in symbol and isinstance(symbol["standalone"], bool):
@@ -750,7 +845,7 @@ class _Check:
                 if "entity" in item:
                     self.entity(item["entity"], _at(reading_path, "entity"))
                 if "attribute" in item:
-                    self.pattern(item["attribute"], _at(reading_path, "attribute"), ATTRIBUTE, 80, True)
+                    self.attribute(item["attribute"], _at(reading_path, "attribute"))
                 if isinstance(item.get("entity"), str) and isinstance(item.get("attribute"), str):
                     key = f"{item['entity']}|{item['attribute']}"
                     if key in seen:
@@ -764,7 +859,7 @@ class _Check:
                 if "entity" in source:
                     self.entity(source["entity"], _at(source_path, "entity"), True)
                 if "attribute" in source:
-                    self.pattern(source["attribute"], _at(source_path, "attribute"), ATTRIBUTE, 80, True)
+                    self.attribute(source["attribute"], _at(source_path, "attribute"))
                 ok_reading = "readingType" in source and self.one_of(source["readingType"], _at(source_path, "readingType"), READING_TYPES)
                 if "sensor" in source:
                     self.entity(source["sensor"], _at(source_path, "sensor"), True)
@@ -899,7 +994,7 @@ class _Check:
                 continue
             if "id" in piece:
                 self.id(piece["id"], _at(piece_path, "id"))
-            if "control" in piece and self.server_id(piece["control"], _at(piece_path, "control")):
+            if "control" in piece and self.control_id(piece["control"], _at(piece_path, "control")):
                 self.ref(piece["control"], _at(piece_path, "control"), controls, "control of this symbol")
             if "piece" in piece:
                 self.server_id(piece["piece"], _at(piece_path, "piece"))
@@ -969,6 +1064,18 @@ class _Check:
         else:
             self.add(path, "type", "must be a number or text")
 
+    def keys_for(self, symbol: Any) -> dict | None:
+        """The keys a key may be: those of the type of the symbol it names, or of the panel's type when it names none."""
+        kind = (self.symbol_types.get(symbol) or None) if isinstance(symbol, str) and symbol != "" else self.panel_type
+        return None if kind is None else TYPE_KEYS.get(kind, {})
+
+    def type_key(self, key: str, path: str, keys: dict | None) -> bool:
+        """A key of a symbol (resolveKey): one of its type's keys when the type is known."""
+        if keys is None or key in keys:
+            return True
+        self.add(path, "enum", "is not a key of this type")
+        return False
+
     def action_key(self, key: str, path: str) -> bool:
         if key in ACTION_DATA_KEYS:
             return True
@@ -1002,8 +1109,8 @@ class _Check:
             ok = "symbol" in action and self.symbol_id(action["symbol"], _at(path, "symbol"), True)
             if ok:
                 self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
-            if "key" in action:
-                self.pattern(action["key"], _at(path, "key"), KEY, 32)
+            if "key" in action and self.pattern(action["key"], _at(path, "key"), KEY, 32):
+                self.type_key(action["key"], _at(path, "key"), self.keys_for(action.get("symbol")))
             if ok and where == "type" and action["symbol"] != "":
                 self.add(_at(path, "symbol"), "rule", TYPE_NAMES_NONE)
             if ok and where == "now" and action["symbol"] == "":
@@ -1089,7 +1196,7 @@ class _Check:
                     self.panel_source(item["source"], _at(item_path, "source"), where)
                 if "sub" in item and item["sub"] is not None:
                     self.panel_source(item["sub"], _at(item_path, "sub"), where)
-            self.items(block, path, L["blockItems"], ("name", "source", "sub"), tile)
+            self.items(block, path, L["tileItems"], ("name", "source", "sub"), tile)
         elif kind == "chart":
             if "source" in block:
                 self.panel_source(block["source"], _at(path, "source"), where)
@@ -1106,7 +1213,7 @@ class _Check:
             ok_symbol = "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True)
             if ok_symbol:
                 self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
-            ok_control = "control" in block and self.server_id(block["control"], _at(path, "control"), True)
+            ok_control = "control" in block and self.control_id(block["control"], _at(path, "control"), True)
             if where == "type":
                 if ok_symbol and block["symbol"] != "":
                     self.add(_at(path, "symbol"), "rule", TYPE_NAMES_NONE)
@@ -1120,19 +1227,23 @@ class _Check:
             # the keys are buttons of the control the block names, or else keys of the symbol (resolveKey)
             named = ok_control and block["control"] != ""
             key_regex = SERVER_ID if named else KEY
+            keys = None if named else self.keys_for(block.get("symbol"))
+
+            def key_ok(key: str, key_path: str) -> bool:
+                return self.key_pattern(key, key_path, key_regex) and self.type_key(key, key_path, keys)
             if "mode" in block:
                 self.one_of(block["mode"], _at(path, "mode"), CONTROL_MODES)
             if "keys" in block and block["keys"] is not None and self.list(block["keys"], _at(path, "keys"), L["blockKeys"]):
                 for index, key in enumerate(block["keys"]):
-                    self.pattern(key, _at(_at(path, "keys"), index), key_regex, 64 if named else 32)
+                    key_path = _at(_at(path, "keys"), index)
+                    if self.pattern(key, key_path, key_regex, 64 if named else 32):
+                        self.type_key(key, key_path, keys)
                 self.unique_strings(block["keys"], _at(path, "keys"))
             if "names" in block:
-                self.map(block["names"], _at(path, "names"), L["blockKeys"],
-                         lambda key, key_path: self.key_pattern(key, key_path, key_regex),
-                         lambda value, value_path: self.text(value, value_path, 1, L["itemName"]))
+                self.map(block["names"], _at(path, "names"), L["blockKeys"], key_ok,
+                         lambda value, value_path: self.text(value, value_path, 0, L["itemName"]))
             if "icons" in block:
-                self.map(block["icons"], _at(path, "icons"), L["blockKeys"],
-                         lambda key, key_path: self.key_pattern(key, key_path, key_regex),
+                self.map(block["icons"], _at(path, "icons"), L["blockKeys"], key_ok,
                          lambda value, value_path: self.icon(value, value_path))
             if "icon" in block:
                 self.icon(block["icon"], _at(path, "icon"), True)
@@ -1160,7 +1271,7 @@ class _Check:
         elif kind == "shortcuts":
             def shortcut(item: dict, item_path: str) -> None:
                 if "name" in item:
-                    self.text(item["name"], _at(item_path, "name"), 1, L["itemName"])
+                    self.text(item["name"], _at(item_path, "name"), 0, L["itemName"])
                 if "icon" in item:
                     self.icon(item["icon"], _at(item_path, "icon"), True)
                 if "action" in item:
@@ -1192,6 +1303,7 @@ class _Check:
         if "now" in panels and self.fields(panels["now"], "panels.now", ("followSpace", "blocks")):
             if "followSpace" in panels["now"]:
                 self.bool(panels["now"]["followSpace"], "panels.now.followSpace")
+            self.panel_type = None
             if "blocks" in panels["now"]:
                 self.blocks(panels["now"]["blocks"], "panels.now.blocks", "now")
         if "types" in panels:
@@ -1199,6 +1311,7 @@ class _Check:
                 if key not in SYMBOL_TYPE_IDS:
                     self.add(key_path, "enum", "is not a symbol type")
                     return False
+                self.panel_type = key  # the panel checked next
                 return True
 
             def type_panel(value: Any, value_path: str) -> None:
@@ -1215,8 +1328,8 @@ class _Check:
                     self.id(own["id"], _at(path, "id"))
                 if "name" in own:
                     self.text(own["name"], _at(path, "name"), 0, L["shortName"])
-                if "type" in own:
-                    self.one_of(own["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
+                ok_type = "type" in own and self.one_of(own["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
+                self.panel_type = own["type"] if ok_type else None
                 if "blocks" in own:
                     self.blocks(own["blocks"], _at(path, "blocks"), "own")
 
