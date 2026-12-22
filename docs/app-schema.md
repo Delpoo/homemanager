@@ -962,9 +962,9 @@ Only what needs the interface of stage 3 to answer:
   templates; `timers.py` takes `{ control, button, when?, home, symbol, minutes }` and reads the
   symbol's state with `state_source.py` for `when`; services with values (`KEY_VALUE_SERVICES`).
 - **Stage 5:** the creation guide and the Editor's «Qué botón es» fill each IR and `hm:` button's
-  `fn`; until then those buttons serve no key. «Qué botón es» gains a purifier tab (`purMode`) and
-  the air pieces (`acTemp`, `acStep`, `fanSpeed6`, `fanSpeed5`), which today only the v24 world's
-  pieces use (m:7820–7824, m:7900–7904); IR controls gain parts, named as RF parts. When the v24
-  world is converted, the fan's light piece (m:7900, a `power` piece named «Luz») becomes
-  `lightOn`.
+  `fn`; until then those buttons serve no key. «Qué botón es» gains a purifier tab (`purMode`), the
+  air's pieces (`acTemp`, `acStep`) and the fan's speeds (`fanSpeed6`, `fanSpeed5`), which today
+  only the v24 world's pieces use (m:7820–7824, m:7900–7904); IR controls gain parts, named as RF
+  parts. When the v24 world is converted, the fan's light piece (m:7900, a `power` piece named
+  «Luz») becomes `lightOn`.
 - **Stage 6:** showing how much of the 3 MiB a home uses.
