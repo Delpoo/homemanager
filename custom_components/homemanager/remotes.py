@@ -101,6 +101,10 @@ class RemotesLibrary:
         raw = self._ir_data["remotes"].get(remote_id)
         return stored(raw.get("updated_at")) if isinstance(raw, dict) else None
 
+    def ir_ids_taken(self) -> set[str]:
+        """Ids of infrared remotes, present and retired: a new remote never reuses one."""
+        return set(self._ir_data["remotes"]) | set(_retired(self._ir_data.get("retired")))
+
     def ir_capture(self, remote_id: str, button_id: str) -> dict[str, Any]:
         capture = self._ir_data["remotes"][remote_id]["buttons"][button_id].get("capture")
         return capture if isinstance(capture, dict) else {}

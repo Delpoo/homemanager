@@ -3,9 +3,11 @@
 The integration stores homes (spaces, devices, bindings and the SVG plan) in
 .storage, exposes them over the authenticated websocket, serves the frontend
 bundle and registers the HomeManager sidebar panel. Entity commands run in the
-user's HA session. Two parts call services themselves: the RF remote manager
-(rf.py) sends stored codes through ESPHome transmitters, and timers (timers.py)
-run one action at a set moment with the context of the person who started it.
+user's HA session. Three parts call services themselves: the RF remote manager
+(rf.py) sends stored codes through ESPHome transmitters, timers (timers.py)
+run one action at a set moment with the context of the person who started it,
+and a button of a Home Assistant control (controls.py) runs its action with the
+context of the person who pressed it.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .controls import DATA_CONTROLS, HmControls
 from .controls_websocket import async_register as async_register_controls
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
 from .diagnostic_websocket import async_register as async_register_diagnostics
@@ -61,6 +64,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     absolute = AbsoluteRemotes(hass, remotes, ir)
     await absolute.async_load()
     hass.data[DATA_ABSOLUTE] = absolute
+    controls = HmControls(hass, rf, remotes, ir)
+    await controls.async_load()
+    hass.data[DATA_CONTROLS] = controls
     libraries = IrLibraries(hass)
     await libraries.async_load()
     hass.data[DATA_IR_LIBRARIES] = libraries
@@ -99,6 +105,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if absolute := hass.data.pop(DATA_ABSOLUTE, None):
         await absolute.async_close()
     hass.data.pop(DATA_REMOTES, None)
+    if controls := hass.data.pop(DATA_CONTROLS, None):
+        controls.listeners.clear()
     if diagnostics := hass.data.pop(DATA_DIAGNOSTICS, None):
         await diagnostics.async_close()
     if ir := hass.data.pop(DATA_IR, None):

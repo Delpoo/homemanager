@@ -5,6 +5,9 @@ active user who is an administrator or a viewer chosen in the integration option
 saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remotes/library`,
 `remotes/absolute`, `remotes/resources`) keep working as they were.
 
+- `remotes/controls` (+ `/subscribe`): every control, as readers see it;
+- `remotes/press`: a button of any control; a Home Assistant button runs with the presser's context;
+- `remotes/control/get|save|delete`: HomeManager's own controls (`ha`, `none`), administrators;
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
   save the favourite, POWERFUL); `remotes/absolute` stays the administrator's command;
 - `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control.
@@ -23,10 +26,39 @@ from homeassistant.core import HomeAssistant, callback
 
 from .absolute_remotes import DATA_ABSOLUTE, SEND_COMMANDS, AbsoluteRemotes
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
+from .control_revision import NOT_SENT
+from .controls import DATA_CONTROLS, HmControls
 from .errors import ModelError
+from .remotes import DATA_REMOTES
+from .rf_model import MAX_DESCRIPTION, MAX_NAME, MAX_WIDGETS
+from .rf_websocket import DATA_RF
 from .websocket import _read_allowed
 
+CONTROL_ID = vol.All(str, vol.Length(min=4, max=80))
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
+REVISION = vol.Any(None, vol.All(str, vol.Length(max=40)))
+BUTTON = {
+    vol.Optional("id"): ITEM_ID,
+    vol.Required("name"): vol.All(str, vol.Length(max=MAX_NAME)),
+    vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
+    vol.Optional("service"): vol.Any(None, vol.All(str, vol.Length(max=160))),
+    vol.Optional("target"): vol.Any(None, dict),
+    vol.Optional("data"): vol.Any(None, dict),
+}
+CONTROL = {
+    vol.Optional("name"): vol.All(str, vol.Length(max=MAX_NAME)),
+    vol.Optional("how"): vol.In(("ha", "none")),
+    vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
+    vol.Optional("description"): vol.Any(None, vol.All(str, vol.Length(max=MAX_DESCRIPTION))),
+    vol.Optional("buttons"): vol.All([BUTTON], vol.Length(max=64)),
+    vol.Optional("layout"): vol.Any(None, vol.All(list, vol.Length(max=MAX_WIDGETS))),
+}
+
+
+def _controls(hass: HomeAssistant) -> HmControls:
+    if (controls := hass.data.get(DATA_CONTROLS)) is None:
+        raise ModelError("not_loaded", "the HomeManager integration is not loaded")
+    return controls
 
 
 def _absolute(hass: HomeAssistant) -> AbsoluteRemotes:
@@ -44,7 +76,8 @@ def _still_reader(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    for command in (ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe):
+    for command in (ws_controls, ws_controls_subscribe, ws_press, ws_control_get, ws_control_save, ws_control_delete,
+                    ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe):
         websocket_api.async_register_command(hass, command)
 
 
@@ -55,6 +88,17 @@ async def _send(connection: websocket_api.ActiveConnection, msg_id: int, work: A
         connection.send_error(msg_id, error.code, str(error))
         return
     connection.send_result(msg_id, result)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/controls"})
+@callback
+def ws_controls(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+    try:
+        connection.send_result(msg["id"], {"controls": _controls(hass).controls()})
+    except ModelError as error:
+        connection.send_error(msg["id"], error.code, str(error))
 
 
 def _subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg_id: int,
@@ -77,6 +121,87 @@ def _subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
 
     connection.subscriptions[msg_id] = stop
     connection.send_result(msg_id)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/controls/subscribe"})
+@callback
+def ws_controls_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Pushes an empty event whenever a control changes (RF, IR or HomeManager's own); clients read the list again."""
+    msg_id = msg["id"]
+    if not _read_allowed(hass, connection, msg_id):
+        return
+    try:
+        controls, rf, library = _controls(hass), hass.data[DATA_RF], hass.data[DATA_REMOTES]
+    except (ModelError, KeyError):
+        connection.send_error(msg_id, "not_loaded", "the HomeManager integration is not loaded")
+        return
+    _subscribe(hass, connection, msg_id, [controls.subscribe, rf.async_subscribe, library.subscribe_ir],
+               lambda: connection.send_message(websocket_api.event_message(msg_id, {})))
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/press",
+    vol.Required("control_id"): CONTROL_ID,
+    vol.Required("button_id"): ITEM_ID,
+})
+@websocket_api.async_response
+async def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Answers {result: "sent", via: rf|ir|ha, emitter: name or null}; a button with no signal is `no_signal`."""
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+
+    async def work() -> dict[str, Any]:
+        return await _controls(hass).async_press(msg["control_id"], msg["button_id"], connection.context(msg))
+
+    await _send(connection, msg["id"], work())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/control/get", vol.Required("control_id"): CONTROL_ID})
+@callback
+def ws_control_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A control as the list shows it, plus the action, target and data of each Home Assistant button."""
+    try:
+        connection.send_result(msg["id"], _controls(hass).control(msg["control_id"], commands=True))
+    except ModelError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/control/save",
+    # Omitted: a new control (name and how required); its id comes from its name.
+    vol.Optional("control_id"): CONTROL_ID,
+    vol.Required("control"): CONTROL,
+    vol.Optional("expected_updated_at"): REVISION,
+})
+@websocket_api.async_response
+async def ws_control_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> dict[str, Any]:
+        controls = _controls(hass)
+        task = hass.async_create_task(controls.async_save(msg.get("control_id"), msg["control"],
+                                                          msg.get("expected_updated_at", NOT_SENT)), "HomeManager control save")
+        return await asyncio.shield(task)
+
+    await _send(connection, msg["id"], work())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/control/delete",
+    vol.Required("control_id"): CONTROL_ID,
+    vol.Optional("expected_updated_at"): REVISION,
+})
+@websocket_api.async_response
+async def ws_control_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> dict[str, Any]:
+        controls = _controls(hass)
+        task = hass.async_create_task(controls.async_delete(msg["control_id"], msg.get("expected_updated_at", NOT_SENT)),
+                                      "HomeManager control delete")
+        await asyncio.shield(task)
+        return {}
+
+    await _send(connection, msg["id"], work())
 
 
 @websocket_api.websocket_command({
