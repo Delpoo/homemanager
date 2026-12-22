@@ -1,0 +1,1141 @@
+"""Home document of the new program (schemaVersion 1), checked the same way as the browser.
+
+docs/app-schema.md explains every field. src/hm-ui/model/schema.ts holds the same rules; both run
+over tests/fixtures/app-schema/ and must return the same problems (path and code). Stage 3 uses
+``validate_home`` for ``app/home/save``; no websocket command uses it yet.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from typing import Any
+
+SCHEMA_VERSION = 1
+
+LIMITS = {
+    "homeBytes": 3 * 1024 * 1024,
+    "images": 48,
+    "imagePixels": 16384,
+    "planSizeMin": 100,
+    "planSizeMax": 20000,
+    "backgrounds": 24,
+    "fitScaleMin": 50,
+    "fitScaleMax": 200,
+    "spaces": 100,
+    "zoneRings": 8,
+    "zoneRingPointsMin": 3,
+    "zoneRingPoints": 200,
+    "symbols": 200,
+    "symbolEntities": 32,
+    "symbolHaDevices": 8,
+    "symbolControls": 8,
+    "symbolReadings": 32,
+    "symbolScaleMin": 50,
+    "symbolScaleMax": 250,
+    "dataItems": 12,
+    "dataRanges": 8,
+    "dataStates": 32,
+    "dataLabel": 16,
+    "sidePieces": 4,
+    "pieceOffset": 2000,
+    "pieceWidthMin": 24,
+    "pieceWidthMax": 260,
+    "pieceHeightMin": 24,
+    "pieceHeightMax": 240,
+    "pieceOpacityMin": 30,
+    "zoomAtMin": 110,
+    "zoomAtMax": 300,
+    "chooseOptionsMin": 2,
+    "chooseOptionsMax": 4,
+    "thresholdMax": 100000,
+    "ownPanels": 60,
+    "blocks": 30,
+    "blockItems": 12,
+    "blockKeys": 24,
+    "alertsMax": 10,
+    "rules": 300,
+    "phones": 10,
+    "minutesMax": 1440,
+    "automationsInNow": 100,
+    "timerShortcuts": 12,
+    "palette": 24,
+    "zoomMin": 0.6,
+    "zoomMax": 3,
+    "name": 80,
+    "shortName": 60,
+    "itemName": 40,
+    "path": 512,
+    "url": 2048,
+    "entity": 255,
+    "stateKey": 64,
+    "ruleText": 64,
+}
+L = LIMITS
+
+SYMBOL_TYPE_IDS = ("ac", "tv", "light", "fan", "robot", "cover", "purifier", "plant", "energy", "fridge", "door", "climate", "custom")
+STYLE_IDS = ("normal", "digital", "retro", "color", "glass")
+POS9 = ("nw", "n", "ne", "w", "c", "e", "sw", "s", "se")
+POS8 = ("nw", "n", "ne", "w", "e", "sw", "s", "se")
+MOBILITY = ("fixed", "editable", "portable")
+READING_TYPES = ("reported", "measured", "sendOnly")
+MODULES = ("device", "indicators", "rules", "gestures", "anim", "controls")
+SHAPES = ("", "circle", "pill", "dot", "icon")
+SHOW_TYPES = ("text", "badge", "ring", "fill", "border", "led", "iconColor")
+SINGLE_SHOW = ("ring", "border", "fill", "iconColor")
+COLOR_MODES = ("fixed", "state", "ranges")
+SIZES3 = ("s", "m", "l")
+FILL_FROM = ("b", "t", "l")
+ANIM_ON = ("none", "flash", "ripple", "soft", "pop")
+ANIM_WHILE = ("none", "glow", "breathe", "spin", "waves", "blink")
+ANIM_CHANGE = ("pulse", "none")
+ANIM_SPEED = ("s", "n", "f")
+ALERT_ANIM = ("halo", "shake", "blink", "none")
+ALERT_MARK = ("none", "number", "icon")
+SEVERITIES = ("info", "warn", "crit")
+GESTURE_DO = ("", "@screen", "@more-info", "@navigate", "@url", "@choose", "@none", "@piece")
+CHOICE_DO = ("", "@screen", "@more-info", "@navigate", "@url")
+FALLBACKS = ("", "more-info", "screen", "panel")
+PIECE_SIZES = ("s", "m", "l", "xl")
+PIECE_SHOW = ("iconValue", "value", "icon", "name")
+PIECE_VIS = ("always", "zoom", "select")
+CORNERS = ("", "square", "round", "pill")
+RELIEF = ("raised", "flat", "outline")
+ORIENT = ("h", "v")
+ROTATIONS = (0, 90, 180, 270)
+IMAGE_FORMATS = ("svg", "png", "jpg")
+BLOCK_TYPES = ("hero", "tiles", "chart", "energy", "controls", "switches", "alerts", "on", "shortcuts", "autos", "timers", "readings", "log")
+BLOCK_SIZES = ("full", "half")
+SCENES = ("window", "fan", "light", "ac", "purifier", "plant", "tv", "robot")
+WINDOWS = ("roller", "venetian", "vertical", "curtains", "curtain")
+WINDOW_SIDES = ("l", "r")
+LANDS = ("garden", "sky", "city")
+SKIES = ("auto", "day", "sunset", "night")
+PERIODS = ("24h", "7d", "30d")
+CHART_STYLES = ("line", "bars")
+CONTROL_MODES = ("full", "keys", "one")
+ALERT_SCOPES = ("all", "warn", "crit")
+ACTIONS = ("scene", "automation", "open", "button")
+RULE_OPS = (">", "<", "=", "!=")
+
+ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SERVER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
+ATTRIBUTE = re.compile(r"[A-Za-z0-9_]{1,80}")
+AREA = re.compile(r"[a-z0-9_]{1,64}")
+HA_DEVICE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+ICON = re.compile(r"[a-zA-Z][a-zA-Z0-9]{0,39}")
+COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
+SHA256 = re.compile(r"[a-f0-9]{64}")
+FORM = re.compile(r"[a-z][a-zA-Z0-9]{0,23}")
+NOTIFY = re.compile(r"notify\.[a-z0-9_]+")
+AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
+SCENE = re.compile(r"scene\.[a-z0-9_]+")
+PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f]*")
+URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f]+")
+BAD_SCHEMES = ("javascript", "data", "vbscript", "file")
+CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+BLANK = re.compile(r"[ \t\r\n]*")
+UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
+
+ROOT = ("schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "timerShortcuts", "settings")
+SYMBOL = (
+    "id", "type", "name", "icon", "space", "position", "mobility", "infra", "panel", "entities", "haDevices", "controls",
+    "standalone", "readings", "stateSource", "modules", "look", "data", "anim", "alertLook", "gestures", "pieces",
+)
+DATA = (
+    "id", "show", "source", "visible", "pos", "icon", "label", "decimals", "unit", "size", "colorMode", "color", "empty",
+    "min", "max", "width", "ranges", "states", "from", "invert",
+)
+PIECE = (
+    "id", "control", "piece", "at", "dx", "dy", "form", "o", "size", "fine", "w", "h", "show", "vis", "zoomAt", "corners",
+    "relief", "bg", "fg", "opacity", "grow", "locked", "style",
+)
+RULE = ("id", "symbol", "name", "source", "op", "value", "minutes", "severity", "notify", "on")
+BLOCK_COMMON = ("id", "type", "title", "size", "show")
+BLOCK_FIELDS = {
+    "hero": (("scene", "source", "read"), ("win", "winSide", "land", "time", "fabric")),
+    "tiles": (("items",), ()),
+    "chart": (("source", "period", "style", "color"), ()),
+    "energy": (("source",), ()),
+    "controls": (("symbol", "control", "mode", "keys", "names", "icons", "icon"), ()),
+    "switches": (("items",), ()),
+    "alerts": (("scope", "space", "max"), ()),
+    "on": (("space", "allOff"), ()),
+    "shortcuts": (("items",), ()),
+    "autos": (("switches",), ()),
+    "timers": (("shortcuts", "other"), ()),
+    "readings": (("symbol", "open"), ()),
+    "log": (("symbol",), ()),
+}
+
+
+def home_bytes(doc: Any) -> int:
+    """The size the server measures: compact JSON in UTF-8, as validation.py does for the old homes."""
+    return len(json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "surrogatepass"))
+
+
+def validate_home(doc: Any) -> list[dict[str, str]]:
+    """Checks a home document. Returns every problem found (empty when valid); never raises."""
+    check = _Check()
+    try:
+        check.home(doc)
+    except Exception:  # noqa: BLE001 - a document that cannot be read is one more problem
+        check.add("", "type", "the document cannot be read")
+    return check.problems
+
+
+def _at(path: str, key: str | int) -> str:
+    if isinstance(key, int):
+        return f"{path}[{key}]"
+    return f"{path}.{key}" if path else key
+
+
+def _is_obj(value: Any) -> bool:
+    return isinstance(value, dict)
+
+
+def _is_num(value: Any) -> bool:
+    """A finite number as JavaScript reads it: true and false are not numbers, and neither is an
+    integer too long for a double (JSON.parse turns it into Infinity)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+def _is_int(value: Any) -> bool:
+    return _is_num(value) and (isinstance(value, int) or float(value).is_integer())
+
+
+def _fmt(value: Any) -> str:
+    return json.dumps(value)
+
+
+class _Check:
+    def __init__(self) -> None:
+        self.problems: list[dict[str, str]] = []
+        self.space_ids: set[str] = set()
+        self.symbol_ids: set[str] = set()
+        self.own_panels: dict[str, Any] = {}
+
+    def add(self, path: str, code: str, message: str) -> None:
+        self.problems.append({"path": path, "code": code, "message": message})
+
+    # —— primitive checks: each reports at most one problem and says whether the value is good ——
+
+    def fields(self, value: Any, path: str, required: tuple[str, ...] | list[str], optional: tuple[str, ...] = ()) -> bool:
+        if not _is_obj(value):
+            self.add(path, "type", "must be an object")
+            return False
+        for key in required:
+            if key not in value:
+                self.add(_at(path, key), "required", "is required")
+        for key in value:
+            if key not in required and key not in optional:
+                self.add(_at(path, key), "unknown", "is not a field of this object")
+        return True
+
+    def bool(self, value: Any, path: str) -> None:
+        if not isinstance(value, bool):
+            self.add(path, "type", "must be true or false")
+
+    def num(self, value: Any, path: str, low: float, high: float, integer: bool = False) -> bool:
+        if not (_is_int(value) if integer else _is_num(value)):
+            self.add(path, "type", "must be a whole number" if integer else "must be a number")
+            return False
+        if value < low or value > high:
+            self.add(path, "range", f"must be between {_num_text(low)} and {_num_text(high)}")
+            return False
+        return True
+
+    def any_num(self, value: Any, path: str) -> bool:
+        if not _is_num(value):
+            self.add(path, "type", "must be a number")
+            return False
+        return True
+
+    def text(self, value: Any, path: str, low: int, high: int) -> bool:
+        if not isinstance(value, str):
+            self.add(path, "type", "must be text")
+            return False
+        if len(value) < low or len(value) > high or (low > 0 and BLANK.fullmatch(value)):
+            self.add(path, "length", f"must have {low} to {high} characters")
+            return False
+        if CONTROL_CHARS.search(value):
+            self.add(path, "pattern", "must not contain control characters")
+            return False
+        return True
+
+    def pattern(self, value: Any, path: str, regex: re.Pattern[str], high: int, empty: bool = False) -> bool:
+        """A formatted string: ``empty`` allows ''."""
+        if not isinstance(value, str):
+            self.add(path, "type", "must be text")
+            return False
+        if value == "" and empty:
+            return True
+        if len(value) > high:
+            self.add(path, "length", f"must have at most {high} characters")
+            return False
+        if not regex.fullmatch(value):
+            self.add(path, "pattern", "has the wrong format")
+            return False
+        return True
+
+    def id(self, value: Any, path: str) -> bool:
+        return self.pattern(value, path, ID, 64)
+
+    def server_id(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, SERVER_ID, 64, empty)
+
+    def entity(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, ENTITY, L["entity"], empty)
+
+    def icon(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, ICON, 40, empty)
+
+    def colour(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, COLOUR, 7, empty)
+
+    def one_of(self, value: Any, path: str, options: tuple) -> bool:
+        if isinstance(value, bool) or not any(_same_kind(value, option) and value == option for option in options):
+            self.add(path, "enum", "must be one of: " + ", ".join(_fmt(option) for option in options))
+            return False
+        return True
+
+    def list(self, value: Any, path: str, high: int, low: int = 0) -> bool:
+        if not isinstance(value, list):
+            self.add(path, "type", "must be a list")
+            return False
+        if len(value) > high:
+            self.add(path, "length", f"must have at most {high} entries")
+            return False
+        if len(value) < low:
+            self.add(path, "length", f"must have at least {low} entries")
+        return True
+
+    def unique(self, items: list, path: str, key: str = "id") -> None:
+        """Reports the entries whose ``key`` repeats an earlier one."""
+        seen: set[str] = set()
+        for index, item in enumerate(items):
+            if not _is_obj(item) or not isinstance(item.get(key), str):
+                continue
+            if item[key] in seen:
+                self.add(_at(_at(path, index), key), "duplicate", "repeats an earlier one")
+            seen.add(item[key])
+
+    def unique_strings(self, items: list, path: str) -> None:
+        seen: set[str] = set()
+        for index, item in enumerate(items):
+            if not isinstance(item, str):
+                continue
+            if item in seen:
+                self.add(_at(path, index), "duplicate", "repeats an earlier one")
+            seen.add(item)
+
+    def ref(self, value: Any, path: str, known: set[str] | dict, what: str) -> None:
+        if isinstance(value, str) and value != "" and value not in known:
+            self.add(path, "reference", f"names no {what} of this home")
+
+    def map(self, value: Any, path: str, high: int, key_ok, check_value) -> None:
+        if not _is_obj(value):
+            self.add(path, "type", "must be an object")
+            return
+        if len(value) > high:
+            self.add(path, "length", f"must have at most {high} entries")
+            return
+        for key, item in value.items():
+            item_path = _at(path, key)
+            if key in UNSAFE_KEYS:
+                self.add(item_path, "pattern", "is not an allowed name")
+                continue
+            if key_ok(key, item_path):
+                check_value(item, item_path)
+
+    def key_text(self, key: str, path: str, high: int) -> bool:
+        if len(key) < 1 or len(key) > high or CONTROL_CHARS.search(key):
+            self.add(path, "pattern", "is not an allowed name")
+            return False
+        return True
+
+    def key_pattern(self, key: str, path: str, regex: re.Pattern[str]) -> bool:
+        if not regex.fullmatch(key):
+            self.add(path, "pattern", "is not an allowed name")
+            return False
+        return True
+
+    def path(self, value: Any, path: str) -> bool:
+        return self.pattern(value, path, PATH, L["path"], True)
+
+    def url(self, value: Any, path: str) -> None:
+        if not self.pattern(value, path, URL, L["url"], True) or value == "":
+            return
+        if value.split(":")[0].lower() in BAD_SCHEMES:
+            self.add(path, "pattern", "this kind of link is not allowed")
+
+    def reading(self, value: Any, path: str) -> bool:
+        if not self.fields(value, path, ("entity", "attribute")):
+            return False
+        if "entity" in value:
+            self.entity(value["entity"], _at(path, "entity"))
+        if "attribute" in value:
+            self.pattern(value["attribute"], _at(path, "attribute"), ATTRIBUTE, 80, True)
+        return True
+
+    # —— the document ——
+
+    def home(self, doc: Any) -> None:
+        if not _is_obj(doc):
+            self.add("", "type", "must be an object")
+            return
+        try:
+            size = home_bytes(doc)
+        except (TypeError, ValueError):
+            self.add("", "type", "the document cannot be read")
+            return
+        if size > L["homeBytes"]:
+            self.add("", "size", f"the home must fit {L['homeBytes']} bytes")
+            return
+        self.fields(doc, "", ROOT)
+        if "schemaVersion" in doc and not _is_version(doc["schemaVersion"]):
+            self.add("schemaVersion", "version", f"must be {SCHEMA_VERSION}")
+            return
+        if "schemaVersion" not in doc:
+            return
+        if "id" in doc:
+            self.id(doc["id"], "id")
+        if "name" in doc:
+            self.text(doc["name"], "name", 1, L["name"])
+
+        # what other parts point at, read before the detailed checks
+        panels = doc.get("panels") if _is_obj(doc.get("panels")) else {}
+        self.space_ids = {item["id"] for item in _entries(doc.get("spaces")) if isinstance(item.get("id"), str)}
+        # the first of two panels with one id counts; the second is reported as a duplicate
+        self.own_panels = {}
+        for item in _entries(panels.get("own")):
+            if isinstance(item.get("id"), str):
+                self.own_panels.setdefault(item["id"], item.get("type"))
+        self.symbol_ids = {item["id"] for item in _entries(doc.get("symbols")) if isinstance(item.get("id"), str)}
+
+        if "plan" in doc:
+            self.plan(doc["plan"])
+        if "spaces" in doc:
+            self.spaces(doc["spaces"])
+        if "symbols" in doc and self.list(doc["symbols"], "symbols", L["symbols"]):
+            self.unique(doc["symbols"], "symbols")
+            for index, symbol in enumerate(doc["symbols"]):
+                self.symbol(symbol, _at("symbols", index))
+        if "panels" in doc:
+            self.panels(doc["panels"])
+        if "alerts" in doc:
+            self.alerts(doc["alerts"])
+        if "automationsInNow" in doc and self.list(doc["automationsInNow"], "automationsInNow", L["automationsInNow"]):
+            for index, item in enumerate(doc["automationsInNow"]):
+                self.pattern(item, _at("automationsInNow", index), AUTOMATION, L["entity"])
+            self.unique_strings(doc["automationsInNow"], "automationsInNow")
+        if "timerShortcuts" in doc and self.list(doc["timerShortcuts"], "timerShortcuts", L["timerShortcuts"]):
+            for index, item in enumerate(doc["timerShortcuts"]):
+                self.timer_shortcut(item, _at("timerShortcuts", index))
+        if "settings" in doc:
+            self.settings(doc["settings"])
+
+    def plan(self, plan: Any) -> None:
+        if not self.fields(plan, "plan", ("size", "backgrounds", "active")):
+            return
+        if "size" in plan and self.fields(plan["size"], "plan.size", ("w", "h")):
+            for key in ("w", "h"):
+                if key in plan["size"]:
+                    self.num(plan["size"][key], f"plan.size.{key}", L["planSizeMin"], L["planSizeMax"], True)
+        bg_ids: set[str] = set()
+        images: set[str] = set()
+        if "backgrounds" in plan and self.list(plan["backgrounds"], "plan.backgrounds", L["backgrounds"]):
+            self.unique(plan["backgrounds"], "plan.backgrounds")
+            for index, background in enumerate(plan["backgrounds"]):
+                path = _at("plan.backgrounds", index)
+                if not self.fields(background, path, ("id", "name", "light", "dark", "fit", "color")):
+                    continue
+                if "id" in background and self.id(background["id"], _at(path, "id")):
+                    bg_ids.add(background["id"])
+                if "name" in background:
+                    self.text(background["name"], _at(path, "name"), 1, L["shortName"])
+                for mode in ("light", "dark"):
+                    if mode not in background or background[mode] is None:
+                        continue
+                    image_path, image = _at(path, mode), background[mode]
+                    if not self.fields(image, image_path, ("scope", "sha256", "format", "w", "h")):
+                        continue
+                    ok_scope = "scope" in image and self.pattern(image["scope"], _at(image_path, "scope"), ID, 64)
+                    ok_sha = "sha256" in image and self.pattern(image["sha256"], _at(image_path, "sha256"), SHA256, 64)
+                    if "format" in image:
+                        self.one_of(image["format"], _at(image_path, "format"), IMAGE_FORMATS)
+                    for key in ("w", "h"):
+                        if key in image:
+                            self.num(image[key], _at(image_path, key), 1, L["imagePixels"], True)
+                    if ok_scope and ok_sha:
+                        images.add(f"{image['scope']}/{image['sha256']}")
+                if "light" in background and "dark" in background and background["light"] is None and background["dark"] is None:
+                    self.add(path, "rule", "a background needs a light or a dark image")
+                if "fit" in background and self.fields(background["fit"], _at(path, "fit"), ("scale", "x", "y", "rotate")):
+                    fit_path, fit = _at(path, "fit"), background["fit"]
+                    if "scale" in fit:
+                        self.num(fit["scale"], _at(fit_path, "scale"), L["fitScaleMin"], L["fitScaleMax"])
+                    if "x" in fit:
+                        self.num(fit["x"], _at(fit_path, "x"), -1, 1)
+                    if "y" in fit:
+                        self.num(fit["y"], _at(fit_path, "y"), -1, 1)
+                    if "rotate" in fit:
+                        self.one_of(fit["rotate"], _at(fit_path, "rotate"), ROTATIONS)
+                if "color" in background:
+                    self.colour(background["color"], _at(path, "color"))
+            if len(images) > L["images"]:
+                self.add("plan.backgrounds", "rule", f"a home holds at most {L['images']} images")
+        if "active" in plan and isinstance(plan["active"], str):
+            if plan["active"] == "":
+                if bg_ids:
+                    self.add("plan.active", "rule", "one background must be in use")
+            elif self.pattern(plan["active"], "plan.active", ID, 64):
+                self.ref(plan["active"], "plan.active", bg_ids, "background")
+        elif "active" in plan:
+            self.add("plan.active", "type", "must be text")
+
+    def spaces(self, spaces: Any) -> None:
+        if not self.list(spaces, "spaces", L["spaces"]):
+            return
+        self.unique(spaces, "spaces")
+        for index, space in enumerate(spaces):
+            path = _at("spaces", index)
+            if not self.fields(space, path, ("id", "name", "icon", "zone", "area")):
+                continue
+            if "id" in space:
+                self.id(space["id"], _at(path, "id"))
+            if "name" in space:
+                self.text(space["name"], _at(path, "name"), 1, L["shortName"])
+            if "icon" in space:
+                self.icon(space["icon"], _at(path, "icon"))
+            if "zone" in space and space["zone"] is not None:
+                zone_path = _at(path, "zone")
+                if self.list(space["zone"], zone_path, L["zoneRings"], 1):
+                    for ring_index, ring in enumerate(space["zone"]):
+                        ring_path = _at(zone_path, ring_index)
+                        if not self.list(ring, ring_path, L["zoneRingPoints"], L["zoneRingPointsMin"]):
+                            continue
+                        for point_index, point in enumerate(ring):
+                            point_path = _at(ring_path, point_index)
+                            if not isinstance(point, list) or len(point) != 2:
+                                self.add(point_path, "type", "must be a point [x, y]")
+                                continue
+                            self.num(point[0], _at(point_path, 0), 0, 1)
+                            self.num(point[1], _at(point_path, 1), 0, 1)
+            if "area" in space:
+                self.pattern(space["area"], _at(path, "area"), AREA, 64, True)
+
+    def gesture(self, gesture: Any, path: str, controls: set[str]) -> None:
+        if not self.fields(gesture, path, ("do", "path", "url", "mobile", "fallback", "control", "piece", "options")):
+            return
+        ok_do = "do" in gesture and self.one_of(gesture["do"], _at(path, "do"), GESTURE_DO)
+        if "path" in gesture:
+            self.path(gesture["path"], _at(path, "path"))
+        if "url" in gesture:
+            self.url(gesture["url"], _at(path, "url"))
+        if "mobile" in gesture:
+            self.url(gesture["mobile"], _at(path, "mobile"))
+        if "fallback" in gesture:
+            self.one_of(gesture["fallback"], _at(path, "fallback"), FALLBACKS)
+        if "control" in gesture:
+            self.server_id(gesture["control"], _at(path, "control"), True)
+        if "piece" in gesture:
+            self.server_id(gesture["piece"], _at(path, "piece"), True)
+        options = -1
+        if "options" in gesture and self.list(gesture["options"], _at(path, "options"), L["chooseOptionsMax"]):
+            options = len(gesture["options"])
+            for index, option in enumerate(gesture["options"]):
+                option_path = _at(_at(path, "options"), index)
+                if not self.fields(option, option_path, ("label", "do", "path", "url")):
+                    continue
+                if "label" in option:
+                    self.text(option["label"], _at(option_path, "label"), 1, L["itemName"])
+                ok_option = "do" in option and self.one_of(option["do"], _at(option_path, "do"), CHOICE_DO)
+                if "path" in option:
+                    self.path(option["path"], _at(option_path, "path"))
+                if "url" in option:
+                    self.url(option["url"], _at(option_path, "url"))
+                if ok_option and option["do"] == "@navigate" and option.get("path") == "":
+                    self.add(_at(option_path, "path"), "rule", "a page needs its path")
+                if ok_option and option["do"] == "@url" and option.get("url") == "":
+                    self.add(_at(option_path, "url"), "rule", "a link needs its address")
+        if not ok_do:
+            return
+        if gesture["do"] == "@navigate" and gesture.get("path") == "":
+            self.add(_at(path, "path"), "rule", "a page needs its path")
+        if gesture["do"] == "@url" and gesture.get("url") == "":
+            self.add(_at(path, "url"), "rule", "a link needs its address")
+        if gesture["do"] == "@choose" and 0 <= options < L["chooseOptionsMin"]:
+            self.add(_at(path, "options"), "rule", f"a menu needs at least {L['chooseOptionsMin']} options")
+        if gesture["do"] == "@piece":
+            if gesture.get("control") == "" or gesture.get("piece") == "":
+                self.add(path, "rule", "using a control needs the control and its piece")
+            else:
+                self.ref(gesture.get("control"), _at(path, "control"), controls, "control of this symbol")
+
+    def symbol(self, symbol: Any, path: str) -> None:
+        if not self.fields(symbol, path, SYMBOL):
+            return
+        if "id" in symbol:
+            self.id(symbol["id"], _at(path, "id"))
+        ok_type = "type" in symbol and self.one_of(symbol["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
+        if "name" in symbol:
+            self.text(symbol["name"], _at(path, "name"), 1, L["name"])
+        if "icon" in symbol:
+            self.icon(symbol["icon"], _at(path, "icon"))
+        if "space" in symbol and self.pattern(symbol["space"], _at(path, "space"), ID, 64, True):
+            self.ref(symbol["space"], _at(path, "space"), self.space_ids, "space")
+        if "position" in symbol and self.fields(symbol["position"], _at(path, "position"), ("x", "y")):
+            if "x" in symbol["position"]:
+                self.num(symbol["position"]["x"], _at(path, "position.x"), 0, 1)
+            if "y" in symbol["position"]:
+                self.num(symbol["position"]["y"], _at(path, "position.y"), 0, 1)
+        if "mobility" in symbol:
+            self.one_of(symbol["mobility"], _at(path, "mobility"), MOBILITY)
+        if "infra" in symbol:
+            self.bool(symbol["infra"], _at(path, "infra"))
+        if "panel" in symbol and self.pattern(symbol["panel"], _at(path, "panel"), ID, 64, True) and symbol["panel"] != "":
+            panel_path = _at(path, "panel")
+            if symbol["panel"] not in self.own_panels:
+                self.add(panel_path, "reference", "names no own panel of this home")
+            elif ok_type and self.own_panels[symbol["panel"]] != symbol["type"]:
+                self.add(panel_path, "rule", "an own panel serves symbols of its own type")
+        entities: set[str] = set()
+        if "entities" in symbol and self.list(symbol["entities"], _at(path, "entities"), L["symbolEntities"]):
+            for index, item in enumerate(symbol["entities"]):
+                if self.entity(item, _at(_at(path, "entities"), index)):
+                    entities.add(item)
+            self.unique_strings(symbol["entities"], _at(path, "entities"))
+        if "haDevices" in symbol and self.list(symbol["haDevices"], _at(path, "haDevices"), L["symbolHaDevices"]):
+            for index, item in enumerate(symbol["haDevices"]):
+                self.pattern(item, _at(_at(path, "haDevices"), index), HA_DEVICE, 64)
+            self.unique_strings(symbol["haDevices"], _at(path, "haDevices"))
+        controls: set[str] = set()
+        if "controls" in symbol and self.list(symbol["controls"], _at(path, "controls"), L["symbolControls"]):
+            for index, item in enumerate(symbol["controls"]):
+                if self.server_id(item, _at(_at(path, "controls"), index)):
+                    controls.add(item)
+            self.unique_strings(symbol["controls"], _at(path, "controls"))
+        if "standalone" in symbol and isinstance(symbol["standalone"], bool):
+            if symbol["standalone"]:
+                for key in ("entities", "haDevices", "controls"):
+                    if isinstance(symbol.get(key), list) and symbol[key]:
+                        self.add(_at(path, key), "rule", "a symbol that needs no link has none")
+        elif "standalone" in symbol:
+            self.bool(symbol["standalone"], _at(path, "standalone"))
+        if "readings" in symbol and self.list(symbol["readings"], _at(path, "readings"), L["symbolReadings"]):
+            seen: set[str] = set()
+            for index, item in enumerate(symbol["readings"]):
+                reading_path = _at(_at(path, "readings"), index)
+                if not self.reading(item, reading_path):
+                    continue
+                if isinstance(item.get("entity"), str) and isinstance(item.get("attribute"), str):
+                    key = f"{item['entity']}|{item['attribute']}"
+                    if key in seen:
+                        self.add(reading_path, "duplicate", "repeats an earlier one")
+                    seen.add(key)
+                    if ENTITY.fullmatch(item["entity"]) and item["entity"] not in entities:
+                        self.add(_at(reading_path, "entity"), "reference", "names no entity of this symbol")
+        if "stateSource" in symbol:
+            source_path, source = _at(path, "stateSource"), symbol["stateSource"]
+            if self.fields(source, source_path, ("entity", "attribute", "readingType", "sensor", "threshold")):
+                if "entity" in source:
+                    self.entity(source["entity"], _at(source_path, "entity"), True)
+                if "attribute" in source:
+                    self.pattern(source["attribute"], _at(source_path, "attribute"), ATTRIBUTE, 80, True)
+                ok_reading = "readingType" in source and self.one_of(source["readingType"], _at(source_path, "readingType"), READING_TYPES)
+                if "sensor" in source:
+                    self.entity(source["sensor"], _at(source_path, "sensor"), True)
+                if "threshold" in source:
+                    self.num(source["threshold"], _at(source_path, "threshold"), 0, L["thresholdMax"])
+                if ok_reading and source["readingType"] == "reported" and source.get("entity") == "":
+                    self.add(_at(source_path, "entity"), "rule", "what Home Assistant reports needs an entity")
+                if ok_reading and source["readingType"] == "measured" and source.get("sensor") == "":
+                    self.add(_at(source_path, "sensor"), "rule", "a measured state needs its sensor")
+        if "modules" in symbol and self.list(symbol["modules"], _at(path, "modules"), len(MODULES)):
+            for index, item in enumerate(symbol["modules"]):
+                self.one_of(item, _at(_at(path, "modules"), index), MODULES)
+            self.unique_strings(symbol["modules"], _at(path, "modules"))
+        if "look" in symbol and self.fields(symbol["look"], _at(path, "look"), ("scale", "roomScale", "opacity", "shape", "color", "style")):
+            look_path, look = _at(path, "look"), symbol["look"]
+            if "scale" in look:
+                self.num(look["scale"], _at(look_path, "scale"), L["symbolScaleMin"], L["symbolScaleMax"])
+            if "roomScale" in look:
+                self.num(look["roomScale"], _at(look_path, "roomScale"), L["symbolScaleMin"], L["symbolScaleMax"])
+            if "opacity" in look:
+                self.num(look["opacity"], _at(look_path, "opacity"), 0, 100)
+            if "shape" in look:
+                self.one_of(look["shape"], _at(look_path, "shape"), SHAPES)
+            if "color" in look:
+                self.colour(look["color"], _at(look_path, "color"), True)
+            if "style" in look:
+                self.one_of(look["style"], _at(look_path, "style"), ("", *STYLE_IDS))
+        if "data" in symbol and self.list(symbol["data"], _at(path, "data"), L["dataItems"]):
+            self.data(symbol["data"], _at(path, "data"))
+        if "anim" in symbol and self.fields(symbol["anim"], _at(path, "anim"), ("on", "while", "change", "speed", "color")):
+            anim_path, anim = _at(path, "anim"), symbol["anim"]
+            if "on" in anim:
+                self.one_of(anim["on"], _at(anim_path, "on"), ANIM_ON)
+            if "while" in anim:
+                self.one_of(anim["while"], _at(anim_path, "while"), ANIM_WHILE)
+            if "change" in anim:
+                self.one_of(anim["change"], _at(anim_path, "change"), ANIM_CHANGE)
+            if "speed" in anim:
+                self.one_of(anim["speed"], _at(anim_path, "speed"), ANIM_SPEED)
+            if "color" in anim:
+                self.colour(anim["color"], _at(anim_path, "color"), True)
+        if "alertLook" in symbol and self.fields(symbol["alertLook"], _at(path, "alertLook"), ("anim", "border", "mark", "pos", "colors")):
+            look_path, look = _at(path, "alertLook"), symbol["alertLook"]
+            if "anim" in look:
+                self.one_of(look["anim"], _at(look_path, "anim"), ALERT_ANIM)
+            if "border" in look:
+                self.bool(look["border"], _at(look_path, "border"))
+            if "mark" in look:
+                self.one_of(look["mark"], _at(look_path, "mark"), ALERT_MARK)
+            if "pos" in look:
+                self.one_of(look["pos"], _at(look_path, "pos"), POS9)
+            if "colors" in look and self.fields(look["colors"], _at(look_path, "colors"), SEVERITIES):
+                for key in SEVERITIES:
+                    if key in look["colors"]:
+                        self.colour(look["colors"][key], _at(_at(look_path, "colors"), key))
+        if "gestures" in symbol and self.fields(symbol["gestures"], _at(path, "gestures"), ("tap", "hold")):
+            if "tap" in symbol["gestures"]:
+                self.gesture(symbol["gestures"]["tap"], _at(path, "gestures.tap"), controls)
+            if "hold" in symbol["gestures"]:
+                self.gesture(symbol["gestures"]["hold"], _at(path, "gestures.hold"), controls)
+        if "pieces" in symbol and self.list(symbol["pieces"], _at(path, "pieces"), L["sidePieces"]):
+            self.pieces(symbol["pieces"], _at(path, "pieces"), controls)
+
+    def data(self, items: list, path: str) -> None:
+        self.unique(items, path)
+        single: set[str] = set()
+        for index, item in enumerate(items):
+            item_path = _at(path, index)
+            if not self.fields(item, item_path, DATA):
+                continue
+            if "id" in item:
+                self.id(item["id"], _at(item_path, "id"))
+            ok_show = "show" in item and self.one_of(item["show"], _at(item_path, "show"), SHOW_TYPES)
+            if ok_show and item["show"] in SINGLE_SHOW:
+                if item["show"] in single:
+                    self.add(_at(item_path, "show"), "rule", "this kind of data goes once per symbol")
+                single.add(item["show"])
+            if "source" in item:
+                self.reading(item["source"], _at(item_path, "source"))
+            if "visible" in item:
+                self.bool(item["visible"], _at(item_path, "visible"))
+            ok_pos = "pos" in item and self.one_of(item["pos"], _at(item_path, "pos"), POS9)
+            if ok_pos and ok_show and item["pos"] == "c" and item["show"] != "text":
+                self.add(_at(item_path, "pos"), "rule", "only a text goes inside the symbol")
+            if "icon" in item:
+                self.icon(item["icon"], _at(item_path, "icon"), True)
+            if "label" in item:
+                self.text(item["label"], _at(item_path, "label"), 0, L["dataLabel"])
+            if "decimals" in item:
+                self.one_of(item["decimals"], _at(item_path, "decimals"), (None, 0, 1, 2))
+            if "unit" in item:
+                self.bool(item["unit"], _at(item_path, "unit"))
+            if "size" in item:
+                self.one_of(item["size"], _at(item_path, "size"), SIZES3)
+            if "colorMode" in item:
+                self.one_of(item["colorMode"], _at(item_path, "colorMode"), COLOR_MODES)
+            if "color" in item:
+                self.colour(item["color"], _at(item_path, "color"))
+            if "empty" in item:
+                self.colour(item["empty"], _at(item_path, "empty"))
+            ok_min = "min" in item and self.any_num(item["min"], _at(item_path, "min"))
+            ok_max = "max" in item and self.any_num(item["max"], _at(item_path, "max"))
+            if ok_min and ok_max and item["min"] >= item["max"]:
+                self.add(_at(item_path, "max"), "rule", "must be above the minimum")
+            if "width" in item:
+                self.one_of(item["width"], _at(item_path, "width"), SIZES3)
+            if "ranges" in item and self.list(item["ranges"], _at(item_path, "ranges"), L["dataRanges"]):
+                for range_index, band in enumerate(item["ranges"]):
+                    band_path = _at(_at(item_path, "ranges"), range_index)
+                    if not self.fields(band, band_path, ("from", "to", "color")):
+                        continue
+                    ok_from = "from" in band and self.any_num(band["from"], _at(band_path, "from"))
+                    ok_to = "to" in band and self.any_num(band["to"], _at(band_path, "to"))
+                    if ok_from and ok_to and band["from"] > band["to"]:
+                        self.add(_at(band_path, "to"), "rule", "must not be below «from»")
+                    if "color" in band:
+                        self.colour(band["color"], _at(band_path, "color"))
+            if "states" in item:
+                self.map(item["states"], _at(item_path, "states"), L["dataStates"],
+                         lambda key, key_path: self.key_text(key, key_path, L["stateKey"]),
+                         lambda value, value_path: self.colour(value, value_path))
+            if "from" in item:
+                self.one_of(item["from"], _at(item_path, "from"), FILL_FROM)
+            if "invert" in item:
+                self.bool(item["invert"], _at(item_path, "invert"))
+
+    def pieces(self, pieces: list, path: str, controls: set[str]) -> None:
+        self.unique(pieces, path)
+        for index, piece in enumerate(pieces):
+            piece_path = _at(path, index)
+            if not self.fields(piece, piece_path, PIECE):
+                continue
+            if "id" in piece:
+                self.id(piece["id"], _at(piece_path, "id"))
+            if "control" in piece and self.server_id(piece["control"], _at(piece_path, "control")):
+                self.ref(piece["control"], _at(piece_path, "control"), controls, "control of this symbol")
+            if "piece" in piece:
+                self.server_id(piece["piece"], _at(piece_path, "piece"))
+            if "at" in piece:
+                self.one_of(piece["at"], _at(piece_path, "at"), ("", *POS8))
+            for key in ("dx", "dy"):
+                if key in piece:
+                    self.num(piece[key], _at(piece_path, key), -L["pieceOffset"], L["pieceOffset"], True)
+            if "form" in piece:
+                self.pattern(piece["form"], _at(piece_path, "form"), FORM, 24)
+            if "o" in piece:
+                self.one_of(piece["o"], _at(piece_path, "o"), ORIENT)
+            if "size" in piece:
+                self.one_of(piece["size"], _at(piece_path, "size"), PIECE_SIZES)
+            if "fine" in piece:
+                self.bool(piece["fine"], _at(piece_path, "fine"))
+            if "w" in piece:
+                self.num(piece["w"], _at(piece_path, "w"), L["pieceWidthMin"], L["pieceWidthMax"], True)
+            if "h" in piece:
+                self.num(piece["h"], _at(piece_path, "h"), L["pieceHeightMin"], L["pieceHeightMax"], True)
+            if "show" in piece:
+                self.one_of(piece["show"], _at(piece_path, "show"), PIECE_SHOW)
+            if "vis" in piece:
+                self.one_of(piece["vis"], _at(piece_path, "vis"), PIECE_VIS)
+            if "zoomAt" in piece:
+                self.num(piece["zoomAt"], _at(piece_path, "zoomAt"), L["zoomAtMin"], L["zoomAtMax"], True)
+            if "corners" in piece:
+                self.one_of(piece["corners"], _at(piece_path, "corners"), CORNERS)
+            if "relief" in piece:
+                self.one_of(piece["relief"], _at(piece_path, "relief"), RELIEF)
+            if "bg" in piece:
+                self.colour(piece["bg"], _at(piece_path, "bg"), True)
+            if "fg" in piece:
+                self.colour(piece["fg"], _at(piece_path, "fg"), True)
+            if "opacity" in piece:
+                self.num(piece["opacity"], _at(piece_path, "opacity"), L["pieceOpacityMin"], 100, True)
+            if "grow" in piece:
+                self.bool(piece["grow"], _at(piece_path, "grow"))
+            if "locked" in piece:
+                self.bool(piece["locked"], _at(piece_path, "locked"))
+            if "style" in piece:
+                self.one_of(piece["style"], _at(piece_path, "style"), ("", *STYLE_IDS))
+        seen: set[str] = set()
+        for index, piece in enumerate(pieces):
+            if not _is_obj(piece) or not isinstance(piece.get("control"), str) or not isinstance(piece.get("piece"), str):
+                continue
+            key = f"{piece['control']}|{piece['piece']}"
+            if key in seen:
+                self.add(_at(_at(path, index), "piece"), "duplicate", "this piece is already beside the symbol")
+            seen.add(key)
+
+    def action(self, action: Any, path: str) -> None:
+        if not self.fields(action, path, ("do", "entity", "symbol", "control", "button")):
+            return
+        ok = "do" in action and self.one_of(action["do"], _at(path, "do"), ACTIONS)
+        if "entity" in action:
+            self.entity(action["entity"], _at(path, "entity"), True)
+        if "symbol" in action and self.pattern(action["symbol"], _at(path, "symbol"), ID, 64, True):
+            self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+        if "control" in action:
+            self.server_id(action["control"], _at(path, "control"), True)
+        if "button" in action:
+            self.server_id(action["button"], _at(path, "button"), True)
+        if not ok:
+            return
+        entity = action.get("entity")
+        if action["do"] == "scene" and not (isinstance(entity, str) and SCENE.fullmatch(entity)):
+            self.add(_at(path, "entity"), "rule", "a scene shortcut needs a scene")
+        if action["do"] == "automation" and not (isinstance(entity, str) and AUTOMATION.fullmatch(entity)):
+            self.add(_at(path, "entity"), "rule", "an automation shortcut needs an automation")
+        if action["do"] == "open" and action.get("symbol") == "":
+            self.add(_at(path, "symbol"), "rule", "opening needs a symbol")
+        if action["do"] == "button" and (action.get("control") == "" or action.get("button") == ""):
+            self.add(path, "rule", "a button shortcut needs its control and button")
+
+    def timer_shortcut(self, item: Any, path: str) -> None:
+        if not self.fields(item, path, ("control", "button", "minutes")):
+            return
+        if "control" in item:
+            self.server_id(item["control"], _at(path, "control"))
+        if "button" in item:
+            self.server_id(item["button"], _at(path, "button"))
+        if "minutes" in item:
+            self.num(item["minutes"], _at(path, "minutes"), 1, L["minutesMax"], True)
+
+    def blocks(self, blocks: Any, path: str, is_now: bool) -> None:
+        if not self.list(blocks, path, L["blocks"]):
+            return
+        self.unique(blocks, path)
+        for index, block in enumerate(blocks):
+            self.block(block, _at(path, index), is_now)
+
+    def items(self, block: dict, path: str, high: int, keys: tuple[str, ...], check) -> None:
+        if "items" not in block or not self.list(block["items"], _at(path, "items"), high):
+            return
+        for index, item in enumerate(block["items"]):
+            item_path = _at(_at(path, "items"), index)
+            if self.fields(item, item_path, keys):
+                check(item, item_path)
+
+    def block(self, block: Any, path: str, is_now: bool) -> None:
+        if not _is_obj(block):
+            self.add(path, "type", "must be an object")
+            return
+        type_ok = "type" in block and self.one_of(block["type"], _at(path, "type"), BLOCK_TYPES)
+        if not type_ok:
+            if "type" not in block:
+                self.add(_at(path, "type"), "required", "is required")
+            return
+        kind = block["type"]
+        required, optional = BLOCK_FIELDS[kind]
+        self.fields(block, path, (*BLOCK_COMMON, *required), optional)
+        if "id" in block:
+            self.id(block["id"], _at(path, "id"))
+        if "title" in block:
+            self.text(block["title"], _at(path, "title"), 0, L["shortName"])
+        if "size" in block:
+            self.one_of(block["size"], _at(path, "size"), BLOCK_SIZES)
+        if "show" in block:
+            self.bool(block["show"], _at(path, "show"))
+        if kind == "hero":
+            if "scene" in block:
+                self.one_of(block["scene"], _at(path, "scene"), SCENES)
+            if "source" in block:
+                self.entity(block["source"], _at(path, "source"), True)
+            if "read" in block:
+                self.entity(block["read"], _at(path, "read"), True)
+            if "win" in block:
+                self.one_of(block["win"], _at(path, "win"), WINDOWS)
+            if "winSide" in block:
+                self.one_of(block["winSide"], _at(path, "winSide"), WINDOW_SIDES)
+            if "land" in block:
+                self.one_of(block["land"], _at(path, "land"), LANDS)
+            if "time" in block:
+                self.one_of(block["time"], _at(path, "time"), SKIES)
+            if "fabric" in block:
+                self.colour(block["fabric"], _at(path, "fabric"), True)
+        elif kind == "tiles":
+            def tile(item: dict, item_path: str) -> None:
+                if "name" in item:
+                    self.text(item["name"], _at(item_path, "name"), 0, L["itemName"])
+                if "source" in item:
+                    self.entity(item["source"], _at(item_path, "source"))
+                if "sub" in item:
+                    self.entity(item["sub"], _at(item_path, "sub"), True)
+            self.items(block, path, L["blockItems"], ("name", "source", "sub"), tile)
+        elif kind == "chart":
+            if "source" in block:
+                self.entity(block["source"], _at(path, "source"))
+            if "period" in block:
+                self.one_of(block["period"], _at(path, "period"), PERIODS)
+            if "style" in block:
+                self.one_of(block["style"], _at(path, "style"), CHART_STYLES)
+            if "color" in block:
+                self.colour(block["color"], _at(path, "color"))
+        elif kind == "energy":
+            if "source" in block:
+                self.entity(block["source"], _at(path, "source"))
+        elif kind == "controls":
+            ok_symbol = "symbol" in block and self.pattern(block["symbol"], _at(path, "symbol"), ID, 64, True)
+            if ok_symbol:
+                self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+            ok_control = "control" in block and self.server_id(block["control"], _at(path, "control"), True)
+            if ok_symbol and ok_control:
+                if block["symbol"] != "" and block["control"] != "":
+                    self.add(path, "rule", "a control block shows a symbol or a control, not both")
+                elif is_now and block["symbol"] == "" and block["control"] == "":
+                    self.add(path, "rule", "in Now a control block names its symbol or control")
+            if "mode" in block:
+                self.one_of(block["mode"], _at(path, "mode"), CONTROL_MODES)
+            if "keys" in block and block["keys"] is not None and self.list(block["keys"], _at(path, "keys"), L["blockKeys"]):
+                for index, key in enumerate(block["keys"]):
+                    self.server_id(key, _at(_at(path, "keys"), index))
+                self.unique_strings(block["keys"], _at(path, "keys"))
+            if "names" in block:
+                self.map(block["names"], _at(path, "names"), L["blockKeys"],
+                         lambda key, key_path: self.key_pattern(key, key_path, SERVER_ID),
+                         lambda value, value_path: self.text(value, value_path, 1, L["itemName"]))
+            if "icons" in block:
+                self.map(block["icons"], _at(path, "icons"), L["blockKeys"],
+                         lambda key, key_path: self.key_pattern(key, key_path, SERVER_ID),
+                         lambda value, value_path: self.icon(value, value_path))
+            if "icon" in block:
+                self.icon(block["icon"], _at(path, "icon"), True)
+        elif kind == "switches":
+            def switch(item: dict, item_path: str) -> None:
+                if "name" in item:
+                    self.text(item["name"], _at(item_path, "name"), 0, L["itemName"])
+                if "source" in item:
+                    self.entity(item["source"], _at(item_path, "source"))
+                if "icon" in item:
+                    self.icon(item["icon"], _at(item_path, "icon"), True)
+            self.items(block, path, L["blockItems"], ("name", "source", "icon"), switch)
+        elif kind == "alerts":
+            if "scope" in block:
+                self.one_of(block["scope"], _at(path, "scope"), ALERT_SCOPES)
+            if "space" in block and self.pattern(block["space"], _at(path, "space"), ID, 64, True):
+                self.ref(block["space"], _at(path, "space"), self.space_ids, "space")
+            if "max" in block:
+                self.num(block["max"], _at(path, "max"), 1, L["alertsMax"], True)
+        elif kind == "on":
+            if "space" in block and self.pattern(block["space"], _at(path, "space"), ID, 64, True):
+                self.ref(block["space"], _at(path, "space"), self.space_ids, "space")
+            if "allOff" in block:
+                self.bool(block["allOff"], _at(path, "allOff"))
+        elif kind == "shortcuts":
+            def shortcut(item: dict, item_path: str) -> None:
+                if "name" in item:
+                    self.text(item["name"], _at(item_path, "name"), 1, L["itemName"])
+                if "icon" in item:
+                    self.icon(item["icon"], _at(item_path, "icon"), True)
+                if "action" in item:
+                    self.action(item["action"], _at(item_path, "action"))
+            self.items(block, path, L["blockItems"], ("name", "icon", "action"), shortcut)
+        elif kind == "autos":
+            if "switches" in block:
+                self.bool(block["switches"], _at(path, "switches"))
+        elif kind == "timers":
+            if "shortcuts" in block and block["shortcuts"] is not None and self.list(block["shortcuts"], _at(path, "shortcuts"), L["timerShortcuts"]):
+                for index, item in enumerate(block["shortcuts"]):
+                    self.timer_shortcut(item, _at(_at(path, "shortcuts"), index))
+            if "other" in block:
+                self.bool(block["other"], _at(path, "other"))
+        elif kind in ("readings", "log"):
+            if "symbol" in block and self.pattern(block["symbol"], _at(path, "symbol"), ID, 64, True):
+                self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+            if kind == "readings" and "open" in block:
+                self.bool(block["open"], _at(path, "open"))
+
+    def panels(self, panels: Any) -> None:
+        if not self.fields(panels, "panels", ("now", "types", "own")):
+            return
+        if "now" in panels and self.fields(panels["now"], "panels.now", ("followSpace", "blocks")):
+            if "followSpace" in panels["now"]:
+                self.bool(panels["now"]["followSpace"], "panels.now.followSpace")
+            if "blocks" in panels["now"]:
+                self.blocks(panels["now"]["blocks"], "panels.now.blocks", True)
+        if "types" in panels:
+            def type_key(key: str, key_path: str) -> bool:
+                if key not in SYMBOL_TYPE_IDS:
+                    self.add(key_path, "enum", "is not a symbol type")
+                    return False
+                return True
+
+            def type_panel(value: Any, value_path: str) -> None:
+                if self.fields(value, value_path, ("blocks",)) and "blocks" in value:
+                    self.blocks(value["blocks"], _at(value_path, "blocks"), False)
+            self.map(panels["types"], "panels.types", len(SYMBOL_TYPE_IDS), type_key, type_panel)
+        if "own" in panels and self.list(panels["own"], "panels.own", L["ownPanels"]):
+            self.unique(panels["own"], "panels.own")
+            for index, own in enumerate(panels["own"]):
+                path = _at("panels.own", index)
+                if not self.fields(own, path, ("id", "name", "type", "blocks")):
+                    continue
+                if "id" in own:
+                    self.id(own["id"], _at(path, "id"))
+                if "name" in own:
+                    self.text(own["name"], _at(path, "name"), 1, L["shortName"])
+                if "type" in own:
+                    self.one_of(own["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
+                if "blocks" in own:
+                    self.blocks(own["blocks"], _at(path, "blocks"), False)
+
+    def alerts(self, alerts: Any) -> None:
+        if not self.fields(alerts, "alerts", ("general", "phones", "rules")):
+            return
+        if "general" in alerts and self.fields(alerts["general"], "alerts.general", ("offline", "battery")):
+            general = alerts["general"]
+            if "offline" in general and self.fields(general["offline"], "alerts.general.offline", ("on", "minutes")):
+                if "on" in general["offline"]:
+                    self.bool(general["offline"]["on"], "alerts.general.offline.on")
+                if "minutes" in general["offline"]:
+                    self.num(general["offline"]["minutes"], "alerts.general.offline.minutes", 1, L["minutesMax"], True)
+            if "battery" in general and self.fields(general["battery"], "alerts.general.battery", ("on", "below")):
+                if "on" in general["battery"]:
+                    self.bool(general["battery"]["on"], "alerts.general.battery.on")
+                if "below" in general["battery"]:
+                    self.num(general["battery"]["below"], "alerts.general.battery.below", 1, 100, True)
+        if "phones" in alerts and self.list(alerts["phones"], "alerts.phones", L["phones"]):
+            for index, phone in enumerate(alerts["phones"]):
+                self.pattern(phone, _at("alerts.phones", index), NOTIFY, L["entity"])
+            self.unique_strings(alerts["phones"], "alerts.phones")
+        if "rules" in alerts and self.list(alerts["rules"], "alerts.rules", L["rules"]):
+            self.unique(alerts["rules"], "alerts.rules")
+            for index, rule in enumerate(alerts["rules"]):
+                path = _at("alerts.rules", index)
+                if not self.fields(rule, path, RULE):
+                    continue
+                if "id" in rule:
+                    self.id(rule["id"], _at(path, "id"))
+                if "symbol" in rule and self.id(rule["symbol"], _at(path, "symbol")):
+                    self.ref(rule["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+                if "name" in rule:
+                    self.text(rule["name"], _at(path, "name"), 1, L["name"])
+                if "source" in rule:
+                    self.reading(rule["source"], _at(path, "source"))
+                ok_op = "op" in rule and self.one_of(rule["op"], _at(path, "op"), RULE_OPS)
+                if "value" in rule:
+                    value_path = _at(path, "value")
+                    if isinstance(rule["value"], str):
+                        if self.text(rule["value"], value_path, 1, L["ruleText"]) and ok_op and rule["op"] in (">", "<"):
+                            self.add(value_path, "rule", "above and below compare numbers")
+                    else:
+                        self.any_num(rule["value"], value_path)
+                if "minutes" in rule:
+                    self.num(rule["minutes"], _at(path, "minutes"), 0, L["minutesMax"], True)
+                if "severity" in rule:
+                    self.one_of(rule["severity"], _at(path, "severity"), SEVERITIES)
+                if "notify" in rule:
+                    self.bool(rule["notify"], _at(path, "notify"))
+                if "on" in rule:
+                    self.bool(rule["on"], _at(path, "on"))
+
+    def settings(self, settings: Any) -> None:
+        if not self.fields(settings, "settings", ("initialView", "size", "palette")):
+            return
+        view = settings.get("initialView")
+        if "initialView" in settings and view is not None and self.fields(view, "settings.initialView", ("space", "zoom")):
+            if "space" in view and self.pattern(view["space"], "settings.initialView.space", ID, 64, True):
+                self.ref(view["space"], "settings.initialView.space", self.space_ids, "space")
+            if "zoom" in view:
+                self.num(view["zoom"], "settings.initialView.zoom", L["zoomMin"], L["zoomMax"])
+        if "size" in settings and self.fields(settings["size"], "settings.size", ("grow", "whole", "space", "min", "max")):
+            size = settings["size"]
+            if "grow" in size:
+                self.bool(size["grow"], "settings.size.grow")
+            ok = {key: key in size and self.num(size[key], f"settings.size.{key}", L["symbolScaleMin"], L["symbolScaleMax"]) for key in ("whole", "space", "min", "max")}
+            if ok["min"] and ok["max"] and size["min"] > size["max"]:
+                self.add("settings.size.max", "rule", "must not be below the minimum")
+        if "palette" in settings and self.list(settings["palette"], "settings.palette", L["palette"]):
+            for index, colour in enumerate(settings["palette"]):
+                self.colour(colour, _at("settings.palette", index))
+            self.unique_strings([colour.upper() if isinstance(colour, str) else colour for colour in settings["palette"]], "settings.palette")
+
+
+def _entries(value: Any) -> list[dict]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _is_version(value: Any) -> bool:
+    return _is_num(value) and value == SCHEMA_VERSION
+
+
+def _same_kind(value: Any, option: Any) -> bool:
+    if option is None:
+        return value is None
+    if isinstance(option, str):
+        return isinstance(value, str)
+    return _is_num(value)
+
+
+def _num_text(value: float) -> str:
+    """Numbers in messages as JavaScript writes them (3 not 3.0)."""
+    return str(int(value)) if float(value).is_integer() else repr(value)
