@@ -55,13 +55,18 @@ here is invented.
   in a panel). The first entity and the first control of a symbol are its main ones.
 - **Text** is counted in characters (Unicode code points), not bytes. A text that must not be
   empty must also show something: one made only of spaces of any width, zero-width or filler
-  characters (U+00A0, U+3000, U+200B, U+3164…), the left-to-right and right-to-left marks (U+200E,
-  U+200F), tag characters (U+E0020–U+E007F) or musical formatting characters (U+1D173–U+1D17A) is
-  too short (`length`). No text may hold control characters (U+0000–U+001F, U+007F–U+009F), line or
-  paragraph separators (U+2028, U+2029) or direction overrides and format marks (U+061C,
-  U+202A–U+202E, U+2066–U+206F, U+FFF9–U+FFFB) (`pattern`). U+200E and U+200F are fine inside a
-  text (Hebrew and Arabic names use them), as are emoji joined by U+200D and flags made with tag
-  characters.
+  characters (U+00A0, U+3000, U+200B, U+3164…), the word joiner and invisible operators
+  (U+2060–U+2065), the left-to-right and right-to-left marks (U+200E, U+200F), tag characters
+  (U+E0001, U+E0020–U+E007F), variation selectors (U+180B–U+180F, U+FE00–U+FE0F,
+  U+E0100–U+E01EF) or musical formatting characters (U+1D173–U+1D17A) is too short (`length`). No
+  text may hold control characters (U+0000–U+001F, U+007F–U+009F), line or paragraph separators
+  (U+2028, U+2029), direction overrides and format marks (U+061C, U+202A–U+202E, U+2066–U+206F,
+  U+FFF9–U+FFFB) or half of a UTF-16 pair on its own (U+D800–U+DFFF, which HA's JSON refuses; links
+  and page paths neither) (`pattern`). U+200E and U+200F are fine inside a text (Hebrew and Arabic
+  names use them), as are emoji joined by U+200D, flags made with tag characters and a variation
+  selector after what it changes («❤️»). Names are cut by characters, never inside an emoji: where
+  the interface shortens a name (an automatic shortcut name), it cuts between whole characters as
+  the screen shows them (`Intl.Segmenter`).
 - **A name left empty** (`''`) shows its default name, in the viewer's language: a block's title, a
   key's name, a tile's, switch's or shortcut's name and a «Elegir» option's label take the name the
   template or the product gives (both written in two languages, `template19` m:8688–8735,
@@ -94,14 +99,17 @@ here is invented.
 | Icon | `^[a-zA-Z][a-zA-Z0-9]{0,39}$`: a name of the mockup's icon set (`ICONS`, m:3593) | spaces, symbols, data items, blocks |
 | Colour | `#RRGGBB` | everything coloured; `''` where «automatic» is allowed |
 | HA page path | `/…` without spaces, ≤ 512 | gestures |
-| Link | `https://` and a host (the first character after `//` is a letter, a digit or `[`), or an app's own link (`tel:`, `intent://…`, `someapp:…`), without spaces, ≤ 2048 | gestures |
+| Link | `https://` and a host (the first character after `//` is a letter or a digit, or `[` and a hex digit or `:`), or an app's own link (`tel:`, `intent://…`, `someapp:…`), without spaces, ≤ 2048 | gestures |
 
 Links: «Por seguridad sólo se abren enlaces https y de apps» (Gestos help, m:6096). The web, file,
-browser-internal and code-running schemes are refused, whatever their case (`WEB_SCHEMES`: `http`,
-`javascript`, `data`, `vbscript`, `file`, `blob`, `about`, `filesystem`, `ftp`, `ws`, `wss`,
-`view-source`, `chrome`, `chrome-extension`, `edge`, `opera`, `brave`, `vivaldi`,
-`moz-extension`); any other scheme is an app's. `https://?q=1`, `https://@` and `https://:8123`
-have no host and are refused; `https://[::1]:8123/` is fine.
+browser-internal, extension and code-running schemes, and Windows' launchers that attacks have
+used, are refused, whatever their case (`WEB_SCHEMES`: `http`, `javascript`, `data`, `vbscript`,
+`file`, `blob`, `about`, `filesystem`, `ftp`, `ws`, `wss`, `view-source`, `chrome`,
+`chrome-extension`, `edge`, `opera`, `brave`, `vivaldi`, `moz-extension`, `devtools`,
+`chrome-untrusted`, `chrome-search`, `edge-extension`, `resource`, `jar`, `safari-extension`,
+`safari-web-extension`, `ms-msdt`, `search-ms`, `search`, `ms-officecmd`, `ms-appinstaller`,
+`ms-its`); any other scheme is an app's. `https://?q=1`, `https://@`, `https://:8123`,
+`https://[` and `https://[x]` have no host and are refused; `https://[::1]:8123/` is fine.
 
 ## How the document grows
 
@@ -196,10 +204,11 @@ Background:
 
 ImageRef: the image itself is stored by the server, as the images of the current homes
 (`images.py`). `w` and `h` are the image's own pixels, so the interface knows its shape before
-loading it; the current homes keep a `box` per image instead (`validation.py` l.922–927). For an
-SVG they come from its `viewBox`, scaled down to fit 16384 (keeping its shape) and rounded. As
+loading it; the current homes keep a `box` per image instead (`validation.py` l.922–927). As
 `images.py` checks a PNG or a JPEG (l.47, l.83), `w × h` is at most 40 000 000 (`rule` on the
-image).
+image). For an SVG they come from its `viewBox`, scaled down (never up) to fit both 16384 per side
+and 40 000 000 in total, keeping its shape, rounded down (`svgSize` in `schema.ts`): a `viewBox`
+of 10000 × 10000, common from a floor-plan program, is stored as 6324 × 6324.
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
@@ -233,7 +242,7 @@ says so (stage 3).
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
-| `id` | symbol id | unique | made when the symbol is added; Más opciones › ID shows it read-only (m:6116) |
+| `id` | symbol id | unique | internal, made when the symbol is added and never shown (Más opciones › ID shows the main entity's object id, m:6116) |
 | `type` | [symbol type](#symbol-types) | | `kind` (`KIND_LIST`, m:3875) |
 | `name` | text | 1–80 | `name` (m:5568) |
 | `icon` | icon | | `KINDS[k].icon` (m:4971) |
@@ -256,12 +265,16 @@ says so (stage 3).
 | `gestures.tap`, `.hold` | Gesture | | `tap`/`tapX`, `hold`/`holdX` (m:5575–5577), m:6096 |
 | `pieces` | SidePiece[] | ≤ 4, ids unique, one control piece at most once | the side pieces of `PerifStage19` (m:9146) |
 
-**The symbol's id.** «Más opciones › ID» shows it read-only (m:6116, where the mockup shows the
-main entity's object id). When a symbol is added the interface makes it from the main entity's
-object id (`climate.lounge_ac` → `lounge_ac`), else from the name (`Desk lamp` → `desk-lamp`):
-lowercase, accented letters lose their accent (`Lámpara` → `lampara`), spaces become `-`, every
-other character outside `a-z`, `0-9`, `_` and `-` is dropped (an emoji), cut to 64; nothing left
-gives `symbol`; then `-2`, `-3`… if taken. It never changes afterwards, even when the entity does.
+**The symbol's id** is internal: it names the symbol in panels, rules and actions, and nobody
+sees it. «Más opciones › ID» shows, read-only, what the mockup shows there (m:6116,
+`s.device.split('.')[1]`): the main entity's object id (`lounge_ac`), empty for a symbol without
+an entity. When a symbol is added the interface makes the id (`symbolId` in `make.mjs` follows the
+rule): the main entity's object id (`climate.lounge_ac` → `lounge_ac`), else the name
+(`Desk lamp` → `desk-lamp`) in lowercase, accented letters without their accent
+(`Lámpara` → `lampara`), spaces as `-` and every other character outside `a-z`, `0-9`, `_` and
+`-` dropped (an emoji); then no `-` or `_` first (`🙂 Lámpara` → `lampara`) and cut to 64; nothing
+left gives `symbol`; if taken, `-2`, `-3`… with the id cut to leave room for it (64 in all). It
+never changes afterwards, even when the entity does.
 
 **A portable symbol's space.** `app/home/move` (stage 3) sends only positions; for a portable
 symbol the server sets `space` to the space whose zone holds the new position. A symbol outside
@@ -399,7 +412,10 @@ control is linked from the start.
 | `custom` | anything else (`switch`, `input_boolean`, a `media_player` that is no TV…) | custom («A medida») | generic (stage 4) | when the user links one |
 
 `proposeSymbolType(entities)` applies the table: what is controlled decides first (in the order
-above), then what is only read. The user can always change the type.
+above), then what is only read. The user can always change the type. PLAN §4.5 also proposes a
+purifier by its `preset_modes`; `EntityHint` carries only the entity id and device class, so
+today only `air_quality` or a `pm25` sensor says purifier: stage 3 adds the `preset_modes`
+attribute to `EntityHint`.
 
 ## Symbols and controls
 
@@ -415,10 +431,19 @@ above), then what is only read. The user can always change the type.
   button id per slot, in order (the mockup's `cmds[i]`), `''` for an empty slot; `holdButton` is
   the button sent while held (`g.holdCmd`); `sequence` is a list of `{ button }` and `{ wait }`
   (ms) steps (`seq`). `designButtonIds(design)` lists every button a design uses.
-- **Each button carries its function:** what the Editor's «Qué botón es» chose for it from the
-  `FN` catalogue (m:3880, `newCtl` m:4728), or for an RF remote its part's roles (`rf_model.py`
-  `ROLES`). Button ids are slugs of the names the owner gave (`Prender` → `prender`, `Temp +` →
-  `temp`), so keys find buttons by function ([Keys](#readings-sources-and-keys-one-panel-for-many-symbols)).
+- **Each button carries its function**, what it does, so keys find buttons by function
+  ([Keys](#readings-sources-and-keys-one-panel-for-many-symbols)); button ids are slugs of the
+  names the owner gave (`Prender` → `prender`, `Temp +` → `temp`) and say nothing.
+  The server keeps `fn` per button of an IR and an `hm:`
+  control, from the mockup's `FN` catalogue (m:3880, `newCtl` m:4728): the creation guide fills it
+  and the Editor's «Qué botón es» changes it (stage 5). An RF button with a part role takes it from
+  the role (`rf_model.py` `ROLES`); an RF button without one is like an IR button. The controls
+  list returns each button as `{ id, fn }`, `fn` `''` while it has none.
+- **Until a button has a function, no key finds it.** On a symbol whose controls are IR or `hm:`
+  without functions, a type panel's keys, the extras of «Completo», key shortcuts and key timers
+  find no button until stage 5: they show only what the main entity's services serve, else
+  nothing. Buttons named directly work from the start: a control block that names a control, side
+  pieces and `@piece` gestures.
 - **Ids stay.** Renaming a button or a piece changes its name only. Button ids of a deleted
   button are never reused (as `retired_buttons` today). Duplicating a control copies its design
   with the same button ids.
@@ -428,6 +453,22 @@ above), then what is only read. The user can always change the type.
   button is deleted the server removes it from the design (`remove_layout_button` today) and from
   the home's references to it; when a piece is deleted it removes the side pieces and `@piece`
   gestures that name it (the gesture falls back to `''`).
+
+**A function and its parts.** A button of a function of one command has the function's id; a
+button of a function of several commands has `<fn>.<part>`:
+
+| A button of… | Function | Example |
+|---|---|---|
+| a toggle or an action of one command | the function's id | `power`, `lightOn`, `turbo`, `sendState` |
+| options | `<fn>.<option id>` | `acMode.cool`, `purMode.sleep`, `scene.read` |
+| a pad | `<fn>.<command>`: the command in lowercase, other signs as `_` | `coverPad.open`, `dpad.ok`, `media.play_pause` |
+| a value or a level with two commands | `<fn>.up`, `<fn>.down` | `temp.up`, `acStep.down`, `volume.up` |
+| a value sent by level (`sendBy: 'level'`, one command per level, m:4187) | `<fn>.<level>` | `fanSpeed6.3`, `speed.2` |
+| a toggle with two commands (the first turns on, the second off, m:4472) | `<fn>.on`, `<fn>.off` | `power.on`, `lightOn.off` |
+| «Limpiar / pausa» (`clean`) with two commands | `clean.start`, `clean.pause` | |
+| an app button (`cBrand`), the brand acting as its part (`BRANDS`, m:3967, m:5150) | `cBrand.<brand>` | `cBrand.youtube` |
+| an RF fan part, or a lamp's light part on its own | its roles: `on` → `power.on`, `off` → `power.off`, `toggle` → `power`, `speed_up` → `speed.up`, `speed_down` → `speed.down`, `speed_<n>` → `speed.<n>` (1–12), `direction` → `direction` | |
+| the light part of an RF fan's remote | `on` → `lightOn.on`, `off` → `lightOn.off`, `toggle` → `lightOn` | |
 
 ## Readings, sources and keys: one panel for many symbols
 
@@ -442,17 +483,23 @@ measures, so the same id finds the same kind of reading on every symbol:
 
 | Reading | Id | Example |
 |---|---|---|
-| an entity with a HA device class | the device class | `sensor.lounge_temperature` → `temperature`, `binary_sensor.back_door` → `door` |
-| the main entity, with no class | `state` | `climate.lounge_ac` → `state` |
+| the main entity | `state`, whatever its class (the class stays in its HA information) | `climate.lounge_ac`, `cover.lounge_blind` (class `blind`), `binary_sensor.back_door` (class `door`) → `state` |
+| another entity with a HA device class | the device class | `sensor.lounge_temperature` → `temperature` |
 | another entity with no class | its translation key (HA's entity registry) | `switch.den_purifier_child_lock` → `child_lock` |
 | another entity with neither | its object id without the device's prefix | `switch.den_purifier_uv` → `uv` |
 | an attribute | its name | `current_position` → `current_position`, `batteryLevel` → `battery_level` |
-| a second one of a kind | `_2`, `_3`… | `temperature_2` |
+| a second one of a kind | `_2`, `_3`… | `temperature_2`; another `state` → `state_2` |
+
+So two blinds (`blind`, `shutter` or no class), a door and a window, a tv's `media_player` and a
+`remote` all read `state` on their type's panel.
 
 The device's prefix is the device's name as HA writes it in object ids, else the main entity's
-object id; if nothing is left, the whole object id. A word becomes an id in lowercase snake
-(a capital starts a new word, any other run of characters is `_`), `value` if nothing is left,
-`r_` before a leading digit, cut to 40. Only the main entity is ever `state`. The interface makes
+object id; if nothing is left, the whole object id. A word becomes an id thus: accents dropped,
+as in a symbol's id (`Température` → `temperature`); a new word starts at a capital after a
+lowercase letter or a digit (`batteryLevel` → `battery_level`) and at the last capital of a run
+before a lowercase letter (`HTTPServer` → `http_server`); lowercase; every run of other characters
+becomes one `_`, none first or last; `value` if nothing is left, `r_` before a leading digit, cut
+to 40 (no `_` last). Only the main entity is ever `state`. The interface makes
 the id when the reading is ticked (`Devices19`) and never changes it by itself; Dispositivos lets
 the user change what a reading is (stage 3), so two symbols of a type match. `readingsOf` in
 `make.mjs` follows this rule and the demo's readings are checked against it.
@@ -490,13 +537,15 @@ its symbol's type does not have is a problem (`enum`).
 
 **A key finds a button by what the button does, not by its id.** Each button of a control carries
 its function ([Symbols and controls](#symbols-and-controls)) and `TYPE_KEYS` lists, for each key,
-the functions that serve it, best first: `temp_up` ← `temp.up`, `cool` ← `acMode.cool`, `open` ←
-`coverPad.open`, `power` ← `power` (a toggle) or `power.on`, `off` ← `power.off` only (a single
-toggle never serves `off` or `pause`, so «Apagar en 20 min» never turns a device on). A function
-is `<fn>` for a button of one command or `<fn>.<part>` for one of several (`temp.up`,
-`acMode.cool`, `coverPad.open`, `speed.3`); an RF part's roles say the same (`on` → `power.on`,
-`off` → `power.off`, `toggle` → `power`, `speed_<n>` → `speed.<n>`; the light part of a fan →
-`light`, `light.on`, `light.off`).
+the functions that serve it, best first (`schema.ts`): `power` ← `power` (a
+toggle) or `power.on`; `off` ← `power.off` only (a single toggle never serves `off` or `pause`, so
+«Apagar» never turns a device on); `temp_up` ← `temp.up`, `acTemp.up`, `acStep.up`; `cool` ←
+`acMode.cool`; `open` ← `coverPad.open`; a fan's `light` ← `lightOn`, `lightOn.on`; `speed_3` ←
+`speed.3` (an RF speed role, or a `speed` sent by level), `fanSpeed6.3`, `fanSpeed5.3`; a
+purifier's `auto`, `night`, `favorite` ← `purMode.auto`, `purMode.sleep`, `purMode.manual` (the
+mode at a fixed level); a tv's `youtube` ← `cBrand.youtube`. Every function in `TYPE_KEYS` is one
+the `FN` catalogue or an RF role gives ([A function and its parts](#symbols-and-controls);
+`app-schema.test.mjs` checks it against the catalogue).
 
 `resolveKey(symbol, key, buttonsOf)` turns a key of a block into what to send:
 
@@ -504,7 +553,7 @@ is `<fn>` for a button of one command or `<fn>.<part>` for one of several (`temp
    symbol's order, buttons in the control's): that button;
 2. else a service of the symbol's main entity: `KEY_SERVICES[key][domain]` (`off` on a `light` →
    `light.turn_off`, `power` on a `climate` or a `remote` → `toggle`, `open` on a `cover` →
-   `cover.open_cover`…);
+   `cover.open_cover`…; a cover has no `power`);
 3. else nothing: the key is left out for that symbol (always, for a key its type does not have).
 
 So one cover panel with `open`, `stop`, `close` presses the `up`, `stop`, `down` buttons of a
@@ -515,31 +564,50 @@ whose buttons are `encender`, `apagar`, `temp` and `temp-2` gets `power`, `off`,
 without values: a key that needs one on an entity (a fan speed, a purifier preset) is left out on
 a symbol without a control until stage 3 adds services with values.
 
-**In a timer, `power` turns the device on.** Nobody watches the device when a timer fires (nor,
-later, when an automation acts), so a timer never toggles it blindly. `resolveKey(symbol, key,
-buttonsOf, 'timer')` follows `TIMER_KEYS` for `power`:
+**In a timer a key never toggles blindly.** Nobody watches the device when a timer fires (nor,
+later, when an automation acts). `resolveKey(symbol, key, buttonsOf, 'timer')`:
 
-1. a button whose function is `power.on`;
-2. else the main entity's `turn_on` (`light`, `switch`, `fan`, `media_player`, `climate`,
-   `remote`, `input_boolean`);
-3. else a toggle (`power`) only when the symbol's state is known (`stateSource.readingType`
-   `reported` or `measured`, not `sendOnly`): the result carries `whenOff: true`, and stage 4
-   presses it only if the device is off when the timer fires;
-4. else nothing: `power` is left out of that symbol's timers.
+1. presses a button of the key's direct functions only: `TYPE_KEYS` without the toggles
+   (`TOGGLE_FUNCTIONS`: `power`, `lightOn`, `clean`, `mute`, `swing`, `eco`, `direction`), so
+   `power.on`, `power.off`, `lightOn.on`, `clean.start`, `acMode.cool`…;
+2. else calls a service of the main entity: for `power` its `turn_on` and for `off` its
+   `turn_off` (`TIMER_KEYS`), for another key `KEY_SERVICES` (never a `toggle`);
+3. else, only for `power` and `off` on a type with `power`, and only when the symbol's state is
+   known (`stateSource.readingType` `reported` or `measured`, not `sendOnly`), presses the toggle
+   `power` with `when`: `'off'` for `power` (press it only if the device is off when the timer
+   fires), `'on'` for `off` (only if it is on);
+4. else nothing: the key is left out of that symbol's timers.
 
-The other keys resolve as in a block (a toggle never serves `off`). In a control block and a
-shortcut, which someone presses while looking, `power` stays toggle first, like the physical
-button. In `world-demo.json` and `world-demo-ha.json`: the air with `encender` turns on in 30 min
-with that button; the IR air with only `on-off` and no state has no `power` in its timers (with a
-measured state it would press `on-off` only if off); the air with a toggle and a `climate` entity
-calls `climate.turn_on`, and so would one with no buttons; `app-schema.test.mjs` checks each case.
+So the keys that exist only as a toggle (`mute`, `swing`, `eco`, `direction`, a fan's light or a
+robot's clean without a direct button) are not offered in timers. In a control block and a
+shortcut, which someone presses while looking, every key resolves as above, toggle first, like the
+physical button. In `world-demo.json` and `world-demo-ha.json`: the air with `encender` and
+`apagar` turns on in 30 min and off in 20 with those buttons; the IR air with only `on-off` and no
+state has neither `power` nor `off` in its timers (with a measured state it would press `on-off`
+only if off, or only if on); the air with a toggle and a `climate` entity calls `climate.turn_on`
+and `climate.turn_off`, and so would one with no buttons; the fan whose light is a toggle has no
+`light` in its timers; `app-schema.test.mjs` checks each case.
+
+**How a timer presses a button (stage 4).** The interface sends a timer already resolved.
+`timers.py` takes today `{ entity_id, service, data, minutes }` and calls the service. Stage 4
+makes it also take `{ control, button, when?, minutes }` and press the button through the same
+path as `remotes/press` (`async_press` of the controls), so an RF button with a part role, which
+has no `button.*` entity, is pressed too. With `when` it checks the device's state when the timer
+fires (the symbol's `stateSource`) and presses only if the device is off (`'off'`) or on (`'on'`);
+otherwise it does nothing.
 
 **What `full` draws.** A control block in `full` draws the symbol's whole (main) control, and
 `keys` adds extra buttons under it; `null` = none (`ids = b.keys || (mode === 'keys' ?
 all.slice(0, 3) : [])`, m:8988; «Botones extra», `KeysEd22` m:9007). A symbol with no control
 draws the keys of `FULL_KEYS` (the mockup's `FULLHAS22`, m:8984) that resolve on its main entity:
 a light only of HA gets `power`, a tv whose main entity is a `remote` gets `power`. In `keys`
-mode, `null` = the first three keys of the type after `off`.
+mode, `null` = the first three keys of the type after `off`. In `full` the editor offers as extras
+the type's keys that `FULL_KEYS` does not draw (`keysAll22`, m:8986); in `one` mode `keys` is kept
+and unused (m:8839), so going back to `keys` or `full` restores it. «Apagar» (`off`) is offered
+only in timers and automations (`AKEYS20`, m:9863); the control block and shortcuts offer the
+type's keys without it (`DEVKEYS20`, m:8754; `ACTS20`, m:8763). The validators stay lenient: they
+take `off` in a block or a shortcut, and a `FULL_KEYS` key as an extra, so a home written by hand
+or by an older editor is not refused.
 
 **Actions** (shortcuts and timers):
 
@@ -552,8 +620,8 @@ mode, `null` = the first three keys of the type after `off`.
 | `open` | `symbol` (a symbol id) | open the symbol's panel | no | yes | yes |
 
 Shortcuts may use every `do`; timers only `key` and `service`. A timer started from a panel is
-sent to the server as `timers.py` takes it: the interface resolves a `key` first (a button is
-pressed by its `button.*` entity).
+sent to the server resolved: a `key` becomes a service of the main entity or a button,
+`{ control, button, when? }` ([How a timer presses a button](#readings-sources-and-keys-one-panel-for-many-symbols)).
 
 ## Panels
 
@@ -590,7 +658,7 @@ And by type:
 | `on` | `space` (id or `''`), `allOff` (true/false) | «Prendido ahora» |
 | `shortcuts` | `items`: ≤ 12 `{ name 0–40, icon or '', action }`; an [action](#readings-sources-and-keys-one-panel-for-many-symbols) of any `do` | `ACTS20` (m:8763) |
 | `autos` | `switches` (true/false: show the on/off switch) | `AutosEd22` (m:9051), `b.sw` |
-| `timers` | `shortcuts`: ≤ 12 `{ minutes 1–1440, action }`, the action a `key` or a `service`; a key's `power` turns the device on, never toggles it blindly ([In a timer](#readings-sources-and-keys-one-panel-for-many-symbols)); `other` (true/false: offer another time) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` (m:9060, `{ dev, key, min }`) |
+| `timers` | `shortcuts`: ≤ 12 `{ minutes 1–1440, action }`, the action a `key` or a `service`; a key never toggles blindly: `power` turns the device on, `off` turns it off, a toggle only with a known state and only if needed, a key that is only a toggle is left out ([In a timer](#readings-sources-and-keys-one-panel-for-many-symbols)); `other` (true/false: offer another time) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` (m:9060, `{ dev, key, min }`) |
 | `readings` | `symbol` (symbol id, or `''` = the panel's: always `''` in a type's panel, never in Now), `open` (the list starts open) | `Block19` (m:8828), `b.dev`, `b.openList` |
 | `log` | `symbol` (as `readings`) | `Block19` (m:8832), `b.dev` |
 
@@ -744,7 +812,7 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 | `tests/fixtures/app-schema/valid/minimal.json` | the smallest valid home |
 | `tests/fixtures/app-schema/valid/size.json` | 25 spaces, 40 symbols (6 data items each, 2 side pieces on those with a control), 10 own panels: about 180 KB, well under 3 MiB; built by `make.mjs` |
 | `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, 28 symbols with at least two of each type and two on each type's panel (on the cover panel one with a control and one without; an IR-only air; a tv whose main entity is a `remote`; two purifiers whose switches the type's panel shows), every block type, 2 own panels, 4 alert rules |
-| `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names, the registry's translation keys, and every control with its buttons (id as the server makes it, and function) and pieces |
+| `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names (the blinds and a tv with a device class), the registry's translation keys, and every control with its buttons (id as the server makes it, and function) and pieces |
 | `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid. An edit sets, deletes or pushes a value, or `zones` fills every space with the biggest zones; a case with `"defaults": true` runs `withDefaults` before the check |
 | `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS` and `TYPE_KEYS`, read by both test suites |
 | `tests/fixtures/app-schema/rounding.json` | shares and their rounding, which `normalizeHome` and `normalize_home` must both give |
@@ -754,7 +822,9 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 `tests/integration/test_app_validation.py` (pytest) run both validators over every fixture and
 expect the same problems. The Node test also checks that everything the demo names exists in
 `world-demo-ha.json`, that the demo's reading ids follow the rule, and resolves every key and
-reading of each type's panel on every symbol that uses it.
+reading of each type's panel on every symbol that uses it; it checks every function of
+`TYPE_KEYS` against the mockup's `FN` catalogue, each timer case, `svgSize` and the symbol id
+rule.
 
 ## Decided
 
@@ -811,10 +881,11 @@ Only what needs the interface of stage 3 to answer:
 
 - **Stage 3:** the path and address inputs of a «Elegir» option row (`@navigate`, `@url`); «Sensor»
   and «Umbral» when «Medido» is chosen; minimum, maximum and whole numbers in every minute stepper
-  (`Step19` m:9491 takes any typed value; timers 1–1440, «deja de responder» ≥ 1); the phone picker
+  (`Step19` m:9491 takes any typed value; timers and «deja de responder» 1–1440); the phone picker
   of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a name left empty
-  (block title, key, tile, switch, shortcut, option label) shows its default name; «Qué botón es»
-  keeps each button's function with the control; Dispositivos lets the user change what a reading
+  (block title, key, tile, switch, shortcut, option label) shows its default name; the controls list
+  returns each button as `{ id, fn }` (an RF role's function, else `''`); `preset_modes` in
+  `EntityHint`; Dispositivos lets the user change what a reading
   is; a type's panel offers only «Este aparato» in its control block; template blocks with fixed
   `t-` ids and added blocks with `b-` ids; a new timers block with the product's list in a type's
   panel and empty in Now and own panels; automatic shortcut names cut to 40 with «…»; a zone
@@ -822,5 +893,7 @@ Only what needs the interface of stage 3 to answer:
   program's version («Recargá la página» on a mismatch) and a reload offer for a home the browser
   cannot read; `normalizeHome` before sending.
 - **Stage 4:** asking before an own panel that no symbol uses is dropped; the new types' scenes and
-  templates.
+  templates; `timers.py` takes `{ control, button, when? }` and checks the state for `when`.
+- **Stage 5:** the creation guide and the Editor's «Qué botón es» fill each IR and `hm:` button's
+  `fn`; until then those buttons serve no key.
 - **Stage 6:** showing how much of the 3 MiB a home uses.
