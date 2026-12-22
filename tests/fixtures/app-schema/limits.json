@@ -511,13 +511,15 @@
         "coverPad.close"
       ],
       "open": [
-        "coverPad.open"
+        "coverPad.open",
+        "position.up"
       ],
       "stop": [
         "coverPad.stop"
       ],
       "close": [
-        "coverPad.close"
+        "coverPad.close",
+        "position.down"
       ],
       "favorite": [
         "favorite"

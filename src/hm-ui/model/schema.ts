@@ -776,9 +776,9 @@ export const TYPE_KEYS: Readonly<Record<string, Readonly<Record<string, readonly
   },
   cover: {
     off: ['coverPad.close'],
-    open: ['coverPad.open'],
+    open: ['coverPad.open', 'position.up'],
     stop: ['coverPad.stop'],
-    close: ['coverPad.close'],
+    close: ['coverPad.close', 'position.down'],
     favorite: ['favorite'],
   },
   purifier: {

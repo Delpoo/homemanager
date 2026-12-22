@@ -492,6 +492,19 @@ test('a key presses the button whose function serves it, else calls the main ent
   assert.equal(r('den-ac', 'dry'), null);
   assert.equal(r('fridge', 'off'), null);
   assert.equal(r('water-pump', 'power'), null);
+  // a blind whose only buttons are a position piece's Open and Close (FN position, m:3916: up, down)
+  const steps = { ...symbol('office-shutter'), controls: ['ir:blind-steps'], entities: [] };
+  const stepsOf = control =>
+    control === 'ir:blind-steps'
+      ? [
+          { id: 'abrir', fn: 'position.up' },
+          { id: 'cerrar', fn: 'position.down' },
+        ]
+      : buttonsOf(control);
+  assert.deepEqual(resolveKey(steps, 'open', stepsOf), { control: 'ir:blind-steps', button: 'abrir' });
+  assert.deepEqual(resolveKey(steps, 'close', stepsOf), { control: 'ir:blind-steps', button: 'cerrar' });
+  assert.equal(resolveKey(steps, 'stop', stepsOf), null);
+  assert.deepEqual(resolveKey(steps, 'close', stepsOf, 'timer'), { control: 'ir:blind-steps', button: 'cerrar' });
   assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
 });
 
