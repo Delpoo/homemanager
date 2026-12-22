@@ -22,6 +22,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .controls_websocket import async_register as async_register_controls
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
 from .diagnostic_websocket import async_register as async_register_diagnostics
 from .diagnostics import DATA_DIAGNOSTICS, Diagnostics
@@ -76,6 +77,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_diagnostics(hass)
     async_register_resources(hass)
     async_register_timers(hass)
+    async_register_controls(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
