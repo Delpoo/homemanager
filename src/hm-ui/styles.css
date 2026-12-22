@@ -11756,6 +11756,16 @@ button {
   border-radius: 12px;
   background: #f4f6f2;
 }
+.aj19 .rv-out {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #d98b1f;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 4px rgba(217, 139, 31, 0.25);
+}
 .aj19 .note.warn {
   background: #fff4e2;
   color: #7a4a0b;

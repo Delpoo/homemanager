@@ -1172,12 +1172,14 @@ FRAME = FRAME.replaceAll('"Configuración"', '"Ajustes"')
   .replace(/(<span class="clock">)[^<]*(<\/span>)/, '$1$2')
   .replace(/<p class="boot">[^<]*<\/p>/, '');
 // The stylesheet keeps no rules for what left with the cut: Tu casa (.casa), the notes and the review bar (.notes,
-// .review, .rv-*, .langs), the edit band (.editband) and the «probar con» bar (.kindbar). No element of the program
-// carries those classes (the boot below checks it), so a selector that names one matches nothing: it leaves, and a
-// rule with no selector left leaves whole. One that names it inside :is()/:not()/:where() stops the fork.
-const DEAD_CLASSES = ['casa', 'notes', 'editband', 'review', 'langs', 'kindbar'];
-const DEAD_CSS = new RegExp(`\\.(?:${DEAD_CLASSES.join('|')}|rv-[\\w-]+)(?![\\w-])`);
-const DEAD_DOM = [...DEAD_CLASSES.map(c => '.' + c), '[class^="rv-"]', '[class*=" rv-"]'].join(', ');
+// .review, .rv-title, .rv-btn, .langs), the edit band (.editband) and the «probar con» bar (.kindbar). No element of
+// the program carries those classes (the boot below checks it), so a selector that names one matches nothing: it
+// leaves, and a rule with no selector left leaves whole. One that names it inside :is()/:not()/:where() stops the fork.
+// By name, not by prefix: «.rv-*» took «.rv-out» too, the dot of a symbol outside every space in Ajustes › Review
+// spaces, which the program draws (checked below: no class of a rule that left is in the program or its data).
+const DEAD_CLASSES = ['casa', 'notes', 'editband', 'review', 'rv-title', 'rv-btn', 'langs', 'kindbar'];
+const DEAD_CSS = new RegExp(`\\.(?:${DEAD_CLASSES.join('|')})(?![\\w-])`);
+const DEAD_DOM = DEAD_CLASSES.map(c => '.' + c).join(', ');
 let cssPruned = 0;
 function pruneCss(css) {
   let out = '';
@@ -1259,7 +1261,7 @@ if (DEAD_CSS.test(CSS)) throw new Error('css: a rule of what left stayed: ' + CS
 log.push({
   in: 'css',
   line: 0,
-  why: 'reglas de lo que salió (' + DEAD_CLASSES.join(', ') + ', rv-*)',
+  why: 'reglas de lo que salió (' + DEAD_CLASSES.join(', ') + ')',
   name: cssPruned + ' reglas',
 });
 
@@ -1300,6 +1302,14 @@ writeFileSync(
 // ===== 7. Checks =====
 const assembled = assemble({ root });
 const problems = [];
+// a rule that left names only what the program does not draw: none of its classes is in a class of the program's
+// code, its Ajustes or its template, nor of the mockup's data it shows (the world)
+{
+  const used = [assembled, AJ, TPL, JSON.stringify(WORLD)].join('\n');
+  for (const c of DEAD_CLASSES)
+    if (new RegExp(`class(?:Name)?=(?:\\\\?"[^"\\\\]*|'[^']*|\\$\\{[^}]*)(?<![\\w-])${c}(?![\\w-])`).test(used))
+      problems.push(`una regla que salió es de una clase que el programa usa: .${c}`);
+}
 {
   // broken references and names that the cut left behind (TypeScript, against the mockup's own diagnostics)
   const s = ts.createSourceFile('hm.js', assembled, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
