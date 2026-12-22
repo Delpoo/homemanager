@@ -64,9 +64,11 @@ here is invented.
   (U+2028, U+2029), direction overrides and format marks (U+061C, U+202A–U+202E, U+2066–U+206F,
   U+FFF9–U+FFFB) or half of a UTF-16 pair on its own (U+D800–U+DFFF, which HA's JSON refuses)
   (`pattern`). Links and page paths hold none of these either, nor a space of any width (U+0020,
-  U+00A0, U+1680, U+2000–U+200A, U+202F, U+205F, U+3000), a zero-width space (U+200B), a direction
-  mark (U+200E, U+200F) or a byte-order mark (U+FEFF): nothing that hides or reorders what a link
-  says (`pattern`). U+200E and U+200F are fine inside a text (Hebrew and Arabic
+  U+00A0, U+1680, U+2000–U+200A, U+202F, U+205F, U+3000), a soft hyphen (U+00AD), a Mongolian
+  vowel separator (U+180E), a zero-width space (U+200B), a word joiner or invisible operator
+  (U+2060–U+2064), a direction mark (U+200E, U+200F), a byte-order mark (U+FEFF) or a tag character
+  (U+E0000–U+E007F): nothing that hides or reorders what a link says (`pattern`). U+200E and
+  U+200F are fine inside a text (Hebrew and Arabic
   names use them), as are emoji joined by U+200D, flags made with tag characters and a variation
   selector after what it changes («❤️»). Names are cut by characters, never inside an emoji: where
   the interface shortens a name (an automatic shortcut name), it cuts between whole characters as
@@ -451,10 +453,16 @@ attribute to `EntityHint`.
   (`fan`, `light`), both `''` for a loose button; `partEntity` the part's HA entity, `''` if it
   has none; `hasSignal` false while it waits for its signal (a button the design wants,
   `controls.py` l.309–312, and every button of a new `hm:` control; pressing one gives
-  `no_signal`).
+  `no_signal`). Only `hasSignal: true` counts as a signal: a button without the field has none. An
+  RF button with two roles (an «all off» that is the off of the fan part and of the light part) is
+  listed once per role, with the same id. The server writes these fields in snake_case
+  (`has_signal`, `part_kind`, `part_entity`); stage 3's adapter gives them the schema's names.
 - **A key presses only what its symbol may press** (`usableButtons` in `schema.ts`): never a
   button without its signal, so a new `hm:` control beside a `climate` leaves `off` to
-  `climate.turn_off`; a loose button always; a button of a part only if the part's entity is one
+  `climate.turn_off`; a loose button always, except on a light symbol when the control has a
+  loose `lightOn…` button: then the control is a fan with a light, its loose `power…` buttons are
+  the fan's and never serve the light, and its `lightOn`, `lightOn.on`, `lightOn.off` serve the
+  light's `power`, `power.on`, `power.off`; a button of a part only if the part's entity is one
   of the symbol's entities, or, when the symbol names none of the control's part entities, if the
   control has a single part of that kind; a fan part never on a light symbol. A light part's on,
   off and toggle are `power.on`, `power.off`, `power` on a light symbol and `lightOn.on`,
@@ -464,8 +472,9 @@ attribute to `EntityHint`.
   the light the fan symbol's second entity, PLAN l.419) or names no part entity. The control id
   does not name the part (`CONTROL_ID` is unchanged), so the home stores nothing new. IR parts
   (stage 5) work the same way.
-- **Until a button has a function, no key finds it.** On a symbol whose controls are IR or `hm:`
-  without functions, a type panel's keys, the extras of «Completo», key shortcuts and key timers
+- **Until a button has a function, no key finds it.** On a symbol whose buttons have no function
+  yet (IR, `hm:`, and RF buttons without a role, as an RF blind's), a type panel's keys, the
+  extras of «Completo», key shortcuts and key timers
   find no button until stage 5: they show only what the main entity's services serve, else
   nothing. Buttons named directly work from the start: a control block that names a control, side
   pieces and `@piece` gestures.
@@ -518,7 +527,8 @@ measures, so the same id finds the same kind of reading on every symbol:
 | another entity with no class | its translation key (HA's entity registry) | `switch.den_purifier_child_lock` → `child_lock` |
 | another entity with neither | its object id without the device's prefix | `switch.den_purifier_uv` → `uv` |
 | an attribute | its name | `current_position` → `current_position`, `batteryLevel` → `battery_level` |
-| a second one of a kind | `_2`, `_3`… | `temperature_2`; another `state` → `state_2` |
+| another entity or an attribute that would be `state` | `<domain>_state` (only the main entity is ever `state`) | `sensor.washer_state` → `sensor_state` |
+| a second one of a kind | `_2`, `_3`… | `temperature_2` |
 
 So two blinds (`blind`, `shutter` or no class), a door and a window, a tv's `media_player` and a
 `remote` all read `state` on their type's panel. A device that is a sensor reads what it measures:
@@ -534,7 +544,9 @@ lowercase letter or a digit (`batteryLevel` → `battery_level`) and at the last
 before a lowercase letter (`HTTPServer` → `http_server`); lowercase; every run of other characters
 becomes one `_`, none first or last; `value` if nothing is left, `r_` before a leading digit, cut
 to 40 (no `_` last); `ß`, `ø`, `ł`… are written in plain letters, as in a symbol's id
-(`Straße` → `strasse`). Only the main entity is ever `state`. The interface makes
+(`Straße` → `strasse`). Only the main entity is ever `state`: another entity or an attribute that
+would be takes `<domain>_state` (`sensor_state`, `switch_state`), so a washer whose main entity is
+its power sensor reads `power` and `sensor_state`. The interface makes
 the id when the reading is ticked (`Devices19`) and never changes it by itself; Dispositivos lets
 the user change what a reading is (stage 3), so two symbols of a type match. `readingsOf` in
 `make.mjs` follows this rule and the demo's readings are checked against it.
@@ -611,8 +623,8 @@ in `schema.ts` holds them as data and `resolveKey` does not use them yet:
 |---|---|---|
 | `cool`, `heat`, `dry`, `fan_only` | `climate` | `climate.set_hvac_mode` with that mode |
 | `temp_up`, `temp_down` | `climate` | `climate.set_temperature` at the target ± one `target_temp_step` (0.5 °C or 1 °F when the entity gives none) |
-| `speed_1`, `speed_3`, `speed_6` | `fan` | `fan.set_percentage` at that level of 6 (`round(100 × level / 6)`; HA moves it to the fan's own steps) |
-| a purifier's `auto`, `night`, `favorite` | `fan` | `fan.set_preset_mode` with the first of the entity's `preset_modes` that is `auto`; `sleep` or `night`; `favorite` or `manual` (case ignored), only when it has one |
+| `speed_1`, `speed_3`, `speed_6` | `fan` | `fan.set_percentage` at that level of 6 (`round(100 × level / 6)`; the integration takes it to its steps) |
+| a purifier's `auto`, `night`, `favorite` | `fan` | `fan.set_preset_mode` with the first of the entity's `preset_modes` that is `auto`; `sleep`, `night` or `silent` (Xiaomi); `favorite` or `manual` (case ignored), only when it has one |
 
 Until then a symbol only of HA has fewer keys than the mockup draws: an air, a fan or a purifier
 gets `power` (and `off` in timers), and its «Completo» only those.
@@ -635,8 +647,9 @@ The service of an entity HomeManager builds for an RF part (`fan.py`, `light.py`
 entity's assumed state: its `turn_on` presses the part's toggle when the entity takes the device
 for off, as `timers.py` does today.
 
-So the keys that exist only as a toggle (`mute`, `swing`, `eco`, `direction`, a fan's light or a
-robot's clean without a direct button) are not offered in timers. In a control block and a
+So the keys that exist only as a toggle (`mute`, `eco`, `direction`, and the air's swing, a fan's
+light or a robot's clean without a direct button: `vane.swing`, `lightOn.on`, `clean.start`) are
+not offered in timers. In a control block and a
 shortcut, which someone presses while looking, every key resolves as above, toggle first, like the
 physical button (`power`, a fan's `light`, a robot's `clean`). In `world-demo.json` and `world-demo-ha.json`: the air with `encender` and
 `apagar` turns on in 30 min and off in 20 with those buttons; the IR air with only `on-off` and no
@@ -950,7 +963,10 @@ Only what needs the interface of stage 3 to answer:
   of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a name left empty
   (block title, key, tile, switch, shortcut, option label) shows its default name; the controls list
   returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (a stored function,
-  else an RF role's, else `''`); `preset_modes` in
+  else an RF role's, else `''`), its fields renamed from the server's snake_case (`has_signal` →
+  `hasSignal`, `part_kind`, `part_entity`); adding a `plant.*` entity adds its attribute readings
+  by itself (`moisture`, `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names
+  its attributes, those it has); `preset_modes` in
   `EntityHint`; Dispositivos lets the user change what a reading
   is; a type's panel offers only «Este aparato» in its control block; template blocks with fixed
   `t-` ids and added blocks with `b-` ids; a new timers block with the product's list in a type's
@@ -961,8 +977,11 @@ Only what needs the interface of stage 3 to answer:
 - **Stage 4:** asking before an own panel that no symbol uses is dropped; the new types' scenes and
   templates; `timers.py` takes `{ control, button, when?, home, symbol, minutes }` and reads the
   symbol's state with `state_source.py` for `when`; services with values (`KEY_VALUE_SERVICES`).
-- **Stage 5:** the creation guide and the Editor's «Qué botón es» fill each IR and `hm:` button's
-  `fn`; until then those buttons serve no key. «Qué botón es» gains a purifier tab (`purMode`), the
+- **Stage 5:** the creation guide and the Editor's «Qué botón es» fill the `fn` of each IR and
+  `hm:` button and of each RF button without a role (an RF blind's); until then those buttons
+  serve no key. When a control has fan and light functions, «Qué botón es» puts them in a fan part
+  and a light part (with their entities), so the light symbol no longer depends on the loose
+  `lightOn…` rule. «Qué botón es» gains a purifier tab (`purMode`), the
   air's pieces (`acTemp`, `acStep`) and the fan's speeds (`fanSpeed6`, `fanSpeed5`), which today
   only the v24 world's pieces use (m:7820–7824, m:7900–7904); IR controls gain parts, named as RF
   parts. When the v24 world is converted, the fan's light piece (m:7900, a `power` piece named

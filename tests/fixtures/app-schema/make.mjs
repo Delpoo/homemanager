@@ -163,8 +163,9 @@ export const readingId = word => {
  * information), except a main `sensor.*` with a device class, which is its class (a climate's temperature and
  * humidity read `temperature` and `humidity` whichever comes first); another entity is its HA device class,
  * else its translation key, else its object id without the device's prefix (here the main entity's object id:
- * `sensor.unit_1_temperature` → `temperature`); `_2`, `_3`… for a second one of a kind. `info` gives
- * `device_class` and `translation_key` by entity.
+ * `sensor.unit_1_temperature` → `temperature`); only the main entity is ever `state`: another that would be
+ * takes `<domain>_state` (`sensor.washer_state` → `sensor_state`); `_2`, `_3`… for a second one of a kind.
+ * `info` gives `device_class` and `translation_key` by entity.
  */
 export const readingsOf = (entities, info = {}) => {
   const seen = new Set();
@@ -174,12 +175,19 @@ export const readingsOf = (entities, info = {}) => {
     const { device_class: deviceClass, translation_key: translationKey } = info[entity] || {};
     const rest = object.startsWith(prefix) && object.length > prefix.length ? object.slice(prefix.length) : object;
     const main = k === 0 && !(entity.startsWith('sensor.') && deviceClass);
-    const base = readingId(main ? 'state' : deviceClass || translationKey || rest);
+    let base = readingId(main ? 'state' : deviceClass || translationKey || rest);
+    if (k > 0 && base === 'state') base = readingId(`${entity.split('.')[0]}_state`);
     let id = base;
     for (let n = 2; seen.has(id); n++) id = `${base.slice(0, 40 - `_${n}`.length).replace(/_+$/, '')}_${n}`;
     seen.add(id);
     return { id, entity, attribute: '' };
   });
+};
+
+/** An attribute reading's id: the attribute's name as a reading id; `state` is the main entity's only. */
+export const attributeReadingId = (entity, attribute) => {
+  const id = readingId(attribute);
+  return id === 'state' ? readingId(`${entity.split('.')[0]}_state`) : id;
 };
 
 /**

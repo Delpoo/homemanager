@@ -156,10 +156,11 @@ NOTIFY = re.compile(r"notify\.[a-z0-9_]+")
 AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 SCENE = re.compile(r"scene\.[a-z0-9_]+")
 # Links and page paths hold no space of any width, no character a text may not hold (FORBIDDEN_CHARS) and no
-# zero-width space, direction mark or byte-order mark: nothing that hides or reorders what the link says.
+# soft hyphen, zero-width space, word joiner, invisible operator, direction mark, byte-order mark or tag
+# character: nothing that hides or reorders what the link says (the joiner inside an emoji is fine).
 LINK_REFUSED = (
-    r"\x00-\x20\x7f-\xa0\u061c\u1680\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f\u2066-\u206f\u3000\ufeff"
-    r"\ufff9-\ufffb\ud800-\udfff"
+    r"\x00-\x20\x7f-\xa0\xad\u061c\u1680\u180e\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f-\u2064"
+    r"\u2066-\u206f\u3000\ufeff\ufff9-\ufffb\ud800-\udfff\U000e0000-\U000e007f"
 )
 PATH = re.compile(rf"/[^{LINK_REFUSED}]*")
 URL = re.compile(rf"([A-Za-z][A-Za-z0-9+.-]*):[^{LINK_REFUSED}]+")

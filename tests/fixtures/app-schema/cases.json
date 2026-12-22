@@ -9374,5 +9374,309 @@
       }
     ],
     "expect": []
+  },
+  {
+    "name": "a link with a soft hyphen (U+00AD)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a­b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a Mongolian vowel separator (U+180E)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a᠎b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a word joiner (U+2060)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a⁠b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an invisible times (U+2062)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a⁢b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with an invisible plus (U+2064)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a⁤b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a language tag (U+E0001)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a󠀁b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a tag letter (U+E0041)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a󠁁b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link with a cancel tag (U+E007F)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://example.com/a󠁿b"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a link host with a soft hyphen (U+00AD)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "https://exa­mple.com/"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an app link with a word joiner (U+2060)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "demoapp:open⁠boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a soft hyphen (U+00AD)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy­x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with a tag letter (U+E0041)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy󠁁"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a page path with an invisible separator (U+2063)",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "/energy⁣x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
   }
 ]

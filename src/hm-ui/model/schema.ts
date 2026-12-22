@@ -861,7 +861,7 @@ export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, strin
  * whose service needs a value, so a symbol only of HA gets the keys the mockup draws. Data only: resolveKey
  * does not use it yet. `hvacMode`: `climate.set_hvac_mode` with that mode; `steps`: `climate.set_temperature`
  * at the target temperature ± one `target_temp_step` (0.5 °C or 1 °F when the entity gives none); `level`:
- * `fan.set_percentage` at that level of 6 (`round(100 × level / 6)`, which HA moves to the fan's own steps);
+ * `fan.set_percentage` at that level of 6 (`round(100 × level / 6)`; the integration takes it to its steps);
  * `presets`: `fan.set_preset_mode` with the first of the entity's `preset_modes` that is one of these (case
  * ignored), only when it has one.
  */
@@ -882,7 +882,7 @@ export const KEY_VALUE_SERVICES: Readonly<Record<string, Readonly<Record<string,
   speed_3: { fan: { service: 'set_percentage', level: 3 } },
   speed_6: { fan: { service: 'set_percentage', level: 6 } },
   auto: { fan: { service: 'set_preset_mode', presets: ['auto'] } },
-  night: { fan: { service: 'set_preset_mode', presets: ['sleep', 'night'] } },
+  night: { fan: { service: 'set_preset_mode', presets: ['sleep', 'night', 'silent'] } },
   favorite: { fan: { service: 'set_preset_mode', presets: ['favorite', 'manual'] } },
 };
 
@@ -891,7 +891,9 @@ export const KEY_VALUE_SERVICES: Readonly<Record<string, Readonly<Record<string,
  * (`''` while it has none), the part it belongs to (`''` for a loose button), that part's kind (`fan` or
  * `light`, `rf_model.py` `ROLES`; `''` for a loose button) and HA entity (`''` if it has none), and whether it
  * has its signal: a button the design wants and the buttons of a new `hm:` control wait for theirs, and
- * pressing one sends nothing.
+ * pressing one sends nothing. Only `hasSignal: true` counts as a signal (a missing field is none). An RF
+ * button with two roles is listed once per role, with the same id. The server sends `has_signal`,
+ * `part_kind`, `part_entity`: stage 3's adapter gives them these names.
  */
 export interface ControlButton {
   id: string;
@@ -910,12 +912,17 @@ const lightPartFunction = (fn: string, type: string) => {
   return (type === 'light' ? 'power' : 'lightOn') + (dot < 0 ? '' : fn.slice(dot));
 };
 
+/** A function's id: what comes before its first dot. */
+const functionId = (fn: string) => (fn.includes('.') ? fn.slice(0, fn.indexOf('.')) : fn);
+
 /**
  * The buttons of one control a symbol may press, each with its function for that symbol. Never one without
- * its signal. A loose button always. A button of a part only if the part's entity is one of the symbol's, or,
- * when the symbol names none of the control's part entities, if the control has a single part of that kind;
- * a fan part never for a light symbol. So two lamps on one remote each press their own part, and a light
- * symbol for a ceiling fan's light never presses the fan.
+ * its signal. A loose button always, except on a light symbol when the control has a loose `lightOn…`
+ * button: then the control is a fan with a light, its loose `power…` buttons are the fan's and never serve
+ * the light, and its `lightOn…` ones are the light's `power…`. A button of a part only if the part's entity
+ * is one of the symbol's, or, when the symbol names none of the control's part entities, if the control has
+ * a single part of that kind; a fan part never for a light symbol. So two lamps on one remote each press
+ * their own part, and a light symbol for a ceiling fan's light never presses the fan.
  */
 function usableButtons(
   symbol: Pick<HomeSymbol, 'type' | 'entities'>,
@@ -924,14 +931,16 @@ function usableButtons(
   const inPart = buttons.filter(b => b.part);
   const named = new Set(inPart.filter(b => b.partEntity && symbol.entities.includes(b.partEntity)).map(b => b.part));
   const partsOfKind = (kind: string) => new Set(inPart.filter(b => b.partKind === kind).map(b => b.part)).size;
+  const fanWithLight = symbol.type === 'light' && buttons.some(b => !b.part && functionId(b.fn) === 'lightOn');
   const out: { id: string; fn: string }[] = [];
   for (const b of buttons) {
-    if (b.hasSignal === false) continue;
+    if (b.hasSignal !== true) continue;
     if (b.part) {
       if (symbol.type === 'light' && b.partKind === 'fan') continue;
       if (named.size ? !named.has(b.part) : partsOfKind(b.partKind) !== 1) continue;
-    }
-    out.push({ id: b.id, fn: b.part && b.partKind === 'light' ? lightPartFunction(b.fn, symbol.type) : b.fn });
+    } else if (fanWithLight && functionId(b.fn) === 'power') continue;
+    const light = b.part ? b.partKind === 'light' : fanWithLight;
+    out.push({ id: b.id, fn: light ? lightPartFunction(b.fn, symbol.type) : b.fn });
   }
   return out;
 }
@@ -1065,12 +1074,13 @@ const AUTOMATION = /^automation\.[a-z0-9_]+$/;
 const SCENE = /^scene\.[a-z0-9_]+$/;
 /**
  * Links and page paths hold no space of any width, no character a text may not hold (FORBIDDEN_CHARS) and no
- * zero-width space, direction mark or byte-order mark: nothing that hides or reorders what the link says.
+ * soft hyphen, zero-width space, word joiner, invisible operator, direction mark, byte-order mark or tag
+ * character: nothing that hides or reorders what the link says (the joiner inside an emoji is fine).
  */
 const PATH =
-  /^\/[^\u0000-\u0020\u007f-\u00a0\u061c\u1680\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f\u2066-\u206f\u3000\ufeff\ufff9-\ufffb\ud800-\udfff]*$/u;
+  /^\/[^\u0000-\u0020\u007f-\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff\ufff9-\ufffb\ud800-\udfff\u{e0000}-\u{e007f}]*$/u;
 const URL_RE =
-  /^([A-Za-z][A-Za-z0-9+.-]*):[^\u0000-\u0020\u007f-\u00a0\u061c\u1680\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f\u2066-\u206f\u3000\ufeff\ufff9-\ufffb\ud800-\udfff]+$/u;
+  /^([A-Za-z][A-Za-z0-9+.-]*):[^\u0000-\u0020\u007f-\u00a0\u00ad\u061c\u1680\u180e\u2000-\u200b\u200e\u200f\u2028-\u202f\u205f-\u2064\u2066-\u206f\u3000\ufeff\ufff9-\ufffb\ud800-\udfff\u{e0000}-\u{e007f}]+$/u;
 const HTTPS = /^[^:]+:\/\/(?:[A-Za-z0-9]|\[[0-9A-Fa-f:])/;
 /**
  * Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators, the

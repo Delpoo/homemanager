@@ -26,7 +26,7 @@ import {
   validateHome,
   withDefaults,
 } from '../../.work/hm-ui/model/schema.js';
-import { readingId, readingsOf, sizeHome, symbolId } from '../fixtures/app-schema/make.mjs';
+import { attributeReadingId, readingId, readingsOf, sizeHome, symbolId } from '../fixtures/app-schema/make.mjs';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const BASES = {
@@ -252,6 +252,8 @@ test('normalizeHome rounds the shares to 5 decimals, as normalize_home does', ()
 
 const HA = read('world-demo-ha.json');
 const buttonsOf = control => HA.controls[control]?.buttons;
+/** A loose button with its signal, as the controls list gives it. */
+const loose = (id, fn) => ({ id, fn, part: '', partKind: '', partEntity: '', hasSignal: true });
 /** What HA says of an entity, for the reading ids: its device class (state) and translation key (registry). */
 const infoOf = entities =>
   Object.fromEntries(
@@ -269,7 +271,8 @@ test('a reading id: the main entity is state, another its class, translation key
       readingsOf(s.entities, infoOf(s.entities)),
       s.id,
     );
-    for (const r of s.readings.filter(x => x.attribute !== '')) assert.equal(r.id, readingId(r.attribute), s.id);
+    for (const r of s.readings.filter(x => x.attribute !== ''))
+      assert.equal(r.id, attributeReadingId(r.entity, r.attribute), s.id);
   }
   assert.deepEqual(
     readingsOf(['climate.unit', 'sensor.unit_temperature', 'sensor.outside_temperature', 'switch.unit'], {
@@ -317,11 +320,27 @@ test('a reading id: the main entity is state, another its class, translation key
   assert.deepEqual(idsOf('herb-pot'), ['moisture']);
   assert.deepEqual(idsOf('basil'), ['state', 'moisture']);
   assert.equal(doc.symbols.find(x => x.id === 'basil').readings[1].attribute, 'moisture');
-  // and only the main entity is: another `state` is `state_2`
+  // and only the main entity is: another that would be `state` takes `<domain>_state`, also when the main
+  // entity is a sensor with a class (a washer's power and its washing state), and so does an attribute
   assert.deepEqual(
     readingsOf(['switch.plug', 'sensor.plug_state'], { 'switch.plug': { device_class: 'outlet' } }).map(r => r.id),
-    ['state', 'state_2'],
+    ['state', 'sensor_state'],
   );
+  assert.deepEqual(
+    readingsOf(['sensor.washer', 'sensor.washer_state'], {
+      'sensor.washer': { device_class: 'power' },
+    }).map(r => r.id),
+    ['power', 'sensor_state'],
+  );
+  assert.deepEqual(
+    readingsOf(['sensor.box_temperature', 'switch.box_mode'], {
+      'sensor.box_temperature': { device_class: 'temperature' },
+      'switch.box_mode': { translation_key: 'state' },
+    }).map(r => r.id),
+    ['temperature', 'switch_state'],
+  );
+  assert.equal(attributeReadingId('vacuum.robot', 'state'), 'vacuum_state');
+  assert.equal(attributeReadingId('cover.blind', 'current_position'), 'current_position');
   // the demo's blinds and lounge tv have a class in its HA and still read `state`
   for (const id of ['lounge-blind', 'office-shutter', 'lounge-tv']) {
     const s = doc.symbols.find(x => x.id === id);
@@ -530,10 +549,7 @@ test('a key presses the button whose function serves it, else calls the main ent
   const steps = { ...symbol('office-shutter'), controls: ['ir:blind-steps'], entities: [] };
   const stepsOf = control =>
     control === 'ir:blind-steps'
-      ? [
-          { id: 'abrir', fn: 'position.up' },
-          { id: 'cerrar', fn: 'position.down' },
-        ]
+      ? [loose('abrir', 'position.up'), loose('cerrar', 'position.down')]
       : buttonsOf(control);
   assert.deepEqual(resolveKey(steps, 'open', stepsOf), { control: 'ir:blind-steps', button: 'abrir' });
   assert.deepEqual(resolveKey(steps, 'close', stepsOf), { control: 'ir:blind-steps', button: 'cerrar' });
@@ -572,6 +588,15 @@ test('a key presses only buttons of its own part, and only buttons that have the
     ],
     // a new hm: control: its buttons have their functions and no signal yet
     'hm:new-ac': [b('power', 'power', '', '', '', false), b('off', 'power.off', '', '', '', false)],
+    // a fan with a light whose buttons are loose (an IR remote before stage 5)
+    'ir:fan-light': [b('fan', 'power'), b('light', 'lightOn'), b('light-off', 'lightOn.off')],
+    // an «all off» button that is the off role of a fan part and of a light part: one row per role, same id
+    'rf:all-off': [
+      b('fan-on', 'power.on', 'fan', 'fan', 'fan.x'),
+      b('all-off', 'power.off', 'fan', 'fan', 'fan.x'),
+      b('light-on', 'power.on', 'light', 'light', 'light.x'),
+      b('all-off', 'power.off', 'light', 'light', 'light.x'),
+    ],
   };
   const bo = control => remotes[control] ?? buttonsOf(control);
   const r = (s, key, use) => resolveKey(s, key, bo, use);
@@ -612,6 +637,29 @@ test('a key presses only buttons of its own part, and only buttons that have the
   assert.deepEqual(r(newAc, 'power'), { entity: 'climate.spare_ac', service: 'toggle' });
   assert.deepEqual(r(newAc, 'power', 'timer'), { entity: 'climate.spare_ac', service: 'turn_on' });
   assert.equal(r(make('ac', ['hm:new-ac']), 'power'), null);
+  // only `hasSignal: true` is a signal: a missing field or another value is none
+  assert.equal(
+    resolveKey(make('ac', ['ir:z']), 'power', () => [{ id: 'p', fn: 'power' }]),
+    null,
+  );
+  assert.equal(
+    resolveKey(make('ac', ['ir:z']), 'power', () => [{ ...b('p', 'power'), hasSignal: 0 }]),
+    null,
+  );
+  // a fan with a light and no parts: on a light symbol its loose power buttons are the fan's, and its lightOn
+  // ones are the light's power; the fan symbol keeps both as they are
+  const irLight = { ...make('light', ['ir:fan-light']), stateSource: { ...known, readingType: 'sendOnly' } };
+  assert.deepEqual(r(irLight, 'power'), { control: 'ir:fan-light', button: 'light' });
+  assert.deepEqual(r(irLight, 'off'), { control: 'ir:fan-light', button: 'light-off' });
+  assert.deepEqual(r(irLight, 'off', 'timer'), { control: 'ir:fan-light', button: 'light-off' });
+  assert.deepEqual(r(make('fan', ['ir:fan-light']), 'power'), { control: 'ir:fan-light', button: 'fan' });
+  assert.deepEqual(r(make('fan', ['ir:fan-light']), 'light'), { control: 'ir:fan-light', button: 'light' });
+  // a button with two roles, listed once per role: the light finds its «all off»
+  assert.deepEqual(r(make('light', ['rf:all-off'], ['light.x']), 'off'), { control: 'rf:all-off', button: 'all-off' });
+  assert.deepEqual(r(make('light', ['rf:all-off'], ['light.x']), 'power'), {
+    control: 'rf:all-off',
+    button: 'light-on',
+  });
   // other functions of the mockup's catalogue that serve a key: «Un modo (Frío)», Lamas › Oscilar (an option,
   // so a timer presses it too) and a fan's night mode on a purifier
   const one = (type, fn, key, use) => resolveKey(make(type, ['ir:x']), key, () => [b('x', fn)], use);
@@ -632,6 +680,8 @@ test('services with values are stage 4 data: they complete «Completo» of an ai
   const served = (key, domain) =>
     Object.hasOwn(KEY_SERVICES[key] || {}, domain) || Object.hasOwn(KEY_VALUE_SERVICES[key] || {}, domain);
   for (const key of FULL_KEYS.ac) assert.ok(served(key, 'climate'), key);
+  // a purifier's night mode by any of its usual names (Xiaomi's is «Silent»)
+  assert.deepEqual(KEY_VALUE_SERVICES.night.fan, { service: 'set_preset_mode', presets: ['sleep', 'night', 'silent'] });
   for (const key of FULL_KEYS.purifier) assert.ok(served(key, 'fan'), key);
   // a fan's light is its own light entity, not a service of the fan
   assert.deepEqual(
@@ -767,24 +817,11 @@ test('in a timer a key never toggles blindly', () => {
   const doc = read(BASES['world-demo']);
   const symbol = id => doc.symbols.find(s => s.id === id);
   const spare = {
-    'ir:fan-light': [
-      { id: 'light', fn: 'lightOn' },
-      { id: 'light-on', fn: 'lightOn.on' },
-    ],
-    'ir:robot': [{ id: 'clean', fn: 'clean' }],
-    'ir:robot-2': [
-      { id: 'clean', fn: 'clean' },
-      { id: 'start', fn: 'clean.start' },
-    ],
-    'ir:air': [
-      { id: 'on-off', fn: 'power' },
-      { id: 'swing', fn: 'swing' },
-      { id: 'eco', fn: 'eco' },
-    ],
-    'ir:fan': [
-      { id: 'on-off', fn: 'power' },
-      { id: 'dir', fn: 'direction' },
-    ],
+    'ir:fan-light': [loose('light', 'lightOn'), loose('light-on', 'lightOn.on')],
+    'ir:robot': [loose('clean', 'clean')],
+    'ir:robot-2': [loose('clean', 'clean'), loose('start', 'clean.start')],
+    'ir:air': [loose('on-off', 'power'), loose('swing', 'swing'), loose('eco', 'eco')],
+    'ir:fan': [loose('on-off', 'power'), loose('dir', 'direction')],
   };
   const bo = control => spare[control] ?? buttonsOf(control);
   const timer = (s, key = 'power') => resolveKey(s, key, bo, 'timer');
