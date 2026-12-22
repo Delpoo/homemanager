@@ -58,6 +58,9 @@ export const LIMITS = {
   minutesMax: 1440,
   automationsInNow: 100,
   timerShortcuts: 12,
+  actionData: 2,
+  actionText: 40,
+  service: 64,
   palette: 24,
   zoomMin: 0.6,
   zoomMax: 3,
@@ -136,8 +139,6 @@ export const BLOCK_TYPES = [
   'shortcuts',
   'autos',
   'timers',
-  'readings',
-  'log',
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 export const BLOCK_SIZES = ['full', 'half'] as const;
@@ -150,7 +151,12 @@ export const PERIODS = ['24h', '7d', '30d'] as const;
 export const CHART_STYLES = ['line', 'bars'] as const;
 export const CONTROL_MODES = ['full', 'keys', 'one'] as const;
 export const ALERT_SCOPES = ['all', 'warn', 'crit'] as const;
-export const ACTIONS = ['scene', 'automation', 'open', 'button'] as const;
+/** What a shortcut does: a scene, an automation, open a symbol, or a device action (DEVICE_DO). */
+export const SHORTCUT_DO = ['scene', 'automation', 'open', 'key', 'service'] as const;
+/** A device action: a key of a symbol (resolveKey), or a HA service on an entity, as timers.py takes it. */
+export const DEVICE_DO = ['key', 'service'] as const;
+/** The values a service action may carry, the same ones timers.py accepts (`_DATA_KEYS`). */
+export const ACTION_DATA_KEYS = ['brightness_pct', 'percentage', 'position', 'volume_level', 'temperature', 'hvac_mode'] as const;
 export const RULE_OPS = ['>', '<', '=', '!='] as const;
 /**
  * Link schemes that never open from a gesture: the help of Gestos says only https and app links open
@@ -219,7 +225,9 @@ export const VOCABULARIES = {
   CHART_STYLES,
   CONTROL_MODES,
   ALERT_SCOPES,
-  ACTIONS,
+  SHORTCUT_DO,
+  DEVICE_DO,
+  ACTION_DATA_KEYS,
   RULE_OPS,
   WEB_SCHEMES,
 } as const;
@@ -329,7 +337,30 @@ export interface Space {
   area: string;
 }
 
+/** An entity of the home and one of its attributes ('' = its main state). */
 export interface ReadingRef {
+  entity: string;
+  attribute: string;
+}
+
+/** One of the readings of the symbol in question, by its id (SymbolReading.id). */
+export interface SymbolReadingRef {
+  reading: string;
+}
+
+/**
+ * Where a value comes from: a reading of the symbol, or any entity of the home. A type's panel serves every
+ * symbol of its type, so it only names readings; Now has no symbol of its own, so it only names entities.
+ */
+export type SourceRef = ReadingRef | SymbolReadingRef;
+
+/**
+ * A reading the symbol offers. Its id says what it measures, so a panel of the type finds the same kind of
+ * reading on every symbol: the HA device class of a sensor (`temperature`, `pm25`…), `state` for another
+ * entity's own state, or the attribute's name (`current_position`); a second one of a kind ends in `_2`.
+ */
+export interface SymbolReading {
+  id: string;
   entity: string;
   attribute: string;
 }
@@ -354,7 +385,7 @@ export interface SymbolLook {
 export interface DataItem {
   id: string;
   show: (typeof SHOW_TYPES)[number];
-  source: ReadingRef;
+  source: SourceRef;
   visible: boolean;
   pos: (typeof POS9)[number];
   icon: string;
@@ -448,7 +479,7 @@ export interface HomeSymbol {
   haDevices: string[];
   controls: string[];
   standalone: boolean;
-  readings: ReadingRef[];
+  readings: SymbolReading[];
   stateSource: StateSource;
   modules: (typeof MODULES)[number][];
   look: SymbolLook;
@@ -459,18 +490,31 @@ export interface HomeSymbol {
   pieces: SidePiece[];
 }
 
-export interface Action {
-  do: (typeof ACTIONS)[number];
-  entity: string;
-  symbol: string;
-  control: string;
-  button: string;
-}
+/**
+ * A device action. `key`: a key of a symbol, `symbol: ''` being the panel's own (resolveKey finds the button
+ * or the service). `service`: a HA service of the entity's own domain with up to two values, as timers.py
+ * takes it; a learned button is its `button.*` entity with `press`.
+ */
+export type DeviceAction =
+  | { do: 'key'; symbol: string; key: string }
+  | {
+      do: 'service';
+      entity: string;
+      service: string;
+      data: Partial<Record<(typeof ACTION_DATA_KEYS)[number], number | string>>;
+    };
 
+/** What a shortcut does (ACTS20, maqueta.html:8763). */
+export type ShortcutAction =
+  | DeviceAction
+  | { do: 'scene'; entity: string }
+  | { do: 'automation'; entity: string }
+  | { do: 'open'; symbol: string };
+
+/** «In `minutes`, do `action`» (QUICK22, maqueta.html:9060). */
 export interface TimerShortcut {
-  control: string;
-  button: string;
   minutes: number;
+  action: DeviceAction;
 }
 
 interface BlockBase {
@@ -484,23 +528,25 @@ export type Block = BlockBase &
     | {
         type: 'hero';
         scene: (typeof SCENES)[number];
-        source: string;
-        read: string;
+        /** What the scene shows; null = the panel's symbol (never in Now). */
+        source: SourceRef | null;
+        /** One more value under the scene, or null. */
+        read: SourceRef | null;
         win?: (typeof WINDOWS)[number];
         winSide?: (typeof WINDOW_SIDES)[number];
         land?: (typeof LANDS)[number];
         time?: (typeof SKIES)[number];
         fabric?: string;
       }
-    | { type: 'tiles'; items: { name: string; source: string; sub: string }[] }
+    | { type: 'tiles'; items: { name: string; source: SourceRef; sub: SourceRef | null }[] }
     | {
         type: 'chart';
-        source: string;
+        source: SourceRef;
         period: (typeof PERIODS)[number];
         style: (typeof CHART_STYLES)[number];
         color: string;
       }
-    | { type: 'energy'; source: string }
+    | { type: 'energy'; source: SourceRef }
     | {
         type: 'controls';
         symbol: string;
@@ -511,14 +557,12 @@ export type Block = BlockBase &
         icons: Record<string, string>;
         icon: string;
       }
-    | { type: 'switches'; items: { name: string; source: string; icon: string }[] }
+    | { type: 'switches'; items: { name: string; source: SourceRef; icon: string }[] }
     | { type: 'alerts'; scope: (typeof ALERT_SCOPES)[number]; space: string; max: number }
     | { type: 'on'; space: string; allOff: boolean }
-    | { type: 'shortcuts'; items: { name: string; icon: string; action: Action }[] }
+    | { type: 'shortcuts'; items: { name: string; icon: string; action: ShortcutAction }[] }
     | { type: 'autos'; switches: boolean }
-    | { type: 'timers'; shortcuts: TimerShortcut[] | null; other: boolean }
-    | { type: 'readings'; symbol: string; open: boolean }
-    | { type: 'log'; symbol: string }
+    | { type: 'timers'; shortcuts: TimerShortcut[]; other: boolean }
   );
 
 export interface Panels {
@@ -531,7 +575,8 @@ export interface AlertRule {
   id: string;
   symbol: string;
   name: string;
-  source: ReadingRef;
+  /** One of the readings of its symbol (the Ficha's Alerts offer only those, maqueta.html:6083). */
+  source: SymbolReadingRef;
   op: (typeof RULE_OPS)[number];
   value: number | string;
   minutes: number;
@@ -562,7 +607,6 @@ export interface HomeDocument {
   panels: Panels;
   alerts: Alerts;
   automationsInNow: string[];
-  timerShortcuts: TimerShortcut[];
   settings: HomeSettings;
 }
 
@@ -625,6 +669,54 @@ export function designButtonIds(design: ControlDesign): string[] {
   return out;
 }
 
+// —— Keys: an action of a symbol, resolved per symbol ——————————————————————————————————
+
+/**
+ * What a key does on a symbol's main entity when none of its controls has a button with that id: a service
+ * of the entity's own domain. The first list, for the demo and the tests; stage 3's adapter completes it.
+ */
+export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  on: { light: 'turn_on', switch: 'turn_on', fan: 'turn_on', media_player: 'turn_on', climate: 'turn_on', input_boolean: 'turn_on' },
+  off: {
+    light: 'turn_off',
+    switch: 'turn_off',
+    fan: 'turn_off',
+    media_player: 'turn_off',
+    climate: 'turn_off',
+    input_boolean: 'turn_off',
+    cover: 'close_cover',
+    vacuum: 'return_to_base',
+  },
+  power: { light: 'toggle', switch: 'toggle', fan: 'toggle', media_player: 'toggle', input_boolean: 'toggle', cover: 'toggle' },
+  open: { cover: 'open_cover' },
+  stop: { cover: 'stop_cover', vacuum: 'stop' },
+  close: { cover: 'close_cover' },
+  clean: { vacuum: 'start' },
+  pause: { vacuum: 'pause' },
+  dock: { vacuum: 'return_to_base' },
+  locate: { vacuum: 'locate' },
+};
+
+export type ResolvedKey = { control: string; button: string } | { entity: string; service: string } | null;
+
+/**
+ * A key of a block or a timer on one symbol: the first of the symbol's controls that has a button with
+ * that id, else the service of its main entity (KEY_SERVICES), else nothing (the key is left out for this
+ * symbol). `buttonsOf` gives a control's button ids as the server lists them.
+ */
+export function resolveKey(
+  symbol: Pick<HomeSymbol, 'controls' | 'entities'>,
+  key: string,
+  buttonsOf: (control: string) => readonly string[] | undefined,
+): ResolvedKey {
+  for (const control of symbol.controls) if (buttonsOf(control)?.includes(key)) return { control, button: key };
+  const main = symbol.entities[0];
+  const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  if (!main || !own(KEY_SERVICES, key)) return null;
+  const domain = main.split('.')[0];
+  return own(KEY_SERVICES[key], domain) ? { entity: main, service: KEY_SERVICES[key][domain] } : null;
+}
+
 // —— Validation —————————————————————————————————————————————————————————————————
 
 export type ProblemCode =
@@ -650,6 +742,11 @@ export interface Problem {
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as `lounge_ac`. */
 const SYMBOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** What a reading of a symbol measures (SymbolReading.id). */
+const READING_ID = /^[a-z][a-z0-9_]{0,39}$/;
+/** An action of a symbol: a block's key or a timer's (`power`, `off`, `open`…). */
+const KEY = /^[a-z][a-z0-9_]{0,31}$/;
+const SERVICE = /^[a-z0-9_]+$/;
 const SERVER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const ENTITY = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
 const ATTRIBUTE = /^[A-Za-z0-9_]{1,80}$/;
@@ -878,6 +975,20 @@ function check(doc: unknown, out: Problem[]): void {
     if (has(v, 'attribute')) pattern(v.attribute, at(p, 'attribute'), ATTRIBUTE, 80, true);
     return true;
   };
+  /** A SourceRef: says which form it has, '' when it is not an object. */
+  const sourceRef = (v: unknown, p: string): '' | 'reading' | 'entity' => {
+    if (isObj(v) && has(v, 'reading')) {
+      fields(v, p, ['reading']);
+      pattern(v.reading, at(p, 'reading'), READING_ID, 40);
+      return 'reading';
+    }
+    return reading(v, p) ? 'entity' : '';
+  };
+  /** `{ reading }` must name a reading of the symbol; `ids` undefined = the symbol is not known. */
+  const readingRef = (v: unknown, p: string, ids: ReadonlySet<string> | undefined) => {
+    if (ids && typeof v === 'string' && READING_ID.test(v) && !ids.has(v))
+      add(p, 'reference', 'names no reading of this symbol');
+  };
 
   // —— the document ——
   if (!isObj(doc)) {
@@ -905,7 +1016,6 @@ function check(doc: unknown, out: Problem[]): void {
     'panels',
     'alerts',
     'automationsInNow',
-    'timerShortcuts',
     'settings',
   ];
   fields(doc, '', ROOT);
@@ -934,6 +1044,18 @@ function check(doc: unknown, out: Problem[]): void {
       .map(s => s.id)
       .filter((x): x is string => typeof x === 'string'),
   );
+  // the reading ids of each symbol, for the alert rules (the first of two symbols with one id counts)
+  const readingIdsOf = new Map<string, Set<string>>();
+  for (const s of entries(doc.symbols))
+    if (typeof s.id === 'string' && !readingIdsOf.has(s.id))
+      readingIdsOf.set(
+        s.id,
+        new Set(
+          entries(s.readings)
+            .map(r => r.id)
+            .filter((x): x is string => typeof x === 'string'),
+        ),
+      );
 
   // —— plan ——
   if (has(doc, 'plan') && fields(doc.plan, 'plan', ['size', 'backgrounds', 'active'])) {
@@ -1120,11 +1242,17 @@ function check(doc: unknown, out: Problem[]): void {
             if (Array.isArray(s[k]) && (s[k] as unknown[]).length > 0)
               add(at(p, k), 'rule', 'a symbol that needs no link has none');
       } else if (has(s, 'standalone')) bool(s.standalone, at(p, 'standalone'));
+      const readingIds = new Set<string>();
       if (has(s, 'readings') && list(s.readings, at(p, 'readings'), LIMITS.symbolReadings)) {
+        unique(s.readings, at(p, 'readings'));
         const seen = new Set<string>();
         s.readings.forEach((r, k) => {
           const rp = at(at(p, 'readings'), k);
-          if (!reading(r, rp)) return;
+          if (!fields(r, rp, ['id', 'entity', 'attribute'])) return;
+          if (has(r, 'id')) pattern(r.id, at(rp, 'id'), READING_ID, 40);
+          if (typeof r.id === 'string') readingIds.add(r.id);
+          if (has(r, 'entity')) entity(r.entity, at(rp, 'entity'));
+          if (has(r, 'attribute')) pattern(r.attribute, at(rp, 'attribute'), ATTRIBUTE, 80, true);
           if (typeof r.entity === 'string' && typeof r.attribute === 'string') {
             const key = `${r.entity}|${r.attribute}`;
             if (seen.has(key)) add(rp, 'duplicate', 'repeats an earlier one');
@@ -1202,7 +1330,8 @@ function check(doc: unknown, out: Problem[]): void {
             if (single.has(d.show as string)) add(at(dp, 'show'), 'rule', 'this kind of data goes once per symbol');
             single.add(d.show as string);
           }
-          if (has(d, 'source')) reading(d.source, at(dp, 'source'));
+          if (has(d, 'source') && sourceRef(d.source, at(dp, 'source')) === 'reading')
+            readingRef((d.source as Obj).reading, at(dp, 'source.reading'), readingIds);
           if (has(d, 'visible')) bool(d.visible, at(dp, 'visible'));
           const okPos = has(d, 'pos') && oneOf(d.pos, at(dp, 'pos'), POS9);
           if (okPos && okShow && d.pos === 'c' && d.show !== 'text')
@@ -1335,27 +1464,77 @@ function check(doc: unknown, out: Problem[]): void {
   }
 
   // —— panels ——
-  const action = (v: unknown, p: string) => {
-    if (!fields(v, p, ['do', 'entity', 'symbol', 'control', 'button'])) return;
-    const ok = has(v, 'do') && oneOf(v.do, at(p, 'do'), ACTIONS);
-    if (has(v, 'entity')) entity(v.entity, at(p, 'entity'), true);
-    if (has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true)) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
-    if (has(v, 'control')) serverId(v.control, at(p, 'control'), true);
-    if (has(v, 'button')) serverId(v.button, at(p, 'button'), true);
-    if (!ok) return;
-    if (v.do === 'scene' && !(typeof v.entity === 'string' && SCENE.test(v.entity)))
-      add(at(p, 'entity'), 'rule', 'a scene shortcut needs a scene');
-    if (v.do === 'automation' && !(typeof v.entity === 'string' && AUTOMATION.test(v.entity)))
-      add(at(p, 'entity'), 'rule', 'an automation shortcut needs an automation');
-    if (v.do === 'open' && v.symbol === '') add(at(p, 'symbol'), 'rule', 'opening needs a symbol');
-    if (v.do === 'button' && (v.control === '' || v.button === ''))
-      add(p, 'rule', 'a button shortcut needs its control and button');
+  // Where a block is: Now has no symbol of its own; a type's panel serves every symbol of its type, so it
+  // names no symbol, control or entity, only the symbol's readings and keys; an own panel may do both.
+  type Where = 'now' | 'type' | 'own';
+  const TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none";
+  const panelSource = (v: unknown, p: string, where: Where) => {
+    const form = sourceRef(v, p);
+    if (where === 'type' && form === 'entity') add(p, 'rule', "a type's panel reads the readings of its symbol");
+    if (where === 'now' && form === 'reading') add(p, 'rule', 'Now has no symbol of its own: name an entity');
   };
-  const timerShortcut = (v: unknown, p: string) => {
-    if (!fields(v, p, ['control', 'button', 'minutes'])) return;
-    if (has(v, 'control')) serverId(v.control, at(p, 'control'));
-    if (has(v, 'button')) serverId(v.button, at(p, 'button'));
+  const actionValue = (x: unknown, xp: string) => {
+    if (typeof x === 'string') text(x, xp, 0, LIMITS.actionText);
+    else if (typeof x === 'number') anyNum(x, xp);
+    else add(xp, 'type', 'must be a number or text');
+  };
+  const ACTION_FIELDS: Record<string, string[]> = {
+    scene: ['entity'],
+    automation: ['entity'],
+    open: ['symbol'],
+    key: ['symbol', 'key'],
+    service: ['entity', 'service', 'data'],
+  };
+  /** A shortcut's or a timer's action; `allowed` is SHORTCUT_DO or DEVICE_DO. */
+  const action = (v: unknown, p: string, where: Where, allowed: readonly string[]) => {
+    if (!isObj(v)) {
+      add(p, 'type', 'must be an object');
+      return;
+    }
+    if (!has(v, 'do')) {
+      add(at(p, 'do'), 'required', 'is required');
+      return;
+    }
+    if (!oneOf(v.do, at(p, 'do'), allowed)) return;
+    fields(v, p, ['do', ...ACTION_FIELDS[v.do as string]]);
+    if (v.do === 'scene' || v.do === 'automation') {
+      if (has(v, 'entity') && entity(v.entity, at(p, 'entity')) && !(v.do === 'scene' ? SCENE : AUTOMATION).test(v.entity as string))
+        add(at(p, 'entity'), 'rule', v.do === 'scene' ? 'a scene shortcut needs a scene' : 'an automation shortcut needs an automation');
+    } else if (v.do === 'open') {
+      const ok = has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true);
+      if (ok) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
+      if (where === 'type') add(at(p, 'do'), 'rule', TYPE_NAMES_NONE);
+      else if (ok && v.symbol === '') add(at(p, 'symbol'), 'rule', 'opening needs a symbol');
+    } else if (v.do === 'key') {
+      const ok = has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true);
+      if (ok) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
+      if (has(v, 'key')) pattern(v.key, at(p, 'key'), KEY, 32);
+      if (ok && where === 'type' && v.symbol !== '') add(at(p, 'symbol'), 'rule', TYPE_NAMES_NONE);
+      if (ok && where === 'now' && v.symbol === '') add(at(p, 'symbol'), 'rule', 'in Now a key names its symbol');
+    } else {
+      const okE = has(v, 'entity') && entity(v.entity, at(p, 'entity'));
+      const okS = has(v, 'service') && pattern(v.service, at(p, 'service'), SERVICE, LIMITS.service);
+      if (has(v, 'data'))
+        map(
+          v.data,
+          at(p, 'data'),
+          LIMITS.actionData,
+          (k, kp) => {
+            if ((ACTION_DATA_KEYS as readonly string[]).includes(k)) return true;
+            add(kp, 'enum', `must be one of: ${ACTION_DATA_KEYS.join(', ')}`);
+            return false;
+          },
+          actionValue,
+        );
+      if (okE && okS && (v.entity as string).startsWith('button.') && v.service !== 'press')
+        add(at(p, 'service'), 'rule', 'a button can only be pressed');
+      if (where === 'type') add(at(p, 'do'), 'rule', TYPE_NAMES_NONE);
+    }
+  };
+  const timerShortcut = (v: unknown, p: string, where: Where) => {
+    if (!fields(v, p, ['minutes', 'action'])) return;
     if (has(v, 'minutes')) num(v.minutes, at(p, 'minutes'), 1, LIMITS.minutesMax, true);
+    if (has(v, 'action')) action(v.action, at(p, 'action'), where, DEVICE_DO);
   };
   const BLOCK_FIELDS: Record<BlockType, { required: string[]; optional?: string[] }> = {
     hero: { required: ['scene', 'source', 'read'], optional: ['win', 'winSide', 'land', 'time', 'fabric'] },
@@ -1369,11 +1548,9 @@ function check(doc: unknown, out: Problem[]): void {
     shortcuts: { required: ['items'] },
     autos: { required: ['switches'] },
     timers: { required: ['shortcuts', 'other'] },
-    readings: { required: ['symbol', 'open'] },
-    log: { required: ['symbol'] },
   };
   const COMMON = ['id', 'type', 'title', 'size', 'show'];
-  const blocks = (v: unknown, p: string, isNow: boolean) => {
+  const blocks = (v: unknown, p: string, where: Where) => {
     if (!list(v, p, LIMITS.blocks)) return;
     unique(v, p);
     v.forEach((b, i) => {
@@ -1403,8 +1580,11 @@ function check(doc: unknown, out: Problem[]): void {
       };
       if (t === 'hero') {
         if (has(b, 'scene')) oneOf(b.scene, at(bp, 'scene'), SCENES);
-        if (has(b, 'source')) entity(b.source, at(bp, 'source'), true);
-        if (has(b, 'read')) entity(b.read, at(bp, 'read'), true);
+        if (has(b, 'source')) {
+          if (b.source !== null) panelSource(b.source, at(bp, 'source'), where);
+          else if (where === 'now') add(at(bp, 'source'), 'rule', 'in Now a scene names what it shows');
+        }
+        if (has(b, 'read') && b.read !== null) panelSource(b.read, at(bp, 'read'), where);
         if (has(b, 'win')) oneOf(b.win, at(bp, 'win'), WINDOWS);
         if (has(b, 'winSide')) oneOf(b.winSide, at(bp, 'winSide'), WINDOW_SIDES);
         if (has(b, 'land')) oneOf(b.land, at(bp, 'land'), LANDS);
@@ -1415,31 +1595,37 @@ function check(doc: unknown, out: Problem[]): void {
           LIMITS.blockItems,
           (x, xp) => {
             if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
-            if (has(x, 'source')) entity(x.source, at(xp, 'source'));
-            if (has(x, 'sub')) entity(x.sub, at(xp, 'sub'), true);
+            if (has(x, 'source')) panelSource(x.source, at(xp, 'source'), where);
+            if (has(x, 'sub') && x.sub !== null) panelSource(x.sub, at(xp, 'sub'), where);
           },
           ['name', 'source', 'sub'],
         );
       } else if (t === 'chart') {
-        if (has(b, 'source')) entity(b.source, at(bp, 'source'));
+        if (has(b, 'source')) panelSource(b.source, at(bp, 'source'), where);
         if (has(b, 'period')) oneOf(b.period, at(bp, 'period'), PERIODS);
         if (has(b, 'style')) oneOf(b.style, at(bp, 'style'), CHART_STYLES);
         if (has(b, 'color')) colour(b.color, at(bp, 'color'));
       } else if (t === 'energy') {
-        if (has(b, 'source')) entity(b.source, at(bp, 'source'));
+        if (has(b, 'source')) panelSource(b.source, at(bp, 'source'), where);
       } else if (t === 'controls') {
         const okS = has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true);
         if (okS) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
         const okC = has(b, 'control') && serverId(b.control, at(bp, 'control'), true);
-        if (okS && okC) {
+        if (where === 'type') {
+          if (okS && b.symbol !== '') add(at(bp, 'symbol'), 'rule', TYPE_NAMES_NONE);
+          if (okC && b.control !== '') add(at(bp, 'control'), 'rule', TYPE_NAMES_NONE);
+        } else if (okS && okC) {
           if (b.symbol !== '' && b.control !== '')
             add(bp, 'rule', 'a control block shows a symbol or a control, not both');
-          else if (isNow && b.symbol === '' && b.control === '')
+          else if (where === 'now' && b.symbol === '' && b.control === '')
             add(bp, 'rule', 'in Now a control block names its symbol or control');
         }
+        // the keys are buttons of the control the block names, or else keys of the symbol (resolveKey)
+        const named = okC && b.control !== '';
+        const keyRe = named ? SERVER_ID : KEY;
         if (has(b, 'mode')) oneOf(b.mode, at(bp, 'mode'), CONTROL_MODES);
         if (has(b, 'keys') && b.keys !== null && list(b.keys, at(bp, 'keys'), LIMITS.blockKeys)) {
-          b.keys.forEach((k, j) => serverId(k, at(at(bp, 'keys'), j)));
+          b.keys.forEach((k, j) => pattern(k, at(at(bp, 'keys'), j), keyRe, named ? 64 : 32));
           uniqueStrings(b.keys, at(bp, 'keys'));
         }
         if (has(b, 'names'))
@@ -1447,7 +1633,7 @@ function check(doc: unknown, out: Problem[]): void {
             b.names,
             at(bp, 'names'),
             LIMITS.blockKeys,
-            (k, kp) => keyPattern(k, kp, SERVER_ID),
+            (k, kp) => keyPattern(k, kp, keyRe),
             (x, xp) => text(x, xp, 1, LIMITS.itemName),
           );
         if (has(b, 'icons'))
@@ -1455,7 +1641,7 @@ function check(doc: unknown, out: Problem[]): void {
             b.icons,
             at(bp, 'icons'),
             LIMITS.blockKeys,
-            (k, kp) => keyPattern(k, kp, SERVER_ID),
+            (k, kp) => keyPattern(k, kp, keyRe),
             (x, xp) => icon(x, xp),
           );
         if (has(b, 'icon')) icon(b.icon, at(bp, 'icon'), true);
@@ -1464,7 +1650,7 @@ function check(doc: unknown, out: Problem[]): void {
           LIMITS.blockItems,
           (x, xp) => {
             if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
-            if (has(x, 'source')) entity(x.source, at(xp, 'source'));
+            if (has(x, 'source')) panelSource(x.source, at(xp, 'source'), where);
             if (has(x, 'icon')) icon(x.icon, at(xp, 'icon'), true);
           },
           ['name', 'source', 'icon'],
@@ -1484,24 +1670,16 @@ function check(doc: unknown, out: Problem[]): void {
           (x, xp) => {
             if (has(x, 'name')) text(x.name, at(xp, 'name'), 1, LIMITS.itemName);
             if (has(x, 'icon')) icon(x.icon, at(xp, 'icon'), true);
-            if (has(x, 'action')) action(x.action, at(xp, 'action'));
+            if (has(x, 'action')) action(x.action, at(xp, 'action'), where, SHORTCUT_DO);
           },
           ['name', 'icon', 'action'],
         );
       } else if (t === 'autos') {
         if (has(b, 'switches')) bool(b.switches, at(bp, 'switches'));
       } else if (t === 'timers') {
-        if (
-          has(b, 'shortcuts') &&
-          b.shortcuts !== null &&
-          list(b.shortcuts, at(bp, 'shortcuts'), LIMITS.timerShortcuts)
-        )
-          b.shortcuts.forEach((x, k) => timerShortcut(x, at(at(bp, 'shortcuts'), k)));
+        if (has(b, 'shortcuts') && list(b.shortcuts, at(bp, 'shortcuts'), LIMITS.timerShortcuts))
+          b.shortcuts.forEach((x, k) => timerShortcut(x, at(at(bp, 'shortcuts'), k), where));
         if (has(b, 'other')) bool(b.other, at(bp, 'other'));
-      } else if (t === 'readings' || t === 'log') {
-        if (has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true))
-          ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
-        if (t === 'readings' && has(b, 'open')) bool(b.open, at(bp, 'open'));
       }
     });
   };
@@ -1510,7 +1688,7 @@ function check(doc: unknown, out: Problem[]): void {
     if (has(panels, 'now') && fields(panels.now, 'panels.now', ['followSpace', 'blocks'])) {
       const now = panels.now as Obj;
       if (has(now, 'followSpace')) bool(now.followSpace, 'panels.now.followSpace');
-      if (has(now, 'blocks')) blocks(now.blocks, 'panels.now.blocks', true);
+      if (has(now, 'blocks')) blocks(now.blocks, 'panels.now.blocks', 'now');
     }
     if (has(panels, 'types'))
       map(
@@ -1525,7 +1703,7 @@ function check(doc: unknown, out: Problem[]): void {
           return true;
         },
         (x, xp) => {
-          if (fields(x, xp, ['blocks']) && has(x, 'blocks')) blocks(x.blocks, at(xp, 'blocks'), false);
+          if (fields(x, xp, ['blocks']) && has(x, 'blocks')) blocks(x.blocks, at(xp, 'blocks'), 'type');
         },
       );
     if (has(panels, 'own') && list(panels.own, 'panels.own', LIMITS.ownPanels)) {
@@ -1536,7 +1714,7 @@ function check(doc: unknown, out: Problem[]): void {
         if (has(o, 'id')) id(o.id, at(op, 'id'));
         if (has(o, 'name')) text(o.name, at(op, 'name'), 1, LIMITS.shortName);
         if (has(o, 'type')) oneOf(o.type, at(op, 'type'), SYMBOL_TYPE_IDS);
-        if (has(o, 'blocks')) blocks(o.blocks, at(op, 'blocks'), false);
+        if (has(o, 'blocks')) blocks(o.blocks, at(op, 'blocks'), 'own');
       });
     }
   }
@@ -1570,7 +1748,13 @@ function check(doc: unknown, out: Problem[]): void {
         if (has(r, 'id')) id(r.id, at(rp, 'id'));
         if (has(r, 'symbol') && symbolId(r.symbol, at(rp, 'symbol'))) ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
         if (has(r, 'name')) text(r.name, at(rp, 'name'), 1, LIMITS.name);
-        if (has(r, 'source')) reading(r.source, at(rp, 'source'));
+        if (has(r, 'source')) {
+          const sp = at(rp, 'source');
+          const form = sourceRef(r.source, sp);
+          if (form === 'entity') add(sp, 'rule', 'a rule watches one of the readings of its symbol');
+          else if (form === 'reading' && typeof r.symbol === 'string')
+            readingRef((r.source as Obj).reading, at(sp, 'reading'), readingIdsOf.get(r.symbol));
+        }
         const okOp = has(r, 'op') && oneOf(r.op, at(rp, 'op'), RULE_OPS);
         if (has(r, 'value')) {
           const vp = at(rp, 'value');
@@ -1587,13 +1771,11 @@ function check(doc: unknown, out: Problem[]): void {
     }
   }
 
-  // —— Now: automations and timer shortcuts ——
+  // —— Now: the starred automations ——
   if (has(doc, 'automationsInNow') && list(doc.automationsInNow, 'automationsInNow', LIMITS.automationsInNow)) {
     doc.automationsInNow.forEach((x, i) => pattern(x, at('automationsInNow', i), AUTOMATION, LIMITS.entity));
     uniqueStrings(doc.automationsInNow, 'automationsInNow');
   }
-  if (has(doc, 'timerShortcuts') && list(doc.timerShortcuts, 'timerShortcuts', LIMITS.timerShortcuts))
-    doc.timerShortcuts.forEach((x, i) => timerShortcut(x, at('timerShortcuts', i)));
 
   // —— settings ——
   if (has(doc, 'settings') && fields(doc.settings, 'settings', ['initialView', 'size', 'palette'])) {

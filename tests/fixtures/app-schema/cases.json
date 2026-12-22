@@ -1137,6 +1137,7 @@
           "readings"
         ],
         "value": {
+          "id": "outside",
           "entity": "sensor.elsewhere",
           "attribute": ""
         }
@@ -1160,6 +1161,7 @@
           "readings"
         ],
         "value": {
+          "id": "state_2",
           "entity": "climate.lounge_ac",
           "attribute": ""
         }
@@ -2753,7 +2755,7 @@
     ]
   },
   {
-    "name": "a button shortcut with no button",
+    "name": "a learned button that is not pressed",
     "base": "world-demo",
     "edits": [
       {
@@ -2763,16 +2765,16 @@
           "blocks",
           5,
           "items",
-          3,
+          4,
           "action",
-          "button"
+          "service"
         ],
-        "value": ""
+        "value": "turn_on"
       }
     ],
     "expect": [
       [
-        "panels.now.blocks[5].items[3].action",
+        "panels.now.blocks[5].items[4].action.service",
         "rule"
       ]
     ]
@@ -3000,14 +3002,15 @@
           2,
           "shortcuts",
           0,
-          "button"
+          "action",
+          "key"
         ],
         "value": "Power On"
       }
     ],
     "expect": [
       [
-        "panels.own[0].blocks[2].shortcuts[0].button",
+        "panels.own[0].blocks[2].shortcuts[0].action.key",
         "pattern"
       ]
     ]
@@ -3234,7 +3237,11 @@
     "edits": [
       {
         "set": [
-          "timerShortcuts",
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
           0,
           "minutes"
         ],
@@ -3243,7 +3250,7 @@
     ],
     "expect": [
       [
-        "timerShortcuts[0].minutes",
+        "panels.now.blocks[7].shortcuts[0].minutes",
         "range"
       ]
     ]
@@ -3254,8 +3261,13 @@
     "edits": [
       {
         "set": [
-          "timerShortcuts",
-          1,
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          2,
+          "shortcuts",
+          0,
           "minutes"
         ],
         "value": 1441
@@ -3263,7 +3275,7 @@
     ],
     "expect": [
       [
-        "timerShortcuts[1].minutes",
+        "panels.types.cover.blocks[2].shortcuts[0].minutes",
         "range"
       ]
     ]
@@ -3628,7 +3640,7 @@
           0,
           "max"
         ],
-        "value": 9007199254740993
+        "value": 9007199254740992
       }
     ],
     "expect": [
@@ -3711,7 +3723,7 @@
           0,
           "value"
         ],
-        "value": 1e10
+        "value": 10000000000
       }
     ],
     "expect": [
@@ -3757,7 +3769,7 @@
           0,
           "max"
         ],
-        "value": 1e400
+        "value": null
       }
     ],
     "expect": [
@@ -3994,6 +4006,1223 @@
       [
         "symbols[18].id",
         "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel control block that names a symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          1,
+          "symbol"
+        ],
+        "value": "lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.ac.blocks[1].symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel control block that names a control",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "tv",
+          "blocks",
+          1,
+          "control"
+        ],
+        "value": "den-tv-ir"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.tv.blocks[1].control",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel chart of an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          2,
+          "source"
+        ],
+        "value": {
+          "entity": "sensor.lounge_temperature",
+          "attribute": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.ac.blocks[2].source",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel tile of an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "purifier",
+          "blocks",
+          2,
+          "items",
+          0,
+          "sub"
+        ],
+        "value": {
+          "entity": "fan.den_purifier",
+          "attribute": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.purifier.blocks[2].items[0].sub",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel scene that reads an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "read"
+        ],
+        "value": {
+          "entity": "cover.lounge_blind",
+          "attribute": "current_position"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[0].read",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel timer that names a symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "action",
+          "symbol"
+        ],
+        "value": "lounge-blind"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[2].shortcuts[0].action.symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel timer of a service",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "action"
+        ],
+        "value": {
+          "do": "service",
+          "entity": "cover.lounge_blind",
+          "service": "close_cover",
+          "data": {}
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[2].shortcuts[0].action.do",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel shortcut that opens a symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "types",
+          "tv",
+          "blocks"
+        ],
+        "value": {
+          "id": "go",
+          "type": "shortcuts",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "items": [
+            {
+              "name": "Den",
+              "icon": "tv",
+              "action": {
+                "do": "open",
+                "symbol": "den-tv"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.tv.blocks[2].items[0].action.do",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel shortcut of a scene or of its symbol key",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "types",
+          "light",
+          "blocks"
+        ],
+        "value": {
+          "id": "go",
+          "type": "shortcuts",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "items": [
+            {
+              "name": "Evening",
+              "icon": "moon",
+              "action": {
+                "do": "scene",
+                "entity": "scene.evening"
+              }
+            },
+            {
+              "name": "Off",
+              "icon": "power",
+              "action": {
+                "do": "key",
+                "symbol": "",
+                "key": "off"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a type panel key with capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          1,
+          "keys",
+          0
+        ],
+        "value": "Open"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[1].keys[0]",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "Now reads a reading of no symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          2,
+          "source"
+        ],
+        "value": {
+          "reading": "power"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[2].source",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a scene in Now with nothing to show",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "now",
+          "blocks"
+        ],
+        "value": {
+          "id": "hero",
+          "type": "hero",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "scene": "ac",
+          "source": null,
+          "read": null
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[8].source",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a key in Now without its symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          3,
+          "action",
+          "symbol"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[3].action.symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a timer in Now without its symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          0,
+          "action",
+          "symbol"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[0].action.symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a key of an unknown symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          3,
+          "action",
+          "symbol"
+        ],
+        "value": "attic-fan"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[3].action.symbol",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control block that names a control takes its button ids",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "symbol"
+        ],
+        "value": ""
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "control"
+        ],
+        "value": "lounge-ac-ir"
+      },
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "keys"
+        ],
+        "value": [
+          "power",
+          "temp-up"
+        ]
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "the keys of a symbol are words",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "keys"
+        ],
+        "value": [
+          "power",
+          "temp-up"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].keys[1]",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an own panel may name a symbol and an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          0,
+          "source"
+        ],
+        "value": {
+          "entity": "climate.office_ac",
+          "attribute": ""
+        }
+      },
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "action",
+          "symbol"
+        ],
+        "value": "office-ac"
+      },
+      {
+        "push": [
+          "panels",
+          "own",
+          1,
+          "blocks"
+        ],
+        "value": {
+          "id": "chart",
+          "type": "chart",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "source": {
+            "reading": "state"
+          },
+          "period": "24h",
+          "style": "line",
+          "color": "#5B8DEF"
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a shortcut with nothing to do",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          2,
+          "action"
+        ],
+        "value": {
+          "symbol": "den-tv"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[2].action.do",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "a shortcut of an unknown kind",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          3,
+          "action",
+          "do"
+        ],
+        "value": "button"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[3].action.do",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a shortcut with a field of another kind",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          2,
+          "action",
+          "entity"
+        ],
+        "value": "remote.den_tv"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[2].action.entity",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "a timer that opens a symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          0,
+          "action"
+        ],
+        "value": {
+          "do": "open",
+          "symbol": "den-tv"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[0].action.do",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a timer of a learned button",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts"
+        ],
+        "value": {
+          "minutes": 5,
+          "action": {
+            "do": "service",
+            "entity": "button.desk_light_rf_on",
+            "service": "press",
+            "data": {}
+          }
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a service with capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          2,
+          "action",
+          "service"
+        ],
+        "value": "Turn_Off"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[2].action.service",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a service value that timers.py does not take",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          3,
+          "action",
+          "data"
+        ],
+        "value": {
+          "brightness_pct": 20,
+          "color": "red"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[3].action.data.color",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "three service values",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          3,
+          "action",
+          "data"
+        ],
+        "value": {
+          "brightness_pct": 20,
+          "percentage": 10,
+          "position": 5
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[3].action.data",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a service value that is true",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts",
+          3,
+          "action",
+          "data"
+        ],
+        "value": {
+          "brightness_pct": true
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts[3].action.data.brightness_pct",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a service text too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          1,
+          "action",
+          "data"
+        ],
+        "value": {
+          "hvac_mode": "ccccccccccccccccccccccccccccccccccccccccc"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[2].shortcuts[1].action.data.hvac_mode",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a service value past a billion",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          1,
+          "action",
+          "data"
+        ],
+        "value": {
+          "temperature": 2000000000
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[2].shortcuts[1].action.data.temperature",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "two service values, one a text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          1,
+          "action",
+          "data"
+        ],
+        "value": {
+          "temperature": 22.5,
+          "hvac_mode": "cool"
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a timers block with no list",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts"
+        ],
+        "value": null
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "thirteen timer shortcuts",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          7,
+          "shortcuts"
+        ],
+        "value": [
+          {
+            "minutes": 1,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 2,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 3,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 4,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 5,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 6,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 7,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 8,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 9,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 10,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 11,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 12,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          },
+          {
+            "minutes": 13,
+            "action": {
+              "do": "key",
+              "symbol": "lounge-ac",
+              "key": "off"
+            }
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[7].shortcuts",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "timers at the top of the home",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "timerShortcuts"
+        ],
+        "value": []
+      }
+    ],
+    "expect": [
+      [
+        "timerShortcuts",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "a source given as text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          4,
+          "items",
+          0,
+          "source"
+        ],
+        "value": "switch.boiler"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[4].items[0].source",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a source with a reading and an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          1,
+          "source"
+        ],
+        "value": {
+          "reading": "state",
+          "entity": "climate.lounge_ac"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[1].source.entity",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "a data item of a reading its symbol lacks",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          8,
+          "data",
+          0,
+          "source"
+        ],
+        "value": {
+          "reading": "temperature"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[8].data[0].source.reading",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a reading id with capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          17,
+          "readings",
+          1,
+          "id"
+        ],
+        "value": "Humidity"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[17].readings[1].id",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "two readings with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "readings",
+          1,
+          "id"
+        ],
+        "value": "state"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].readings[1].id",
+        "duplicate"
+      ],
+      [
+        "symbols[0].data[0].source.reading",
+        "reference"
+      ],
+      [
+        "alerts.rules[0].source.reading",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a rule that watches an entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "source"
+        ],
+        "value": {
+          "entity": "sensor.lounge_temperature",
+          "attribute": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[0].source",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a rule of a reading its symbol lacks",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          2,
+          "source"
+        ],
+        "value": {
+          "reading": "temperature"
+        }
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[2].source.reading",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a log block is not a block",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "types",
+          "plant",
+          "blocks"
+        ],
+        "value": {
+          "id": "log",
+          "type": "log",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "symbol": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.plant.blocks[2].type",
+        "enum"
       ]
     ]
   }

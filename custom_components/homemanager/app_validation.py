@@ -60,6 +60,9 @@ LIMITS = {
     "minutesMax": 1440,
     "automationsInNow": 100,
     "timerShortcuts": 12,
+    "actionData": 2,
+    "actionText": 40,
+    "service": 64,
     "palette": 24,
     "zoomMin": 0.6,
     "zoomMax": 3,
@@ -107,7 +110,7 @@ RELIEF = ("raised", "flat", "outline")
 ORIENT = ("h", "v")
 ROTATIONS = (0, 90, 180, 270)
 IMAGE_FORMATS = ("svg", "png", "jpg")
-BLOCK_TYPES = ("hero", "tiles", "chart", "energy", "controls", "switches", "alerts", "on", "shortcuts", "autos", "timers", "readings", "log")
+BLOCK_TYPES = ("hero", "tiles", "chart", "energy", "controls", "switches", "alerts", "on", "shortcuts", "autos", "timers")
 BLOCK_SIZES = ("full", "half")
 SCENES = ("window", "fan", "light", "ac", "purifier", "plant", "tv", "robot")
 WINDOWS = ("roller", "venetian", "vertical", "curtains", "curtain")
@@ -118,7 +121,10 @@ PERIODS = ("24h", "7d", "30d")
 CHART_STYLES = ("line", "bars")
 CONTROL_MODES = ("full", "keys", "one")
 ALERT_SCOPES = ("all", "warn", "crit")
-ACTIONS = ("scene", "automation", "open", "button")
+# What a shortcut does; a device action is a key of a symbol or a HA service on an entity (as timers.py takes it).
+SHORTCUT_DO = ("scene", "automation", "open", "key", "service")
+DEVICE_DO = ("key", "service")
+ACTION_DATA_KEYS = ("brightness_pct", "percentage", "position", "volume_level", "temperature", "hvac_mode")
 RULE_OPS = (">", "<", "=", "!=")
 # Link schemes that never open from a gesture (only https and app links do, maqueta.html:6096).
 WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about", "filesystem", "ftp", "ws", "wss", "view-source")
@@ -126,6 +132,10 @@ WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about"
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as ``lounge_ac``.
 SYMBOL_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+# What a reading of a symbol measures (its id), and an action of a symbol (a block's key or a timer's).
+READING_ID = re.compile(r"[a-z][a-z0-9_]{0,39}")
+KEY = re.compile(r"[a-z][a-z0-9_]{0,31}")
+SERVICE = re.compile(r"[a-z0-9_]+")
 SERVER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
 ATTRIBUTE = re.compile(r"[A-Za-z0-9_]{1,80}")
@@ -151,7 +161,7 @@ INVISIBLE = re.compile(
 )
 UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
 
-ROOT = ("schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "timerShortcuts", "settings")
+ROOT = ("schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "settings")
 SYMBOL = (
     "id", "type", "name", "icon", "space", "position", "mobility", "infra", "panel", "entities", "haDevices", "controls",
     "standalone", "readings", "stateSource", "modules", "look", "data", "anim", "alertLook", "gestures", "pieces",
@@ -178,9 +188,15 @@ BLOCK_FIELDS = {
     "shortcuts": (("items",), ()),
     "autos": (("switches",), ()),
     "timers": (("shortcuts", "other"), ()),
-    "readings": (("symbol", "open"), ()),
-    "log": (("symbol",), ()),
 }
+ACTION_FIELDS = {
+    "scene": ("entity",),
+    "automation": ("entity",),
+    "open": ("symbol",),
+    "key": ("symbol", "key"),
+    "service": ("entity", "service", "data"),
+}
+TYPE_NAMES_NONE = "a type's panel serves every symbol of its type and names none"
 
 
 def home_bytes(doc: Any) -> int:
@@ -232,6 +248,7 @@ class _Check:
         self.problems: list[dict[str, str]] = []
         self.space_ids: set[str] = set()
         self.symbol_ids: set[str] = set()
+        self.reading_ids_of: dict[str, set[str]] = {}
         self.own_panels: dict[str, Any] = {}
 
     def add(self, path: str, code: str, message: str) -> None:
@@ -407,6 +424,19 @@ class _Check:
             self.pattern(value["attribute"], _at(path, "attribute"), ATTRIBUTE, 80, True)
         return True
 
+    def source_ref(self, value: Any, path: str) -> str:
+        """A source: ``{reading}`` of the symbol or ``{entity, attribute}``. Says which form, '' when not an object."""
+        if _is_obj(value) and "reading" in value:
+            self.fields(value, path, ("reading",))
+            self.pattern(value["reading"], _at(path, "reading"), READING_ID, 40)
+            return "reading"
+        return "entity" if self.reading(value, path) else ""
+
+    def reading_ref(self, value: Any, path: str, ids: set[str] | None) -> None:
+        """``{reading}`` must name a reading of the symbol; ``ids`` None = the symbol is not known."""
+        if ids is not None and isinstance(value, str) and READING_ID.fullmatch(value) and value not in ids:
+            self.add(path, "reference", "names no reading of this symbol")
+
     # —— the document ——
 
     def home(self, doc: Any) -> None:
@@ -441,6 +471,13 @@ class _Check:
             if isinstance(item.get("id"), str):
                 self.own_panels.setdefault(item["id"], item.get("type"))
         self.symbol_ids = {item["id"] for item in _entries(doc.get("symbols")) if isinstance(item.get("id"), str)}
+        # the reading ids of each symbol, for the alert rules (the first of two symbols with one id counts)
+        self.reading_ids_of = {}
+        for item in _entries(doc.get("symbols")):
+            if isinstance(item.get("id"), str) and item["id"] not in self.reading_ids_of:
+                self.reading_ids_of[item["id"]] = {
+                    reading["id"] for reading in _entries(item.get("readings")) if isinstance(reading.get("id"), str)
+                }
 
         if "plan" in doc:
             self.plan(doc["plan"])
@@ -458,9 +495,6 @@ class _Check:
             for index, item in enumerate(doc["automationsInNow"]):
                 self.pattern(item, _at("automationsInNow", index), AUTOMATION, L["entity"])
             self.unique_strings(doc["automationsInNow"], "automationsInNow")
-        if "timerShortcuts" in doc and self.list(doc["timerShortcuts"], "timerShortcuts", L["timerShortcuts"]):
-            for index, item in enumerate(doc["timerShortcuts"]):
-                self.timer_shortcut(item, _at("timerShortcuts", index))
         if "settings" in doc:
             self.settings(doc["settings"])
 
@@ -652,12 +686,22 @@ class _Check:
                         self.add(_at(path, key), "rule", "a symbol that needs no link has none")
         elif "standalone" in symbol:
             self.bool(symbol["standalone"], _at(path, "standalone"))
+        reading_ids: set[str] = set()
         if "readings" in symbol and self.list(symbol["readings"], _at(path, "readings"), L["symbolReadings"]):
+            self.unique(symbol["readings"], _at(path, "readings"))
             seen: set[str] = set()
             for index, item in enumerate(symbol["readings"]):
                 reading_path = _at(_at(path, "readings"), index)
-                if not self.reading(item, reading_path):
+                if not self.fields(item, reading_path, ("id", "entity", "attribute")):
                     continue
+                if "id" in item:
+                    self.pattern(item["id"], _at(reading_path, "id"), READING_ID, 40)
+                if isinstance(item.get("id"), str):
+                    reading_ids.add(item["id"])
+                if "entity" in item:
+                    self.entity(item["entity"], _at(reading_path, "entity"))
+                if "attribute" in item:
+                    self.pattern(item["attribute"], _at(reading_path, "attribute"), ATTRIBUTE, 80, True)
                 if isinstance(item.get("entity"), str) and isinstance(item.get("attribute"), str):
                     key = f"{item['entity']}|{item['attribute']}"
                     if key in seen:
@@ -700,7 +744,7 @@ class _Check:
             if "style" in look:
                 self.one_of(look["style"], _at(look_path, "style"), ("", *STYLE_IDS))
         if "data" in symbol and self.list(symbol["data"], _at(path, "data"), L["dataItems"]):
-            self.data(symbol["data"], _at(path, "data"))
+            self.data(symbol["data"], _at(path, "data"), reading_ids)
         if "anim" in symbol and self.fields(symbol["anim"], _at(path, "anim"), ("on", "while", "change", "speed", "color")):
             anim_path, anim = _at(path, "anim"), symbol["anim"]
             if "on" in anim:
@@ -735,7 +779,7 @@ class _Check:
         if "pieces" in symbol and self.list(symbol["pieces"], _at(path, "pieces"), L["sidePieces"]):
             self.pieces(symbol["pieces"], _at(path, "pieces"), controls)
 
-    def data(self, items: list, path: str) -> None:
+    def data(self, items: list, path: str, reading_ids: set[str]) -> None:
         self.unique(items, path)
         single: set[str] = set()
         for index, item in enumerate(items):
@@ -749,8 +793,8 @@ class _Check:
                 if item["show"] in single:
                     self.add(_at(item_path, "show"), "rule", "this kind of data goes once per symbol")
                 single.add(item["show"])
-            if "source" in item:
-                self.reading(item["source"], _at(item_path, "source"))
+            if "source" in item and self.source_ref(item["source"], _at(item_path, "source")) == "reading":
+                self.reading_ref(item["source"]["reading"], _at(item_path, "source.reading"), reading_ids)
             if "visible" in item:
                 self.bool(item["visible"], _at(item_path, "visible"))
             ok_pos = "pos" in item and self.one_of(item["pos"], _at(item_path, "pos"), POS9)
@@ -858,46 +902,87 @@ class _Check:
                 self.add(_at(_at(path, index), "piece"), "duplicate", "this piece is already beside the symbol")
             seen.add(key)
 
-    def action(self, action: Any, path: str) -> None:
-        if not self.fields(action, path, ("do", "entity", "symbol", "control", "button")):
-            return
-        ok = "do" in action and self.one_of(action["do"], _at(path, "do"), ACTIONS)
-        if "entity" in action:
-            self.entity(action["entity"], _at(path, "entity"), True)
-        if "symbol" in action and self.symbol_id(action["symbol"], _at(path, "symbol"), True):
-            self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
-        if "control" in action:
-            self.server_id(action["control"], _at(path, "control"), True)
-        if "button" in action:
-            self.server_id(action["button"], _at(path, "button"), True)
-        if not ok:
-            return
-        entity = action.get("entity")
-        if action["do"] == "scene" and not (isinstance(entity, str) and SCENE.fullmatch(entity)):
-            self.add(_at(path, "entity"), "rule", "a scene shortcut needs a scene")
-        if action["do"] == "automation" and not (isinstance(entity, str) and AUTOMATION.fullmatch(entity)):
-            self.add(_at(path, "entity"), "rule", "an automation shortcut needs an automation")
-        if action["do"] == "open" and action.get("symbol") == "":
-            self.add(_at(path, "symbol"), "rule", "opening needs a symbol")
-        if action["do"] == "button" and (action.get("control") == "" or action.get("button") == ""):
-            self.add(path, "rule", "a button shortcut needs its control and button")
+    # Where a block is: Now has no symbol of its own; a type's panel serves every symbol of its type, so it
+    # names no symbol, control or entity, only the symbol's readings and keys; an own panel may do both.
 
-    def timer_shortcut(self, item: Any, path: str) -> None:
-        if not self.fields(item, path, ("control", "button", "minutes")):
+    def panel_source(self, value: Any, path: str, where: str) -> None:
+        form = self.source_ref(value, path)
+        if where == "type" and form == "entity":
+            self.add(path, "rule", "a type's panel reads the readings of its symbol")
+        if where == "now" and form == "reading":
+            self.add(path, "rule", "Now has no symbol of its own: name an entity")
+
+    def action_value(self, value: Any, path: str) -> None:
+        if isinstance(value, str):
+            self.text(value, path, 0, L["actionText"])
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            self.any_num(value, path)
+        else:
+            self.add(path, "type", "must be a number or text")
+
+    def action_key(self, key: str, path: str) -> bool:
+        if key in ACTION_DATA_KEYS:
+            return True
+        self.add(path, "enum", "must be one of: " + ", ".join(ACTION_DATA_KEYS))
+        return False
+
+    def action(self, action: Any, path: str, where: str, allowed: tuple[str, ...]) -> None:
+        """A shortcut's or a timer's action; ``allowed`` is SHORTCUT_DO or DEVICE_DO."""
+        if not _is_obj(action):
+            self.add(path, "type", "must be an object")
             return
-        if "control" in item:
-            self.server_id(item["control"], _at(path, "control"))
-        if "button" in item:
-            self.server_id(item["button"], _at(path, "button"))
+        if "do" not in action:
+            self.add(_at(path, "do"), "required", "is required")
+            return
+        if not self.one_of(action["do"], _at(path, "do"), allowed):
+            return
+        kind = action["do"]
+        self.fields(action, path, ("do", *ACTION_FIELDS[kind]))
+        if kind in ("scene", "automation"):
+            if "entity" in action and self.entity(action["entity"], _at(path, "entity")) and not (SCENE if kind == "scene" else AUTOMATION).fullmatch(action["entity"]):
+                self.add(_at(path, "entity"), "rule", "a scene shortcut needs a scene" if kind == "scene" else "an automation shortcut needs an automation")
+        elif kind == "open":
+            ok = "symbol" in action and self.symbol_id(action["symbol"], _at(path, "symbol"), True)
+            if ok:
+                self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+            if where == "type":
+                self.add(_at(path, "do"), "rule", TYPE_NAMES_NONE)
+            elif ok and action["symbol"] == "":
+                self.add(_at(path, "symbol"), "rule", "opening needs a symbol")
+        elif kind == "key":
+            ok = "symbol" in action and self.symbol_id(action["symbol"], _at(path, "symbol"), True)
+            if ok:
+                self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+            if "key" in action:
+                self.pattern(action["key"], _at(path, "key"), KEY, 32)
+            if ok and where == "type" and action["symbol"] != "":
+                self.add(_at(path, "symbol"), "rule", TYPE_NAMES_NONE)
+            if ok and where == "now" and action["symbol"] == "":
+                self.add(_at(path, "symbol"), "rule", "in Now a key names its symbol")
+        else:
+            ok_entity = "entity" in action and self.entity(action["entity"], _at(path, "entity"))
+            ok_service = "service" in action and self.pattern(action["service"], _at(path, "service"), SERVICE, L["service"])
+            if "data" in action:
+                self.map(action["data"], _at(path, "data"), L["actionData"], self.action_key, self.action_value)
+            if ok_entity and ok_service and action["entity"].startswith("button.") and action["service"] != "press":
+                self.add(_at(path, "service"), "rule", "a button can only be pressed")
+            if where == "type":
+                self.add(_at(path, "do"), "rule", TYPE_NAMES_NONE)
+
+    def timer_shortcut(self, item: Any, path: str, where: str) -> None:
+        if not self.fields(item, path, ("minutes", "action")):
+            return
         if "minutes" in item:
             self.num(item["minutes"], _at(path, "minutes"), 1, L["minutesMax"], True)
+        if "action" in item:
+            self.action(item["action"], _at(path, "action"), where, DEVICE_DO)
 
-    def blocks(self, blocks: Any, path: str, is_now: bool) -> None:
+    def blocks(self, blocks: Any, path: str, where: str) -> None:
         if not self.list(blocks, path, L["blocks"]):
             return
         self.unique(blocks, path)
         for index, block in enumerate(blocks):
-            self.block(block, _at(path, index), is_now)
+            self.block(block, _at(path, index), where)
 
     def items(self, block: dict, path: str, high: int, keys: tuple[str, ...], check) -> None:
         if "items" not in block or not self.list(block["items"], _at(path, "items"), high):
@@ -907,7 +992,7 @@ class _Check:
             if self.fields(item, item_path, keys):
                 check(item, item_path)
 
-    def block(self, block: Any, path: str, is_now: bool) -> None:
+    def block(self, block: Any, path: str, where: str) -> None:
         if not _is_obj(block):
             self.add(path, "type", "must be an object")
             return
@@ -931,9 +1016,12 @@ class _Check:
             if "scene" in block:
                 self.one_of(block["scene"], _at(path, "scene"), SCENES)
             if "source" in block:
-                self.entity(block["source"], _at(path, "source"), True)
-            if "read" in block:
-                self.entity(block["read"], _at(path, "read"), True)
+                if block["source"] is not None:
+                    self.panel_source(block["source"], _at(path, "source"), where)
+                elif where == "now":
+                    self.add(_at(path, "source"), "rule", "in Now a scene names what it shows")
+            if "read" in block and block["read"] is not None:
+                self.panel_source(block["read"], _at(path, "read"), where)
             if "win" in block:
                 self.one_of(block["win"], _at(path, "win"), WINDOWS)
             if "winSide" in block:
@@ -949,13 +1037,13 @@ class _Check:
                 if "name" in item:
                     self.text(item["name"], _at(item_path, "name"), 0, L["itemName"])
                 if "source" in item:
-                    self.entity(item["source"], _at(item_path, "source"))
-                if "sub" in item:
-                    self.entity(item["sub"], _at(item_path, "sub"), True)
+                    self.panel_source(item["source"], _at(item_path, "source"), where)
+                if "sub" in item and item["sub"] is not None:
+                    self.panel_source(item["sub"], _at(item_path, "sub"), where)
             self.items(block, path, L["blockItems"], ("name", "source", "sub"), tile)
         elif kind == "chart":
             if "source" in block:
-                self.entity(block["source"], _at(path, "source"))
+                self.panel_source(block["source"], _at(path, "source"), where)
             if "period" in block:
                 self.one_of(block["period"], _at(path, "period"), PERIODS)
             if "style" in block:
@@ -964,30 +1052,38 @@ class _Check:
                 self.colour(block["color"], _at(path, "color"))
         elif kind == "energy":
             if "source" in block:
-                self.entity(block["source"], _at(path, "source"))
+                self.panel_source(block["source"], _at(path, "source"), where)
         elif kind == "controls":
             ok_symbol = "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True)
             if ok_symbol:
                 self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
             ok_control = "control" in block and self.server_id(block["control"], _at(path, "control"), True)
-            if ok_symbol and ok_control:
+            if where == "type":
+                if ok_symbol and block["symbol"] != "":
+                    self.add(_at(path, "symbol"), "rule", TYPE_NAMES_NONE)
+                if ok_control and block["control"] != "":
+                    self.add(_at(path, "control"), "rule", TYPE_NAMES_NONE)
+            elif ok_symbol and ok_control:
                 if block["symbol"] != "" and block["control"] != "":
                     self.add(path, "rule", "a control block shows a symbol or a control, not both")
-                elif is_now and block["symbol"] == "" and block["control"] == "":
+                elif where == "now" and block["symbol"] == "" and block["control"] == "":
                     self.add(path, "rule", "in Now a control block names its symbol or control")
+            # the keys are buttons of the control the block names, or else keys of the symbol (resolveKey)
+            named = ok_control and block["control"] != ""
+            key_regex = SERVER_ID if named else KEY
             if "mode" in block:
                 self.one_of(block["mode"], _at(path, "mode"), CONTROL_MODES)
             if "keys" in block and block["keys"] is not None and self.list(block["keys"], _at(path, "keys"), L["blockKeys"]):
                 for index, key in enumerate(block["keys"]):
-                    self.server_id(key, _at(_at(path, "keys"), index))
+                    self.pattern(key, _at(_at(path, "keys"), index), key_regex, 64 if named else 32)
                 self.unique_strings(block["keys"], _at(path, "keys"))
             if "names" in block:
                 self.map(block["names"], _at(path, "names"), L["blockKeys"],
-                         lambda key, key_path: self.key_pattern(key, key_path, SERVER_ID),
+                         lambda key, key_path: self.key_pattern(key, key_path, key_regex),
                          lambda value, value_path: self.text(value, value_path, 1, L["itemName"]))
             if "icons" in block:
                 self.map(block["icons"], _at(path, "icons"), L["blockKeys"],
-                         lambda key, key_path: self.key_pattern(key, key_path, SERVER_ID),
+                         lambda key, key_path: self.key_pattern(key, key_path, key_regex),
                          lambda value, value_path: self.icon(value, value_path))
             if "icon" in block:
                 self.icon(block["icon"], _at(path, "icon"), True)
@@ -996,7 +1092,7 @@ class _Check:
                 if "name" in item:
                     self.text(item["name"], _at(item_path, "name"), 0, L["itemName"])
                 if "source" in item:
-                    self.entity(item["source"], _at(item_path, "source"))
+                    self.panel_source(item["source"], _at(item_path, "source"), where)
                 if "icon" in item:
                     self.icon(item["icon"], _at(item_path, "icon"), True)
             self.items(block, path, L["blockItems"], ("name", "source", "icon"), switch)
@@ -1019,22 +1115,17 @@ class _Check:
                 if "icon" in item:
                     self.icon(item["icon"], _at(item_path, "icon"), True)
                 if "action" in item:
-                    self.action(item["action"], _at(item_path, "action"))
+                    self.action(item["action"], _at(item_path, "action"), where, SHORTCUT_DO)
             self.items(block, path, L["blockItems"], ("name", "icon", "action"), shortcut)
         elif kind == "autos":
             if "switches" in block:
                 self.bool(block["switches"], _at(path, "switches"))
         elif kind == "timers":
-            if "shortcuts" in block and block["shortcuts"] is not None and self.list(block["shortcuts"], _at(path, "shortcuts"), L["timerShortcuts"]):
+            if "shortcuts" in block and self.list(block["shortcuts"], _at(path, "shortcuts"), L["timerShortcuts"]):
                 for index, item in enumerate(block["shortcuts"]):
-                    self.timer_shortcut(item, _at(_at(path, "shortcuts"), index))
+                    self.timer_shortcut(item, _at(_at(path, "shortcuts"), index), where)
             if "other" in block:
                 self.bool(block["other"], _at(path, "other"))
-        elif kind in ("readings", "log"):
-            if "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True):
-                self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
-            if kind == "readings" and "open" in block:
-                self.bool(block["open"], _at(path, "open"))
 
     def panels(self, panels: Any) -> None:
         if not self.fields(panels, "panels", ("now", "types", "own")):
@@ -1043,7 +1134,7 @@ class _Check:
             if "followSpace" in panels["now"]:
                 self.bool(panels["now"]["followSpace"], "panels.now.followSpace")
             if "blocks" in panels["now"]:
-                self.blocks(panels["now"]["blocks"], "panels.now.blocks", True)
+                self.blocks(panels["now"]["blocks"], "panels.now.blocks", "now")
         if "types" in panels:
             def type_key(key: str, key_path: str) -> bool:
                 if key not in SYMBOL_TYPE_IDS:
@@ -1053,7 +1144,7 @@ class _Check:
 
             def type_panel(value: Any, value_path: str) -> None:
                 if self.fields(value, value_path, ("blocks",)) and "blocks" in value:
-                    self.blocks(value["blocks"], _at(value_path, "blocks"), False)
+                    self.blocks(value["blocks"], _at(value_path, "blocks"), "type")
             self.map(panels["types"], "panels.types", len(SYMBOL_TYPE_IDS), type_key, type_panel)
         if "own" in panels and self.list(panels["own"], "panels.own", L["ownPanels"]):
             self.unique(panels["own"], "panels.own")
@@ -1068,7 +1159,7 @@ class _Check:
                 if "type" in own:
                     self.one_of(own["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
                 if "blocks" in own:
-                    self.blocks(own["blocks"], _at(path, "blocks"), False)
+                    self.blocks(own["blocks"], _at(path, "blocks"), "own")
 
     def alerts(self, alerts: Any) -> None:
         if not self.fields(alerts, "alerts", ("general", "phones", "rules")):
@@ -1102,7 +1193,12 @@ class _Check:
                 if "name" in rule:
                     self.text(rule["name"], _at(path, "name"), 1, L["name"])
                 if "source" in rule:
-                    self.reading(rule["source"], _at(path, "source"))
+                    source_path = _at(path, "source")
+                    form = self.source_ref(rule["source"], source_path)
+                    if form == "entity":
+                        self.add(source_path, "rule", "a rule watches one of the readings of its symbol")
+                    elif form == "reading" and isinstance(rule.get("symbol"), str):
+                        self.reading_ref(rule["source"]["reading"], _at(source_path, "reading"), self.reading_ids_of.get(rule["symbol"]))
                 ok_op = "op" in rule and self.one_of(rule["op"], _at(path, "op"), RULE_OPS)
                 if "value" in rule:
                     value_path = _at(path, "value")

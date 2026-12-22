@@ -110,6 +110,21 @@ export const sidePiece = (id, control, piece, extra = {}) => ({
 });
 
 /**
+ * The readings a new symbol offers: `state` for its main entity, then each other entity by the last word
+ * of its object id (`sensor.unit_1_temperature` → `temperature`), `_2` for a second one of a kind.
+ */
+export const readingsOf = entities => {
+  const seen = new Set();
+  return entities.map((entity, k) => {
+    const word = k === 0 ? 'state' : entity.split('_').pop();
+    let id = /^[a-z][a-z0-9]*$/.test(word) ? word : 'value';
+    for (let n = 2; seen.has(id); n++) id = `${word}_${n}`;
+    seen.add(id);
+    return { id, entity, attribute: '' };
+  });
+};
+
+/**
  * A symbol with the defaults of a new one. `entities[0]` is the main entity and the state source;
  * every entity is offered as a reading.
  */
@@ -130,7 +145,7 @@ export function symbol(id, type, name, icon, spaceId, x, y, extra = {}) {
     haDevices: [],
     controls: [],
     standalone: false,
-    readings: entities.map(entity => ({ entity, attribute: '' })),
+    readings: readingsOf(entities),
     stateSource: { entity: entities[0] || '', attribute: '', readingType: 'reported', sensor: '', threshold: 10 },
     modules: ['device', 'indicators', 'rules', 'gestures', 'anim', 'controls'],
     look: { scale: 100, roomScale: 160, opacity: 100, shape: '', color: '', style: '' },
@@ -150,19 +165,17 @@ export function symbol(id, type, name, icon, spaceId, x, y, extra = {}) {
 }
 
 const BLOCK = {
-  hero: { scene: 'window', source: '', read: '' },
+  hero: { scene: 'window', source: null, read: null },
   tiles: { items: [] },
-  chart: { source: 'sensor.unset', period: '24h', style: 'line', color: '#4F7A5A' },
-  energy: { source: 'sensor.unset' },
+  chart: { source: { reading: 'state' }, period: '24h', style: 'line', color: '#4F7A5A' },
+  energy: { source: { reading: 'state' } },
   controls: { symbol: '', control: '', mode: 'full', keys: null, names: {}, icons: {}, icon: '' },
   switches: { items: [] },
   alerts: { scope: 'all', space: '', max: 5 },
   on: { space: '', allOff: true },
   shortcuts: { items: [] },
   autos: { switches: true },
-  timers: { shortcuts: null, other: true },
-  readings: { symbol: '', open: false },
-  log: { symbol: '' },
+  timers: { shortcuts: [], other: true },
 };
 export const block = (id, type, extra = {}) => ({
   id,
@@ -188,7 +201,6 @@ export const emptyHome = (id, name) => ({
     rules: [],
   },
   automationsInNow: [],
-  timerShortcuts: [],
   settings: {
     initialView: null,
     size: { grow: true, whole: 100, space: 160, min: 60, max: 200 },
@@ -305,7 +317,7 @@ export function sizeHome() {
         states: { on: '#3F8F5F', off: '#9AA59F', unavailable: '#D0453A' },
       }),
       data('level', 'fill', entities[2], { from: 't' }),
-      data('edge', 'border', entities[1], { min: 15, max: 35 }),
+      data('edge', 'border', entities[1], { source: { reading: 'temperature' }, min: 15, max: 35 }),
     ];
     s.gestures.hold = gesture({
       do: '@choose',
@@ -328,7 +340,7 @@ export function sizeHome() {
       id: `hot-${n}`,
       symbol: `unit-${n}`,
       name: `Unit ${n} too warm`,
-      source: { entity: entities[1], attribute: '' },
+      source: { reading: 'temperature' },
       op: '>',
       value: 30,
       minutes: 15,
@@ -340,9 +352,15 @@ export function sizeHome() {
   const typed = type => [
     block('hero', 'hero', { scene: SCENES.includes(type) ? type : 'window' }),
     block('controls', 'controls'),
-    block('chart', 'chart', { source: 'sensor.unit_1_temperature', period: '7d' }),
-    block('readings', 'readings', { size: 'half' }),
-    block('log', 'log', { size: 'half' }),
+    block('chart', 'chart', { source: { reading: 'temperature' }, period: '7d' }),
+    block('tiles', 'tiles', {
+      size: 'half',
+      items: [{ name: 'Humidity', source: { reading: 'humidity' }, sub: { reading: 'power' } }],
+    }),
+    block('timers', 'timers', {
+      size: 'half',
+      shortcuts: [{ minutes: 30, action: { do: 'key', symbol: '', key: 'off' } }],
+    }),
   ];
   for (const type of TYPES) home.panels.types[type] = { blocks: typed(type) };
   for (let k = 0; k < 10; k++) {
@@ -355,18 +373,19 @@ export function sizeHome() {
       block('alerts', 'alerts'),
       block('on', 'on'),
       block('autos', 'autos'),
-      block('timers', 'timers'),
+      block('timers', 'timers', {
+        shortcuts: [{ minutes: 30, action: { do: 'key', symbol: 'unit-1', key: 'off' } }],
+      }),
       block('shortcuts', 'shortcuts', {
         items: Array.from({ length: 12 }, (_, k) => ({
           name: `Shortcut ${k + 1}`,
           icon: 'star',
-          action: { do: 'open', entity: '', symbol: `unit-${k + 1}`, control: '', button: '' },
+          action: { do: 'open', symbol: `unit-${k + 1}` },
         })),
       }),
     ],
   };
   home.automationsInNow = Array.from({ length: 20 }, (_, k) => `automation.routine_${k + 1}`);
-  home.timerShortcuts = [{ control: 'remote-1', button: 'off', minutes: 30 }];
   home.settings.palette = ['#2F6F8F', '#7A4F9A', '#C46A3C'];
   return home;
 }

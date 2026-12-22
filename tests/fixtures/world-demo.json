@@ -229,10 +229,12 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "climate.lounge_ac",
           "attribute": ""
         },
         {
+          "id": "temperature",
           "entity": "sensor.lounge_temperature",
           "attribute": ""
         }
@@ -265,8 +267,7 @@
           "id": "temp",
           "show": "text",
           "source": {
-            "entity": "sensor.lounge_temperature",
-            "attribute": ""
+            "reading": "temperature"
           },
           "visible": true,
           "pos": "c",
@@ -407,6 +408,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "climate.office_ac",
           "attribute": ""
         }
@@ -500,6 +502,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "media_player.lounge_tv",
           "attribute": ""
         }
@@ -593,6 +596,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "remote.den_tv",
           "attribute": ""
         }
@@ -684,6 +688,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "light.reading_lamp",
           "attribute": ""
         }
@@ -892,6 +897,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "fan.ceiling_fan",
           "attribute": ""
         }
@@ -1009,6 +1015,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "fan.tower_fan",
           "attribute": ""
         }
@@ -1101,10 +1108,12 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "vacuum.vacuum_robot",
           "attribute": ""
         },
         {
+          "id": "battery",
           "entity": "sensor.vacuum_robot_battery",
           "attribute": ""
         }
@@ -1137,8 +1146,7 @@
           "id": "battery",
           "show": "badge",
           "source": {
-            "entity": "sensor.vacuum_robot_battery",
-            "attribute": ""
+            "reading": "battery"
           },
           "visible": true,
           "pos": "se",
@@ -1233,6 +1241,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "vacuum.mop_robot",
           "attribute": ""
         }
@@ -1326,10 +1335,12 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "cover.lounge_blind",
           "attribute": ""
         },
         {
+          "id": "current_position",
           "entity": "cover.lounge_blind",
           "attribute": "current_position"
         }
@@ -1362,8 +1373,7 @@
           "id": "open",
           "show": "fill",
           "source": {
-            "entity": "cover.lounge_blind",
-            "attribute": "current_position"
+            "reading": "current_position"
           },
           "visible": true,
           "pos": "ne",
@@ -1447,8 +1457,14 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "cover.office_shutter",
           "attribute": ""
+        },
+        {
+          "id": "current_position",
+          "entity": "cover.office_shutter",
+          "attribute": "current_position"
         }
       ],
       "stateSource": {
@@ -1539,10 +1555,12 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "fan.den_purifier",
           "attribute": ""
         },
         {
+          "id": "pm25",
           "entity": "sensor.den_purifier_pm25",
           "attribute": ""
         }
@@ -1660,6 +1678,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "moisture",
           "entity": "sensor.herb_pot_moisture",
           "attribute": ""
         }
@@ -1788,6 +1807,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "power",
           "entity": "sensor.main_meter_power",
           "attribute": ""
         }
@@ -1989,6 +2009,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "door",
           "entity": "binary_sensor.back_door",
           "attribute": ""
         }
@@ -2081,10 +2102,12 @@
       "standalone": false,
       "readings": [
         {
+          "id": "temperature",
           "entity": "sensor.hall_temperature",
           "attribute": ""
         },
         {
+          "id": "humidity",
           "entity": "sensor.hall_humidity",
           "attribute": ""
         }
@@ -2227,6 +2250,7 @@
       "standalone": false,
       "readings": [
         {
+          "id": "state",
           "entity": "switch.boiler",
           "attribute": ""
         }
@@ -2309,6 +2333,98 @@
         }
       },
       "pieces": []
+    },
+    {
+      "id": "side_window",
+      "type": "door",
+      "name": "Side window",
+      "icon": "window",
+      "space": "hall",
+      "position": {
+        "x": 0.72,
+        "y": 0.7
+      },
+      "mobility": "fixed",
+      "infra": false,
+      "panel": "",
+      "entities": [
+        "binary_sensor.side_window"
+      ],
+      "haDevices": [],
+      "controls": [],
+      "standalone": false,
+      "readings": [
+        {
+          "id": "window",
+          "entity": "binary_sensor.side_window",
+          "attribute": ""
+        }
+      ],
+      "stateSource": {
+        "entity": "binary_sensor.side_window",
+        "attribute": "",
+        "readingType": "reported",
+        "sensor": "",
+        "threshold": 10
+      },
+      "modules": [
+        "device",
+        "indicators",
+        "rules",
+        "gestures",
+        "anim",
+        "controls"
+      ],
+      "look": {
+        "scale": 100,
+        "roomScale": 160,
+        "opacity": 100,
+        "shape": "",
+        "color": "",
+        "style": ""
+      },
+      "data": [],
+      "anim": {
+        "on": "none",
+        "while": "none",
+        "change": "pulse",
+        "speed": "n",
+        "color": ""
+      },
+      "alertLook": {
+        "anim": "halo",
+        "border": false,
+        "mark": "number",
+        "pos": "nw",
+        "colors": {
+          "info": "#4F8FBF",
+          "warn": "#D98B1F",
+          "crit": "#D0453A"
+        }
+      },
+      "gestures": {
+        "tap": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        },
+        "hold": {
+          "do": "",
+          "path": "",
+          "url": "",
+          "mobile": "",
+          "fallback": "more-info",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      },
+      "pieces": []
     }
   ],
   "panels": {
@@ -2340,7 +2456,10 @@
           "title": "",
           "size": "half",
           "show": true,
-          "source": "sensor.main_meter_power"
+          "source": {
+            "entity": "sensor.main_meter_power",
+            "attribute": ""
+          }
         },
         {
           "id": "lounge-ac-keys",
@@ -2368,7 +2487,10 @@
           "items": [
             {
               "name": "Boiler",
-              "source": "switch.boiler",
+              "source": {
+                "entity": "switch.boiler",
+                "attribute": ""
+              },
               "icon": "fire"
             }
           ]
@@ -2385,10 +2507,7 @@
               "icon": "moon",
               "action": {
                 "do": "scene",
-                "entity": "scene.evening",
-                "symbol": "",
-                "control": "",
-                "button": ""
+                "entity": "scene.evening"
               }
             },
             {
@@ -2396,10 +2515,7 @@
               "icon": "sun",
               "action": {
                 "do": "automation",
-                "entity": "automation.morning_blinds",
-                "symbol": "",
-                "control": "",
-                "button": ""
+                "entity": "automation.morning_blinds"
               }
             },
             {
@@ -2407,21 +2523,26 @@
               "icon": "tv",
               "action": {
                 "do": "open",
-                "entity": "",
-                "symbol": "den-tv",
-                "control": "",
-                "button": ""
+                "symbol": "den-tv"
               }
             },
             {
               "name": "Fan off",
               "icon": "fan",
               "action": {
-                "do": "button",
-                "entity": "",
-                "symbol": "",
-                "control": "ceiling-fan-rf",
-                "button": "off"
+                "do": "key",
+                "symbol": "ceiling-fan",
+                "key": "off"
+              }
+            },
+            {
+              "name": "Desk light",
+              "icon": "bulb",
+              "action": {
+                "do": "service",
+                "entity": "button.desk_light_rf_on",
+                "service": "press",
+                "data": {}
               }
             }
           ]
@@ -2440,7 +2561,44 @@
           "title": "",
           "size": "full",
           "show": true,
-          "shortcuts": null,
+          "shortcuts": [
+            {
+              "minutes": 20,
+              "action": {
+                "do": "key",
+                "symbol": "lounge-ac",
+                "key": "off"
+              }
+            },
+            {
+              "minutes": 90,
+              "action": {
+                "do": "key",
+                "symbol": "lounge-ac",
+                "key": "off"
+              }
+            },
+            {
+              "minutes": 40,
+              "action": {
+                "do": "service",
+                "entity": "media_player.lounge_tv",
+                "service": "turn_off",
+                "data": {}
+              }
+            },
+            {
+              "minutes": 30,
+              "action": {
+                "do": "service",
+                "entity": "light.reading_lamp",
+                "service": "turn_on",
+                "data": {
+                  "brightness_pct": 20
+                }
+              }
+            }
+          ],
           "other": true
         }
       ]
@@ -2455,8 +2613,8 @@
             "size": "full",
             "show": true,
             "scene": "ac",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2478,7 +2636,9 @@
             "title": "",
             "size": "full",
             "show": true,
-            "source": "sensor.lounge_temperature",
+            "source": {
+              "reading": "temperature"
+            },
             "period": "24h",
             "style": "line",
             "color": "#5B8DEF"
@@ -2494,8 +2654,8 @@
             "size": "full",
             "show": true,
             "scene": "tv",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2522,8 +2682,8 @@
             "size": "full",
             "show": true,
             "scene": "light",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2550,8 +2710,8 @@
             "size": "full",
             "show": true,
             "scene": "fan",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2578,8 +2738,8 @@
             "size": "full",
             "show": true,
             "scene": "robot",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2596,13 +2756,20 @@
             "icon": ""
           },
           {
-            "id": "readings",
-            "type": "readings",
+            "id": "tiles",
+            "type": "tiles",
             "title": "",
             "size": "full",
             "show": true,
-            "symbol": "",
-            "open": true
+            "items": [
+              {
+                "name": "Battery",
+                "source": {
+                  "reading": "battery"
+                },
+                "sub": null
+              }
+            ]
           }
         ]
       },
@@ -2615,8 +2782,10 @@
             "size": "full",
             "show": true,
             "scene": "window",
-            "source": "",
-            "read": "",
+            "source": null,
+            "read": {
+              "reading": "current_position"
+            },
             "win": "roller",
             "winSide": "l",
             "land": "garden",
@@ -2640,6 +2809,24 @@
             "names": {},
             "icons": {},
             "icon": ""
+          },
+          {
+            "id": "timers",
+            "type": "timers",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "shortcuts": [
+              {
+                "minutes": 30,
+                "action": {
+                  "do": "key",
+                  "symbol": "",
+                  "key": "close"
+                }
+              }
+            ],
+            "other": true
           }
         ]
       },
@@ -2652,8 +2839,8 @@
             "size": "full",
             "show": true,
             "scene": "purifier",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
             "id": "controls",
@@ -2678,8 +2865,12 @@
             "items": [
               {
                 "name": "Air",
-                "source": "sensor.den_purifier_pm25",
-                "sub": ""
+                "source": {
+                  "reading": "pm25"
+                },
+                "sub": {
+                  "reading": "state"
+                }
               }
             ]
           }
@@ -2694,16 +2885,21 @@
             "size": "full",
             "show": true,
             "scene": "plant",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": null
           },
           {
-            "id": "log",
-            "type": "log",
+            "id": "chart",
+            "type": "chart",
             "title": "",
             "size": "full",
             "show": true,
-            "symbol": ""
+            "source": {
+              "reading": "moisture"
+            },
+            "period": "7d",
+            "style": "bars",
+            "color": "#4F7A5A"
           }
         ]
       }
@@ -2721,8 +2917,10 @@
             "size": "full",
             "show": true,
             "scene": "ac",
-            "source": "",
-            "read": ""
+            "source": null,
+            "read": {
+              "reading": "state"
+            }
           },
           {
             "id": "controls",
@@ -2755,9 +2953,23 @@
             "show": true,
             "shortcuts": [
               {
-                "control": "office-ac-ir",
-                "button": "power",
-                "minutes": 20
+                "minutes": 20,
+                "action": {
+                  "do": "key",
+                  "symbol": "",
+                  "key": "off"
+                }
+              },
+              {
+                "minutes": 60,
+                "action": {
+                  "do": "service",
+                  "entity": "climate.office_ac",
+                  "service": "set_temperature",
+                  "data": {
+                    "temperature": 24
+                  }
+                }
               }
             ],
             "other": false
@@ -2809,8 +3021,7 @@
         "symbol": "lounge-ac",
         "name": "Lounge too warm",
         "source": {
-          "entity": "sensor.lounge_temperature",
-          "attribute": ""
+          "reading": "temperature"
         },
         "op": ">",
         "value": 29,
@@ -2824,8 +3035,7 @@
         "symbol": "back-door",
         "name": "Back door left open",
         "source": {
-          "entity": "binary_sensor.back_door",
-          "attribute": ""
+          "reading": "door"
         },
         "op": "=",
         "value": "on",
@@ -2839,8 +3049,7 @@
         "symbol": "herb-pot",
         "name": "Herb pot needs water",
         "source": {
-          "entity": "sensor.herb_pot_moisture",
-          "attribute": ""
+          "reading": "moisture"
         },
         "op": "<",
         "value": 20,
@@ -2854,8 +3063,7 @@
         "symbol": "main-meter",
         "name": "High load",
         "source": {
-          "entity": "sensor.main_meter_power",
-          "attribute": ""
+          "reading": "power"
         },
         "op": ">",
         "value": 3500,
@@ -2869,23 +3077,6 @@
   "automationsInNow": [
     "automation.morning_blinds",
     "automation.night_mode"
-  ],
-  "timerShortcuts": [
-    {
-      "control": "lounge-ac-ir",
-      "button": "power",
-      "minutes": 20
-    },
-    {
-      "control": "lounge-ac-ir",
-      "button": "power",
-      "minutes": 90
-    },
-    {
-      "control": "den-tv-ir",
-      "button": "power",
-      "minutes": 40
-    }
   ],
   "settings": {
     "initialView": {

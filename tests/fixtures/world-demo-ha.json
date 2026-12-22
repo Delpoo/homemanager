@@ -1,0 +1,230 @@
+{
+  "about": "Invented Home Assistant states and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type.",
+  "states": {
+    "automation.morning_blinds": {
+      "state": "on",
+      "attributes": {}
+    },
+    "automation.night_mode": {
+      "state": "off",
+      "attributes": {}
+    },
+    "binary_sensor.back_door": {
+      "state": "off",
+      "attributes": {
+        "device_class": "door"
+      }
+    },
+    "binary_sensor.side_window": {
+      "state": "off",
+      "attributes": {
+        "device_class": "window"
+      }
+    },
+    "button.desk_light_rf_off": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "button.desk_light_rf_on": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "climate.lounge_ac": {
+      "state": "cool",
+      "attributes": {
+        "current_temperature": 24,
+        "temperature": 23
+      }
+    },
+    "climate.office_ac": {
+      "state": "off",
+      "attributes": {
+        "temperature": 22
+      }
+    },
+    "cover.lounge_blind": {
+      "state": "open",
+      "attributes": {
+        "current_position": 80
+      }
+    },
+    "cover.office_shutter": {
+      "state": "closed",
+      "attributes": {
+        "current_position": 0
+      }
+    },
+    "fan.ceiling_fan": {
+      "state": "on",
+      "attributes": {
+        "percentage": 50
+      }
+    },
+    "fan.den_purifier": {
+      "state": "on",
+      "attributes": {
+        "percentage": 30
+      }
+    },
+    "fan.tower_fan": {
+      "state": "off",
+      "attributes": {
+        "percentage": 0
+      }
+    },
+    "light.reading_lamp": {
+      "state": "on",
+      "attributes": {
+        "brightness": 128
+      }
+    },
+    "media_player.lounge_tv": {
+      "state": "off",
+      "attributes": {}
+    },
+    "remote.den_tv": {
+      "state": "on",
+      "attributes": {}
+    },
+    "scene.evening": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "sensor.den_purifier_pm25": {
+      "state": "8",
+      "attributes": {
+        "device_class": "pm25",
+        "unit_of_measurement": "µg/m³"
+      }
+    },
+    "sensor.hall_humidity": {
+      "state": "48",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.hall_temperature": {
+      "state": "21.5",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.herb_pot_moisture": {
+      "state": "35",
+      "attributes": {
+        "device_class": "moisture",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.lounge_temperature": {
+      "state": "24.2",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.main_meter_power": {
+      "state": "640",
+      "attributes": {
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.office_ac_power": {
+      "state": "3",
+      "attributes": {
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.vacuum_robot_battery": {
+      "state": "90",
+      "attributes": {
+        "device_class": "battery",
+        "unit_of_measurement": "%"
+      }
+    },
+    "switch.boiler": {
+      "state": "off",
+      "attributes": {}
+    },
+    "vacuum.mop_robot": {
+      "state": "docked",
+      "attributes": {}
+    },
+    "vacuum.vacuum_robot": {
+      "state": "docked",
+      "attributes": {}
+    }
+  },
+  "controls": {
+    "ceiling-fan-rf": {
+      "buttons": [
+        "power",
+        "off",
+        "speed_up",
+        "speed_down"
+      ],
+      "pieces": [
+        "speed"
+      ]
+    },
+    "den-tv-ir": {
+      "buttons": [
+        "power",
+        "vol_up",
+        "vol_down",
+        "mute"
+      ],
+      "pieces": []
+    },
+    "desk-light-rf": {
+      "buttons": [
+        "on",
+        "off"
+      ],
+      "pieces": []
+    },
+    "lounge-ac-ir": {
+      "buttons": [
+        "power",
+        "cool",
+        "heat",
+        "temp_up",
+        "temp_down"
+      ],
+      "pieces": [
+        "power"
+      ]
+    },
+    "lounge-blind-rf": {
+      "buttons": [
+        "open",
+        "stop",
+        "close"
+      ],
+      "pieces": []
+    },
+    "lounge-tv-ir": {
+      "buttons": [
+        "power",
+        "vol_up",
+        "vol_down",
+        "mute"
+      ],
+      "pieces": [
+        "power"
+      ]
+    },
+    "office-ac-ir": {
+      "buttons": [
+        "power",
+        "temp_up",
+        "temp_down"
+      ],
+      "pieces": []
+    }
+  }
+}

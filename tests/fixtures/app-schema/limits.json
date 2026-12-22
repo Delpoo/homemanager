@@ -46,6 +46,9 @@
     "minutesMax": 1440,
     "automationsInNow": 100,
     "timerShortcuts": 12,
+    "actionData": 2,
+    "actionText": 40,
+    "service": 64,
     "palette": 24,
     "zoomMin": 0.6,
     "zoomMax": 3,
@@ -275,9 +278,7 @@
       "on",
       "shortcuts",
       "autos",
-      "timers",
-      "readings",
-      "log"
+      "timers"
     ],
     "BLOCK_SIZES": [
       "full",
@@ -334,11 +335,24 @@
       "warn",
       "crit"
     ],
-    "ACTIONS": [
+    "SHORTCUT_DO": [
       "scene",
       "automation",
       "open",
-      "button"
+      "key",
+      "service"
+    ],
+    "DEVICE_DO": [
+      "key",
+      "service"
+    ],
+    "ACTION_DATA_KEYS": [
+      "brightness_pct",
+      "percentage",
+      "position",
+      "volume_level",
+      "temperature",
+      "hvac_mode"
     ],
     "RULE_OPS": [
       ">",

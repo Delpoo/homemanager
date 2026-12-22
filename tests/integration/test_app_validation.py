@@ -68,7 +68,7 @@ def test_never_raises():
     circular["spaces"].append({"self": circular})
     for doc in (None, 42, "home", True, [], circular):
         assert _found(validate_home(doc)) == [["", "type"]]
-    keys = ["schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "timerShortcuts", "settings"]
+    keys = ["schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "settings"]
     assert _found(validate_home({})) == sorted([key, "required"] for key in keys)
 
 
@@ -88,7 +88,7 @@ def test_size_fixture_stays_well_under_the_limit():
 def test_integral_floats_count_as_whole_numbers():
     doc = _read(BASES["world-demo"])
     doc["plan"]["size"]["w"] = 1200.0
-    doc["timerShortcuts"][0]["minutes"] = 20.0
+    doc["panels"]["now"]["blocks"][7]["shortcuts"][0]["minutes"] = 20.0
     doc["plan"]["backgrounds"][0]["fit"]["rotate"] = 90.0
     assert validate_home(doc) == []
     doc["schemaVersion"] = 1.0
