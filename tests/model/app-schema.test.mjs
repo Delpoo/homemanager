@@ -316,20 +316,22 @@ test('a type panel serves every symbol of its type: its keys and readings resolv
   };
   const sourcesOf = b =>
     [b.source, b.read, ...(b.items || []).flatMap(x => [x.source, x.sub])].filter(x => x && 'reading' in x);
-  // a control block: in `full` the whole control, or the type's FULL_KEYS on a symbol with none, plus `keys`
-  const keysOf = (b, symbol, type) => [
-    ...(b.type === 'controls' && b.mode === 'full' && !symbol.controls.length ? FULL_KEYS[type] || [] : []),
-    ...(b.type === 'controls' ? b.keys || [] : []),
-    ...(b.type === 'timers' ? b.shortcuts.filter(t => t.action.do === 'key').map(t => t.action.key) : []),
-  ];
+  // [key, use]: a control block's keys (in `full` the whole control, or the type's FULL_KEYS on a symbol with
+  // none, plus `keys`), and a timers block's, where `power` turns the device on (TIMER_KEYS)
+  const keysOf = (b, symbol, type) => {
+    if (b.type === 'timers') return b.shortcuts.filter(t => t.action.do === 'key').map(t => [t.action.key, 'timer']);
+    if (b.type !== 'controls') return [];
+    const full = b.mode === 'full' && !symbol.controls.length ? FULL_KEYS[type] || [] : [];
+    return [...full, ...(b.keys || [])].map(k => [k, 'block']);
+  };
   const leftOut = [];
   const resolved = {};
   for (const [type, panel] of Object.entries(doc.panels.types))
     for (const symbol of doc.symbols.filter(s => s.type === type && s.panel === ''))
       for (const b of panel.blocks) {
         for (const src of sourcesOf(b)) if (!readingOf(symbol, src.reading)) leftOut.push([symbol.id, src.reading]);
-        for (const key of keysOf(b, symbol, type)) {
-          const r = resolveKey(symbol, key, buttonsOf);
+        for (const [key, use] of keysOf(b, symbol, type)) {
+          const r = resolveKey(symbol, key, buttonsOf, use);
           if (r) resolved[`${symbol.id} ${key}`] = r;
           else leftOut.push([symbol.id, key]);
         }
@@ -373,19 +375,22 @@ test('a key presses the button whose function serves it, else calls the main ent
   const symbol = id => doc.symbols.find(s => s.id === id);
   const keys = [];
   for (const b of doc.panels.now.blocks) {
-    if (b.type === 'controls' && b.symbol) for (const k of b.keys) keys.push([b.symbol, k]);
-    for (const a of [...(b.items || []), ...(b.type === 'timers' ? b.shortcuts : [])].map(x => x.action))
-      if (a?.do === 'key') keys.push([a.symbol, a.key]);
+    if (b.type === 'controls' && b.symbol) for (const k of b.keys) keys.push([b.symbol, k, 'block']);
+    for (const a of (b.items || []).map(x => x.action)) if (a?.do === 'key') keys.push([a.symbol, a.key, 'block']);
+    if (b.type === 'timers')
+      for (const t of b.shortcuts) if (t.action.do === 'key') keys.push([t.action.symbol, t.action.key, 'timer']);
   }
   for (const own of doc.panels.own)
     for (const s of doc.symbols.filter(x => x.panel === own.id))
       for (const b of own.blocks) {
-        if (b.type === 'controls' && b.control === '') for (const k of b.keys || []) keys.push([b.symbol || s.id, k]);
+        if (b.type === 'controls' && b.control === '')
+          for (const k of b.keys || []) keys.push([b.symbol || s.id, k, 'block']);
         if (b.type === 'timers')
-          for (const t of b.shortcuts) if (t.action.do === 'key') keys.push([t.action.symbol || s.id, t.action.key]);
+          for (const t of b.shortcuts)
+            if (t.action.do === 'key') keys.push([t.action.symbol || s.id, t.action.key, 'timer']);
       }
-  assert.ok(keys.length >= 8);
-  for (const [id, key] of keys) assert.ok(resolveKey(symbol(id), key, buttonsOf), `${id} ${key}`);
+  assert.ok(keys.length >= 9);
+  for (const [id, key, use] of keys) assert.ok(resolveKey(symbol(id), key, buttonsOf, use), `${id} ${key} ${use}`);
   const r = (id, key) => resolveKey(symbol(id), key, buttonsOf);
   // button ids are slugs of the names the owner gave; the function finds them
   assert.deepEqual(r('office-ac', 'power'), { control: 'ir:office-ac', button: 'encender' });
@@ -404,4 +409,40 @@ test('a key presses the button whose function serves it, else calls the main ent
   assert.equal(r('fridge', 'off'), null);
   assert.equal(r('water-pump', 'power'), null);
   assert.deepEqual(r('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
+});
+
+test('in a timer, power turns the device on and a toggle needs a known state', () => {
+  const doc = read(BASES['world-demo']);
+  const symbol = id => doc.symbols.find(s => s.id === id);
+  const timer = (s, key = 'power') => resolveKey(s, key, buttonsOf, 'timer');
+  // an air with a «power.on» button: that button, in a block and in a timer
+  assert.deepEqual(timer(symbol('office-ac')), { control: 'ir:office-ac', button: 'encender' });
+  // an IR air with only a toggle and no state source: no «power» in its timers, the toggle in its blocks
+  assert.equal(symbol('den-ac').stateSource.readingType, 'sendOnly');
+  assert.equal(timer(symbol('den-ac')), null);
+  assert.deepEqual(resolveKey(symbol('den-ac'), 'power', buttonsOf), { control: 'ir:den-ac', button: 'on-off' });
+  // the same air with a measured state: the toggle, pressed only if the air is off then
+  const measured = {
+    ...symbol('den-ac'),
+    stateSource: { entity: '', attribute: '', readingType: 'measured', sensor: 'sensor.den_ac_power', threshold: 10 },
+  };
+  assert.deepEqual(timer(measured), { control: 'ir:den-ac', button: 'on-off', whenOff: true });
+  // a climate without buttons, and one whose control has only a toggle: the entity's turn_on
+  const bare = {
+    type: 'ac',
+    controls: [],
+    entities: ['climate.lounge_ac'],
+    stateSource: symbol('lounge-ac').stateSource,
+  };
+  assert.deepEqual(timer(bare), { entity: 'climate.lounge_ac', service: 'turn_on' });
+  assert.deepEqual(timer(symbol('lounge-ac')), { entity: 'climate.lounge_ac', service: 'turn_on' });
+  assert.deepEqual(resolveKey(symbol('lounge-ac'), 'power', buttonsOf), { control: 'ir:lounge-ac', button: 'power' });
+  // a tv whose main entity is a remote, a light only of HA, a fan with a toggle and its own state
+  assert.deepEqual(timer(symbol('kitchen-tv')), { entity: 'remote.kitchen_tv', service: 'turn_on' });
+  assert.deepEqual(timer(symbol('reading-lamp')), { entity: 'light.reading_lamp', service: 'turn_on' });
+  assert.deepEqual(timer(symbol('ceiling-fan')), { entity: 'fan.ceiling_fan', service: 'turn_on' });
+  // the other keys are the same in a timer
+  assert.deepEqual(timer(symbol('office-ac'), 'off'), { control: 'ir:office-ac', button: 'apagar' });
+  assert.equal(timer(symbol('den-ac'), 'off'), null);
+  assert.deepEqual(timer(symbol('lounge-blind'), 'close'), { control: 'rf:lounge-blind', button: 'down' });
 });

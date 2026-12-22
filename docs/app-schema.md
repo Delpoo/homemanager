@@ -498,7 +498,7 @@ is `<fn>` for a button of one command or `<fn>.<part>` for one of several (`temp
 `off` → `power.off`, `toggle` → `power`, `speed_<n>` → `speed.<n>`; the light part of a fan →
 `light`, `light.on`, `light.off`).
 
-`resolveKey(symbol, key, buttonsOf)` turns a key into what to send:
+`resolveKey(symbol, key, buttonsOf)` turns a key of a block into what to send:
 
 1. the first function of the key that a button of the symbol's `controls` has (controls in the
    symbol's order, buttons in the control's): that button;
@@ -514,6 +514,25 @@ whose buttons are `encender`, `apagar`, `temp` and `temp-2` gets `power`, `off`,
 `temp_down` (all in `world-demo.json` and `world-demo-ha.json`). `KEY_SERVICES` calls services
 without values: a key that needs one on an entity (a fan speed, a purifier preset) is left out on
 a symbol without a control until stage 3 adds services with values.
+
+**In a timer, `power` turns the device on.** Nobody watches the device when a timer fires (nor,
+later, when an automation acts), so a timer never toggles it blindly. `resolveKey(symbol, key,
+buttonsOf, 'timer')` follows `TIMER_KEYS` for `power`:
+
+1. a button whose function is `power.on`;
+2. else the main entity's `turn_on` (`light`, `switch`, `fan`, `media_player`, `climate`,
+   `remote`, `input_boolean`);
+3. else a toggle (`power`) only when the symbol's state is known (`stateSource.readingType`
+   `reported` or `measured`, not `sendOnly`): the result carries `whenOff: true`, and stage 4
+   presses it only if the device is off when the timer fires;
+4. else nothing: `power` is left out of that symbol's timers.
+
+The other keys resolve as in a block (a toggle never serves `off`). In a control block and a
+shortcut, which someone presses while looking, `power` stays toggle first, like the physical
+button. In `world-demo.json` and `world-demo-ha.json`: the air with `encender` turns on in 30 min
+with that button; the IR air with only `on-off` and no state has no `power` in its timers (with a
+measured state it would press `on-off` only if off); the air with a toggle and a `climate` entity
+calls `climate.turn_on`, as does a climate without buttons.
 
 **What `full` draws.** A control block in `full` draws the symbol's whole (main) control, and
 `keys` adds extra buttons under it; `null` = none (`ids = b.keys || (mode === 'keys' ?
@@ -571,7 +590,7 @@ And by type:
 | `on` | `space` (id or `''`), `allOff` (true/false) | «Prendido ahora» |
 | `shortcuts` | `items`: ≤ 12 `{ name 0–40, icon or '', action }`; an [action](#readings-sources-and-keys-one-panel-for-many-symbols) of any `do` | `ACTS20` (m:8763) |
 | `autos` | `switches` (true/false: show the on/off switch) | `AutosEd22` (m:9051), `b.sw` |
-| `timers` | `shortcuts`: ≤ 12 `{ minutes 1–1440, action }`, the action a `key` or a `service`; `other` (true/false: offer another time) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` (m:9060, `{ dev, key, min }`) |
+| `timers` | `shortcuts`: ≤ 12 `{ minutes 1–1440, action }`, the action a `key` or a `service`; a key's `power` turns the device on, never toggles it blindly ([In a timer](#readings-sources-and-keys-one-panel-for-many-symbols)); `other` (true/false: offer another time) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` (m:9060, `{ dev, key, min }`) |
 | `readings` | `symbol` (symbol id, or `''` = the panel's: always `''` in a type's panel, never in Now), `open` (the list starts open) | `Block19` (m:8828), `b.dev`, `b.openList` |
 | `log` | `symbol` (as `readings`) | `Block19` (m:8832), `b.dev` |
 

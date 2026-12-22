@@ -836,31 +836,71 @@ export interface ControlButton {
   fn: string;
 }
 
-export type ResolvedKey = { control: string; button: string } | { entity: string; service: string } | null;
+/**
+ * What a key does in a timer (and later in an automation's action), where nobody sees the device: `power`
+ * turns it on. First a button whose function is `power.on`, else the main entity's `turn_on`, else a toggle
+ * (`power`) only when the symbol's state is known (its state source is not «sendOnly»): stage 4 presses it
+ * only if the device is off when the timer fires. With no known state and only a toggle, `power` is left out
+ * of timers for that symbol. The other keys are the same as in a control block.
+ */
+export const TIMER_KEYS: Readonly<
+  Record<string, { functions: readonly string[]; services: Readonly<Record<string, string>>; toggle: string }>
+> = {
+  power: {
+    functions: ['power.on'],
+    services: {
+      light: 'turn_on',
+      switch: 'turn_on',
+      fan: 'turn_on',
+      media_player: 'turn_on',
+      climate: 'turn_on',
+      remote: 'turn_on',
+      input_boolean: 'turn_on',
+    },
+    toggle: 'power',
+  },
+};
+
+/** A button to press (`whenOff`: only if the device is off then), a service to call, or nothing. */
+export type ResolvedKey =
+  | { control: string; button: string; whenOff?: true }
+  | { entity: string; service: string }
+  | null;
 
 /**
  * A key of a block or a timer on one symbol: the first function of the key (TYPE_KEYS of the symbol's type)
  * that a button of the symbol's controls has (controls in the symbol's order, buttons in the control's), else
  * the service of its main entity (KEY_SERVICES), else nothing (the key is left out for this symbol, as is a
- * key its type does not have).
+ * key its type does not have). `use: 'timer'` follows TIMER_KEYS for the keys it names (`power` turns on).
  * `buttonsOf` gives a control's buttons as the server lists them.
  */
 export function resolveKey(
-  symbol: Pick<HomeSymbol, 'type' | 'controls' | 'entities'>,
+  symbol: Pick<HomeSymbol, 'type' | 'controls' | 'entities' | 'stateSource'>,
   key: string,
   buttonsOf: (control: string) => readonly ControlButton[] | undefined,
+  use: 'block' | 'timer' = 'block',
 ): ResolvedKey {
   const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
   if (!own(TYPE_KEYS, symbol.type) || !own(TYPE_KEYS[symbol.type], key)) return null;
-  for (const fn of TYPE_KEYS[symbol.type][key])
-    for (const control of symbol.controls) {
-      const button = buttonsOf(control)?.find(b => b.fn === fn);
-      if (button) return { control, button: button.id };
-    }
-  const main = symbol.entities[0];
-  if (!main || !own(KEY_SERVICES, key)) return null;
-  const domain = main.split('.')[0];
-  return own(KEY_SERVICES[key], domain) ? { entity: main, service: KEY_SERVICES[key][domain] } : null;
+  const press = (fns: readonly string[]) => {
+    for (const fn of fns)
+      for (const control of symbol.controls) {
+        const button = buttonsOf(control)?.find(b => b.fn === fn);
+        if (button) return { control, button: button.id };
+      }
+    return null;
+  };
+  const call = (services: Readonly<Record<string, string>>) => {
+    const main = symbol.entities.length ? symbol.entities[0] : '';
+    const domain = main.split('.')[0];
+    return main !== '' && own(services, domain) ? { entity: main, service: services[domain] } : null;
+  };
+  if (use === 'timer' && own(TIMER_KEYS, key)) {
+    const timer = TIMER_KEYS[key];
+    const toggle = symbol.stateSource.readingType !== 'sendOnly' ? press([timer.toggle]) : null;
+    return press(timer.functions) ?? call(timer.services) ?? (toggle && { ...toggle, whenOff: true as const });
+  }
+  return press(TYPE_KEYS[symbol.type][key]) ?? (own(KEY_SERVICES, key) ? call(KEY_SERVICES[key]) : null);
 }
 
 // —— Validation —————————————————————————————————————————————————————————————————
