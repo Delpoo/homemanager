@@ -688,6 +688,46 @@ test('what changes nothing counts no change: a piece of the editor, a new button
   expect(await changes()).toBe(false);
 });
 
+test('what a question’s answer does is a change: Delete a device, Remove a module, Change the design', async ({
+  page,
+}) => {
+  const changes = () =>
+    page.evaluate(() => {
+      const c = window.hm.root().querySelector('#tedit-chg');
+      return !!c && !c.hidden;
+    });
+  const asks = () => page.evaluate(() => window.hm.root().querySelectorAll('#root .confirm').length);
+  const press = (sel, name) =>
+    page.evaluate(
+      ([sel, name]) => {
+        const t = [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .filter(e => e.getClientRects().length)
+          .find(e => !name || (e.title || e.getAttribute('aria-label') || e.textContent).trim().startsWith(name));
+        t.scrollIntoView({ block: 'center' });
+        t.click();
+      },
+      [sel, name],
+    );
+  for (const [name, open, door, yes] of [
+    ['Delete a device', '#top-edit', ['button', 'Delete device'], 'Delete'],
+    ['Remove a module', '#top-edit', ['button', 'Remove module'], 'Remove'],
+    ['Change the design', 'disenador', ['.dpk:not(.on)'], 'Change'],
+  ]) {
+    await openPanel(page);
+    if (open === 'disenador') await page.evaluate(() => window.hm.api().go('disenador'));
+    else await page.evaluate(sel => window.hm.root().querySelector(sel).click(), open);
+    if (name === 'Remove a module') await press('.mhb', 'Devices');
+    await press(...door);
+    await expect.poll(asks, name).toBe(1);
+    expect(await changes(), name + ': asking').toBe(false);
+    await press('.confirm .btn', yes);
+    await expect.poll(asks, name).toBe(0);
+    await expect.poll(changes, name + ': ' + yes).toBe(true);
+    // the next case starts from nothing: what is left unsaved here would come back as «There are unsaved changes»
+    await page.evaluate(() => (localStorage.clear(), sessionStorage.clear()));
+  }
+});
+
 test('a question closed without an answer loses nothing: Back, Escape and a tap outside', async ({ page }) => {
   // «There are unsaved changes» has Discard first; closing it used to press it
   await openPanel(page);
