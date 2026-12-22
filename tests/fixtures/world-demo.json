@@ -2600,6 +2600,14 @@
             }
           ],
           "other": true
+        },
+        {
+          "id": "vacuum-log",
+          "type": "log",
+          "title": "",
+          "size": "half",
+          "show": true,
+          "symbol": "vacuum"
         }
       ]
     },
@@ -2770,6 +2778,15 @@
                 "sub": null
               }
             ]
+          },
+          {
+            "id": "readings",
+            "type": "readings",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "symbol": "",
+            "open": false
           }
         ]
       },
@@ -2900,6 +2917,14 @@
             "period": "7d",
             "style": "bars",
             "color": "#4F7A5A"
+          },
+          {
+            "id": "log",
+            "type": "log",
+            "title": "",
+            "size": "full",
+            "show": true,
+            "symbol": ""
           }
         ]
       }

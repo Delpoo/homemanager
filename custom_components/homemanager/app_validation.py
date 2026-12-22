@@ -110,7 +110,7 @@ RELIEF = ("raised", "flat", "outline")
 ORIENT = ("h", "v")
 ROTATIONS = (0, 90, 180, 270)
 IMAGE_FORMATS = ("svg", "png", "jpg")
-BLOCK_TYPES = ("hero", "tiles", "chart", "energy", "controls", "switches", "alerts", "on", "shortcuts", "autos", "timers")
+BLOCK_TYPES = ("hero", "tiles", "chart", "energy", "controls", "switches", "alerts", "on", "shortcuts", "autos", "timers", "readings", "log")
 BLOCK_SIZES = ("full", "half")
 SCENES = ("window", "fan", "light", "ac", "purifier", "plant", "tv", "robot")
 WINDOWS = ("roller", "venetian", "vertical", "curtains", "curtain")
@@ -188,6 +188,8 @@ BLOCK_FIELDS = {
     "shortcuts": (("items",), ()),
     "autos": (("switches",), ()),
     "timers": (("shortcuts", "other"), ()),
+    "readings": (("symbol", "open"), ()),
+    "log": (("symbol",), ()),
 }
 ACTION_FIELDS = {
     "scene": ("entity",),
@@ -1126,6 +1128,16 @@ class _Check:
                     self.timer_shortcut(item, _at(_at(path, "shortcuts"), index), where)
             if "other" in block:
                 self.bool(block["other"], _at(path, "other"))
+        elif kind in ("readings", "log"):
+            ok = "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True)
+            if ok:
+                self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
+            if ok and where == "type" and block["symbol"] != "":
+                self.add(_at(path, "symbol"), "rule", TYPE_NAMES_NONE)
+            if ok and where == "now" and block["symbol"] == "":
+                self.add(_at(path, "symbol"), "rule", "in Now this block names its symbol")
+            if kind == "readings" and "open" in block:
+                self.bool(block["open"], _at(path, "open"))
 
     def panels(self, panels: Any) -> None:
         if not self.fields(panels, "panels", ("now", "types", "own")):

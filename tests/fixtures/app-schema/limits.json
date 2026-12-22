@@ -278,7 +278,9 @@
       "on",
       "shortcuts",
       "autos",
-      "timers"
+      "timers",
+      "readings",
+      "log"
     ],
     "BLOCK_SIZES": [
       "full",

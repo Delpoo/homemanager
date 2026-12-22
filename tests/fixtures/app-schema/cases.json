@@ -4341,7 +4341,7 @@
     ],
     "expect": [
       [
-        "panels.now.blocks[8].source",
+        "panels.now.blocks[9].source",
         "rule"
       ]
     ]
@@ -5199,14 +5199,104 @@
     ]
   },
   {
-    "name": "a log block is not a block",
+    "name": "a type panel log of one symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "plant",
+          "blocks",
+          2,
+          "symbol"
+        ],
+        "value": "herb-pot"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.plant.blocks[2].symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a readings block in Now without its symbol",
     "base": "world-demo",
     "edits": [
       {
         "push": [
           "panels",
-          "types",
-          "plant",
+          "now",
+          "blocks"
+        ],
+        "value": {
+          "id": "rd",
+          "type": "readings",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "symbol": "",
+          "open": true
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[9].symbol",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a log block in Now of an unknown symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          8,
+          "symbol"
+        ],
+        "value": "attic-fan"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[8].symbol",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "an own panel may list its symbol readings or another one",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "own",
+          1,
+          "blocks"
+        ],
+        "value": {
+          "id": "rd",
+          "type": "readings",
+          "title": "",
+          "size": "full",
+          "show": true,
+          "symbol": "",
+          "open": false
+        }
+      },
+      {
+        "push": [
+          "panels",
+          "own",
+          1,
           "blocks"
         ],
         "value": {
@@ -5215,15 +5305,10 @@
           "title": "",
           "size": "full",
           "show": true,
-          "symbol": ""
+          "symbol": "lounge-tv"
         }
       }
     ],
-    "expect": [
-      [
-        "panels.types.plant.blocks[2].type",
-        "enum"
-      ]
-    ]
+    "expect": []
   }
 ]

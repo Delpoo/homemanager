@@ -176,6 +176,8 @@ const BLOCK = {
   shortcuts: { items: [] },
   autos: { switches: true },
   timers: { shortcuts: [], other: true },
+  readings: { symbol: '', open: false },
+  log: { symbol: '' },
 };
 export const block = (id, type, extra = {}) => ({
   id,
@@ -361,6 +363,8 @@ export function sizeHome() {
       size: 'half',
       shortcuts: [{ minutes: 30, action: { do: 'key', symbol: '', key: 'off' } }],
     }),
+    block('readings', 'readings', { size: 'half' }),
+    block('log', 'log', { size: 'half' }),
   ];
   for (const type of TYPES) home.panels.types[type] = { blocks: typed(type) };
   for (let k = 0; k < 10; k++) {

@@ -139,6 +139,8 @@ export const BLOCK_TYPES = [
   'shortcuts',
   'autos',
   'timers',
+  'readings',
+  'log',
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 export const BLOCK_SIZES = ['full', 'half'] as const;
@@ -563,6 +565,10 @@ export type Block = BlockBase &
     | { type: 'shortcuts'; items: { name: string; icon: string; action: ShortcutAction }[] }
     | { type: 'autos'; switches: boolean }
     | { type: 'timers'; shortcuts: TimerShortcut[]; other: boolean }
+    /** Every reading of a symbol in a folding list; `symbol: ''` = the panel's own (never in Now). */
+    | { type: 'readings'; symbol: string; open: boolean }
+    /** What happened to a symbol lately; `symbol: ''` = the panel's own (never in Now). */
+    | { type: 'log'; symbol: string }
   );
 
 export interface Panels {
@@ -1548,6 +1554,8 @@ function check(doc: unknown, out: Problem[]): void {
     shortcuts: { required: ['items'] },
     autos: { required: ['switches'] },
     timers: { required: ['shortcuts', 'other'] },
+    readings: { required: ['symbol', 'open'] },
+    log: { required: ['symbol'] },
   };
   const COMMON = ['id', 'type', 'title', 'size', 'show'];
   const blocks = (v: unknown, p: string, where: Where) => {
@@ -1680,6 +1688,12 @@ function check(doc: unknown, out: Problem[]): void {
         if (has(b, 'shortcuts') && list(b.shortcuts, at(bp, 'shortcuts'), LIMITS.timerShortcuts))
           b.shortcuts.forEach((x, k) => timerShortcut(x, at(at(bp, 'shortcuts'), k), where));
         if (has(b, 'other')) bool(b.other, at(bp, 'other'));
+      } else if (t === 'readings' || t === 'log') {
+        const ok = has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true);
+        if (ok) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
+        if (ok && where === 'type' && b.symbol !== '') add(at(bp, 'symbol'), 'rule', TYPE_NAMES_NONE);
+        if (ok && where === 'now' && b.symbol === '') add(at(bp, 'symbol'), 'rule', 'in Now this block names its symbol');
+        if (t === 'readings' && has(b, 'open')) bool(b.open, at(bp, 'open'));
       }
     });
   };
