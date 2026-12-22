@@ -8,6 +8,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.homemanager.const import DOMAIN
 
+# The test integrations of tests/ha_fake (hm_fake, fake ESPHome and Roborock).
+from .ha_fake_support import ha_fake, ha_fake_config, ha_fake_path  # noqa: F401
+
 PLAN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><rect id="room-studio" width="50" height="80"/></svg>'
 
 
