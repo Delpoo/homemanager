@@ -30,6 +30,8 @@ ALLOWED = frozenset({
     "diagnostics.py", "diagnostic_websocket.py",
     "absolute_profiles.py", "absolute_remotes.py", "remote_catalog.py", "remote_resources_websocket.py",
     "ir_libraries.py", "timers.py",
+    # Controls of the new panel: one list, press, Home Assistant controls (docs/remotes.md).
+    "controls.py", "controls_websocket.py", "control_revision.py",
 })
 SENSITIVE = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b|\beyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b")
 
