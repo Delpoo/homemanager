@@ -1,0 +1,3388 @@
+[
+  {
+    "name": "limits that are allowed",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+      },
+      {
+        "set": [
+          "plan",
+          "size"
+        ],
+        "value": {
+          "w": 100,
+          "h": 20000
+        }
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "position"
+        ],
+        "value": {
+          "x": 0,
+          "y": 1
+        }
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "scale"
+        ],
+        "value": 50
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "roomScale"
+        ],
+        "value": 250
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "opacity"
+        ],
+        "value": 0
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "zoomAt"
+        ],
+        "value": 300
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "w"
+        ],
+        "value": 24
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "h"
+        ],
+        "value": 240
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "dx"
+        ],
+        "value": -2000
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "decimals"
+        ],
+        "value": null
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "label"
+        ],
+        "value": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "fit"
+        ],
+        "value": {
+          "scale": 50,
+          "x": -1,
+          "y": 1,
+          "rotate": 270
+        }
+      },
+      {
+        "set": [
+          "settings",
+          "initialView"
+        ],
+        "value": {
+          "space": "den",
+          "zoom": 3
+        }
+      },
+      {
+        "set": [
+          "settings",
+          "size",
+          "min"
+        ],
+        "value": 180
+      },
+      {
+        "set": [
+          "alerts",
+          "general",
+          "battery",
+          "below"
+        ],
+        "value": 100
+      },
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "minutes"
+        ],
+        "value": 1440
+      },
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap"
+        ],
+        "value": {
+          "do": "@url",
+          "path": "",
+          "url": "https://example.com/a?b=1",
+          "mobile": "exampleapp://open",
+          "fallback": "screen",
+          "control": "",
+          "piece": "",
+          "options": []
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a background with only a dark image",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          1,
+          "dark"
+        ],
+        "value": {
+          "scope": "plan",
+          "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "format": "jpg",
+          "w": 1,
+          "h": 16384
+        }
+      },
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          1,
+          "light"
+        ],
+        "value": null
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "not an object",
+    "doc": [],
+    "expect": [
+      [
+        "",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "bigger than 3 MiB",
+    "base": "minimal",
+    "pad": 3145728,
+    "expect": [
+      [
+        "",
+        "size"
+      ]
+    ]
+  },
+  {
+    "name": "another schema version",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "schemaVersion"
+        ],
+        "value": 2
+      }
+    ],
+    "expect": [
+      [
+        "schemaVersion",
+        "version"
+      ]
+    ]
+  },
+  {
+    "name": "a version written as text",
+    "base": "minimal",
+    "edits": [
+      {
+        "set": [
+          "schemaVersion"
+        ],
+        "value": "1"
+      }
+    ],
+    "expect": [
+      [
+        "schemaVersion",
+        "version"
+      ]
+    ]
+  },
+  {
+    "name": "no schema version",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "schemaVersion"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "schemaVersion",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown field",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "rooms"
+        ],
+        "value": []
+      }
+    ],
+    "expect": [
+      [
+        "rooms",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "no name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "name"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "a blank name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "   "
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a control character in a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "Demo\u0007"
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an id with spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "id"
+        ],
+        "value": "Demo home"
+      }
+    ],
+    "expect": [
+      [
+        "id",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a plan too small",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "size",
+          "w"
+        ],
+        "value": 50
+      }
+    ],
+    "expect": [
+      [
+        "plan.size.w",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a plan size with decimals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "size",
+          "h"
+        ],
+        "value": 800.5
+      }
+    ],
+    "expect": [
+      [
+        "plan.size.h",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "true as a number",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "size",
+          "w"
+        ],
+        "value": true
+      }
+    ],
+    "expect": [
+      [
+        "plan.size.w",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown background in use",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "active"
+        ],
+        "value": "attic"
+      }
+    ],
+    "expect": [
+      [
+        "plan.active",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "no background in use",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "active"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "plan.active",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a background with no image",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          1,
+          "light"
+        ],
+        "value": null
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[1]",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "two backgrounds with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          1,
+          "id"
+        ],
+        "value": "ground-floor"
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[1].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a bad image hash",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "light",
+          "sha256"
+        ],
+        "value": "abc"
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].light.sha256",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an image format not allowed",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "dark",
+          "format"
+        ],
+        "value": "gif"
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].dark.format",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "an image too wide",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "dark",
+          "w"
+        ],
+        "value": 16385
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].dark.w",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a rotation not by quarters",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "fit",
+          "rotate"
+        ],
+        "value": 45
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].fit.rotate",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a background too zoomed",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "fit",
+          "scale"
+        ],
+        "value": 300
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].fit.scale",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a colour by name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "plan",
+          "backgrounds",
+          0,
+          "color"
+        ],
+        "value": "red"
+      }
+    ],
+    "expect": [
+      [
+        "plan.backgrounds[0].color",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "two spaces with one id",
+    "base": "minimal",
+    "edits": [
+      {
+        "set": [
+          "spaces"
+        ],
+        "value": [
+          {
+            "id": "a",
+            "name": "A",
+            "icon": "sofa",
+            "zone": null,
+            "area": ""
+          },
+          {
+            "id": "a",
+            "name": "B",
+            "icon": "bed",
+            "zone": [
+              [
+                [
+                  0,
+                  0
+                ],
+                [
+                  0.5,
+                  0
+                ],
+                [
+                  0.5,
+                  0.5
+                ],
+                [
+                  0,
+                  0.5
+                ]
+              ]
+            ],
+            "area": ""
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "spaces[1].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a zone outside the plan",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "zone",
+          0,
+          1,
+          0
+        ],
+        "value": 1.2
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].zone[0][1][0]",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a zone ring of two points",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "zone",
+          0
+        ],
+        "value": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].zone[0]",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a zone point with one number",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "zone",
+          0,
+          0
+        ],
+        "value": [
+          0.1
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].zone[0][0]",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "an empty zone",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "zone"
+        ],
+        "value": []
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].zone",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a bad HA area id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "area"
+        ],
+        "value": "Lounge Area"
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].area",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a space without icon",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "spaces",
+          1,
+          "icon"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "spaces[1].icon",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown symbol type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "type"
+        ],
+        "value": "heater"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].type",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "two symbols with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          1,
+          "id"
+        ],
+        "value": "lounge-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[1].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol outside the plan",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "position",
+          "x"
+        ],
+        "value": 1.5
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].position.x",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol in an unknown space",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "space"
+        ],
+        "value": "attic"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].space",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol with an unknown panel",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "panel"
+        ],
+        "value": "nope"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].panel",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol using another type's panel",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          2,
+          "panel"
+        ],
+        "value": "quiet-ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[2].panel",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown symbol field",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "room"
+        ],
+        "value": "lounge"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].room",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol with no look",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "look"
+        ],
+        "value": null
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].look",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "infra as text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          14,
+          "infra"
+        ],
+        "value": "yes"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[14].infra",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a number written as text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "scale"
+        ],
+        "value": "100"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].look.scale",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown mobility",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          7,
+          "mobility"
+        ],
+        "value": "moving"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[7].mobility",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "an entity id with capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "entities",
+          1
+        ],
+        "value": "sensor.Lounge"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].entities[1]",
+        "pattern"
+      ],
+      [
+        "symbols[0].readings[1].entity",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "one entity twice",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          0,
+          "entities"
+        ],
+        "value": "climate.lounge_ac"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].entities[2]",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a reading of another entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          0,
+          "readings"
+        ],
+        "value": {
+          "entity": "sensor.elsewhere",
+          "attribute": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].readings[2].entity",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "one reading twice",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          0,
+          "readings"
+        ],
+        "value": {
+          "entity": "climate.lounge_ac",
+          "attribute": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].readings[2]",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a bad control id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "controls",
+          0
+        ],
+        "value": "Lounge AC"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].controls[0]",
+        "pattern"
+      ],
+      [
+        "symbols[0].pieces[0].control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "no link yet links",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "standalone"
+        ],
+        "value": true
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].entities",
+        "rule"
+      ],
+      [
+        "symbols[0].haDevices",
+        "rule"
+      ],
+      [
+        "symbols[0].controls",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a reported state with no entity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "stateSource",
+          "entity"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].stateSource.entity",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a measured state with no sensor",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          1,
+          "stateSource",
+          "sensor"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "symbols[1].stateSource.sensor",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "the mockup's word for reported",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "stateSource",
+          "readingType"
+        ],
+        "value": "optimistic"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].stateSource.readingType",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a threshold below zero",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          1,
+          "stateSource",
+          "threshold"
+        ],
+        "value": -1
+      }
+    ],
+    "expect": [
+      [
+        "symbols[1].stateSource.threshold",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown module",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "modules",
+          0
+        ],
+        "value": "history"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].modules[0]",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a look out of range",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "scale"
+        ],
+        "value": 300
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "opacity"
+        ],
+        "value": -1
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "shape"
+        ],
+        "value": "star"
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "look",
+          "style"
+        ],
+        "value": "neon"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].look.scale",
+        "range"
+      ],
+      [
+        "symbols[0].look.opacity",
+        "range"
+      ],
+      [
+        "symbols[0].look.shape",
+        "enum"
+      ],
+      [
+        "symbols[0].look.style",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "two rings on one symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          0,
+          "data"
+        ],
+        "value": {
+          "id": "ring-2",
+          "show": "ring",
+          "source": {
+            "entity": "sensor.lounge_temperature",
+            "attribute": ""
+          },
+          "visible": true,
+          "pos": "ne",
+          "icon": "",
+          "label": "",
+          "decimals": 0,
+          "unit": true,
+          "size": "m",
+          "colorMode": "fixed",
+          "color": "#1F2A24",
+          "empty": "#E3E7E1",
+          "min": 0,
+          "max": 100,
+          "width": "m",
+          "ranges": [],
+          "states": {},
+          "from": "b",
+          "invert": false
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[2].show",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a bubble in the centre",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          8,
+          "data",
+          0,
+          "pos"
+        ],
+        "value": "c"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[8].data[0].pos",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "decimals as text",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "decimals"
+        ],
+        "value": "1"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].decimals",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a maximum not above the minimum",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "max"
+        ],
+        "value": 0
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].max",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a range that ends before it starts",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          8,
+          "data",
+          0,
+          "ranges",
+          0,
+          "from"
+        ],
+        "value": 30
+      }
+    ],
+    "expect": [
+      [
+        "symbols[8].data[0].ranges[0].to",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a data label too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "label"
+        ],
+        "value": "xxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].label",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a state colour named __proto__",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          1,
+          "states",
+          "__proto__"
+        ],
+        "value": "#000000"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[1].states.__proto__",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a state colour that is not a colour",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          1,
+          "states",
+          "dry"
+        ],
+        "value": "blue"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[1].states.dry",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "two data items with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          1,
+          "id"
+        ],
+        "value": "temp"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[1].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "too many data items",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data"
+        ],
+        "value": [
+          {
+            "id": "d0",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d1",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d2",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d3",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d4",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d5",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d6",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d7",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d8",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d9",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d10",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d11",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          },
+          {
+            "id": "d12",
+            "show": "text",
+            "source": {
+              "entity": "sensor.lounge_temperature",
+              "attribute": ""
+            },
+            "visible": true,
+            "pos": "ne",
+            "icon": "",
+            "label": "",
+            "decimals": 0,
+            "unit": true,
+            "size": "m",
+            "colorMode": "fixed",
+            "color": "#1F2A24",
+            "empty": "#E3E7E1",
+            "min": 0,
+            "max": 100,
+            "width": "m",
+            "ranges": [],
+            "states": {},
+            "from": "b",
+            "invert": false
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a page with no path",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          16,
+          "gestures",
+          "tap",
+          "do"
+        ],
+        "value": "@navigate"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[16].gestures.tap.path",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a page path that is not a path",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "path"
+        ],
+        "value": "energy"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.path",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a script link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "javascript:alert(1)"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a data link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "DATA:text/html,x"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a menu of one option",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a menu of five options",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options"
+        ],
+        "value": {
+          "label": "C",
+          "do": "",
+          "path": "",
+          "url": ""
+        }
+      },
+      {
+        "push": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options"
+        ],
+        "value": {
+          "label": "D",
+          "do": "",
+          "path": "",
+          "url": ""
+        }
+      },
+      {
+        "push": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options"
+        ],
+        "value": {
+          "label": "E",
+          "do": "",
+          "path": "",
+          "url": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a menu option that opens a menu",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          0,
+          "do"
+        ],
+        "value": "@choose"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[0].do",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "using a control the symbol does not have",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          2,
+          "gestures",
+          "hold",
+          "control"
+        ],
+        "value": "other-ir"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[2].gestures.hold.control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "using a control with no piece",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          2,
+          "gestures",
+          "hold",
+          "piece"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "symbols[2].gestures.hold",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown fallback",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          2,
+          "gestures",
+          "tap",
+          "fallback"
+        ],
+        "value": "home"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[2].gestures.tap.fallback",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a side piece of a control the symbol does not have",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "control"
+        ],
+        "value": "den-tv-ir"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].pieces[0].control",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a side piece out of range",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "w"
+        ],
+        "value": 300
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "zoomAt"
+        ],
+        "value": 100
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "opacity"
+        ],
+        "value": 20
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "at"
+        ],
+        "value": "c"
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces",
+          0,
+          "dy"
+        ],
+        "value": 2001
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].pieces[0].w",
+        "range"
+      ],
+      [
+        "symbols[0].pieces[0].zoomAt",
+        "range"
+      ],
+      [
+        "symbols[0].pieces[0].opacity",
+        "range"
+      ],
+      [
+        "symbols[0].pieces[0].at",
+        "enum"
+      ],
+      [
+        "symbols[0].pieces[0].dy",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "one piece twice beside a symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "symbols",
+          0,
+          "pieces"
+        ],
+        "value": {
+          "id": "side-power-2",
+          "control": "lounge-ac-ir",
+          "piece": "power",
+          "at": "",
+          "dx": 0,
+          "dy": 62,
+          "form": "round",
+          "o": "h",
+          "size": "m",
+          "fine": false,
+          "w": 100,
+          "h": 40,
+          "show": "icon",
+          "vis": "always",
+          "zoomAt": 150,
+          "corners": "",
+          "relief": "raised",
+          "bg": "",
+          "fg": "",
+          "opacity": 100,
+          "grow": true,
+          "locked": false,
+          "style": ""
+        }
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].pieces[1].piece",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "five side pieces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "pieces"
+        ],
+        "value": [
+          {
+            "id": "side-a",
+            "control": "lounge-ac-ir",
+            "piece": "a",
+            "at": "",
+            "dx": 0,
+            "dy": 62,
+            "form": "round",
+            "o": "h",
+            "size": "m",
+            "fine": false,
+            "w": 100,
+            "h": 40,
+            "show": "icon",
+            "vis": "always",
+            "zoomAt": 150,
+            "corners": "",
+            "relief": "raised",
+            "bg": "",
+            "fg": "",
+            "opacity": 100,
+            "grow": true,
+            "locked": false,
+            "style": ""
+          },
+          {
+            "id": "side-b",
+            "control": "lounge-ac-ir",
+            "piece": "b",
+            "at": "",
+            "dx": 0,
+            "dy": 62,
+            "form": "round",
+            "o": "h",
+            "size": "m",
+            "fine": false,
+            "w": 100,
+            "h": 40,
+            "show": "icon",
+            "vis": "always",
+            "zoomAt": 150,
+            "corners": "",
+            "relief": "raised",
+            "bg": "",
+            "fg": "",
+            "opacity": 100,
+            "grow": true,
+            "locked": false,
+            "style": ""
+          },
+          {
+            "id": "side-c",
+            "control": "lounge-ac-ir",
+            "piece": "c",
+            "at": "",
+            "dx": 0,
+            "dy": 62,
+            "form": "round",
+            "o": "h",
+            "size": "m",
+            "fine": false,
+            "w": 100,
+            "h": 40,
+            "show": "icon",
+            "vis": "always",
+            "zoomAt": 150,
+            "corners": "",
+            "relief": "raised",
+            "bg": "",
+            "fg": "",
+            "opacity": 100,
+            "grow": true,
+            "locked": false,
+            "style": ""
+          },
+          {
+            "id": "side-d",
+            "control": "lounge-ac-ir",
+            "piece": "d",
+            "at": "",
+            "dx": 0,
+            "dy": 62,
+            "form": "round",
+            "o": "h",
+            "size": "m",
+            "fine": false,
+            "w": 100,
+            "h": 40,
+            "show": "icon",
+            "vis": "always",
+            "zoomAt": 150,
+            "corners": "",
+            "relief": "raised",
+            "bg": "",
+            "fg": "",
+            "opacity": 100,
+            "grow": true,
+            "locked": false,
+            "style": ""
+          },
+          {
+            "id": "side-e",
+            "control": "lounge-ac-ir",
+            "piece": "e",
+            "at": "",
+            "dx": 0,
+            "dy": 62,
+            "form": "round",
+            "o": "h",
+            "size": "m",
+            "fine": false,
+            "w": 100,
+            "h": 40,
+            "show": "icon",
+            "vis": "always",
+            "zoomAt": 150,
+            "corners": "",
+            "relief": "raised",
+            "bg": "",
+            "fg": "",
+            "opacity": 100,
+            "grow": true,
+            "locked": false,
+            "style": ""
+          }
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].pieces",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a side piece form with a space",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          6,
+          "pieces",
+          0,
+          "form"
+        ],
+        "value": "big round"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[6].pieces[0].form",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown block type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "type"
+        ],
+        "value": "weather"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].type",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a block with no type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "type"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].type",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "a block missing a field",
+    "base": "world-demo",
+    "edits": [
+      {
+        "delete": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "max"
+        ]
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].max",
+        "required"
+      ]
+    ]
+  },
+  {
+    "name": "a field of another block's type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "items"
+        ],
+        "value": []
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].items",
+        "unknown"
+      ]
+    ]
+  },
+  {
+    "name": "two blocks with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          1,
+          "id"
+        ],
+        "value": "alerts"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[1].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a control block with symbol and control",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "control"
+        ],
+        "value": "lounge-ac-ir"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3]",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a control block in Now with nothing to show",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "symbol"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3]",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a control block of an unknown symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "symbol"
+        ],
+        "value": "ghost"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].symbol",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a control block key twice",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "panels",
+          "now",
+          "blocks",
+          3,
+          "keys"
+        ],
+        "value": "power"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[3].keys[2]",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a scene shortcut with a light",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          0,
+          "action",
+          "entity"
+        ],
+        "value": "light.reading_lamp"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[0].action.entity",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a button shortcut with no button",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          3,
+          "action",
+          "button"
+        ],
+        "value": ""
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[3].action",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "an open shortcut of an unknown symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          5,
+          "items",
+          2,
+          "action",
+          "symbol"
+        ],
+        "value": "ghost"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[5].items[2].action.symbol",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "an alert list too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          0,
+          "max"
+        ],
+        "value": 11
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[0].max",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "lights on in an unknown space",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "now",
+          "blocks",
+          1,
+          "space"
+        ],
+        "value": "attic"
+      }
+    ],
+    "expect": [
+      [
+        "panels.now.blocks[1].space",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "a chart period not offered",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "ac",
+          "blocks",
+          2,
+          "period"
+        ],
+        "value": "1y"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.ac.blocks[2].period",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a hero window not offered",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "cover",
+          "blocks",
+          0,
+          "win"
+        ],
+        "value": "shutters"
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.cover.blocks[0].win",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "a type panel for an unknown type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "types",
+          "oven"
+        ],
+        "value": {
+          "blocks": []
+        }
+      }
+    ],
+    "expect": [
+      [
+        "panels.types.oven",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "two own panels with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          1,
+          "id"
+        ],
+        "value": "quiet-ac"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[1].id",
+        "duplicate"
+      ],
+      [
+        "symbols[3].panel",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "an own panel of an unknown type",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "type"
+        ],
+        "value": "heater"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].type",
+        "enum"
+      ],
+      [
+        "symbols[1].panel",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a block title too long",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          1,
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[1].blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a timer key with capitals",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          0,
+          "blocks",
+          2,
+          "shortcuts",
+          0,
+          "button"
+        ],
+        "value": "Power On"
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[0].blocks[2].shortcuts[0].button",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "the mockup's sign for not equal",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          1,
+          "op"
+        ],
+        "value": "≠"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[1].op",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "above a word",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "value"
+        ],
+        "value": "hot"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[0].value",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a rule value that is true",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "value"
+        ],
+        "value": true
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[0].value",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a rule of an unknown symbol",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          2,
+          "symbol"
+        ],
+        "value": "ghost"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[2].symbol",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "two rules with one id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          3,
+          "id"
+        ],
+        "value": "dry-pot"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[3].id",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "an unknown severity",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          3,
+          "severity"
+        ],
+        "value": "high"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[3].severity",
+        "enum"
+      ]
+    ]
+  },
+  {
+    "name": "general alerts out of range",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "general",
+          "offline",
+          "minutes"
+        ],
+        "value": 0
+      },
+      {
+        "set": [
+          "alerts",
+          "general",
+          "battery",
+          "below"
+        ],
+        "value": 101
+      }
+    ],
+    "expect": [
+      [
+        "alerts.general.offline.minutes",
+        "range"
+      ],
+      [
+        "alerts.general.battery.below",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a phone that is not a notify service",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "phones",
+          0
+        ],
+        "value": "mobile_app_phone"
+      }
+    ],
+    "expect": [
+      [
+        "alerts.phones[0]",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a script among the automations",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "automationsInNow"
+        ],
+        "value": "script.night"
+      }
+    ],
+    "expect": [
+      [
+        "automationsInNow[2]",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "one automation twice",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "automationsInNow"
+        ],
+        "value": "automation.night_mode"
+      }
+    ],
+    "expect": [
+      [
+        "automationsInNow[2]",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a timer of zero minutes",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "timerShortcuts",
+          0,
+          "minutes"
+        ],
+        "value": 0
+      }
+    ],
+    "expect": [
+      [
+        "timerShortcuts[0].minutes",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a timer of a day and more",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "timerShortcuts",
+          1,
+          "minutes"
+        ],
+        "value": 1441
+      }
+    ],
+    "expect": [
+      [
+        "timerShortcuts[1].minutes",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a size minimum above the maximum",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "settings",
+          "size",
+          "min"
+        ],
+        "value": 200
+      }
+    ],
+    "expect": [
+      [
+        "settings.size.max",
+        "rule"
+      ]
+    ]
+  },
+  {
+    "name": "a starting zoom too close",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "settings",
+          "initialView",
+          "zoom"
+        ],
+        "value": 5
+      }
+    ],
+    "expect": [
+      [
+        "settings.initialView.zoom",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a starting space that does not exist",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "settings",
+          "initialView",
+          "space"
+        ],
+        "value": "attic"
+      }
+    ],
+    "expect": [
+      [
+        "settings.initialView.space",
+        "reference"
+      ]
+    ]
+  },
+  {
+    "name": "one palette colour twice",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "settings",
+          "palette"
+        ],
+        "value": "#3a7d6b"
+      }
+    ],
+    "expect": [
+      [
+        "settings.palette[2]",
+        "duplicate"
+      ]
+    ]
+  },
+  {
+    "name": "a palette colour too short",
+    "base": "world-demo",
+    "edits": [
+      {
+        "push": [
+          "settings",
+          "palette"
+        ],
+        "value": "#12345"
+      }
+    ],
+    "expect": [
+      [
+        "settings.palette[2]",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "the browser look saved in the home",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "settings",
+          "theme"
+        ],
+        "value": "dark"
+      }
+    ],
+    "expect": [
+      [
+        "settings.theme",
+        "unknown"
+      ]
+    ]
+  }
+]

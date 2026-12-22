@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "limits": {
+    "homeBytes": 3145728,
+    "images": 48,
+    "imagePixels": 16384,
+    "planSizeMin": 100,
+    "planSizeMax": 20000,
+    "backgrounds": 24,
+    "fitScaleMin": 50,
+    "fitScaleMax": 200,
+    "spaces": 100,
+    "zoneRings": 8,
+    "zoneRingPointsMin": 3,
+    "zoneRingPoints": 200,
+    "symbols": 200,
+    "symbolEntities": 32,
+    "symbolHaDevices": 8,
+    "symbolControls": 8,
+    "symbolReadings": 32,
+    "symbolScaleMin": 50,
+    "symbolScaleMax": 250,
+    "dataItems": 12,
+    "dataRanges": 8,
+    "dataStates": 32,
+    "dataLabel": 16,
+    "sidePieces": 4,
+    "pieceOffset": 2000,
+    "pieceWidthMin": 24,
+    "pieceWidthMax": 260,
+    "pieceHeightMin": 24,
+    "pieceHeightMax": 240,
+    "pieceOpacityMin": 30,
+    "zoomAtMin": 110,
+    "zoomAtMax": 300,
+    "chooseOptionsMin": 2,
+    "chooseOptionsMax": 4,
+    "thresholdMax": 100000,
+    "ownPanels": 60,
+    "blocks": 30,
+    "blockItems": 12,
+    "blockKeys": 24,
+    "alertsMax": 10,
+    "rules": 300,
+    "phones": 10,
+    "minutesMax": 1440,
+    "automationsInNow": 100,
+    "timerShortcuts": 12,
+    "palette": 24,
+    "zoomMin": 0.6,
+    "zoomMax": 3,
+    "name": 80,
+    "shortName": 60,
+    "itemName": 40,
+    "path": 512,
+    "url": 2048,
+    "entity": 255,
+    "stateKey": 64,
+    "ruleText": 64
+  },
+  "vocabularies": {
+    "SYMBOL_TYPE_IDS": [
+      "ac",
+      "tv",
+      "light",
+      "fan",
+      "robot",
+      "cover",
+      "purifier",
+      "plant",
+      "energy",
+      "fridge",
+      "door",
+      "climate",
+      "custom"
+    ],
+    "STYLE_IDS": [
+      "normal",
+      "digital",
+      "retro",
+      "color",
+      "glass"
+    ],
+    "POS9": [
+      "nw",
+      "n",
+      "ne",
+      "w",
+      "c",
+      "e",
+      "sw",
+      "s",
+      "se"
+    ],
+    "POS8": [
+      "nw",
+      "n",
+      "ne",
+      "w",
+      "e",
+      "sw",
+      "s",
+      "se"
+    ],
+    "MOBILITY": [
+      "fixed",
+      "editable",
+      "portable"
+    ],
+    "READING_TYPES": [
+      "reported",
+      "measured",
+      "sendOnly"
+    ],
+    "MODULES": [
+      "device",
+      "indicators",
+      "rules",
+      "gestures",
+      "anim",
+      "controls"
+    ],
+    "SHAPES": [
+      "",
+      "circle",
+      "pill",
+      "dot",
+      "icon"
+    ],
+    "SHOW_TYPES": [
+      "text",
+      "badge",
+      "ring",
+      "fill",
+      "border",
+      "led",
+      "iconColor"
+    ],
+    "SINGLE_SHOW": [
+      "ring",
+      "border",
+      "fill",
+      "iconColor"
+    ],
+    "COLOR_MODES": [
+      "fixed",
+      "state",
+      "ranges"
+    ],
+    "SIZES3": [
+      "s",
+      "m",
+      "l"
+    ],
+    "FILL_FROM": [
+      "b",
+      "t",
+      "l"
+    ],
+    "ANIM_ON": [
+      "none",
+      "flash",
+      "ripple",
+      "soft",
+      "pop"
+    ],
+    "ANIM_WHILE": [
+      "none",
+      "glow",
+      "breathe",
+      "spin",
+      "waves",
+      "blink"
+    ],
+    "ANIM_CHANGE": [
+      "pulse",
+      "none"
+    ],
+    "ANIM_SPEED": [
+      "s",
+      "n",
+      "f"
+    ],
+    "ALERT_ANIM": [
+      "halo",
+      "shake",
+      "blink",
+      "none"
+    ],
+    "ALERT_MARK": [
+      "none",
+      "number",
+      "icon"
+    ],
+    "SEVERITIES": [
+      "info",
+      "warn",
+      "crit"
+    ],
+    "GESTURE_DO": [
+      "",
+      "@screen",
+      "@more-info",
+      "@navigate",
+      "@url",
+      "@choose",
+      "@none",
+      "@piece"
+    ],
+    "CHOICE_DO": [
+      "",
+      "@screen",
+      "@more-info",
+      "@navigate",
+      "@url"
+    ],
+    "FALLBACKS": [
+      "",
+      "more-info",
+      "screen",
+      "panel"
+    ],
+    "PIECE_SIZES": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
+    "PIECE_SHOW": [
+      "iconValue",
+      "value",
+      "icon",
+      "name"
+    ],
+    "PIECE_VIS": [
+      "always",
+      "zoom",
+      "select"
+    ],
+    "CORNERS": [
+      "",
+      "square",
+      "round",
+      "pill"
+    ],
+    "RELIEF": [
+      "raised",
+      "flat",
+      "outline"
+    ],
+    "ORIENT": [
+      "h",
+      "v"
+    ],
+    "ROTATIONS": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "IMAGE_FORMATS": [
+      "svg",
+      "png",
+      "jpg"
+    ],
+    "BLOCK_TYPES": [
+      "hero",
+      "tiles",
+      "chart",
+      "energy",
+      "controls",
+      "switches",
+      "alerts",
+      "on",
+      "shortcuts",
+      "autos",
+      "timers",
+      "readings",
+      "log"
+    ],
+    "BLOCK_SIZES": [
+      "full",
+      "half"
+    ],
+    "SCENES": [
+      "window",
+      "fan",
+      "light",
+      "ac",
+      "purifier",
+      "plant",
+      "tv",
+      "robot"
+    ],
+    "WINDOWS": [
+      "roller",
+      "venetian",
+      "vertical",
+      "curtains",
+      "curtain"
+    ],
+    "WINDOW_SIDES": [
+      "l",
+      "r"
+    ],
+    "LANDS": [
+      "garden",
+      "sky",
+      "city"
+    ],
+    "SKIES": [
+      "auto",
+      "day",
+      "sunset",
+      "night"
+    ],
+    "PERIODS": [
+      "24h",
+      "7d",
+      "30d"
+    ],
+    "CHART_STYLES": [
+      "line",
+      "bars"
+    ],
+    "CONTROL_MODES": [
+      "full",
+      "keys",
+      "one"
+    ],
+    "ALERT_SCOPES": [
+      "all",
+      "warn",
+      "crit"
+    ],
+    "ACTIONS": [
+      "scene",
+      "automation",
+      "open",
+      "button"
+    ],
+    "RULE_OPS": [
+      ">",
+      "<",
+      "=",
+      "!="
+    ]
+  }
+}
