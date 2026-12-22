@@ -1,0 +1,1590 @@
+/**
+ * The home document of the new program (stage 2): its types, its limits and `validateHome`.
+ *
+ * docs/app-schema.md explains every field and where it comes from in the mockup.
+ * custom_components/homemanager/app_validation.py repeats the same checks for `app/home/save`; both
+ * run over tests/fixtures/app-schema/ and must return the same problems (path and code).
+ *
+ * This file is plain data and pure functions: it imports nothing, so neither the fork
+ * (src/hm-ui/parts/) nor the browser is needed to use it.
+ */
+
+export const SCHEMA_VERSION = 1;
+
+/** Every limit the validator checks. tests/fixtures/app-schema/limits.json holds the same numbers. */
+export const LIMITS = {
+  homeBytes: 3 * 1024 * 1024,
+  images: 48,
+  imagePixels: 16384,
+  planSizeMin: 100,
+  planSizeMax: 20000,
+  backgrounds: 24,
+  fitScaleMin: 50,
+  fitScaleMax: 200,
+  spaces: 100,
+  zoneRings: 8,
+  zoneRingPointsMin: 3,
+  zoneRingPoints: 200,
+  symbols: 200,
+  symbolEntities: 32,
+  symbolHaDevices: 8,
+  symbolControls: 8,
+  symbolReadings: 32,
+  symbolScaleMin: 50,
+  symbolScaleMax: 250,
+  dataItems: 12,
+  dataRanges: 8,
+  dataStates: 32,
+  dataLabel: 16,
+  sidePieces: 4,
+  pieceOffset: 2000,
+  pieceWidthMin: 24,
+  pieceWidthMax: 260,
+  pieceHeightMin: 24,
+  pieceHeightMax: 240,
+  pieceOpacityMin: 30,
+  zoomAtMin: 110,
+  zoomAtMax: 300,
+  chooseOptionsMin: 2,
+  chooseOptionsMax: 4,
+  thresholdMax: 100000,
+  ownPanels: 60,
+  blocks: 30,
+  blockItems: 12,
+  blockKeys: 24,
+  alertsMax: 10,
+  rules: 300,
+  phones: 10,
+  minutesMax: 1440,
+  automationsInNow: 100,
+  timerShortcuts: 12,
+  palette: 24,
+  zoomMin: 0.6,
+  zoomMax: 3,
+  name: 80,
+  shortName: 60,
+  itemName: 40,
+  path: 512,
+  url: 2048,
+  entity: 255,
+  stateKey: 64,
+  ruleText: 64,
+} as const;
+
+// —— Vocabularies ————————————————————————————————————————————————————————————————
+
+/** The symbol types of PLAN §4.5 (see SYMBOL_TYPES below). */
+export const SYMBOL_TYPE_IDS = [
+  'ac',
+  'tv',
+  'light',
+  'fan',
+  'robot',
+  'cover',
+  'purifier',
+  'plant',
+  'energy',
+  'fridge',
+  'door',
+  'climate',
+  'custom',
+] as const;
+export type SymbolTypeId = (typeof SYMBOL_TYPE_IDS)[number];
+
+export const STYLE_IDS = ['normal', 'digital', 'retro', 'color', 'glass'] as const; // maqueta.html:3720
+export const POS9 = ['nw', 'n', 'ne', 'w', 'c', 'e', 'sw', 's', 'se'] as const; // maqueta.html:3671
+export const POS8 = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'] as const;
+export const MOBILITY = ['fixed', 'editable', 'portable'] as const;
+export const READING_TYPES = ['reported', 'measured', 'sendOnly'] as const;
+export const MODULES = ['device', 'indicators', 'rules', 'gestures', 'anim', 'controls'] as const;
+export const SHAPES = ['', 'circle', 'pill', 'dot', 'icon'] as const;
+export const SHOW_TYPES = ['text', 'badge', 'ring', 'fill', 'border', 'led', 'iconColor'] as const;
+/** Each of these may appear once per symbol (SINGLE20, maqueta.html:9625). */
+export const SINGLE_SHOW = ['ring', 'border', 'fill', 'iconColor'] as const;
+export const COLOR_MODES = ['fixed', 'state', 'ranges'] as const;
+export const SIZES3 = ['s', 'm', 'l'] as const;
+export const FILL_FROM = ['b', 't', 'l'] as const;
+export const ANIM_ON = ['none', 'flash', 'ripple', 'soft', 'pop'] as const;
+export const ANIM_WHILE = ['none', 'glow', 'breathe', 'spin', 'waves', 'blink'] as const;
+export const ANIM_CHANGE = ['pulse', 'none'] as const;
+export const ANIM_SPEED = ['s', 'n', 'f'] as const;
+export const ALERT_ANIM = ['halo', 'shake', 'blink', 'none'] as const;
+export const ALERT_MARK = ['none', 'number', 'icon'] as const;
+export const SEVERITIES = ['info', 'warn', 'crit'] as const;
+export const GESTURE_DO = ['', '@screen', '@more-info', '@navigate', '@url', '@choose', '@none', '@piece'] as const;
+export const CHOICE_DO = ['', '@screen', '@more-info', '@navigate', '@url'] as const;
+export const FALLBACKS = ['', 'more-info', 'screen', 'panel'] as const;
+export const PIECE_SIZES = ['s', 'm', 'l', 'xl'] as const;
+export const PIECE_SHOW = ['iconValue', 'value', 'icon', 'name'] as const;
+export const PIECE_VIS = ['always', 'zoom', 'select'] as const;
+export const CORNERS = ['', 'square', 'round', 'pill'] as const;
+export const RELIEF = ['raised', 'flat', 'outline'] as const;
+export const ORIENT = ['h', 'v'] as const;
+export const ROTATIONS = [0, 90, 180, 270] as const;
+export const IMAGE_FORMATS = ['svg', 'png', 'jpg'] as const;
+export const BLOCK_TYPES = [
+  'hero',
+  'tiles',
+  'chart',
+  'energy',
+  'controls',
+  'switches',
+  'alerts',
+  'on',
+  'shortcuts',
+  'autos',
+  'timers',
+  'readings',
+  'log',
+] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+export const BLOCK_SIZES = ['full', 'half'] as const;
+export const SCENES = ['window', 'fan', 'light', 'ac', 'purifier', 'plant', 'tv', 'robot'] as const;
+export const WINDOWS = ['roller', 'venetian', 'vertical', 'curtains', 'curtain'] as const; // maqueta.html:10530
+export const WINDOW_SIDES = ['l', 'r'] as const;
+export const LANDS = ['garden', 'sky', 'city'] as const;
+export const SKIES = ['auto', 'day', 'sunset', 'night'] as const; // SKY23, maqueta.html:10503
+export const PERIODS = ['24h', '7d', '30d'] as const;
+export const CHART_STYLES = ['line', 'bars'] as const;
+export const CONTROL_MODES = ['full', 'keys', 'one'] as const;
+export const ALERT_SCOPES = ['all', 'warn', 'crit'] as const;
+export const ACTIONS = ['scene', 'automation', 'open', 'button'] as const;
+export const RULE_OPS = ['>', '<', '=', '!='] as const;
+
+/**
+ * Every list of allowed values, by the name app_validation.py gives it too.
+ * tests/fixtures/app-schema/limits.json holds a copy that both test suites compare against.
+ */
+export const VOCABULARIES = {
+  SYMBOL_TYPE_IDS,
+  STYLE_IDS,
+  POS9,
+  POS8,
+  MOBILITY,
+  READING_TYPES,
+  MODULES,
+  SHAPES,
+  SHOW_TYPES,
+  SINGLE_SHOW,
+  COLOR_MODES,
+  SIZES3,
+  FILL_FROM,
+  ANIM_ON,
+  ANIM_WHILE,
+  ANIM_CHANGE,
+  ANIM_SPEED,
+  ALERT_ANIM,
+  ALERT_MARK,
+  SEVERITIES,
+  GESTURE_DO,
+  CHOICE_DO,
+  FALLBACKS,
+  PIECE_SIZES,
+  PIECE_SHOW,
+  PIECE_VIS,
+  CORNERS,
+  RELIEF,
+  ORIENT,
+  ROTATIONS,
+  IMAGE_FORMATS,
+  BLOCK_TYPES,
+  BLOCK_SIZES,
+  SCENES,
+  WINDOWS,
+  WINDOW_SIDES,
+  LANDS,
+  SKIES,
+  PERIODS,
+  CHART_STYLES,
+  CONTROL_MODES,
+  ALERT_SCOPES,
+  ACTIONS,
+  RULE_OPS,
+} as const;
+
+// —— The symbol type table (PLAN §4.5) ——————————————————————————————————————————————
+
+export interface SymbolTypeInfo {
+  /** Which Ficha it opens: the mockup's full sheet, the fan's one, or the new «A medida» sheet. */
+  sheet: 'full' | 'fan' | 'custom';
+  /** Panel template; `stage4` ones use the generic template until stage 4. */
+  panel: string;
+  stage4: boolean;
+  /** Whether a control can be linked from the start (custom: only when the user links one). */
+  controls: 'yes' | 'no' | 'linked';
+  /** Icon of the type, from the mockup's ICONS. */
+  icon: string;
+}
+
+export const SYMBOL_TYPES: Record<SymbolTypeId, SymbolTypeInfo> = {
+  ac: { sheet: 'full', panel: 'ac', stage4: false, controls: 'yes', icon: 'ac' },
+  tv: { sheet: 'full', panel: 'tv', stage4: true, controls: 'yes', icon: 'tv' },
+  light: { sheet: 'full', panel: 'light', stage4: false, controls: 'yes', icon: 'bulb' },
+  fan: { sheet: 'full', panel: 'fan', stage4: false, controls: 'yes', icon: 'fan' },
+  robot: { sheet: 'full', panel: 'robot', stage4: true, controls: 'yes', icon: 'robot' },
+  cover: { sheet: 'full', panel: 'cover', stage4: false, controls: 'yes', icon: 'curtain' },
+  purifier: { sheet: 'fan', panel: 'purifier', stage4: false, controls: 'yes', icon: 'wind' },
+  plant: { sheet: 'custom', panel: 'plant', stage4: false, controls: 'no', icon: 'leaf' },
+  energy: { sheet: 'custom', panel: 'energy', stage4: true, controls: 'no', icon: 'meter' },
+  fridge: { sheet: 'custom', panel: 'fridge', stage4: true, controls: 'no', icon: 'fridge' },
+  door: { sheet: 'custom', panel: 'door', stage4: true, controls: 'no', icon: 'door' },
+  climate: { sheet: 'custom', panel: 'climate', stage4: true, controls: 'no', icon: 'thermo' },
+  custom: { sheet: 'custom', panel: 'generic', stage4: true, controls: 'linked', icon: 'tune' },
+};
+
+/** What «Agregar aparato» knows of one entity of the HA device being added. */
+export interface EntityHint {
+  entity_id: string;
+  device_class?: string | null;
+}
+
+/** Domains that turn on and off but have no type of their own: they give «A medida». */
+export const ON_OFF_DOMAINS = ['switch', 'input_boolean', 'humidifier', 'water_heater', 'siren', 'valve'] as const;
+
+/**
+ * The type «Agregar aparato» proposes for a HA device (PLAN §4.5). The first entity that matches,
+ * in this order, decides: what is controlled first, then what is only read. The user can change it.
+ */
+export function proposeSymbolType(entities: readonly EntityHint[]): SymbolTypeId {
+  const dom = (e: EntityHint) => e.entity_id.split('.')[0];
+  const cls = (e: EntityHint) => e.device_class || '';
+  const any = (f: (e: EntityHint) => boolean) => entities.some(f);
+  const purifierSign = any(e => dom(e) === 'air_quality' || (dom(e) === 'sensor' && cls(e) === 'pm25'));
+  const controlled: [(e: EntityHint) => boolean, SymbolTypeId][] = [
+    [e => dom(e) === 'climate', 'ac'],
+    [e => dom(e) === 'vacuum', 'robot'],
+    [e => (dom(e) === 'media_player' && cls(e) === 'tv') || dom(e) === 'remote', 'tv'],
+    [e => dom(e) === 'cover', 'cover'],
+    [e => dom(e) === 'fan', purifierSign ? 'purifier' : 'fan'],
+    [e => dom(e) === 'light', 'light'],
+    [e => dom(e) === 'media_player' || (ON_OFF_DOMAINS as readonly string[]).includes(dom(e)), 'custom'],
+  ];
+  for (const [match, type] of controlled) if (any(match)) return type;
+  const readOnly: [(e: EntityHint) => boolean, SymbolTypeId][] = [
+    [e => dom(e) === 'plant' || (dom(e) === 'sensor' && cls(e) === 'moisture'), 'plant'],
+    [e => dom(e) === 'binary_sensor' && ['door', 'window', 'opening'].includes(cls(e)), 'door'],
+    [e => dom(e) === 'sensor' && ['temperature', 'humidity'].includes(cls(e)), 'climate'],
+    [e => dom(e) === 'sensor' && ['power', 'energy'].includes(cls(e)), 'energy'],
+  ];
+  for (const [match, type] of readOnly) if (any(match)) return type;
+  return 'custom';
+}
+
+// —— Types of the document ———————————————————————————————————————————————————————
+
+export type Pt = [number, number];
+export type Ring = Pt[];
+export type Geom = Ring[];
+
+export interface ImageRef {
+  scope: string;
+  sha256: string;
+  format: (typeof IMAGE_FORMATS)[number];
+  w: number;
+  h: number;
+}
+
+export interface Background {
+  id: string;
+  name: string;
+  light: ImageRef | null;
+  dark: ImageRef | null;
+  fit: { scale: number; x: number; y: number; rotate: (typeof ROTATIONS)[number] };
+  color: string;
+}
+
+export interface Plan {
+  size: { w: number; h: number };
+  backgrounds: Background[];
+  active: string;
+}
+
+export interface Space {
+  id: string;
+  name: string;
+  icon: string;
+  zone: Geom | null;
+  area: string;
+}
+
+export interface ReadingRef {
+  entity: string;
+  attribute: string;
+}
+
+export interface StateSource {
+  entity: string;
+  attribute: string;
+  readingType: (typeof READING_TYPES)[number];
+  sensor: string;
+  threshold: number;
+}
+
+export interface SymbolLook {
+  scale: number;
+  roomScale: number;
+  opacity: number;
+  shape: (typeof SHAPES)[number];
+  color: string;
+  style: '' | (typeof STYLE_IDS)[number];
+}
+
+export interface DataItem {
+  id: string;
+  show: (typeof SHOW_TYPES)[number];
+  source: ReadingRef;
+  visible: boolean;
+  pos: (typeof POS9)[number];
+  icon: string;
+  label: string;
+  decimals: null | 0 | 1 | 2;
+  unit: boolean;
+  size: (typeof SIZES3)[number];
+  colorMode: (typeof COLOR_MODES)[number];
+  color: string;
+  empty: string;
+  min: number;
+  max: number;
+  width: (typeof SIZES3)[number];
+  ranges: { from: number; to: number; color: string }[];
+  states: Record<string, string>;
+  from: (typeof FILL_FROM)[number];
+  invert: boolean;
+}
+
+export interface SymbolAnim {
+  on: (typeof ANIM_ON)[number];
+  while: (typeof ANIM_WHILE)[number];
+  change: (typeof ANIM_CHANGE)[number];
+  speed: (typeof ANIM_SPEED)[number];
+  color: string;
+}
+
+export interface AlertLook {
+  anim: (typeof ALERT_ANIM)[number];
+  border: boolean;
+  mark: (typeof ALERT_MARK)[number];
+  pos: (typeof POS9)[number];
+  colors: { info: string; warn: string; crit: string };
+}
+
+export interface ChooseOption {
+  label: string;
+  do: (typeof CHOICE_DO)[number];
+  path: string;
+  url: string;
+}
+
+export interface Gesture {
+  do: (typeof GESTURE_DO)[number];
+  path: string;
+  url: string;
+  mobile: string;
+  fallback: (typeof FALLBACKS)[number];
+  control: string;
+  piece: string;
+  options: ChooseOption[];
+}
+
+export interface SidePiece {
+  id: string;
+  control: string;
+  piece: string;
+  at: '' | (typeof POS8)[number];
+  dx: number;
+  dy: number;
+  form: string;
+  o: (typeof ORIENT)[number];
+  size: (typeof PIECE_SIZES)[number];
+  fine: boolean;
+  w: number;
+  h: number;
+  show: (typeof PIECE_SHOW)[number];
+  vis: (typeof PIECE_VIS)[number];
+  zoomAt: number;
+  corners: (typeof CORNERS)[number];
+  relief: (typeof RELIEF)[number];
+  bg: string;
+  fg: string;
+  opacity: number;
+  grow: boolean;
+  locked: boolean;
+  style: '' | (typeof STYLE_IDS)[number];
+}
+
+export interface HomeSymbol {
+  id: string;
+  type: SymbolTypeId;
+  name: string;
+  icon: string;
+  space: string;
+  position: { x: number; y: number };
+  mobility: (typeof MOBILITY)[number];
+  infra: boolean;
+  panel: string;
+  entities: string[];
+  haDevices: string[];
+  controls: string[];
+  standalone: boolean;
+  readings: ReadingRef[];
+  stateSource: StateSource;
+  modules: (typeof MODULES)[number][];
+  look: SymbolLook;
+  data: DataItem[];
+  anim: SymbolAnim;
+  alertLook: AlertLook;
+  gestures: { tap: Gesture; hold: Gesture };
+  pieces: SidePiece[];
+}
+
+export interface Action {
+  do: (typeof ACTIONS)[number];
+  entity: string;
+  symbol: string;
+  control: string;
+  button: string;
+}
+
+export interface TimerShortcut {
+  control: string;
+  button: string;
+  minutes: number;
+}
+
+interface BlockBase {
+  id: string;
+  title: string;
+  size: (typeof BLOCK_SIZES)[number];
+  show: boolean;
+}
+export type Block = BlockBase &
+  (
+    | {
+        type: 'hero';
+        scene: (typeof SCENES)[number];
+        source: string;
+        read: string;
+        win?: (typeof WINDOWS)[number];
+        winSide?: (typeof WINDOW_SIDES)[number];
+        land?: (typeof LANDS)[number];
+        time?: (typeof SKIES)[number];
+        fabric?: string;
+      }
+    | { type: 'tiles'; items: { name: string; source: string; sub: string }[] }
+    | {
+        type: 'chart';
+        source: string;
+        period: (typeof PERIODS)[number];
+        style: (typeof CHART_STYLES)[number];
+        color: string;
+      }
+    | { type: 'energy'; source: string }
+    | {
+        type: 'controls';
+        symbol: string;
+        control: string;
+        mode: (typeof CONTROL_MODES)[number];
+        keys: string[] | null;
+        names: Record<string, string>;
+        icons: Record<string, string>;
+        icon: string;
+      }
+    | { type: 'switches'; items: { name: string; source: string; icon: string }[] }
+    | { type: 'alerts'; scope: (typeof ALERT_SCOPES)[number]; space: string; max: number }
+    | { type: 'on'; space: string; allOff: boolean }
+    | { type: 'shortcuts'; items: { name: string; icon: string; action: Action }[] }
+    | { type: 'autos'; switches: boolean }
+    | { type: 'timers'; shortcuts: TimerShortcut[] | null; other: boolean }
+    | { type: 'readings'; symbol: string; open: boolean }
+    | { type: 'log'; symbol: string }
+  );
+
+export interface Panels {
+  now: { followSpace: boolean; blocks: Block[] };
+  types: Partial<Record<SymbolTypeId, { blocks: Block[] }>>;
+  own: { id: string; name: string; type: SymbolTypeId; blocks: Block[] }[];
+}
+
+export interface AlertRule {
+  id: string;
+  symbol: string;
+  name: string;
+  source: ReadingRef;
+  op: (typeof RULE_OPS)[number];
+  value: number | string;
+  minutes: number;
+  severity: (typeof SEVERITIES)[number];
+  notify: boolean;
+  on: boolean;
+}
+
+export interface Alerts {
+  general: { offline: { on: boolean; minutes: number }; battery: { on: boolean; below: number } };
+  phones: string[];
+  rules: AlertRule[];
+}
+
+export interface HomeSettings {
+  initialView: { space: string; zoom: number } | null;
+  size: { grow: boolean; whole: number; space: number; min: number; max: number };
+  palette: string[];
+}
+
+export interface HomeDocument {
+  schemaVersion: typeof SCHEMA_VERSION;
+  id: string;
+  name: string;
+  plan: Plan;
+  spaces: Space[];
+  symbols: HomeSymbol[];
+  panels: Panels;
+  alerts: Alerts;
+  automationsInNow: string[];
+  timerShortcuts: TimerShortcut[];
+  settings: HomeSettings;
+}
+
+// —— Kept in this browser only (localStorage), never in the home ——————————————————————
+
+/** Settings › Appearance: «Sólo en este navegador» (ajustes template, lines 38 and 73-74 of the fork). */
+export interface BrowserLook {
+  theme: 'auto' | 'light' | 'dark';
+  style: (typeof STYLE_IDS)[number];
+  anim: 'all' | 'alerts' | 'none';
+  layers: boolean;
+  layersOff: Record<string, boolean>;
+  link: 'unlinked' | 'always' | 'never';
+  grid: 'none' | 'fine' | 'normal' | 'coarse';
+}
+export const BROWSER_LOOK_DEFAULT: BrowserLook = {
+  theme: 'auto',
+  style: 'normal',
+  anim: 'all',
+  layers: true,
+  layersOff: {},
+  link: 'unlinked',
+  grid: 'normal',
+};
+/** localStorage keys: the look is one per browser; «Sólo en este equipo» is one view per home. */
+export const BROWSER_KEYS = { look: 'hm.app.look', view: (homeId: string) => `hm.app.view.${homeId}` } as const;
+
+// —— Control design (stored with the control on the server, not in the home) —————————————
+
+/**
+ * The piece ↔ button relation of a control's design (PLAN §4.5 «Controles»). Only the fields that
+ * name a button are typed here; the rest of a piece's look is validated with the control (stage 5).
+ */
+export interface DesignPiece {
+  id: string;
+  fn: string;
+  /** One button id per slot of the piece (the mockup's `cmds`), '' for an empty slot. */
+  buttons: string[];
+  /** Button sent while the piece is held (`g.holdCmd`), '' for none. */
+  holdButton: string;
+  /** A sequence's steps (`seq`): a button, or a pause in milliseconds. */
+  sequence: ({ button: string } | { wait: number })[];
+  [look: string]: unknown;
+}
+export interface ControlDesign {
+  pieces: DesignPiece[];
+  [canvas: string]: unknown;
+}
+/** Every button id a design names, once each, in order of first use. */
+export function designButtonIds(design: ControlDesign): string[] {
+  const out: string[] = [];
+  const add = (id: string) => {
+    if (id && !out.includes(id)) out.push(id);
+  };
+  for (const p of design.pieces) {
+    p.buttons.forEach(add);
+    add(p.holdButton);
+    for (const step of p.sequence) if ('button' in step) add(step.button);
+  }
+  return out;
+}
+
+// —— Validation —————————————————————————————————————————————————————————————————
+
+export type ProblemCode =
+  | 'type'
+  | 'required'
+  | 'unknown'
+  | 'range'
+  | 'length'
+  | 'pattern'
+  | 'enum'
+  | 'duplicate'
+  | 'reference'
+  | 'rule'
+  | 'version'
+  | 'size';
+
+export interface Problem {
+  path: string;
+  code: ProblemCode;
+  message: string;
+}
+
+const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const SERVER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const ENTITY = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
+const ATTRIBUTE = /^[A-Za-z0-9_]{1,80}$/;
+const AREA = /^[a-z0-9_]{1,64}$/;
+const HA_DEVICE = /^[A-Za-z0-9_-]{1,64}$/;
+const ICON = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
+const COLOUR = /^#[0-9A-Fa-f]{6}$/;
+const SHA256 = /^[a-f0-9]{64}$/;
+const FORM = /^[a-z][a-zA-Z0-9]{0,23}$/;
+const NOTIFY = /^notify\.[a-z0-9_]+$/;
+const AUTOMATION = /^automation\.[a-z0-9_]+$/;
+const SCENE = /^scene\.[a-z0-9_]+$/;
+const PATH = /^\/[^ \t\r\n\u0000-\u001f\u007f]*$/;
+const URL_RE = /^([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\u0000-\u001f\u007f]+$/;
+const BAD_SCHEMES = ['javascript', 'data', 'vbscript', 'file'];
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const BLANK = /^[ \t\r\n]*$/;
+const UNSAFE_KEYS = ['__proto__', 'prototype', 'constructor'];
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const has = (o: Obj, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const codePoints = (s: string) => Array.from(s).length;
+const at = (path: string, key: string | number) =>
+  typeof key === 'number' ? `${path}[${key}]` : path ? `${path}.${key}` : key;
+
+/** The size the server measures: compact JSON in UTF-8, as validation.py does for the old homes. */
+export function homeBytes(doc: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(doc)).length;
+}
+
+/** Checks a home document. Returns every problem found (empty when valid); never throws. */
+export function validateHome(doc: unknown): Problem[] {
+  const out: Problem[] = [];
+  try {
+    check(doc, out);
+  } catch {
+    out.push({ path: '', code: 'type', message: 'the document cannot be read' });
+  }
+  return out;
+}
+
+function check(doc: unknown, out: Problem[]): void {
+  const add = (path: string, code: ProblemCode, message: string) => {
+    out.push({ path, code, message });
+  };
+
+  // —— primitive checks: each reports at most one problem and says whether the value is good ——
+  const fields = (
+    v: unknown,
+    path: string,
+    required: readonly string[],
+    optional: readonly string[] = [],
+  ): v is Obj => {
+    if (!isObj(v)) {
+      add(path, 'type', 'must be an object');
+      return false;
+    }
+    for (const k of required) if (!has(v, k)) add(at(path, k), 'required', 'is required');
+    for (const k of Object.keys(v))
+      if (!required.includes(k) && !optional.includes(k)) add(at(path, k), 'unknown', 'is not a field of this object');
+    return true;
+  };
+  const bool = (v: unknown, path: string) => {
+    if (typeof v !== 'boolean') add(path, 'type', 'must be true or false');
+  };
+  const num = (v: unknown, path: string, min: number, max: number, integer = false): boolean => {
+    if (!isNum(v) || (integer && !Number.isInteger(v))) {
+      add(path, 'type', integer ? 'must be a whole number' : 'must be a number');
+      return false;
+    }
+    if (v < min || v > max) {
+      add(path, 'range', `must be between ${min} and ${max}`);
+      return false;
+    }
+    return true;
+  };
+  const anyNum = (v: unknown, path: string): boolean => {
+    if (!isNum(v)) {
+      add(path, 'type', 'must be a number');
+      return false;
+    }
+    return true;
+  };
+  const text = (v: unknown, path: string, min: number, max: number): boolean => {
+    if (typeof v !== 'string') {
+      add(path, 'type', 'must be text');
+      return false;
+    }
+    const n = codePoints(v);
+    if (n < min || n > max || (min > 0 && BLANK.test(v))) {
+      add(path, 'length', `must have ${min} to ${max} characters`);
+      return false;
+    }
+    if (CONTROL_CHARS.test(v)) {
+      add(path, 'pattern', 'must not contain control characters');
+      return false;
+    }
+    return true;
+  };
+  /** A formatted string: `empty` allows ''. */
+  const pattern = (v: unknown, path: string, re: RegExp, max: number, empty = false): boolean => {
+    if (typeof v !== 'string') {
+      add(path, 'type', 'must be text');
+      return false;
+    }
+    if (v === '' && empty) return true;
+    if (codePoints(v) > max) {
+      add(path, 'length', `must have at most ${max} characters`);
+      return false;
+    }
+    if (!re.test(v)) {
+      add(path, 'pattern', 'has the wrong format');
+      return false;
+    }
+    return true;
+  };
+  const id = (v: unknown, path: string) => pattern(v, path, ID, 64);
+  const serverId = (v: unknown, path: string, empty = false) => pattern(v, path, SERVER_ID, 64, empty);
+  const entity = (v: unknown, path: string, empty = false) => pattern(v, path, ENTITY, LIMITS.entity, empty);
+  const icon = (v: unknown, path: string, empty = false) => pattern(v, path, ICON, 40, empty);
+  const colour = (v: unknown, path: string, empty = false) => pattern(v, path, COLOUR, 7, empty);
+  const oneOf = (v: unknown, path: string, list: readonly unknown[]): boolean => {
+    if (typeof v === 'boolean' || !list.includes(v as never)) {
+      add(path, 'enum', `must be one of: ${list.map(x => JSON.stringify(x)).join(', ')}`);
+      return false;
+    }
+    return true;
+  };
+  const list = (v: unknown, path: string, max: number, min = 0): v is unknown[] => {
+    if (!Array.isArray(v)) {
+      add(path, 'type', 'must be a list');
+      return false;
+    }
+    if (v.length > max) {
+      add(path, 'length', `must have at most ${max} entries`);
+      return false;
+    }
+    if (v.length < min) add(path, 'length', `must have at least ${min} entries`);
+    return true;
+  };
+  /** Reports the entries whose `key` repeats an earlier one. */
+  const unique = (items: unknown[], path: string, key = 'id') => {
+    const seen = new Set<unknown>();
+    items.forEach((item, i) => {
+      if (!isObj(item) || typeof item[key] !== 'string') return;
+      if (seen.has(item[key])) add(at(at(path, i), key), 'duplicate', 'repeats an earlier one');
+      seen.add(item[key]);
+    });
+  };
+  const uniqueStrings = (items: unknown[], path: string) => {
+    const seen = new Set<string>();
+    items.forEach((item, i) => {
+      if (typeof item !== 'string') return;
+      if (seen.has(item)) add(at(path, i), 'duplicate', 'repeats an earlier one');
+      seen.add(item);
+    });
+  };
+  const ref = (v: unknown, path: string, known: ReadonlySet<string>, what: string) => {
+    if (typeof v === 'string' && v !== '' && !known.has(v)) add(path, 'reference', `names no ${what} of this home`);
+  };
+  const map = (
+    v: unknown,
+    path: string,
+    max: number,
+    key: (k: string, p: string) => boolean,
+    value: (x: unknown, p: string) => void,
+  ) => {
+    if (!isObj(v)) {
+      add(path, 'type', 'must be an object');
+      return;
+    }
+    const keys = Object.keys(v);
+    if (keys.length > max) {
+      add(path, 'length', `must have at most ${max} entries`);
+      return;
+    }
+    for (const k of keys) {
+      const p = at(path, k);
+      if (UNSAFE_KEYS.includes(k)) {
+        add(p, 'pattern', 'is not an allowed name');
+        continue;
+      }
+      if (key(k, p)) value(v[k], p);
+    }
+  };
+  const keyText = (k: string, p: string, max: number) => {
+    if (codePoints(k) < 1 || codePoints(k) > max || CONTROL_CHARS.test(k)) {
+      add(p, 'pattern', 'is not an allowed name');
+      return false;
+    }
+    return true;
+  };
+  const keyPattern = (k: string, p: string, re: RegExp) => {
+    if (!re.test(k)) {
+      add(p, 'pattern', 'is not an allowed name');
+      return false;
+    }
+    return true;
+  };
+  const path = (v: unknown, p: string) => pattern(v, p, PATH, LIMITS.path, true);
+  const url = (v: unknown, p: string) => {
+    if (!pattern(v, p, URL_RE, LIMITS.url, true) || v === '') return;
+    const scheme = (v as string).split(':')[0].toLowerCase();
+    if (BAD_SCHEMES.includes(scheme)) add(p, 'pattern', 'this kind of link is not allowed');
+  };
+  const reading = (v: unknown, p: string): v is Obj => {
+    if (!fields(v, p, ['entity', 'attribute'])) return false;
+    if (has(v, 'entity')) entity(v.entity, at(p, 'entity'));
+    if (has(v, 'attribute')) pattern(v.attribute, at(p, 'attribute'), ATTRIBUTE, 80, true);
+    return true;
+  };
+
+  // —— the document ——
+  if (!isObj(doc)) {
+    add('', 'type', 'must be an object');
+    return;
+  }
+  let bytes: number;
+  try {
+    bytes = homeBytes(doc);
+  } catch {
+    add('', 'type', 'the document cannot be read');
+    return;
+  }
+  if (bytes > LIMITS.homeBytes) {
+    add('', 'size', `the home must fit ${LIMITS.homeBytes} bytes`);
+    return;
+  }
+  const ROOT = [
+    'schemaVersion',
+    'id',
+    'name',
+    'plan',
+    'spaces',
+    'symbols',
+    'panels',
+    'alerts',
+    'automationsInNow',
+    'timerShortcuts',
+    'settings',
+  ];
+  fields(doc, '', ROOT);
+  if (has(doc, 'schemaVersion') && doc.schemaVersion !== SCHEMA_VERSION) {
+    add('schemaVersion', 'version', `must be ${SCHEMA_VERSION}`);
+    return;
+  }
+  if (!has(doc, 'schemaVersion')) return;
+  if (has(doc, 'id')) id(doc.id, 'id');
+  if (has(doc, 'name')) text(doc.name, 'name', 1, LIMITS.name);
+
+  // what other parts point at, read before the detailed checks
+  const entries = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+  const panelsRaw = isObj(doc.panels) ? doc.panels : {};
+  const spaceIds = new Set(
+    entries(doc.spaces)
+      .map(s => s.id)
+      .filter((x): x is string => typeof x === 'string'),
+  );
+  // the first of two panels with one id counts; the second is reported as a duplicate
+  const ownPanels = new Map<string, unknown>();
+  for (const p of entries(panelsRaw.own))
+    if (typeof p.id === 'string' && !ownPanels.has(p.id)) ownPanels.set(p.id, p.type);
+  const symbolIds = new Set(
+    entries(doc.symbols)
+      .map(s => s.id)
+      .filter((x): x is string => typeof x === 'string'),
+  );
+
+  // —— plan ——
+  if (has(doc, 'plan') && fields(doc.plan, 'plan', ['size', 'backgrounds', 'active'])) {
+    const plan = doc.plan;
+    if (has(plan, 'size') && fields(plan.size, 'plan.size', ['w', 'h'])) {
+      for (const k of ['w', 'h'])
+        if (has(plan.size, k)) num(plan.size[k], `plan.size.${k}`, LIMITS.planSizeMin, LIMITS.planSizeMax, true);
+    }
+    const bgIds = new Set<string>();
+    const images = new Set<string>();
+    if (has(plan, 'backgrounds') && list(plan.backgrounds, 'plan.backgrounds', LIMITS.backgrounds)) {
+      unique(plan.backgrounds, 'plan.backgrounds');
+      plan.backgrounds.forEach((b, i) => {
+        const p = at('plan.backgrounds', i);
+        if (!fields(b, p, ['id', 'name', 'light', 'dark', 'fit', 'color'])) return;
+        if (has(b, 'id') && id(b.id, at(p, 'id'))) bgIds.add(b.id as string);
+        if (has(b, 'name')) text(b.name, at(p, 'name'), 1, LIMITS.shortName);
+        for (const mode of ['light', 'dark']) {
+          if (!has(b, mode) || b[mode] === null) continue;
+          const ip = at(p, mode);
+          const img = b[mode];
+          if (!fields(img, ip, ['scope', 'sha256', 'format', 'w', 'h'])) continue;
+          const okScope = has(img, 'scope') && pattern(img.scope, at(ip, 'scope'), ID, 64);
+          const okSha = has(img, 'sha256') && pattern(img.sha256, at(ip, 'sha256'), SHA256, 64);
+          if (has(img, 'format')) oneOf(img.format, at(ip, 'format'), IMAGE_FORMATS);
+          for (const k of ['w', 'h']) if (has(img, k)) num(img[k], at(ip, k), 1, LIMITS.imagePixels, true);
+          if (okScope && okSha) images.add(`${img.scope}/${img.sha256}`);
+        }
+        if (has(b, 'light') && has(b, 'dark') && b.light === null && b.dark === null)
+          add(p, 'rule', 'a background needs a light or a dark image');
+        if (has(b, 'fit') && fields(b.fit, at(p, 'fit'), ['scale', 'x', 'y', 'rotate'])) {
+          const fp = at(p, 'fit');
+          const fit = b.fit as Obj;
+          if (has(fit, 'scale')) num(fit.scale, at(fp, 'scale'), LIMITS.fitScaleMin, LIMITS.fitScaleMax);
+          if (has(fit, 'x')) num(fit.x, at(fp, 'x'), -1, 1);
+          if (has(fit, 'y')) num(fit.y, at(fp, 'y'), -1, 1);
+          if (has(fit, 'rotate')) oneOf(fit.rotate, at(fp, 'rotate'), ROTATIONS);
+        }
+        if (has(b, 'color')) colour(b.color, at(p, 'color'));
+      });
+      if (images.size > LIMITS.images) add('plan.backgrounds', 'rule', `a home holds at most ${LIMITS.images} images`);
+    }
+    if (has(plan, 'active') && typeof plan.active === 'string') {
+      if (plan.active === '') {
+        if (bgIds.size > 0) add('plan.active', 'rule', 'one background must be in use');
+      } else if (pattern(plan.active, 'plan.active', ID, 64)) ref(plan.active, 'plan.active', bgIds, 'background');
+    } else if (has(plan, 'active')) add('plan.active', 'type', 'must be text');
+  }
+
+  // —— spaces ——
+  if (has(doc, 'spaces') && list(doc.spaces, 'spaces', LIMITS.spaces)) {
+    unique(doc.spaces, 'spaces');
+    doc.spaces.forEach((s, i) => {
+      const p = at('spaces', i);
+      if (!fields(s, p, ['id', 'name', 'icon', 'zone', 'area'])) return;
+      if (has(s, 'id')) id(s.id, at(p, 'id'));
+      if (has(s, 'name')) text(s.name, at(p, 'name'), 1, LIMITS.shortName);
+      if (has(s, 'icon')) icon(s.icon, at(p, 'icon'));
+      if (has(s, 'zone') && s.zone !== null) {
+        const zp = at(p, 'zone');
+        if (list(s.zone, zp, LIMITS.zoneRings, 1))
+          s.zone.forEach((ring, r) => {
+            const rp = at(zp, r);
+            if (!list(ring, rp, LIMITS.zoneRingPoints, LIMITS.zoneRingPointsMin)) return;
+            ring.forEach((pt, k) => {
+              const pp = at(rp, k);
+              if (!Array.isArray(pt) || pt.length !== 2) {
+                add(pp, 'type', 'must be a point [x, y]');
+                return;
+              }
+              num(pt[0], at(pp, 0), 0, 1);
+              num(pt[1], at(pp, 1), 0, 1);
+            });
+          });
+      }
+      if (has(s, 'area')) pattern(s.area, at(p, 'area'), AREA, 64, true);
+    });
+  }
+
+  // —— symbols ——
+  const gesture = (g: unknown, p: string, controls: ReadonlySet<string>) => {
+    if (!fields(g, p, ['do', 'path', 'url', 'mobile', 'fallback', 'control', 'piece', 'options'])) return;
+    const okDo = has(g, 'do') && oneOf(g.do, at(p, 'do'), GESTURE_DO);
+    if (has(g, 'path')) path(g.path, at(p, 'path'));
+    if (has(g, 'url')) url(g.url, at(p, 'url'));
+    if (has(g, 'mobile')) url(g.mobile, at(p, 'mobile'));
+    if (has(g, 'fallback')) oneOf(g.fallback, at(p, 'fallback'), FALLBACKS);
+    if (has(g, 'control')) serverId(g.control, at(p, 'control'), true);
+    if (has(g, 'piece')) serverId(g.piece, at(p, 'piece'), true);
+    let nOptions = -1;
+    if (has(g, 'options') && list(g.options, at(p, 'options'), LIMITS.chooseOptionsMax)) {
+      nOptions = g.options.length;
+      g.options.forEach((o, i) => {
+        const op = at(at(p, 'options'), i);
+        if (!fields(o, op, ['label', 'do', 'path', 'url'])) return;
+        if (has(o, 'label')) text(o.label, at(op, 'label'), 1, LIMITS.itemName);
+        const okO = has(o, 'do') && oneOf(o.do, at(op, 'do'), CHOICE_DO);
+        if (has(o, 'path')) path(o.path, at(op, 'path'));
+        if (has(o, 'url')) url(o.url, at(op, 'url'));
+        if (okO && o.do === '@navigate' && o.path === '') add(at(op, 'path'), 'rule', 'a page needs its path');
+        if (okO && o.do === '@url' && o.url === '') add(at(op, 'url'), 'rule', 'a link needs its address');
+      });
+    }
+    if (!okDo) return;
+    if (g.do === '@navigate' && g.path === '') add(at(p, 'path'), 'rule', 'a page needs its path');
+    if (g.do === '@url' && g.url === '') add(at(p, 'url'), 'rule', 'a link needs its address');
+    if (g.do === '@choose' && nOptions >= 0 && nOptions < LIMITS.chooseOptionsMin)
+      add(at(p, 'options'), 'rule', `a menu needs at least ${LIMITS.chooseOptionsMin} options`);
+    if (g.do === '@piece') {
+      if (g.control === '' || g.piece === '') add(p, 'rule', 'using a control needs the control and its piece');
+      else ref(g.control, at(p, 'control'), controls, 'control of this symbol');
+    }
+  };
+
+  if (has(doc, 'symbols') && list(doc.symbols, 'symbols', LIMITS.symbols)) {
+    unique(doc.symbols, 'symbols');
+    doc.symbols.forEach((s, i) => {
+      const p = at('symbols', i);
+      const SYM = [
+        'id',
+        'type',
+        'name',
+        'icon',
+        'space',
+        'position',
+        'mobility',
+        'infra',
+        'panel',
+        'entities',
+        'haDevices',
+        'controls',
+        'standalone',
+        'readings',
+        'stateSource',
+        'modules',
+        'look',
+        'data',
+        'anim',
+        'alertLook',
+        'gestures',
+        'pieces',
+      ];
+      if (!fields(s, p, SYM)) return;
+      if (has(s, 'id')) id(s.id, at(p, 'id'));
+      const okType = has(s, 'type') && oneOf(s.type, at(p, 'type'), SYMBOL_TYPE_IDS);
+      if (has(s, 'name')) text(s.name, at(p, 'name'), 1, LIMITS.name);
+      if (has(s, 'icon')) icon(s.icon, at(p, 'icon'));
+      if (has(s, 'space') && pattern(s.space, at(p, 'space'), ID, 64, true))
+        ref(s.space, at(p, 'space'), spaceIds, 'space');
+      if (has(s, 'position') && fields(s.position, at(p, 'position'), ['x', 'y'])) {
+        const pos = s.position as Obj;
+        if (has(pos, 'x')) num(pos.x, at(p, 'position.x'), 0, 1);
+        if (has(pos, 'y')) num(pos.y, at(p, 'position.y'), 0, 1);
+      }
+      if (has(s, 'mobility')) oneOf(s.mobility, at(p, 'mobility'), MOBILITY);
+      if (has(s, 'infra')) bool(s.infra, at(p, 'infra'));
+      if (has(s, 'panel') && pattern(s.panel, at(p, 'panel'), ID, 64, true) && s.panel !== '') {
+        const pp = at(p, 'panel');
+        if (!ownPanels.has(s.panel as string)) add(pp, 'reference', 'names no own panel of this home');
+        else if (okType && ownPanels.get(s.panel as string) !== s.type)
+          add(pp, 'rule', 'an own panel serves symbols of its own type');
+      }
+      const ents = new Set<string>();
+      if (has(s, 'entities') && list(s.entities, at(p, 'entities'), LIMITS.symbolEntities)) {
+        s.entities.forEach((e, k) => {
+          if (entity(e, at(at(p, 'entities'), k))) ents.add(e as string);
+        });
+        uniqueStrings(s.entities, at(p, 'entities'));
+      }
+      if (has(s, 'haDevices') && list(s.haDevices, at(p, 'haDevices'), LIMITS.symbolHaDevices)) {
+        s.haDevices.forEach((d, k) => pattern(d, at(at(p, 'haDevices'), k), HA_DEVICE, 64));
+        uniqueStrings(s.haDevices, at(p, 'haDevices'));
+      }
+      const ctls = new Set<string>();
+      if (has(s, 'controls') && list(s.controls, at(p, 'controls'), LIMITS.symbolControls)) {
+        s.controls.forEach((c, k) => {
+          if (serverId(c, at(at(p, 'controls'), k))) ctls.add(c as string);
+        });
+        uniqueStrings(s.controls, at(p, 'controls'));
+      }
+      if (has(s, 'standalone') && typeof s.standalone === 'boolean') {
+        if (s.standalone)
+          for (const k of ['entities', 'haDevices', 'controls'])
+            if (Array.isArray(s[k]) && (s[k] as unknown[]).length > 0)
+              add(at(p, k), 'rule', 'a symbol that needs no link has none');
+      } else if (has(s, 'standalone')) bool(s.standalone, at(p, 'standalone'));
+      if (has(s, 'readings') && list(s.readings, at(p, 'readings'), LIMITS.symbolReadings)) {
+        const seen = new Set<string>();
+        s.readings.forEach((r, k) => {
+          const rp = at(at(p, 'readings'), k);
+          if (!reading(r, rp)) return;
+          if (typeof r.entity === 'string' && typeof r.attribute === 'string') {
+            const key = `${r.entity}|${r.attribute}`;
+            if (seen.has(key)) add(rp, 'duplicate', 'repeats an earlier one');
+            seen.add(key);
+            if (ENTITY.test(r.entity) && !ents.has(r.entity))
+              add(at(rp, 'entity'), 'reference', 'names no entity of this symbol');
+          }
+        });
+      }
+      if (has(s, 'stateSource')) {
+        const sp = at(p, 'stateSource');
+        const ss = s.stateSource;
+        if (fields(ss, sp, ['entity', 'attribute', 'readingType', 'sensor', 'threshold'])) {
+          if (has(ss, 'entity')) entity(ss.entity, at(sp, 'entity'), true);
+          if (has(ss, 'attribute')) pattern(ss.attribute, at(sp, 'attribute'), ATTRIBUTE, 80, true);
+          const okRt = has(ss, 'readingType') && oneOf(ss.readingType, at(sp, 'readingType'), READING_TYPES);
+          if (has(ss, 'sensor')) entity(ss.sensor, at(sp, 'sensor'), true);
+          if (has(ss, 'threshold')) num(ss.threshold, at(sp, 'threshold'), 0, LIMITS.thresholdMax);
+          if (okRt && ss.readingType === 'reported' && ss.entity === '')
+            add(at(sp, 'entity'), 'rule', 'what Home Assistant reports needs an entity');
+          if (okRt && ss.readingType === 'measured' && ss.sensor === '')
+            add(at(sp, 'sensor'), 'rule', 'a measured state needs its sensor');
+        }
+      }
+      if (has(s, 'modules') && list(s.modules, at(p, 'modules'), MODULES.length)) {
+        s.modules.forEach((m, k) => oneOf(m, at(at(p, 'modules'), k), MODULES));
+        uniqueStrings(s.modules, at(p, 'modules'));
+      }
+      if (
+        has(s, 'look') &&
+        fields(s.look, at(p, 'look'), ['scale', 'roomScale', 'opacity', 'shape', 'color', 'style'])
+      ) {
+        const lp = at(p, 'look');
+        const look = s.look as Obj;
+        if (has(look, 'scale')) num(look.scale, at(lp, 'scale'), LIMITS.symbolScaleMin, LIMITS.symbolScaleMax);
+        if (has(look, 'roomScale'))
+          num(look.roomScale, at(lp, 'roomScale'), LIMITS.symbolScaleMin, LIMITS.symbolScaleMax);
+        if (has(look, 'opacity')) num(look.opacity, at(lp, 'opacity'), 0, 100);
+        if (has(look, 'shape')) oneOf(look.shape, at(lp, 'shape'), SHAPES);
+        if (has(look, 'color')) colour(look.color, at(lp, 'color'), true);
+        if (has(look, 'style')) oneOf(look.style, at(lp, 'style'), ['', ...STYLE_IDS]);
+      }
+      if (has(s, 'data') && list(s.data, at(p, 'data'), LIMITS.dataItems)) {
+        const dp0 = at(p, 'data');
+        unique(s.data, dp0);
+        const single = new Set<string>();
+        s.data.forEach((d, k) => {
+          const dp = at(dp0, k);
+          const DATA = [
+            'id',
+            'show',
+            'source',
+            'visible',
+            'pos',
+            'icon',
+            'label',
+            'decimals',
+            'unit',
+            'size',
+            'colorMode',
+            'color',
+            'empty',
+            'min',
+            'max',
+            'width',
+            'ranges',
+            'states',
+            'from',
+            'invert',
+          ];
+          if (!fields(d, dp, DATA)) return;
+          if (has(d, 'id')) id(d.id, at(dp, 'id'));
+          const okShow = has(d, 'show') && oneOf(d.show, at(dp, 'show'), SHOW_TYPES);
+          if (okShow && (SINGLE_SHOW as readonly unknown[]).includes(d.show)) {
+            if (single.has(d.show as string)) add(at(dp, 'show'), 'rule', 'this kind of data goes once per symbol');
+            single.add(d.show as string);
+          }
+          if (has(d, 'source')) reading(d.source, at(dp, 'source'));
+          if (has(d, 'visible')) bool(d.visible, at(dp, 'visible'));
+          const okPos = has(d, 'pos') && oneOf(d.pos, at(dp, 'pos'), POS9);
+          if (okPos && okShow && d.pos === 'c' && d.show !== 'text')
+            add(at(dp, 'pos'), 'rule', 'only a text goes inside the symbol');
+          if (has(d, 'icon')) icon(d.icon, at(dp, 'icon'), true);
+          if (has(d, 'label')) text(d.label, at(dp, 'label'), 0, LIMITS.dataLabel);
+          if (has(d, 'decimals')) oneOf(d.decimals, at(dp, 'decimals'), [null, 0, 1, 2]);
+          if (has(d, 'unit')) bool(d.unit, at(dp, 'unit'));
+          if (has(d, 'size')) oneOf(d.size, at(dp, 'size'), SIZES3);
+          if (has(d, 'colorMode')) oneOf(d.colorMode, at(dp, 'colorMode'), COLOR_MODES);
+          if (has(d, 'color')) colour(d.color, at(dp, 'color'));
+          if (has(d, 'empty')) colour(d.empty, at(dp, 'empty'));
+          const okMin = has(d, 'min') && anyNum(d.min, at(dp, 'min'));
+          const okMax = has(d, 'max') && anyNum(d.max, at(dp, 'max'));
+          if (okMin && okMax && (d.min as number) >= (d.max as number))
+            add(at(dp, 'max'), 'rule', 'must be above the minimum');
+          if (has(d, 'width')) oneOf(d.width, at(dp, 'width'), SIZES3);
+          if (has(d, 'ranges') && list(d.ranges, at(dp, 'ranges'), LIMITS.dataRanges))
+            d.ranges.forEach((g, r) => {
+              const gp = at(at(dp, 'ranges'), r);
+              if (!fields(g, gp, ['from', 'to', 'color'])) return;
+              const okF = has(g, 'from') && anyNum(g.from, at(gp, 'from'));
+              const okT = has(g, 'to') && anyNum(g.to, at(gp, 'to'));
+              if (okF && okT && (g.from as number) > (g.to as number))
+                add(at(gp, 'to'), 'rule', 'must not be below «from»');
+              if (has(g, 'color')) colour(g.color, at(gp, 'color'));
+            });
+          if (has(d, 'states'))
+            map(
+              d.states,
+              at(dp, 'states'),
+              LIMITS.dataStates,
+              (k, kp) => keyText(k, kp, LIMITS.stateKey),
+              (x, xp) => colour(x, xp),
+            );
+          if (has(d, 'from')) oneOf(d.from, at(dp, 'from'), FILL_FROM);
+          if (has(d, 'invert')) bool(d.invert, at(dp, 'invert'));
+        });
+      }
+      if (has(s, 'anim') && fields(s.anim, at(p, 'anim'), ['on', 'while', 'change', 'speed', 'color'])) {
+        const ap = at(p, 'anim');
+        const a = s.anim as Obj;
+        if (has(a, 'on')) oneOf(a.on, at(ap, 'on'), ANIM_ON);
+        if (has(a, 'while')) oneOf(a.while, at(ap, 'while'), ANIM_WHILE);
+        if (has(a, 'change')) oneOf(a.change, at(ap, 'change'), ANIM_CHANGE);
+        if (has(a, 'speed')) oneOf(a.speed, at(ap, 'speed'), ANIM_SPEED);
+        if (has(a, 'color')) colour(a.color, at(ap, 'color'), true);
+      }
+      if (has(s, 'alertLook') && fields(s.alertLook, at(p, 'alertLook'), ['anim', 'border', 'mark', 'pos', 'colors'])) {
+        const lp = at(p, 'alertLook');
+        const l = s.alertLook as Obj;
+        if (has(l, 'anim')) oneOf(l.anim, at(lp, 'anim'), ALERT_ANIM);
+        if (has(l, 'border')) bool(l.border, at(lp, 'border'));
+        if (has(l, 'mark')) oneOf(l.mark, at(lp, 'mark'), ALERT_MARK);
+        if (has(l, 'pos')) oneOf(l.pos, at(lp, 'pos'), POS9);
+        if (has(l, 'colors') && fields(l.colors, at(lp, 'colors'), SEVERITIES))
+          for (const k of SEVERITIES)
+            if (has(l.colors as Obj, k)) colour((l.colors as Obj)[k], at(at(lp, 'colors'), k));
+      }
+      if (has(s, 'gestures') && fields(s.gestures, at(p, 'gestures'), ['tap', 'hold'])) {
+        const g = s.gestures as Obj;
+        if (has(g, 'tap')) gesture(g.tap, at(p, 'gestures.tap'), ctls);
+        if (has(g, 'hold')) gesture(g.hold, at(p, 'gestures.hold'), ctls);
+      }
+      if (has(s, 'pieces') && list(s.pieces, at(p, 'pieces'), LIMITS.sidePieces)) {
+        const pp0 = at(p, 'pieces');
+        unique(s.pieces, pp0);
+        s.pieces.forEach((c, k) => {
+          const cp = at(pp0, k);
+          const PIECE = [
+            'id',
+            'control',
+            'piece',
+            'at',
+            'dx',
+            'dy',
+            'form',
+            'o',
+            'size',
+            'fine',
+            'w',
+            'h',
+            'show',
+            'vis',
+            'zoomAt',
+            'corners',
+            'relief',
+            'bg',
+            'fg',
+            'opacity',
+            'grow',
+            'locked',
+            'style',
+          ];
+          if (!fields(c, cp, PIECE)) return;
+          if (has(c, 'id')) id(c.id, at(cp, 'id'));
+          if (has(c, 'control') && serverId(c.control, at(cp, 'control')))
+            ref(c.control, at(cp, 'control'), ctls, 'control of this symbol');
+          if (has(c, 'piece')) serverId(c.piece, at(cp, 'piece'));
+          if (has(c, 'at')) oneOf(c.at, at(cp, 'at'), ['', ...POS8]);
+          for (const k2 of ['dx', 'dy'])
+            if (has(c, k2)) num(c[k2], at(cp, k2), -LIMITS.pieceOffset, LIMITS.pieceOffset, true);
+          if (has(c, 'form')) pattern(c.form, at(cp, 'form'), FORM, 24);
+          if (has(c, 'o')) oneOf(c.o, at(cp, 'o'), ORIENT);
+          if (has(c, 'size')) oneOf(c.size, at(cp, 'size'), PIECE_SIZES);
+          if (has(c, 'fine')) bool(c.fine, at(cp, 'fine'));
+          if (has(c, 'w')) num(c.w, at(cp, 'w'), LIMITS.pieceWidthMin, LIMITS.pieceWidthMax, true);
+          if (has(c, 'h')) num(c.h, at(cp, 'h'), LIMITS.pieceHeightMin, LIMITS.pieceHeightMax, true);
+          if (has(c, 'show')) oneOf(c.show, at(cp, 'show'), PIECE_SHOW);
+          if (has(c, 'vis')) oneOf(c.vis, at(cp, 'vis'), PIECE_VIS);
+          if (has(c, 'zoomAt')) num(c.zoomAt, at(cp, 'zoomAt'), LIMITS.zoomAtMin, LIMITS.zoomAtMax, true);
+          if (has(c, 'corners')) oneOf(c.corners, at(cp, 'corners'), CORNERS);
+          if (has(c, 'relief')) oneOf(c.relief, at(cp, 'relief'), RELIEF);
+          if (has(c, 'bg')) colour(c.bg, at(cp, 'bg'), true);
+          if (has(c, 'fg')) colour(c.fg, at(cp, 'fg'), true);
+          if (has(c, 'opacity')) num(c.opacity, at(cp, 'opacity'), LIMITS.pieceOpacityMin, 100, true);
+          if (has(c, 'grow')) bool(c.grow, at(cp, 'grow'));
+          if (has(c, 'locked')) bool(c.locked, at(cp, 'locked'));
+          if (has(c, 'style')) oneOf(c.style, at(cp, 'style'), ['', ...STYLE_IDS]);
+        });
+        const seen = new Set<string>();
+        s.pieces.forEach((c, k) => {
+          if (!isObj(c) || typeof c.control !== 'string' || typeof c.piece !== 'string') return;
+          const key = `${c.control}|${c.piece}`;
+          if (seen.has(key)) add(at(at(pp0, k), 'piece'), 'duplicate', 'this piece is already beside the symbol');
+          seen.add(key);
+        });
+      }
+    });
+  }
+
+  // —— panels ——
+  const action = (v: unknown, p: string) => {
+    if (!fields(v, p, ['do', 'entity', 'symbol', 'control', 'button'])) return;
+    const ok = has(v, 'do') && oneOf(v.do, at(p, 'do'), ACTIONS);
+    if (has(v, 'entity')) entity(v.entity, at(p, 'entity'), true);
+    if (has(v, 'symbol') && pattern(v.symbol, at(p, 'symbol'), ID, 64, true))
+      ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
+    if (has(v, 'control')) serverId(v.control, at(p, 'control'), true);
+    if (has(v, 'button')) serverId(v.button, at(p, 'button'), true);
+    if (!ok) return;
+    if (v.do === 'scene' && !(typeof v.entity === 'string' && SCENE.test(v.entity)))
+      add(at(p, 'entity'), 'rule', 'a scene shortcut needs a scene');
+    if (v.do === 'automation' && !(typeof v.entity === 'string' && AUTOMATION.test(v.entity)))
+      add(at(p, 'entity'), 'rule', 'an automation shortcut needs an automation');
+    if (v.do === 'open' && v.symbol === '') add(at(p, 'symbol'), 'rule', 'opening needs a symbol');
+    if (v.do === 'button' && (v.control === '' || v.button === ''))
+      add(p, 'rule', 'a button shortcut needs its control and button');
+  };
+  const timerShortcut = (v: unknown, p: string) => {
+    if (!fields(v, p, ['control', 'button', 'minutes'])) return;
+    if (has(v, 'control')) serverId(v.control, at(p, 'control'));
+    if (has(v, 'button')) serverId(v.button, at(p, 'button'));
+    if (has(v, 'minutes')) num(v.minutes, at(p, 'minutes'), 1, LIMITS.minutesMax, true);
+  };
+  const BLOCK_FIELDS: Record<BlockType, { required: string[]; optional?: string[] }> = {
+    hero: { required: ['scene', 'source', 'read'], optional: ['win', 'winSide', 'land', 'time', 'fabric'] },
+    tiles: { required: ['items'] },
+    chart: { required: ['source', 'period', 'style', 'color'] },
+    energy: { required: ['source'] },
+    controls: { required: ['symbol', 'control', 'mode', 'keys', 'names', 'icons', 'icon'] },
+    switches: { required: ['items'] },
+    alerts: { required: ['scope', 'space', 'max'] },
+    on: { required: ['space', 'allOff'] },
+    shortcuts: { required: ['items'] },
+    autos: { required: ['switches'] },
+    timers: { required: ['shortcuts', 'other'] },
+    readings: { required: ['symbol', 'open'] },
+    log: { required: ['symbol'] },
+  };
+  const COMMON = ['id', 'type', 'title', 'size', 'show'];
+  const blocks = (v: unknown, p: string, isNow: boolean) => {
+    if (!list(v, p, LIMITS.blocks)) return;
+    unique(v, p);
+    v.forEach((b, i) => {
+      const bp = at(p, i);
+      if (!isObj(b)) {
+        add(bp, 'type', 'must be an object');
+        return;
+      }
+      const typeOk = has(b, 'type') && oneOf(b.type, at(bp, 'type'), BLOCK_TYPES);
+      if (!typeOk) {
+        if (!has(b, 'type')) add(at(bp, 'type'), 'required', 'is required');
+        return;
+      }
+      const t = b.type as BlockType;
+      const spec = BLOCK_FIELDS[t];
+      fields(b, bp, [...COMMON, ...spec.required], spec.optional || []);
+      if (has(b, 'id')) id(b.id, at(bp, 'id'));
+      if (has(b, 'title')) text(b.title, at(bp, 'title'), 0, LIMITS.shortName);
+      if (has(b, 'size')) oneOf(b.size, at(bp, 'size'), BLOCK_SIZES);
+      if (has(b, 'show')) bool(b.show, at(bp, 'show'));
+      const items = (max: number, each: (x: Obj, xp: string) => void, keys: string[]) => {
+        if (!has(b, 'items') || !list(b.items, at(bp, 'items'), max)) return;
+        b.items.forEach((x, k) => {
+          const xp = at(at(bp, 'items'), k);
+          if (fields(x, xp, keys)) each(x, xp);
+        });
+      };
+      if (t === 'hero') {
+        if (has(b, 'scene')) oneOf(b.scene, at(bp, 'scene'), SCENES);
+        if (has(b, 'source')) entity(b.source, at(bp, 'source'), true);
+        if (has(b, 'read')) entity(b.read, at(bp, 'read'), true);
+        if (has(b, 'win')) oneOf(b.win, at(bp, 'win'), WINDOWS);
+        if (has(b, 'winSide')) oneOf(b.winSide, at(bp, 'winSide'), WINDOW_SIDES);
+        if (has(b, 'land')) oneOf(b.land, at(bp, 'land'), LANDS);
+        if (has(b, 'time')) oneOf(b.time, at(bp, 'time'), SKIES);
+        if (has(b, 'fabric')) colour(b.fabric, at(bp, 'fabric'), true);
+      } else if (t === 'tiles') {
+        items(
+          LIMITS.blockItems,
+          (x, xp) => {
+            if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
+            if (has(x, 'source')) entity(x.source, at(xp, 'source'));
+            if (has(x, 'sub')) entity(x.sub, at(xp, 'sub'), true);
+          },
+          ['name', 'source', 'sub'],
+        );
+      } else if (t === 'chart') {
+        if (has(b, 'source')) entity(b.source, at(bp, 'source'));
+        if (has(b, 'period')) oneOf(b.period, at(bp, 'period'), PERIODS);
+        if (has(b, 'style')) oneOf(b.style, at(bp, 'style'), CHART_STYLES);
+        if (has(b, 'color')) colour(b.color, at(bp, 'color'));
+      } else if (t === 'energy') {
+        if (has(b, 'source')) entity(b.source, at(bp, 'source'));
+      } else if (t === 'controls') {
+        const okS = has(b, 'symbol') && pattern(b.symbol, at(bp, 'symbol'), ID, 64, true);
+        if (okS) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
+        const okC = has(b, 'control') && serverId(b.control, at(bp, 'control'), true);
+        if (okS && okC) {
+          if (b.symbol !== '' && b.control !== '')
+            add(bp, 'rule', 'a control block shows a symbol or a control, not both');
+          else if (isNow && b.symbol === '' && b.control === '')
+            add(bp, 'rule', 'in Now a control block names its symbol or control');
+        }
+        if (has(b, 'mode')) oneOf(b.mode, at(bp, 'mode'), CONTROL_MODES);
+        if (has(b, 'keys') && b.keys !== null && list(b.keys, at(bp, 'keys'), LIMITS.blockKeys)) {
+          b.keys.forEach((k, j) => serverId(k, at(at(bp, 'keys'), j)));
+          uniqueStrings(b.keys, at(bp, 'keys'));
+        }
+        if (has(b, 'names'))
+          map(
+            b.names,
+            at(bp, 'names'),
+            LIMITS.blockKeys,
+            (k, kp) => keyPattern(k, kp, SERVER_ID),
+            (x, xp) => text(x, xp, 1, LIMITS.itemName),
+          );
+        if (has(b, 'icons'))
+          map(
+            b.icons,
+            at(bp, 'icons'),
+            LIMITS.blockKeys,
+            (k, kp) => keyPattern(k, kp, SERVER_ID),
+            (x, xp) => icon(x, xp),
+          );
+        if (has(b, 'icon')) icon(b.icon, at(bp, 'icon'), true);
+      } else if (t === 'switches') {
+        items(
+          LIMITS.blockItems,
+          (x, xp) => {
+            if (has(x, 'name')) text(x.name, at(xp, 'name'), 0, LIMITS.itemName);
+            if (has(x, 'source')) entity(x.source, at(xp, 'source'));
+            if (has(x, 'icon')) icon(x.icon, at(xp, 'icon'), true);
+          },
+          ['name', 'source', 'icon'],
+        );
+      } else if (t === 'alerts') {
+        if (has(b, 'scope')) oneOf(b.scope, at(bp, 'scope'), ALERT_SCOPES);
+        if (has(b, 'space') && pattern(b.space, at(bp, 'space'), ID, 64, true))
+          ref(b.space, at(bp, 'space'), spaceIds, 'space');
+        if (has(b, 'max')) num(b.max, at(bp, 'max'), 1, LIMITS.alertsMax, true);
+      } else if (t === 'on') {
+        if (has(b, 'space') && pattern(b.space, at(bp, 'space'), ID, 64, true))
+          ref(b.space, at(bp, 'space'), spaceIds, 'space');
+        if (has(b, 'allOff')) bool(b.allOff, at(bp, 'allOff'));
+      } else if (t === 'shortcuts') {
+        items(
+          LIMITS.blockItems,
+          (x, xp) => {
+            if (has(x, 'name')) text(x.name, at(xp, 'name'), 1, LIMITS.itemName);
+            if (has(x, 'icon')) icon(x.icon, at(xp, 'icon'), true);
+            if (has(x, 'action')) action(x.action, at(xp, 'action'));
+          },
+          ['name', 'icon', 'action'],
+        );
+      } else if (t === 'autos') {
+        if (has(b, 'switches')) bool(b.switches, at(bp, 'switches'));
+      } else if (t === 'timers') {
+        if (
+          has(b, 'shortcuts') &&
+          b.shortcuts !== null &&
+          list(b.shortcuts, at(bp, 'shortcuts'), LIMITS.timerShortcuts)
+        )
+          b.shortcuts.forEach((x, k) => timerShortcut(x, at(at(bp, 'shortcuts'), k)));
+        if (has(b, 'other')) bool(b.other, at(bp, 'other'));
+      } else if (t === 'readings' || t === 'log') {
+        if (has(b, 'symbol') && pattern(b.symbol, at(bp, 'symbol'), ID, 64, true))
+          ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
+        if (t === 'readings' && has(b, 'open')) bool(b.open, at(bp, 'open'));
+      }
+    });
+  };
+  if (has(doc, 'panels') && fields(doc.panels, 'panels', ['now', 'types', 'own'])) {
+    const panels = doc.panels;
+    if (has(panels, 'now') && fields(panels.now, 'panels.now', ['followSpace', 'blocks'])) {
+      const now = panels.now as Obj;
+      if (has(now, 'followSpace')) bool(now.followSpace, 'panels.now.followSpace');
+      if (has(now, 'blocks')) blocks(now.blocks, 'panels.now.blocks', true);
+    }
+    if (has(panels, 'types'))
+      map(
+        panels.types,
+        'panels.types',
+        SYMBOL_TYPE_IDS.length,
+        (k, kp) => {
+          if (!(SYMBOL_TYPE_IDS as readonly string[]).includes(k)) {
+            add(kp, 'enum', 'is not a symbol type');
+            return false;
+          }
+          return true;
+        },
+        (x, xp) => {
+          if (fields(x, xp, ['blocks']) && has(x, 'blocks')) blocks(x.blocks, at(xp, 'blocks'), false);
+        },
+      );
+    if (has(panels, 'own') && list(panels.own, 'panels.own', LIMITS.ownPanels)) {
+      unique(panels.own, 'panels.own');
+      panels.own.forEach((o, i) => {
+        const op = at('panels.own', i);
+        if (!fields(o, op, ['id', 'name', 'type', 'blocks'])) return;
+        if (has(o, 'id')) id(o.id, at(op, 'id'));
+        if (has(o, 'name')) text(o.name, at(op, 'name'), 1, LIMITS.shortName);
+        if (has(o, 'type')) oneOf(o.type, at(op, 'type'), SYMBOL_TYPE_IDS);
+        if (has(o, 'blocks')) blocks(o.blocks, at(op, 'blocks'), false);
+      });
+    }
+  }
+
+  // —— alerts ——
+  if (has(doc, 'alerts') && fields(doc.alerts, 'alerts', ['general', 'phones', 'rules'])) {
+    const al = doc.alerts;
+    if (has(al, 'general') && fields(al.general, 'alerts.general', ['offline', 'battery'])) {
+      const g = al.general as Obj;
+      if (has(g, 'offline') && fields(g.offline, 'alerts.general.offline', ['on', 'minutes'])) {
+        const o = g.offline as Obj;
+        if (has(o, 'on')) bool(o.on, 'alerts.general.offline.on');
+        if (has(o, 'minutes')) num(o.minutes, 'alerts.general.offline.minutes', 1, LIMITS.minutesMax, true);
+      }
+      if (has(g, 'battery') && fields(g.battery, 'alerts.general.battery', ['on', 'below'])) {
+        const o = g.battery as Obj;
+        if (has(o, 'on')) bool(o.on, 'alerts.general.battery.on');
+        if (has(o, 'below')) num(o.below, 'alerts.general.battery.below', 1, 100, true);
+      }
+    }
+    if (has(al, 'phones') && list(al.phones, 'alerts.phones', LIMITS.phones)) {
+      al.phones.forEach((x, i) => pattern(x, at('alerts.phones', i), NOTIFY, LIMITS.entity));
+      uniqueStrings(al.phones, 'alerts.phones');
+    }
+    if (has(al, 'rules') && list(al.rules, 'alerts.rules', LIMITS.rules)) {
+      unique(al.rules, 'alerts.rules');
+      al.rules.forEach((r, i) => {
+        const rp = at('alerts.rules', i);
+        const RULE = ['id', 'symbol', 'name', 'source', 'op', 'value', 'minutes', 'severity', 'notify', 'on'];
+        if (!fields(r, rp, RULE)) return;
+        if (has(r, 'id')) id(r.id, at(rp, 'id'));
+        if (has(r, 'symbol') && id(r.symbol, at(rp, 'symbol'))) ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
+        if (has(r, 'name')) text(r.name, at(rp, 'name'), 1, LIMITS.name);
+        if (has(r, 'source')) reading(r.source, at(rp, 'source'));
+        const okOp = has(r, 'op') && oneOf(r.op, at(rp, 'op'), RULE_OPS);
+        if (has(r, 'value')) {
+          const vp = at(rp, 'value');
+          if (typeof r.value === 'string') {
+            if (text(r.value, vp, 1, LIMITS.ruleText) && okOp && (r.op === '>' || r.op === '<'))
+              add(vp, 'rule', 'above and below compare numbers');
+          } else anyNum(r.value, vp);
+        }
+        if (has(r, 'minutes')) num(r.minutes, at(rp, 'minutes'), 0, LIMITS.minutesMax, true);
+        if (has(r, 'severity')) oneOf(r.severity, at(rp, 'severity'), SEVERITIES);
+        if (has(r, 'notify')) bool(r.notify, at(rp, 'notify'));
+        if (has(r, 'on')) bool(r.on, at(rp, 'on'));
+      });
+    }
+  }
+
+  // —— Now: automations and timer shortcuts ——
+  if (has(doc, 'automationsInNow') && list(doc.automationsInNow, 'automationsInNow', LIMITS.automationsInNow)) {
+    doc.automationsInNow.forEach((x, i) => pattern(x, at('automationsInNow', i), AUTOMATION, LIMITS.entity));
+    uniqueStrings(doc.automationsInNow, 'automationsInNow');
+  }
+  if (has(doc, 'timerShortcuts') && list(doc.timerShortcuts, 'timerShortcuts', LIMITS.timerShortcuts))
+    doc.timerShortcuts.forEach((x, i) => timerShortcut(x, at('timerShortcuts', i)));
+
+  // —— settings ——
+  if (has(doc, 'settings') && fields(doc.settings, 'settings', ['initialView', 'size', 'palette'])) {
+    const st = doc.settings;
+    if (
+      has(st, 'initialView') &&
+      st.initialView !== null &&
+      fields(st.initialView, 'settings.initialView', ['space', 'zoom'])
+    ) {
+      const v = st.initialView as Obj;
+      if (has(v, 'space') && pattern(v.space, 'settings.initialView.space', ID, 64, true))
+        ref(v.space, 'settings.initialView.space', spaceIds, 'space');
+      if (has(v, 'zoom')) num(v.zoom, 'settings.initialView.zoom', LIMITS.zoomMin, LIMITS.zoomMax);
+    }
+    if (has(st, 'size') && fields(st.size, 'settings.size', ['grow', 'whole', 'space', 'min', 'max'])) {
+      const z = st.size as Obj;
+      if (has(z, 'grow')) bool(z.grow, 'settings.size.grow');
+      const ok: Record<string, boolean> = {};
+      for (const k of ['whole', 'space', 'min', 'max'])
+        ok[k] = has(z, k) && num(z[k], `settings.size.${k}`, LIMITS.symbolScaleMin, LIMITS.symbolScaleMax);
+      if (ok.min && ok.max && (z.min as number) > (z.max as number))
+        add('settings.size.max', 'rule', 'must not be below the minimum');
+    }
+    if (has(st, 'palette') && list(st.palette, 'settings.palette', LIMITS.palette)) {
+      st.palette.forEach((c, i) => colour(c, at('settings.palette', i)));
+      uniqueStrings(
+        st.palette.map(c => (typeof c === 'string' ? c.toUpperCase() : c)),
+        'settings.palette',
+      );
+    }
+  }
+}
