@@ -5,11 +5,13 @@ symbols, the panels, the alerts and the home's settings. It is the first piece o
 port of the v24 mockup.
 
 - **Types and checks in the browser:** `src/hm-ui/model/schema.ts` (`HomeDocument`, `LIMITS`,
-  `SYMBOL_TYPES`, `validateHome`).
+  `SYMBOL_TYPES`, `FIELD_DEFAULTS`, `withDefaults`, `validateHome`, `resolveKey`).
 - **The same checks on the server:** `custom_components/homemanager/app_validation.py`
-  (`validate_home`). No websocket command uses it yet; `app/home/save` will (stage 3).
-- **Fixtures both run over:** `tests/fixtures/app-schema/` and `tests/fixtures/world-demo.json`
-  (see [Fixtures and tests](#fixtures-and-tests)).
+  (`FIELD_DEFAULTS`, `with_defaults`, `validate_home`). No websocket command uses it yet;
+  `app/home/save` will (stage 3).
+- **Fixtures both run over:** `tests/fixtures/app-schema/`, `tests/fixtures/world-demo.json` and,
+  for the demo's Home Assistant, `tests/fixtures/world-demo-ha.json` (see
+  [Fixtures and tests](#fixtures-and-tests)).
 
 The mockup is the only source. «Source» columns name the mockup function or constant and its line
 in the v24 mockup file `maqueta.html` (written `m:LINE`). The plan's `main:N` references are
@@ -19,50 +21,95 @@ here is invented.
 ## Contents
 
 1. [Rules for every field](#rules-for-every-field)
-2. [One coordinate system](#one-coordinate-system)
-3. [Top level](#top-level)
-4. [Plan and backgrounds](#plan-and-backgrounds)
-5. [Spaces](#spaces)
-6. [Symbols](#symbols)
-7. [Symbol types](#symbol-types)
-8. [Symbols and controls](#symbols-and-controls)
-9. [Panels](#panels)
-10. [Alerts](#alerts)
-11. [Now: starred automations and timer shortcuts](#now-starred-automations-and-timer-shortcuts)
-12. [Home settings](#home-settings)
-13. [Kept in this browser only](#kept-in-this-browser-only)
-14. [Interface state, never saved](#interface-state-never-saved)
-15. [From the mockup's names to the document's](#from-the-mockups-names-to-the-documents)
-16. [Validation](#validation)
-17. [Fixtures and tests](#fixtures-and-tests)
-18. [Open questions for stage 2](#open-questions-for-stage-2)
+2. [How the document grows](#how-the-document-grows)
+3. [One coordinate system](#one-coordinate-system)
+4. [Top level](#top-level)
+5. [Plan and backgrounds](#plan-and-backgrounds)
+6. [Spaces](#spaces)
+7. [Symbols](#symbols)
+8. [Symbol types](#symbol-types)
+9. [Symbols and controls](#symbols-and-controls)
+10. [Readings, sources and keys: one panel for many symbols](#readings-sources-and-keys-one-panel-for-many-symbols)
+11. [Panels](#panels)
+12. [Alerts](#alerts)
+13. [Now: starred automations](#now-starred-automations)
+14. [Home settings](#home-settings)
+15. [Kept in this browser only](#kept-in-this-browser-only)
+16. [Interface state, never saved](#interface-state-never-saved)
+17. [From the mockup's names to the document's](#from-the-mockups-names-to-the-documents)
+18. [Validation](#validation)
+19. [Fixtures and tests](#fixtures-and-tests)
+20. [Decided](#decided)
+21. [Open questions for stage 3](#open-questions-for-stage-3)
+22. [What the interface adds in later stages](#what-the-interface-adds-in-later-stages)
 
 ## Rules for every field
 
-- **Every field is required.** A field that may be empty says so (`''`, `null` or `[]`). Only the
-  hero block's window fields are optional. A field the schema does not name is a problem
-  (`unknown`), so nothing of the interface slips into the home by mistake.
+- **Every field is required** in a home that is checked. A field that may be empty says so (`''`,
+  `null` or `[]`). A stored home may lack only the fields of `FIELD_DEFAULTS`, which
+  `withDefaults` fills before the check ([How the document grows](#how-the-document-grows)). A
+  field the schema does not name is a problem (`unknown`), so nothing of the interface slips into
+  the home by mistake.
 - **Order:** lists keep the order the user sees (spaces in Ajustes, symbols for drawing, blocks
   in a panel). The first entity and the first control of a symbol are its main ones.
-- **Text** is counted in characters (Unicode code points), not bytes. A name may not be only
-  spaces and may not hold control characters (U+0000–U+001F, U+007F).
+- **Text** is counted in characters (Unicode code points), not bytes. A text that must not be
+  empty must also show something: one made only of spaces of any width, zero-width or filler
+  characters (U+00A0, U+3000, U+200B, U+3164…) is too short (`length`). No text may hold control
+  characters (U+0000–U+001F, U+007F–U+009F), line or paragraph separators (U+2028, U+2029) or
+  direction and format marks (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+206F, U+FFF9–U+FFFB)
+  (`pattern`). Emoji joined by U+200D are fine.
+- **Numbers** are finite and, where the field has no range of its own (data `min`/`max`, colour
+  ranges, a rule's value, a service value), within ±1 000 000 000 (`LIMITS.numberMax`), so
+  JavaScript and Python read the same number.
 - **Whole numbers** may be written `20` or `20.0`; `true` and `false` are never numbers.
+- **Minutes** are whole numbers: a rule waits 0–1440, «Un aparato deja de responder» and timers
+  1–1440.
 - **The home's size** is its compact JSON in UTF-8, as the server measures the current homes
   (`validation.py`): at most `LIMITS.homeBytes` = 3 MiB (`const.py` `MAX_CONFIGURATION_BYTES`). A
-  home over it gets that one problem and nothing else is checked.
+  home over it gets that one problem and nothing else is checked. The server's measure decides;
+  the browser's `homeBytes` may differ by a few bytes and warns at about 95 %.
 
 | Kind of value | Format | Used for |
 |---|---|---|
-| Id | `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 64 | the home, backgrounds, spaces, symbols, data items, side pieces, own panels, blocks, alert rules, image scopes |
+| Id | `^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 64 | the home, backgrounds, spaces, data items, side pieces, own panels, blocks, alert rules, image scopes |
+| Symbol id | `^[a-z0-9][a-z0-9_-]{0,63}$`: lowercase letters, digits, `_` and `-` | symbols ([Symbols](#symbols)) |
 | Server id | `^[a-z0-9][a-z0-9_-]{0,63}$` (as `rf_model.ID`) | controls, buttons and design pieces, which live on the server |
+| Reading id | `^[a-z][a-z0-9_]{0,39}$` | a symbol's readings ([Readings, sources and keys](#readings-sources-and-keys-one-panel-for-many-symbols)) |
+| Key | `^[a-z][a-z0-9_]{0,31}$` | an action of a symbol: `power`, `off`, `open`… |
 | Entity id | `^[a-z][a-z0-9_]*\.[a-z0-9_]+$`, ≤ 255 (as `validation.ENTITY`) | entities, readings, sources, sensors |
+| HA service | `^[a-z0-9_]+$`, ≤ 64 (as `timers.py`) | service actions |
 | Attribute | `^[A-Za-z0-9_]{1,80}$`, or `''` for the main state | readings, state source |
 | HA area id | `^[a-z0-9_]{1,64}$`, or `''` | spaces |
 | HA device id | `^[A-Za-z0-9_-]{1,64}$` | symbols |
 | Icon | `^[a-zA-Z][a-zA-Z0-9]{0,39}$`: a name of the mockup's icon set (`ICONS`, m:3593) | spaces, symbols, data items, blocks |
 | Colour | `#RRGGBB` | everything coloured; `''` where «automatic» is allowed |
 | HA page path | `/…` without spaces, ≤ 512 | gestures |
-| Link | `scheme:…` without spaces, ≤ 2048; never `javascript:`, `data:`, `vbscript:` or `file:` | gestures |
+| Link | `https://` and a host, or an app's own link (`tel:`, `intent://…`, `someapp:…`), without spaces, ≤ 2048 | gestures |
+
+Links: «Por seguridad sólo se abren enlaces https y de apps» (Gestos help, m:6096). Every scheme a
+browser opens by itself is refused (`WEB_SCHEMES`: `http`, `javascript`, `data`, `vbscript`,
+`file`, `blob`, `about`, `filesystem`, `ftp`, `ws`, `wss`, `view-source`), whatever its case;
+any other scheme is an app's.
+
+## How the document grows
+
+The interface and the server ship together, so a home rarely meets an older program; still, a
+home saved today must load tomorrow.
+
+- **A field added later arrives with a default.** It is written in `FIELD_DEFAULTS` (in
+  `schema.ts`, `app_validation.py` and `limits.json`, compared by both test suites) with the
+  value it takes when missing. `withDefaults(doc)` (TS) and `with_defaults(doc)` (Python) fill a
+  copy of the home; the server runs it on every home it reads or receives, the browser on every
+  home it gets, both before `validateHome`. They never throw and leave the input unchanged.
+- **The check stays strict.** After the defaults every field is required and an unknown field is
+  still a problem: a field is added to the schema and to `FIELD_DEFAULTS` in one change.
+- **A new value of a list** (a hero scene, a block type, a symbol type) needs no default: old
+  homes simply do not use it.
+- **Only a change that cannot be filled** (a field that changes meaning or shape) bumps
+  `schemaVersion`, with an upgrade step from the previous version in both languages. («Sin
+  migraciones» is about the old app's homes, not about this format.)
+- **Today's defaults:** an own panel's `name` (`''`) and the hero's window fields (`win` `roller`,
+  `winSide` `l`, `land` `garden`, `time` `auto`, `fabric` `''`, as `winOf24` m:10534).
 
 ## One coordinate system
 
@@ -71,15 +118,17 @@ place things the same way, in **shares of the plan**:
 
 - `x` goes from 0 (left edge) to 1 (right edge), `y` from 0 (top) to 1 (bottom), of the plan as
   drawn at rotation 0. Symbol positions and space zones use it. This is how the mockup's
-  «Más opciones» shows a position (`posX: 0.31`, steps of 0.01, m:5582 and m:6115) and how
+  «Más opciones» shows a position (`posX: 0.31`, steps of 0.01, m:5582 and m:6118) and how
   `src/model/polygon.ts` stores zones today.
 - `plan.size` (`w`, `h` in plan pixels) gives the shape and the scale. A length that must not
   stretch with the plan (a side piece's offset `dx`, `dy`, its `w`, `h`) is in plan pixels at
   100 % zoom. The mockup's own pixel positions (`KINDS[k].at`, m:4971; `ROOMS3`, m:7508) become
   shares by dividing by its plan size.
+- Shares are written rounded to **5 decimals** (one pixel of a 20000 px plan is 0.00005). The
+  validator does not count decimals; the interface rounds when it writes.
 - Zoom is a factor of the whole-house view (Uso's `zk`, 0.6–3, m:7382). The grid of Ajustes
-  (fine, normal, coarse: 10, 20 and 50 pixels of its plan, m:3016) only rounds where a symbol is
-  dropped; what is saved is still a share.
+  (fine 0.5 %, normal 1 %, coarse 2.5 % of the plan: 0.005, 0.01 and 0.025 in shares, help m:2956)
+  only rounds where a symbol is dropped; what is saved is still a share.
 - A background image is placed over the plan by its own `fit` (below); the image does not move
   what is on the plan.
 
@@ -99,7 +148,6 @@ not inside it.
 | `panels` | [Panels](#panels) | | `Paneles` (m:8870) |
 | `alerts` | [Alerts](#alerts) | | `AjAlerts19` (m:9455), `ALS0` (m:7675), the Ficha's Alerts module |
 | `automationsInNow` | entity id[] | ≤ 100, `automation.*`, unique | the star of `AUTO20` (m:9842) |
-| `timerShortcuts` | [TimerShortcut](#now-starred-automations-and-timer-shortcuts)[] | ≤ 12 | `QUICK22` (m:9060) |
 | `settings` | [Settings](#home-settings) | | Ajustes (m:2437 template, m:2887 state) |
 
 ## Plan and backgrounds
@@ -108,7 +156,7 @@ not inside it.
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
-| `size.w`, `size.h` | whole number | 100–20000 plan pixels | the plan's frame in `Uso` (m:7320); the first background sets it |
+| `size.w`, `size.h` | whole number | 100–20000 plan pixels | the plan's frame in `Uso` (m:7320); the first background sets it and it never changes by hand (side pieces are in plan pixels) |
 | `backgrounds` | Background[] | ≤ 24, ids unique | `SETS0` (m:9303) |
 | `active` | id or `''` | an id of `backgrounds`; `''` only when there is none | the background marked in use in `AjFondo19` |
 
@@ -126,7 +174,8 @@ Background:
 | `color` | colour | | `SETS0[].bg`, the colour behind the image |
 
 ImageRef: the image itself is stored by the server, as the images of the current homes
-(`images.py`).
+(`images.py`). `w` and `h` are the image's own pixels, so the interface knows its shape before
+loading it; the current homes keep a `box` per image instead (`validation.py` l.922–927).
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
@@ -144,31 +193,35 @@ At most 48 different images per home (`images.py` `MAX_IMAGES`).
 | `id` | id | unique | `SPACES0[].id` (m:9308) |
 | `name` | text | 1–60 | `SPACES0[].name` |
 | `icon` | icon | | `SPACES0[].icon` |
-| `zone` | Geom or `null` | 1–8 rings of 3–200 points, each point `[x, y]` in 0…1; outer ring first, then holes (as `polygon.ts`) | `SPACES0[].zone` (yes/no in the mockup); the shape is drawn in stage 3's zone editor |
-| `area` | HA area id or `''` | | `SPACES0[].area`, «Áreas de HA» in `AjFondo19` |
+| `zone` | Geom or `null` | 1–8 rings of 3–64 points, each point `[x, y]` in 0…1; outer ring first, then holes (as `polygon.ts`) | `SPACES0[].zone` (yes/no in the mockup); the shape is drawn in stage 3's zone editor |
+| `area` | HA area id or `''` | two spaces may share an area; whether it still exists in HA is the interface's to show | `SPACES0[].area`, «Áreas de HA» in `AjFondo19` (m:9390) |
 
 A space without a zone still exists (it groups symbols and appears in lists) but has no place on
-the plan. Its label is drawn at the middle of its zone.
+the plan. Its label (the space's name, a button that zooms to it) is drawn at the **top-left
+inside the bounding box of its zone**, as Uso draws it (m:7401, `ROOMS3` m:7508).
+
+64 points a ring is plenty for a room and keeps the largest home the limits allow (100 spaces of 8
+rings) near 1 MB of coordinates; at 200 points it came close to 3 MiB.
 
 ## Symbols
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
-| `id` | id | unique | Más opciones › ID (m:6115) |
+| `id` | symbol id | unique | made when the symbol is added; Más opciones › ID shows it read-only (m:6116) |
 | `type` | [symbol type](#symbol-types) | | `kind` (`KIND_LIST`, m:3875) |
 | `name` | text | 1–80 | `name` (m:5568) |
 | `icon` | icon | | `KINDS[k].icon` (m:4971) |
-| `space` | id or `''` | a space of the home; `''` = outside every space | `room` (m:5568) |
+| `space` | id or `''` | a space of the home; `''` = outside every space | `room` (m:5568); for a portable symbol the server sets it from the zones on each move (below) |
 | `position.x`, `.y` | number | 0…1 | `posX`, `posY` (m:5582) |
-| `mobility` | `fixed`, `editable`, `portable` | | `mobility` (m:5582, Más opciones m:6115) |
+| `mobility` | `fixed`, `editable`, `portable` | | `mobility` (m:5582, Más opciones m:6117) |
 | `infra` | true/false | | `infra` (m:5568): infrastructure, hidden with that layer |
 | `panel` | id or `''` | an own panel of the **same type**; `''` = the type's panel | «Que tenga su propio panel» / «Usar en otro símbolo» in `Paneles` (m:8870) |
 | `entities` | entity id[] | ≤ 32, unique; the first is the main one | `device` (m:5571) and the HA links of `links` (`Devices19`, m:9100) |
 | `haDevices` | HA device id[] | ≤ 8, unique | the HA device chosen in «Agregar aparato» |
 | `controls` | server id[] | ≤ 8, unique; the first is the main one | `via`, `remote`, `links` (m:5578) — see [Symbols and controls](#symbols-and-controls) |
 | `standalone` | true/false | when true, `entities`, `haDevices` and `controls` are empty | «No necesita vínculo» (m:5934) |
-| `readings` | ReadingRef[] | ≤ 32, unique; each entity is one of `entities` | `readings` checkboxes (m:5571, `Devices19`) |
-| `stateSource` | StateSource | | Más opciones › State source (m:6115–6123) |
+| `readings` | SymbolReading[] | ≤ 32, ids unique, each entity + attribute once; each entity is one of `entities` | `readings` checkboxes (m:5571, `Devices19`) |
+| `stateSource` | StateSource | | Más opciones › State source (m:6119–6122) |
 | `modules` | list of `device`, `indicators`, `rules`, `gestures`, `anim`, `controls` | unique | `mods` (m:5570), `ORDER` (m:5849) |
 | `look` | Look | | the Look module (m:5911–5923) |
 | `data` | DataItem[] | ≤ 12, ids unique | `data` (m:5560, m:5572, m:5939) |
@@ -177,17 +230,27 @@ the plan. Its label is drawn at the middle of its zone.
 | `gestures.tap`, `.hold` | Gesture | | `tap`/`tapX`, `hold`/`holdX` (m:5575–5577), m:6096 |
 | `pieces` | SidePiece[] | ≤ 4, ids unique, one control piece at most once | the side pieces of `PerifStage19` (m:9146) |
 
-ReadingRef: `{ entity, attribute }` — an entity id and an attribute, `''` for the main state.
+**The symbol's id.** «Más opciones › ID» shows it read-only (m:6116, where the mockup shows the
+main entity's object id). When a symbol is added the interface makes it from the main entity's
+object id (`climate.lounge_ac` → `lounge_ac`), else from the name (`Desk lamp` → `desk-lamp`),
+adding `-2`, `-3`… if taken. It never changes afterwards, even when the entity does.
+
+**A portable symbol's space.** `app/home/move` (stage 3) sends only positions; for a portable
+symbol the server sets `space` to the space whose zone holds the new position. A symbol outside
+every zone keeps the space it had, as «Revisar espacios» allows (m:9367).
+
+SymbolReading: `{ id, entity, attribute }` — a reading the symbol offers, see
+[Readings, sources and keys](#readings-sources-and-keys-one-panel-for-many-symbols).
 
 StateSource (PLAN §5, «Fuente de estado y tipo de lectura»):
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
-| `entity` | entity id or `''` | required when `readingType` is `reported` | Entity (m:6121), `stateEntity` |
+| `entity` | entity id or `''` | required when `readingType` is `reported` | Entity (m:6120), `stateEntity` |
 | `attribute` | attribute or `''` | `''` = main state | Attribute, placeholder «Main state» (m:6121), `stateAttr` |
 | `readingType` | `reported`, `measured`, `sendOnly` | | Reading type (m:6122), `feedback`: `optimistic`, `measured`, `transmitter` |
-| `sensor` | entity id or `''` | required when `measured`: the power sensor | PLAN §5 |
-| `threshold` | number | 0–100000 W, default 10 | PLAN §5 |
+| `sensor` | entity id or `''` | required when `measured`: the power sensor | PLAN §5; the mockup has no field for it yet: the interface adds «Sensor» when «Medido» is chosen (stage 3) |
+| `threshold` | number | 0–100000 W, default 10 | PLAN §5; the interface adds «Umbral» beside «Sensor» (stage 3) |
 
 Look:
 
@@ -206,7 +269,7 @@ DataItem (a value or a mark drawn on the symbol, m:5560, `SHOW` m:5542):
 |---|---|---|---|
 | `id` | id | unique on the symbol | `id` |
 | `show` | `text`, `badge`, `ring`, `fill`, `border`, `led`, `iconColor` | `ring`, `border`, `fill`, `iconColor` at most once per symbol (`SINGLE20`, m:9625) | `show` |
-| `source` | ReadingRef | any entity of the home, not only the symbol's (`DataSrcPick19`, m:9634) | `src` |
+| `source` | SourceRef | a reading of the symbol (`{ reading }`) or any entity of the home (`{ entity, attribute }`, `DataSrcPick19`, m:9634) | `src` |
 | `visible` | true/false | | `visible` |
 | `pos` | one of 9 points `nw n ne w c e sw s se` | `c` only for `text` (m:5961) | `pos`, `POS` (m:3671) |
 | `icon` | icon or `''` | | `icon` |
@@ -254,7 +317,7 @@ Gesture (what a tap and a long press do, `G_GROUPS` m:5834):
 | `mobile` | link or `''` | the link used on a phone | `tapX.mobile` (m:6103) |
 | `fallback` | `''`, `more-info`, `screen`, `panel` | what opens if the link fails | `tapX.fallback` (m:6103) |
 | `control`, `piece` | server id or `''` | | «Usar un control»: the mockup stores the piece id in `tap` |
-| `options` | `{ label, do, path, url }`[] | ≤ 4; `label` 1–40; `do` one of `''`, `@screen`, `@more-info`, `@navigate`, `@url` (`SIMPLE`, m:5841) | `tapX.options` |
+| `options` | `{ label, do, path, url }`[] | 2–4; `label` 1–40; `do` one of `''`, `@screen`, `@more-info`, `@navigate`, `@url` (`SIMPLE`, m:5841); `@navigate` needs `path`, `@url` needs `url` | `tapX.options`; the mockup's option rows (m:6103) have no path or address input yet: the interface adds it in stage 3 |
 
 SidePiece (a piece of a control drawn beside the symbol on the plan; `newCtl` `plan` m:4728,
 drawn at m:5758–5779, edited in `PerifStage19` m:9146):
@@ -325,10 +388,72 @@ above), then what is only read. The user can always change the type.
 - **Ids stay.** Renaming a button or a piece changes its name only. Button ids of a deleted
   button are never reused (as `retired_buttons` today). Duplicating a control copies its design
   with the same button ids.
-- **What the home points at:** side pieces and `@piece` gestures name `control` + `piece`;
-  control blocks name `keys` (button ids) of a control; shortcuts and timers name `control` +
-  `button`. When a button is deleted the server removes it from the design
-  (`remove_layout_button` today) and from the home's references to it.
+- **What the home points at:** side pieces and `@piece` gestures name `control` + `piece`; a
+  control block that names a `control` lists button ids of it. Everything else acts by **keys**
+  (actions of a symbol, resolved per symbol, see below), so it never names a button. When a
+  button is deleted the server removes it from the design (`remove_layout_button` today) and from
+  the home's references to it; when a piece is deleted it removes the side pieces and `@piece`
+  gestures that name it (the gesture falls back to `''`).
+
+## Readings, sources and keys: one panel for many symbols
+
+A type's panel is used by every symbol of that type (Paneles, «Símbolos con este panel»,
+m:8958–8960): two airs open the same panel and each must show its own readings and buttons. So a
+type's panel **names no symbol, control or entity**; it names what to show by kind and what to
+do by action, and both are resolved for the symbol that opens it.
+
+**Readings.** A symbol's `readings` are what it offers, each with an id that says what it
+measures, so the same id finds the same kind of reading on every symbol:
+
+| Reading | Id | Example |
+|---|---|---|
+| a sensor or binary sensor with a device class | the device class | `sensor.lounge_temperature` → `temperature`, `binary_sensor.back_door` → `door` |
+| another entity's own state, or a sensor with no class | `state` | `climate.lounge_ac` → `state` |
+| an attribute | the attribute's name | `cover.lounge_blind` `current_position` → `current_position` |
+| a second one of a kind | `_2`, `_3`… | `temperature_2` |
+
+The interface makes the id when the reading is ticked (`Devices19`) and never changes it.
+
+**Sources.** A `SourceRef` is either `{ reading }` (a reading of the symbol, by id) or
+`{ entity, attribute }` (any entity, `attribute: ''` = its main state):
+
+| Where | May use | Why |
+|---|---|---|
+| a type's panel | `{ reading }` only | it serves every symbol of its type |
+| an own panel | both | it serves the symbols that chose it; it may also show another entity |
+| Now | `{ entity, attribute }` only | Now has no symbol of its own |
+| a symbol's data item | both | the symbol is known; the Ficha also offers other entities |
+| an alert rule | `{ reading }` of the rule's symbol | the Ficha's and Ajustes' alert editors offer only its readings (`READ` m:6085, m:9476); watching any entity is an automation |
+
+A block whose reading a symbol does not have is **left out for that symbol** (a robot with no
+battery reading shows no battery tile).
+
+**Keys.** A key is an action of a symbol: `power`, `off`, `open`, `stop`, `close`, `temp_up`… (the
+mockup's `FULLHAS22` m:8984, `DEVKEYS20` m:8754, `AKEYS20` m:9863). `resolveKey(symbol, key,
+buttonsOf)` turns it into what to send:
+
+1. the button with that id on the first of the symbol's `controls` that has it;
+2. else a service of the symbol's main entity: `KEY_SERVICES[key][domain]` (`off` on a `light`
+   → `light.turn_off`, `open` on a `cover` → `cover.open_cover`…);
+3. else nothing: the key is left out for that symbol.
+
+So one cover panel with `open`, `stop`, `close` presses the buttons of a blind with a control and
+calls `cover.open_cover` on a blind without one (both in `world-demo.json`). The keys a type offers
+and `KEY_SERVICES` are a first list; stage 3 completes them with the controls' real buttons.
+
+**Actions** (shortcuts and timers):
+
+| `do` | Fields | Meaning | Type's panel | Own panel | Now |
+|---|---|---|---|---|---|
+| `key` | `symbol` (symbol id or `''`), `key` | a key of a symbol; `''` = the panel's own symbol | `symbol` must be `''` | either | `symbol` must be named |
+| `service` | `entity`, `service`, `data` | a HA service of the entity's own domain with ≤ 2 values (`brightness_pct`, `percentage`, `position`, `volume_level`, `temperature`, `hvac_mode`; a number, or a text 0–40), as `timers.py` l.42–62 takes it; a learned button is its `button.*` entity with `press` | no | yes | yes |
+| `scene` | `entity` (`scene.*`) | turn a scene on | yes | yes | yes |
+| `automation` | `entity` (`automation.*`) | run an automation | yes | yes | yes |
+| `open` | `symbol` (a symbol id) | open the symbol's panel | no | yes | yes |
+
+Shortcuts may use every `do`; timers only `key` and `service`. A timer started from a panel is
+sent to the server as `timers.py` takes it: the interface resolves a `key` first (a button is
+pressed by its `button.*` entity).
 
 ## Panels
 
@@ -338,8 +463,8 @@ above), then what is only read. The user can always change the type.
 |---|---|---|---|
 | `now.followSpace` | true/false | Now shows the space being looked at | «Ahora» panel (`PANEL_KINDS` m:8679) |
 | `now.blocks` | Block[] | ≤ 30, ids unique | `Paneles` › Now |
-| `types` | map type → `{ blocks }` | keys are symbol types; a missing type uses its template (`template19`, m:8688) | `panels[kind]` in `Paneles` |
-| `own` | `{ id, name, type, blocks }`[] | ≤ 60, ids unique, `name` 1–60 | «Que tenga su propio panel» |
+| `types` | map type → `{ blocks }` | keys are symbol types; a missing type uses its template (`template19`, m:8688); «Volver a como venía» removes the entry | `panels[kind]` in `Paneles` |
+| `own` | `{ id, name, type, blocks }`[] | ≤ 60, ids unique, `name` 0–60 (`''` = the symbol's name; may be missing, see `FIELD_DEFAULTS`) | «Que tenga su propio panel» (m:8959) copies the panel and has no name field |
 
 Every block (`nb()`, m:8678; catalogue `CATALOG19`, m:8737; drawn by `Block19`, m:8799):
 
@@ -347,7 +472,7 @@ Every block (`nb()`, m:8678; catalogue `CATALOG19`, m:8737; drawn by `Block19`, 
 |---|---|---|
 | `id` | id | unique in the panel |
 | `type` | one of the block types below | |
-| `title` | text | 0–60; `''` = the block's own name |
+| `title` | text | 0–60; `''` = the block's default title: the title of the block with the same id in the panel's template (`template19`) when it came from one, else its name in `CATALOG19`; both in the user's language |
 | `size` | `full`, `half` | |
 | `show` | true/false | |
 
@@ -355,21 +480,23 @@ And by type:
 
 | Type | Fields | Source |
 |---|---|---|
-| `hero` | `scene` (`window`, `fan`, `light`, `ac`, `purifier`, `plant`, `tv`, `robot`), `source` and `read` (entity id or `''`); optional for the window: `win` (`roller`, `venetian`, `vertical`, `curtains`, `curtain`, `WIN_TYPES24` m:10530), `winSide` (`l`, `r`), `land` (`garden`, `sky`, `city`), `time` (`auto`, `day`, `sunset`, `night`, `SKY23` m:10503), `fabric` (colour or `''`) | hero editor, `winOf24` (m:10534) |
-| `tiles` | `items`: ≤ 12 `{ name 0–40, source entity, sub entity or '' }` | tiles editor |
-| `chart` | `source` entity, `period` (`24h`, `7d`, `30d`), `style` (`line`, `bars`), `color` | chart editor |
-| `energy` | `source` entity | energy editor |
-| `controls` | `symbol` (id or `''`) **or** `control` (server id or `''`), not both; `''` in both = the panel's own symbol (not allowed in Now); `mode` (`full`, `keys`, `one`); `keys` (button ids, ≤ 24, or `null` = all); `names` and `icons` (maps button → text 1–40 / icon); `icon` | `KeysEd22` (m:8999), `FULLHAS22` (m:8984), `DEVKEYS20` (m:8754) |
-| `switches` | `items`: ≤ 12 `{ name 0–40, source entity, icon or '' }` | switches editor |
+| `hero` | `scene` (`window`, `fan`, `light`, `ac`, `purifier`, `plant`, `tv`, `robot`); `source` (SourceRef, or `null` = the panel's symbol, never `null` in Now) and `read` (SourceRef or `null`); the window: `win` (`roller`, `venetian`, `vertical`, `curtains`, `curtain`, `WIN_TYPES24` m:10530), `winSide` (`l`, `r`), `land` (`garden`, `sky`, `city`), `time` (`auto`, `day`, `sunset`, `night`, `SKY23` m:10503), `fabric` (colour or `''`), filled by `FIELD_DEFAULTS` when missing | hero editor, `winOf24` (m:10534) |
+| `tiles` | `items`: ≤ 12 `{ name 0–40, source SourceRef, sub SourceRef or null }` | tiles editor |
+| `chart` | `source` SourceRef, `period` (`24h`, `7d`, `30d`), `style` (`line`, `bars`), `color` | chart editor |
+| `energy` | `source` SourceRef | energy editor |
+| `controls` | `symbol` (symbol id or `''`) **or** `control` (server id or `''`), not both; both `''` = the panel's own symbol (never in Now); in a type's panel both must be `''` («Este aparato», `ctlGroups22` m:8973); `mode` (`full`, `keys`, `one`); `keys` (≤ 24, or `null` = all in `full`, the first three in `keys`); `names` and `icons` (maps key → text 1–40 / icon); `icon`. Keys are button ids when the block names a `control`, else keys of the symbol | `KeysEd22` (m:8999), `FULLHAS22` (m:8984), `DEVKEYS20` (m:8754) |
+| `switches` | `items`: ≤ 12 `{ name 0–40, source SourceRef, icon or '' }` | switches editor |
 | `alerts` | `scope` (`all`, `warn`, `crit`), `space` (id or `''`), `max` (1–10) | alerts editor |
 | `on` | `space` (id or `''`), `allOff` (true/false) | «Prendido ahora» |
-| `shortcuts` | `items`: ≤ 12 `{ name 1–40, icon or '', action }`; action `{ do, entity, symbol, control, button }` with `do` `scene` (needs a `scene.*`), `automation` (needs an `automation.*`), `open` (needs `symbol`), `button` (needs `control` and `button`) | `ACTS20` (m:8763) |
+| `shortcuts` | `items`: ≤ 12 `{ name 1–40, icon or '', action }`; an [action](#readings-sources-and-keys-one-panel-for-many-symbols) of any `do` | `ACTS20` (m:8763) |
 | `autos` | `switches` (true/false: show the on/off switch) | `AutosEd22` (m:9051), `b.sw` |
-| `timers` | `shortcuts` (TimerShortcut[] ≤ 12, or `null` = the home's), `other` (true/false) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` |
-| `readings` | `symbol` (id or `''` = the panel's), `open` | `Block19` |
-| `log` | `symbol` (id or `''`) | `Block19` |
+| `timers` | `shortcuts`: ≤ 12 `{ minutes 1–1440, action }`, the action a `key` or a `service`; `other` (true/false: offer another time) | `TimersEd22` (m:9083), `b.quick \|\| QUICK22` (m:9060, `{ dev, key, min }`) |
+| `readings` | `symbol` (symbol id, or `''` = the panel's: always `''` in a type's panel, never in Now), `open` (the list starts open) | `Block19` (m:8828), `b.dev`, `b.openList` |
+| `log` | `symbol` (as `readings`) | `Block19` (m:8832), `b.dev` |
 
-An own panel serves only symbols of its `type` (a symbol's `panel` must match).
+An own panel serves only symbols of its `type` (a symbol's `panel` must match). Timer shortcuts
+live in their block: a new timers block starts with the product's list (as `QUICK22`), written
+into the block.
 
 ## Alerts
 
@@ -378,11 +505,11 @@ rules of its symbol; Ajustes › Alerts shows all of them: one list, two doors t
 
 | Field | Type | Limits | Source |
 |---|---|---|---|
-| `general.offline.on` | true/false | | `off` (m:7684) |
-| `general.offline.minutes` | whole number | 1–1440, default 10 | `offMin` |
+| `general.offline.on` | true/false | | `gen.off` of `AjAlerts19` (m:9457, mounted at m:3143) |
+| `general.offline.minutes` | whole number | 1–1440, default 10 | `gen.offMin` (m:9467) |
 | `general.battery.on` | true/false | | `bat` |
 | `general.battery.below` | whole number | 1–100 %, default 15 | `batPct` |
-| `phones` | entity-like id[] | ≤ 10, `notify.*`, unique | where `notify` sends (not in the mockup) |
+| `phones` | entity-like id[] | ≤ 10, `notify.*`, unique | where every rule with `notify` sends; the mockup has «Al teléfono» per rule (m:9480) but no picker: Ajustes › Alertas gets one (stage 3); with an empty list the interface warns on rules that notify |
 | `rules` | Rule[] | ≤ 300, ids unique | `ALS0` (m:7675), `KINDS[k].alerts` (m:4971) |
 
 Rule:
@@ -392,7 +519,7 @@ Rule:
 | `id` | id | unique | `id` |
 | `symbol` | id | a symbol of the home | `dev` |
 | `name` | text | 1–80 | `name` |
-| `source` | ReadingRef | | `read` / `src` |
+| `source` | `{ reading }` | a reading of the rule's symbol | `read` / `src` (Ficha m:6085, Ajustes m:9476) |
 | `op` | `>`, `<`, `=`, `!=` | | `op` (`≠` in the mockup) |
 | `value` | number or text 1–64 | `>` and `<` need a number | `val` / `value` |
 | `minutes` | whole number | 0–1440 | `dur` |
@@ -400,12 +527,12 @@ Rule:
 | `notify` | true/false | | `phone` / `notify` |
 | `on` | true/false | | `on` |
 
-## Now: starred automations and timer shortcuts
+## Now: starred automations
 
-- `automationsInNow`: the automations starred in Automatizaciones (`AUTO20`, m:9842) and shown in
-  Now's automations block, by entity id.
-- `timerShortcuts`: `{ control, button, minutes }` — after `minutes` (1–1440), press `button` of
-  `control`. The home's list (`QUICK22`, m:9060); a timers block may hold its own.
+`automationsInNow`: the automations starred in Automatizaciones (`AUTO20`, m:9842–9850) and shown
+in Now's automations block, by entity id. When HA renames an automation's entity id the server
+updates the list (as it does for deleted buttons). Timer shortcuts are kept in each timers block
+(see [Panels](#panels)); there is no home-wide list.
 
 ## Home settings
 
@@ -418,6 +545,10 @@ Rule:
 | `size.whole` | number | 50–250 % | `house` |
 | `size.space` | number | 50–250 % | `roomV` |
 | `size.min`, `size.max` | number | 50–250 %, `min` ≤ `max` | `min`, `max` |
+
+A symbol's drawn size = the home's size (`size.whole` over the whole house, `size.space` inside a
+space; clamped to `min`–`max` when `grow`, m:3023) × the symbol's `look.scale` (or
+`look.roomScale`) ÷ 100 («Cada símbolo puede tener igual su propio tamaño», m:2957).
 | `palette` | colour[] | ≤ 24, unique (case ignored) | «Mi paleta», `mine` (m:5569, m:5921) |
 
 ## Kept in this browser only
@@ -464,7 +595,11 @@ Saved with the control, not with the home: `controls` (the pieces), `canvas`, `t
 | `mods` | `modules` |
 | `device` | `entities[0]` |
 | `via`, `remote`, `links` | `controls`, `entities`, `haDevices` |
-| `readings` (map key → shown) | `readings` (list of what is shown) |
+| `readings` (map key → shown) | `readings` (list of `{ id, entity, attribute }`, the key becoming the id) |
+| `QUICK22` `{ dev, key, min }`, `b.quick` | timers block `shortcuts`: `{ minutes, action: { do: 'key', symbol, key } }` |
+| `ACTS20` `scene:…`, `open:…` | shortcut `action` `{ do: 'scene', entity }`, `{ do: 'open', symbol }` |
+| block `src`, `sub` (entity) | `source`, `sub` (SourceRef) |
+| block `dev` | `symbol` |
 | `data[].src` | `data[].source` |
 | `data[].decimals` `''`/`'0'`… | `null`/`0`… |
 | `alertLook.halo` | dropped (`alertLook.anim` replaced it) |
@@ -491,8 +626,11 @@ throw. Each problem is `{ path, code, message }`:
 
 Each field gives at most one problem of its own; a list or object that has the wrong type is not
 looked into. References are checked inside the home (spaces, symbols, own panels, backgrounds,
-a symbol's own controls). That a control, button or piece exists on the server is checked by the
-save command in stage 3, which has the controls at hand.
+a symbol's own controls and readings). That a control, button or piece exists on the server is
+checked by the save command in stage 3, which has the controls at hand.
+
+Run `withDefaults` first ([How the document grows](#how-the-document-grows)). The invalid examples
+are the cases of `cases.json`; there is no folder of invalid homes.
 
 ## Fixtures and tests
 
@@ -500,72 +638,77 @@ save command in stage 3, which has the controls at hand.
 |---|---|
 | `tests/fixtures/app-schema/valid/minimal.json` | the smallest valid home |
 | `tests/fixtures/app-schema/valid/size.json` | 25 spaces, 40 symbols (6 data items each, 2 side pieces on those with a control), 10 own panels: about 180 KB, well under 3 MiB; built by `make.mjs` |
-| `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, two symbols of each full type and one of each other type, every block type, 2 own panels, 4 alert rules |
-| `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid |
-| `tests/fixtures/app-schema/limits.json` | `LIMITS` and every list of allowed values, read by both test suites |
+| `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, two symbols of each full type (on the cover panel one with a control and one without), one or two of each other type, every block type, 2 own panels, 4 alert rules |
+| `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names, and every control with its buttons and pieces |
+| `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid. An edit sets, deletes or pushes a value, or `zones` fills every space with the biggest zones; a case with `"defaults": true` runs `withDefaults` before the check |
+| `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values and `FIELD_DEFAULTS`, read by both test suites |
 | `tests/fixtures/app-schema/make.mjs` | builders with the defaults of a new symbol, block and home; `node tests/fixtures/app-schema/make.mjs` rewrites `size.json` |
 
 `tests/model/app-schema.test.mjs` (Node, part of `npm test`) and
 `tests/integration/test_app_validation.py` (pytest) run both validators over every fixture and
-expect the same problems.
+expect the same problems. The Node test also checks that everything the demo names exists in
+`world-demo-ha.json` and resolves every key and reading of each type's panel on every symbol of
+the type.
 
-## Open questions for stage 2
+## Decided
 
-Choices made here where the mockup or the plan leaves room. Each is easy to change while no home
-is saved in this format.
+The questions of the first draft, answered with the external review (`esquema-revision-1.md`):
 
-1. **Background fit.** The mockup keeps `fit {k, x, y, r}` in pixels of its preview. The
-   document keeps the scale in %, the offset in shares of the plan (−1…1) and quarter turns.
-   Check against `AjFondo19` when it is ported.
-2. **Image size in the reference.** `ImageRef.w`, `h` hold the image's own pixels so the
-   interface knows its shape before loading it. `images.py` keeps a `box` for the current homes;
-   stage 3 may take it from there instead.
-3. **Plan size.** `plan.size` is set when the first background is uploaded (its shape) and
-   kept when backgrounds change. Whether the user can change it by hand is open.
-4. **Space labels.** The mockup places each space's label (`ROOMS3`); the document draws it at
-   the middle of the zone. Add `label {x, y}` if stage 3 needs to move it.
-5. **Spaces and HA areas.** One area per space, and two spaces may share an area; nothing checks
-   that the area exists in HA.
-6. **Starred automations by entity id.** Renaming an automation's entity id in HA loses the
-   star. The automation's own id (`attributes.id`) would survive it but not every automation
-   has one.
-7. **Timer shortcuts name a control**, not a symbol (the mockup's `dev`): a timer keeps working
-   when the symbol is deleted, and a symbol with two controls has no doubt about which one.
-8. **Where alerts notify.** The mockup has «notify» per rule but no place that picks the phones;
-   `alerts.phones` (notify services) is the home's list, used by every rule with `notify`.
-9. **Rule sources** may name any entity; the Ficha offers the symbol's readings first. Whether a
-   rule must use one of its symbol's readings is open.
-10. **Modules are saved per symbol** (`mods`): removing a module of the Ficha hides it for that
-    symbol only.
-11. **Block titles:** `''` shows the block's own name; templates leave every title empty.
-12. **Type panels:** a type with no entry in `panels.types` uses its template; «Volver a como
-    venía» removes the entry.
-13. **Own panels that no symbol uses** are kept (the user may link one again); they could be
-    removed when the last symbol stops using them.
-14. **An own panel serves one type.** «Usar en otro símbolo» only offers symbols of the same
-    type, and the validator checks it.
-15. **Hero scenes for the new types** (`energy`, `fridge`, `door`, `climate`, `custom`) do not
-    exist yet; stage 4 adds them to `SCENES`.
-16. **Side piece forms** are checked by shape only; the list of forms per function comes with
-    the design editor (stage 5).
-17. **A side piece or `@piece` gesture whose piece is deleted** from the design: the server could
-    remove it (as for buttons) or the interface could show a gap. Decide in stage 5.
-18. **The design's full schema** (`DesignPiece` look fields, canvas) is left to stage 5; only
-    the fields that name buttons are typed here.
-19. **Limits of my choosing:** 200 symbols, 100 spaces, 24 backgrounds, 60 own panels, 30
-    blocks per panel, 12 items per block, 300 rules, 12 data items and 4 side pieces per symbol.
-    Only 3 MiB, 48 images and 16384 px come from the server's code.
-20. **Icons** are checked by the shape of the name, not against the icon set (the set lives in
-    the generated parts).
-21. **Several homes** (`HOMES19`): one document per home. Which home is active and the list of
-    homes is the server's, outside the documents.
-22. **`world-demo.json` is a plain home.** The demo mode may need HA states and controls beside
-    it; that wrapper is for stage 3 to choose.
-23. **Size settings:** `size.whole` and `size.space` are the home-wide sizes; a symbol's
-    `look.scale` and `look.roomScale` multiply them. The mockup has both and does not say how
-    they combine.
-24. **One centred text:** only `text` items may sit at `c`; if two do, the first is drawn (as
-    the mockup does). The validator allows it.
-25. **The size the browser measures** (`homeBytes`) and the server's agree on every fixture, but
-    may differ by a few bytes on numbers JavaScript writes differently (`1.0` → `1`); the
-    server's measure decides.
+1. **Background fit:** scale in %, offset in shares of the plan (−1…1), quarter turns; the
+   mockup's preview pixels convert by the preview's size (`AjFondo19`, m:9335, m:9362).
+2. **Image size:** `ImageRef.w`, `h` stay (raster images need them too); the current homes'
+   `box` is in `validation.py` l.922–927.
+3. **Plan size:** set by the first background, never by hand (side pieces are in plan pixels).
+4. **Space labels:** top-left inside the zone's bounding box (m:7401, m:7508).
+5. **Spaces and HA areas:** two spaces may share an area; the interface flags an area that no
+   longer exists (m:9390).
+6. **Starred automations** by entity id; the server follows an entity-registry rename
+   (`AUTO20` m:9847).
+7. **Timers** name a symbol's key or an entity's service and live in each timers block
+   (`QUICK22` m:9060, `AKEYS20` m:9863, `timers.py` l.42–62).
+8. **Where alerts notify:** the home's `alerts.phones`; the picker goes in Ajustes › Alertas
+   (m:9480).
+9. **Rule sources** are readings of the rule's symbol (`READ` m:6085, m:9476).
+10. **Modules are saved per symbol** (`mods`, m:5570).
+11. **Block titles:** `''` = the template's title, else the catalogue's (m:8690–8735, `CATALOG19`
+    m:8737).
+12. **Type panels:** a missing entry is the template; «Volver a como venía» removes it (m:8963).
+13. **Own panels no symbol uses are kept**; the interface asks before dropping one (stage 4).
+14. **An own panel serves one type** («Símbolos del mismo tipo», m:8960).
+15. **Hero scenes for the new types** come in stage 4 as new values of `SCENES` (not a breaking
+    change).
+16. **Side piece forms** are checked by shape until the design editor (stage 5, `formsOf` m:6039).
+17. **A deleted piece:** the server removes the side pieces and `@piece` gestures that name it.
+18. **The design's full schema** is stage 5's.
+19. **Limits:** 200 symbols, 100 spaces, 24 backgrounds, 60 own panels, 30 blocks per panel, 12
+    items per block, 300 rules, 12 data items, 4 side pieces per symbol (`MAX_PLAN` m:3999), 64
+    points a zone ring. Only 3 MiB, 48 images and 16384 px come from the server's code.
+20. **Icons** are checked by the shape of the name; an unknown name draws a fallback icon.
+21. **Several homes:** one document per home; the list and the active home are the server's
+    (`HOMES19` m:9399).
+22. **The demo home** stays a plain home; its HA is `world-demo-ha.json`.
+23. **Size settings combine** as in [Home settings](#home-settings) (m:2957, m:3023).
+24. **One centred text:** two `text` items at `c` are allowed; the first is drawn (m:5962).
+25. **The size measure:** the server's decides; the browser warns at about 95 %.
+
+## Open questions for stage 3
+
+Only what needs the interface of stage 3 to answer:
+
+1. **The keys of each type and their services.** `KEY_SERVICES` is a first list. The full list of
+   keys a type offers (`FULLHAS22` has `cool`, `heat`, `dry`, `fanm`, `s1`…), and the service and
+   values each becomes on a symbol without a control (an `hvac_mode`, a fan `percentage`), come
+   with the controls' real buttons.
+2. **Space labels that overlap** another space or a symbol: if stage 3 shows it happens, a
+   `label {x, y}` field arrives with a default (the top-left rule).
+
+## What the interface adds in later stages
+
+- **Stage 3:** the path and address inputs of a «Elegir» option row (`@navigate`, `@url`); «Sensor»
+  and «Umbral» when «Medido» is chosen; minimum, maximum and whole numbers in every minute stepper
+  (`Step19` m:9491 takes any typed value; timers 1–1440, «deja de responder» ≥ 1); the phone picker
+  of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a block title left
+  empty shows its default title.
+- **Stage 4:** asking before an own panel that no symbol uses is dropped; the new types' scenes and
+  templates.
+- **Stage 6:** showing how much of the 3 MiB a home uses.
