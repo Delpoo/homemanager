@@ -5,10 +5,13 @@ How a control sends (`how`, the create guide of the mockup):
 - `learn`: today's RF and IR remotes (rf.py, remotes.py), loaded as they are, with no conversion;
 - `ha`: each button calls a Home Assistant action (service, target and data), checked against the
   actions Home Assistant has when it is saved, and run with the context of the person who presses it;
-- `none`: the template's buttons with no signal yet.
+- `none`: the template's buttons with no signal yet. Learning one (IR or RF) turns the control into a
+  learned remote of that kind; the other buttons wait in its design (`wanted`).
 
 `ha` and `none` controls live in `.storage/homemanager.controls`. Every control of the list has one
-id, `<source>:<id>`: `rf:` and `ir:` for today's remotes, `hm:` for these.
+id, `<source>:<id>`: `rf:` and `ir:` for today's remotes, `hm:` for these. A `none` control that
+learned a button keeps its `hm:` id: its record then only says where its signals went
+(`{"how": "learn", "source": "ir" | "rf", "remote_id": ...}`), so references to it never change.
 
 Readers (administrators and the viewers chosen in the options) list the controls and press their
 buttons; only administrators change them. The list carries no signal, no service configuration and
@@ -36,12 +39,12 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
 from .ir import IrManager
-from .piece_look import wanted_ids
+from .piece_look import ICON as PIECE_ICON, MAX_WANTED, wanted_ids
 from .remotes import RemotesLibrary, _IrStore, _retired
 from .rf import RfManager
 from .rf_model import (
-    ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, _icon, _optional_text, _text, remove_layout_button, slug,
-    validate_layout,
+    COLUMNS, ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, MAX_ROWS, _icon, _optional_text, _text,
+    append_layout_button, remove_layout_button, slug, validate_layout,
 )
 from .validation import EXECUTABLE, UNSAFE
 
@@ -54,6 +57,7 @@ ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+\Z")
 TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 MAX_TARGETS = 20
 MAX_DATA_BYTES = 8192
+WANTED_NAME = 40
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -194,6 +198,38 @@ def _checked(control_id: str, raw: Any) -> dict[str, Any]:
 
 def _content(record: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in record.items() if key != "updated_at"}
+
+
+def _uses(piece: dict[str, Any], button_id: str) -> bool:
+    return (button_id in piece.get("buttons", []) or piece.get("holdButton") == button_id
+            or button_id in (piece.get("slots") or {}).values()
+            or any(step.get("button") == button_id for step in piece.get("sequence", [])))
+
+
+def learned_layout(layout: list[dict[str, Any]] | None, buttons: dict[str, Any], learned: str) -> list[dict[str, Any]] | None:
+    """The design of a control without signals once `learned` has a signal: the other buttons wait in the
+    canvas (`wanted`, created if there is none), and the learned one gets a piece if none uses it."""
+    others = [{"id": key, "name": button["name"][:WANTED_NAME].strip(),
+               **({"icon": button["icon"]} if button.get("icon") and PIECE_ICON.fullmatch(button["icon"]) else {})}
+              for key, button in buttons.items() if key != learned]
+    if layout is None and not others:
+        return None
+    pieces = deepcopy(layout) if layout else []
+    canvas = next((piece for piece in pieces if piece["type"] == "canvas"), None)
+    if others and canvas is None:
+        rows = max((piece["y"] + piece["h"] for piece in pieces), default=0)
+        canvas = {"id": slug("canvas", {piece["id"] for piece in pieces}), "type": "canvas", "x": 0, "y": 0,
+                  "w": COLUMNS, "h": min(MAX_ROWS, max(2, rows)), "buttons": [], "label": None, "icon": None}
+        pieces.insert(0, canvas)
+    if canvas is not None:
+        wanted = [item for item in canvas.get("wanted", []) if item["id"] != learned]
+        known = {item["id"] for item in wanted}
+        wanted.extend(item for item in others if item["id"] not in known)
+        if wanted or "wanted" in canvas:
+            canvas["wanted"] = wanted[:MAX_WANTED]
+    if not any(_uses(piece, learned) for piece in pieces):
+        pieces = append_layout_button(pieces, learned)
+    return pieces
 
 
 class HmControls:
@@ -502,3 +538,44 @@ class HmControls:
             check(expected, record.get("updated_at"))
             controls = {key: value for key, value in self._data["controls"].items() if key != ident}
             await self._save(controls, [*_retired(self._data.get("retired"))[-4095:], ident])
+
+    async def async_learn(self, owner: object, control_id: str, button_id: str, ir: dict[str, Any] | None,
+                          rf: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
+        """The first learned button of a control without signals: the control becomes IR or RF, keeps its
+        `hm:` id, and its other buttons wait in its design."""
+        if (ir is None) == (rf is None):
+            raise _invalid("learn with infrared or with RF")
+        async with self.lock:
+            if not self.writable or self.hass.is_stopping:
+                raise ModelError("controls_unavailable", "controls cannot be saved right now")
+            source, ident = split_key(control_id)
+            record = self._record_of(ident) if source == "hm" else None
+            if record is None or record["how"] != "none":
+                raise ModelError("control_has_signals", "only a control without signals becomes IR or RF by learning")
+            check(expected, record["updated_at"])
+            if (button := record["buttons"].get(button_id)) is None:
+                raise ModelError("button_not_found", "unknown button")
+            base = {"name": record["name"], "icon": record["icon"], "description": record["description"],
+                    "layout": learned_layout(record["layout"], record["buttons"], button_id)}
+            learned = {"name": button["name"], "icon": button["icon"]}
+            if ir is not None:
+                remote_id = ident if ident not in self._library.ir_ids_taken() else slug(ident, self._library.ir_ids_taken())
+                await self._ir.async_create_from(owner, remote_id, base, button_id, learned, ir)
+            else:
+                remote_id = ident if ident not in self._rf.library.remotes else slug(ident, set(self._rf.library.remotes))
+                await self._rf.async_create_from(remote_id, base, button_id, learned, rf["candidate_id"],
+                                                 {key: rf[key] for key in ("transmitter", "pulse_us", "repeats", "wait_us") if key in rf})
+            pointer = {"how": "learn", "source": "ir" if ir is not None else "rf", "remote_id": remote_id}
+            try:
+                await self._save({**self._data["controls"], ident: pointer})
+            except Exception:
+                # Leave no second copy of the control behind.
+                try:
+                    if ir is not None:
+                        await self._ir.async_edit(remote_id, None, None)
+                    else:
+                        await self._rf.async_delete_remote(remote_id)
+                except Exception:  # noqa: BLE001 - the first error is the one to report
+                    _LOGGER.warning("Could not undo a learned control after its record failed to save")
+                raise
+            return self.control(control_id)

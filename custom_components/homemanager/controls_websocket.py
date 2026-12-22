@@ -7,7 +7,7 @@ saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remote
 
 - `remotes/controls` (+ `/subscribe`): every control, as readers see it;
 - `remotes/press`: a button of any control; a Home Assistant button runs with the presser's context;
-- `remotes/control/get|save|delete`: HomeManager's own controls (`ha`, `none`), administrators;
+- `remotes/control/get|save|delete|learn`: HomeManager's own controls (`ha`, `none`), administrators;
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
   save the favourite, POWERFUL); `remotes/absolute` stays the administrator's command;
 - `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control.
@@ -29,6 +29,7 @@ from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .controls import DATA_CONTROLS, HmControls
 from .errors import ModelError
+from .ir_model import MAX_CARRIER_HZ
 from .remotes import DATA_REMOTES
 from .rf_model import MAX_DESCRIPTION, MAX_NAME, MAX_WIDGETS
 from .rf_websocket import DATA_RF
@@ -36,6 +37,7 @@ from .websocket import _read_allowed
 
 CONTROL_ID = vol.All(str, vol.Length(min=4, max=80))
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
+TARGET_ID = vol.All(str, vol.Length(min=1, max=255))
 REVISION = vol.Any(None, vol.All(str, vol.Length(max=40)))
 BUTTON = {
     vol.Optional("id"): ITEM_ID,
@@ -52,6 +54,19 @@ CONTROL = {
     vol.Optional("description"): vol.Any(None, vol.All(str, vol.Length(max=MAX_DESCRIPTION))),
     vol.Optional("buttons"): vol.All([BUTTON], vol.Length(max=64)),
     vol.Optional("layout"): vol.Any(None, vol.All(list, vol.Length(max=MAX_WIDGETS))),
+}
+IR_LEARNED = {
+    vol.Required("candidate_id"): ITEM_ID,
+    vol.Required("emitter_id"): TARGET_ID,
+    vol.Required("carrier_hz"): vol.All(int, vol.Range(min=0, max=MAX_CARRIER_HZ)),
+    vol.Optional("carrier_source", default="estimated"): vol.In(("estimated", "known")),
+}
+RF_LEARNED = {
+    vol.Required("candidate_id"): vol.All(str, vol.Length(max=32)),
+    vol.Optional("transmitter"): vol.All(str, vol.Length(max=64)),
+    vol.Optional("pulse_us"): int,
+    vol.Optional("repeats"): int,
+    vol.Optional("wait_us"): int,
 }
 
 
@@ -77,7 +92,7 @@ def _still_reader(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (ws_controls, ws_controls_subscribe, ws_press, ws_control_get, ws_control_save, ws_control_delete,
-                    ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe):
+                    ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe):
         websocket_api.async_register_command(hass, command)
 
 
@@ -200,6 +215,29 @@ async def ws_control_delete(hass: HomeAssistant, connection: websocket_api.Activ
                                       "HomeManager control delete")
         await asyncio.shield(task)
         return {}
+
+    await _send(connection, msg["id"], work())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/control/learn",
+    vol.Required("control_id"): CONTROL_ID,
+    vol.Required("button_id"): ITEM_ID,
+    # The capture: infrared from `remotes/ir/capture` on this connection, RF from `rf/capture`.
+    vol.Exclusive("ir", "signal"): IR_LEARNED,
+    vol.Exclusive("rf", "signal"): RF_LEARNED,
+    vol.Optional("expected_updated_at"): REVISION,
+})
+@websocket_api.async_response
+async def ws_control_learn(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The first learned button of a control without signals: it becomes IR or RF and keeps its id."""
+    async def work() -> dict[str, Any]:
+        controls = _controls(hass)
+        task = hass.async_create_task(controls.async_learn(connection, msg["control_id"], msg["button_id"], msg.get("ir"),
+                                                           msg.get("rf"), msg.get("expected_updated_at", NOT_SENT)),
+                                      "HomeManager control learn")
+        return await asyncio.shield(task)
 
     await _send(connection, msg["id"], work())
 

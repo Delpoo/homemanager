@@ -40,7 +40,7 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
-from .rf_model import Library, Remote, fingerprint, migrate_remote_v1, validate_layout
+from .rf_model import DEFAULTS, MAX_REMOTES, Library, Remote, fingerprint, migrate_remote_v1, validate_layout
 from .signals import prepare_rf, sample
 
 _LOGGER = logging.getLogger(__name__)
@@ -365,6 +365,38 @@ class RfManager:
         if candidate_id is not None and self.on_learned is not None:
             self.on_learned(remote_id, button.button_id, fingerprint(button.code), candidate)
         return button.public()
+
+    async def async_create_from(self, remote_id: str, base: dict[str, Any], button_id: str, button: dict[str, Any],
+                                candidate_id: str, settings: dict[str, Any]) -> Remote:
+        """Stage 3 · a control without signals becomes RF: a new remote with this id, measured from the
+        capture (protocol, length and pulse), the button just learned and the rest of the control (`base`:
+        name, icon, description and design). `settings` may choose the transmitter, pulse, repeats and wait."""
+        candidate = self._candidate(candidate_id)
+
+        def change() -> Remote:
+            if remote_id in self.library.remotes:
+                raise ModelError("invalid_rf", "that remote id is taken")
+            if len(self.library.remotes) >= MAX_REMOTES:
+                raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} remotes")
+            remote = Remote.from_dict(remote_id, {
+                **base,
+                "transmitter": settings.get("transmitter", candidate.transmitter),
+                "protocol": candidate.protocol,
+                "nbits": len(candidate.bits),
+                "pulse_us": settings.get("pulse_us", candidate.pulse_us),
+                "repeats": settings.get("repeats", DEFAULTS["repeats"]),
+                "wait_us": settings.get("wait_us", DEFAULTS["wait_us"]),
+                "measured_pulse_us": candidate.pulse_us,
+                "buttons": {button_id: {**button, "code": candidate.bits}},
+                "parts": {},
+            })
+            self.library.remotes[remote_id] = remote
+            return remote
+
+        remote = await self._commit(change)
+        if self.on_learned is not None:
+            self.on_learned(remote_id, button_id, fingerprint(candidate.bits), candidate)
+        return remote
 
     async def async_delete_button(self, remote_id: str, button_id: str) -> None:
         self.library.get(remote_id)

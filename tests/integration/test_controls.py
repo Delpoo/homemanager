@@ -16,9 +16,13 @@ import voluptuous as vol
 
 from custom_components.homemanager.const import CONF_VIEWER_USER_IDS, DOMAIN
 from custom_components.homemanager.control_revision import STAMP
-from custom_components.homemanager.controls import DATA_CONTROLS
+from custom_components.homemanager.controls import DATA_CONTROLS, learned_layout
+from custom_components.homemanager.errors import ModelError
 from custom_components.homemanager.ir_model import IrSignal
 from custom_components.homemanager.ir_proxy import IrProxy
+from custom_components.homemanager.rf import RAW_EVENT
+from custom_components.homemanager.rf_websocket import DATA_RF
+from custom_components.homemanager.rf_codec import encode_timings
 
 RF_CODE = "010110010011101001010110"
 TX = "esphome:22222222222222222222222222222222"
@@ -188,7 +192,8 @@ async def test_new_commands_follow_the_one_rule_with_three_users(hass, world, mo
              ("homemanager/remotes/absolute/send", {"control_id": "missing", "command": "resend"})]
     writes = [("homemanager/remotes/control/get", {"control_id": "hm:template"}),
               ("homemanager/remotes/control/save", {"control": {"name": "Other", "how": "none"}}),
-              ("homemanager/remotes/control/delete", {"control_id": "hm:template"})]
+              ("homemanager/remotes/control/delete", {"control_id": "hm:template"}),
+              ("homemanager/remotes/control/learn", {"control_id": "hm:template", "button_id": "power", "rf": {"candidate_id": "x"}})]
     sent = len(world["rf_sent"])
     for message_type, fields in reads + writes:
         refused = await _call(outsider, message_type, **fields)
@@ -294,3 +299,95 @@ async def test_buttons_of_home_assistant_controls_are_button_entities(hass, worl
     assert (await _call(admin, "homemanager/remotes/control/save", control_id="hm:demo-ha", control={"buttons": without}))["success"]
     await hass.async_block_till_done()
     assert registry.async_get_entity_id("button", DOMAIN, "hm:demo-ha:level") is None
+
+
+def test_a_learned_template_keeps_its_other_buttons_waiting_in_the_design() -> None:
+    buttons = {"power": {"name": "Power", "icon": "mdi:power"}, "input": {"name": "Input", "icon": None}}
+    pieces = [{"id": "p", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "buttons": ["power"], "label": None, "icon": None}]
+    layout = learned_layout(pieces, buttons, "power")
+    assert layout[0]["type"] == "canvas" and layout[0]["wanted"] == [{"id": "input", "name": "Input"}]
+    assert layout[1] == pieces[0]
+    # A learned button no piece uses gets one; with nothing else to wait for, no canvas is added.
+    assert learned_layout(None, {"power": buttons["power"]}, "power") is None
+    alone = learned_layout([], {"power": buttons["power"]}, "power")
+    assert [piece["buttons"] for piece in alone] == [["power"]]
+
+
+async def test_learning_a_button_of_a_control_without_signals_makes_it_infrared(hass, world, hass_storage) -> None:
+    admin, reader = world["admin"], world["reader"]
+    created = (await _call(admin, "homemanager/remotes/control/save", control={
+        **NONE_CONTROL, "layout": [{"id": "p", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "buttons": ["input"], "label": None, "icon": None}],
+    }))["result"]
+    capture = await _call(admin, "homemanager/remotes/ir/capture", receiver_id=RX)
+    candidate = (await admin.receive_json())["event"]["candidate_id"]
+    await _call(admin, "unsubscribe_events", subscription=capture["id"])
+    learned = await _call(admin, "homemanager/remotes/control/learn", control_id=created["id"], button_id="power",
+                          ir={"candidate_id": candidate, "emitter_id": TX, "carrier_hz": 38_000, "carrier_source": "known"},
+                          expected_updated_at=created["updated_at"])
+    control = learned["result"]
+    # Same id, now a learned infrared control; the other button waits in its design.
+    assert (control["id"], control["how"], control["signal"], control["remote_id"], control["emitter"]) == ("hm:template", "learn", "ir", "template", "Demo emitter")
+    assert [(button["id"], button["has_signal"]) for button in control["buttons"]] == [("power", True), ("input", False)]
+    listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+    assert [item["id"] for item in listed] == ["rf:demo-fan", "ir:demo-fan", "hm:template"]
+    await hass.async_block_till_done()
+    stored = hass_storage["homemanager.ir"]["data"]["remotes"]["template"]
+    assert stored["buttons"]["power"]["signal"]["timings_us"] == list(TIMINGS)
+    assert hass_storage["homemanager.controls"]["data"]["controls"]["template"] == {"how": "learn", "source": "ir", "remote_id": "template"}
+    # Pressing it by its id sends the learned signal; the other button still has none.
+    world["ir_send"].reset_mock()
+    assert (await _call(reader, "homemanager/remotes/press", control_id="hm:template", button_id="power"))["result"]["via"] == "ir"
+    assert world["ir_send"].call_args.args[0] == TX
+    assert (await _call(reader, "homemanager/remotes/press", control_id="hm:template", button_id="input"))["error"]["code"] == "no_signal"
+    # It learns no more through this command, and it is changed with today's IR commands.
+    again = await _call(admin, "homemanager/remotes/control/learn", control_id="hm:template", button_id="input",
+                        ir={"candidate_id": candidate, "emitter_id": TX, "carrier_hz": 38_000})
+    assert again["error"]["code"] == "control_has_signals"
+    assert (await _call(admin, "homemanager/remotes/control/save", control_id="hm:template", control={"name": "X"}))["error"]["code"] == "control_is_learned"
+    # The old panel sees an infrared remote like any other.
+    old = (await _call(admin, "homemanager/remotes/library"))["result"]["remotes"]
+    assert ("ir", "template") in [(item["source"], item["id"]) for item in old]
+    assert (await _call(admin, "homemanager/remotes/control/delete", control_id="hm:template"))["error"]["code"] == "control_is_learned"
+    # Deleted there, it leaves the list; then its id can be let go.
+    assert (await _call(admin, "homemanager/remotes/ir/remote/edit", remote_id="template", changes=None))["success"]
+    listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+    assert [item["id"] for item in listed] == ["rf:demo-fan", "ir:demo-fan"]
+    assert (await _call(reader, "homemanager/remotes/press", control_id="hm:template", button_id="power"))["error"]["code"] == "remote_not_found"
+    assert (await _call(admin, "homemanager/remotes/control/delete", control_id="hm:template"))["success"]
+    assert (await _call(reader, "homemanager/remotes/press", control_id="hm:template", button_id="power"))["error"]["code"] == "control_not_found"
+
+
+async def test_learning_a_button_of_a_control_without_signals_makes_it_rf(hass, world, monkeypatch) -> None:
+    admin = world["admin"]
+
+    async def capture(call: ServiceCall) -> None:
+        return None
+
+    hass.services.async_register("esphome", "demo_tx_homemanager_rf_capture", capture)
+    created = (await _call(admin, "homemanager/remotes/control/save", control=NONE_CONTROL))["result"]
+    clock = {"now": 100.0}
+    monkeypatch.setattr("custom_components.homemanager.rf._now", lambda: clock["now"])
+    assert (await _call(admin, "homemanager/rf/capture", transmitter="demo_tx", seconds=10))["success"]
+    hass.bus.async_fire(RAW_EVENT, {"timings": ",".join(map(str, encode_timings(1, RF_CODE, 400, repeats=4)))})
+    await hass.async_block_till_done()
+    candidate = (await admin.receive_json())["event"]["candidate"]
+    stale = await _call(admin, "homemanager/remotes/control/learn", control_id=created["id"], button_id="power",
+                        rf={"candidate_id": candidate["candidate_id"]}, expected_updated_at=None)
+    assert stale["error"]["code"] == "revision_conflict"
+    # When the control's own record cannot be saved, no RF copy of it is left behind.
+    controls = hass.data[DATA_CONTROLS]
+    with monkeypatch.context() as patch:
+        patch.setattr(controls._store, "async_save", AsyncMock(side_effect=ModelError("ir_save_failed", "disk full")))
+        failed = await _call(admin, "homemanager/remotes/control/learn", control_id=created["id"], button_id="power",
+                             rf={"candidate_id": candidate["candidate_id"]})
+    assert failed["error"]["code"] == "ir_save_failed"
+    assert "template" not in hass.data[DATA_RF].library.remotes and controls.records()["template"]["how"] == "none"
+    learned = await _call(admin, "homemanager/remotes/control/learn", control_id=created["id"], button_id="power",
+                          rf={"candidate_id": candidate["candidate_id"], "repeats": 6})
+    control = learned["result"]
+    assert (control["id"], control["how"], control["signal"], control["emitter"]) == ("hm:template", "learn", "rf", "Demo transmitter")
+    assert [(button["id"], button["has_signal"]) for button in control["buttons"]] == [("power", True), ("input", False)]
+    assert RF_CODE not in str(control)
+    pressed = await _call(world["reader"], "homemanager/remotes/press", control_id="hm:template", button_id="power")
+    assert pressed["result"] == {"result": "sent", "via": "rf", "emitter": "Demo transmitter"}
+    assert world["rf_sent"][-1] == {"code": RF_CODE, "protocol": 1, "pulse_length": 400, "repeats": 6, "wait_us": 0}

@@ -194,6 +194,23 @@ class RemotesLibrary:
         await self._replace_ir(remote_id, raw)
         return remote_id
 
+    async def async_create_ir_remote(self, remote_id: str, raw: dict[str, Any]) -> IrRemote:
+        """Stage 3 · a remote made whole elsewhere (a control without signals that learned its first button),
+        with an id chosen by the caller."""
+        if not self._ir_writable:
+            raise ModelError("ir_save_failed", "the infrared library is unavailable for editing")
+        if remote_id in self.ir_ids_taken():
+            raise ModelError("invalid_ir", "that infrared remote id is taken")
+        if len(self._ir_data["remotes"]) >= MAX_REMOTES:
+            raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} infrared remotes")
+        timings = sum(len(button.signal.timings_us) for remote in self._ir.values() for button in remote.buttons.values())
+        added = sum(len(button["signal"]["timings_us"]) for button in raw.get("buttons", {}).values())
+        if timings + added > MAX_IR_TIMINGS:
+            raise ModelError("ir_library_full", "the infrared library has reached its signal limit")
+        remote = await self._replace_ir(remote_id, raw)
+        assert remote is not None
+        return remote
+
     async def async_import_ir(self, name: str, emitter: str, signals: list[tuple[str, IrSignal, dict[str, Any]]],
                               remote_id: str | None = None) -> dict[str, Any]:
         stored = self._ir_data["remotes"]
