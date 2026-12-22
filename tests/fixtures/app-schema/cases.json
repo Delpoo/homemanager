@@ -5655,5 +5655,58 @@
         "type"
       ]
     ]
+  },
+  {
+    "name": "a hundred spaces of eight rings of 64 points fit",
+    "base": "world-demo",
+    "edits": [
+      {
+        "zones": {
+          "spaces": 100,
+          "rings": 8,
+          "points": 64
+        }
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a ring of 65 points",
+    "base": "world-demo",
+    "edits": [
+      {
+        "zones": {
+          "spaces": 6,
+          "rings": 1,
+          "points": 65
+        }
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].zone[0]",
+        "length"
+      ],
+      [
+        "spaces[1].zone[0]",
+        "length"
+      ],
+      [
+        "spaces[2].zone[0]",
+        "length"
+      ],
+      [
+        "spaces[3].zone[0]",
+        "length"
+      ],
+      [
+        "spaces[4].zone[0]",
+        "length"
+      ],
+      [
+        "spaces[5].zone[0]",
+        "length"
+      ]
+    ]
   }
 ]

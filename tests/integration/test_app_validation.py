@@ -40,6 +40,21 @@ def _parent(doc, path):
     return doc
 
 
+def _fill_zones(doc, spaces, rings, points):
+    """The ``zones`` edit, as fillZones in tests/model/app-schema.test.mjs builds it."""
+
+    def share(n):
+        return (10000 + n % 89990) / 100000
+
+    for index in range(len(doc["spaces"]), spaces):
+        doc["spaces"].append({"id": f"extra-{index + 1}", "name": f"Extra {index + 1}", "icon": "room", "zone": None, "area": ""})
+    for i, space in enumerate(doc["spaces"]):
+        space["zone"] = [
+            [[share(i * 997 + r * 131 + j * 17), share(i * 593 + r * 71 + j * 29)] for j in range(points)]
+            for r in range(rings)
+        ]
+
+
 def _build(case):
     if "doc" in case:
         return case["doc"]
@@ -51,6 +66,8 @@ def _build(case):
             del _parent(doc, edit["delete"])[edit["delete"][-1]]
         elif "push" in edit:
             _parent(doc, [*edit["push"], 0]).append(edit["value"])
+        elif "zones" in edit:
+            _fill_zones(doc, **edit["zones"])
         else:
             raise AssertionError(f"unknown edit in {case['name']}")
     if case.get("pad"):

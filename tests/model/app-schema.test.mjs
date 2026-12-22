@@ -32,6 +32,22 @@ const SHARED = read('app-schema/limits.json');
 const found = problems => problems.map(p => [p.path, p.code]).sort((a, b) => (a.join(' ') < b.join(' ') ? -1 : 1));
 const sorted = expect => [...expect].sort((a, b) => (a.join(' ') < b.join(' ') ? -1 : 1));
 
+/**
+ * The `zones` edit: every space gets `rings` rings of `points` points, and spaces are added up to `spaces`,
+ * to measure the biggest zones the limits allow. Shares have 5 decimals, as the interface writes them;
+ * test_app_validation.py builds the same numbers.
+ */
+function fillZones(doc, { spaces, rings, points }) {
+  const share = n => (10000 + (n % 89990)) / 100000;
+  for (let i = doc.spaces.length; i < spaces; i++)
+    doc.spaces.push({ id: `extra-${i + 1}`, name: `Extra ${i + 1}`, icon: 'room', zone: null, area: '' });
+  doc.spaces.forEach((s, i) => {
+    s.zone = Array.from({ length: rings }, (_, r) =>
+      Array.from({ length: points }, (_, j) => [share(i * 997 + r * 131 + j * 17), share(i * 593 + r * 71 + j * 29)]),
+    );
+  });
+}
+
 /** The parent of the last key of `path`, walking from `doc`. */
 const parentOf = (doc, path) => path.slice(0, -1).reduce((o, k) => o[k], doc);
 
@@ -51,6 +67,8 @@ function build(c) {
       else delete o[key];
     } else if ('push' in e) {
       parentOf(doc, [...e.push, 0]).push(e.value);
+    } else if ('zones' in e) {
+      fillZones(doc, e.zones);
     } else throw new Error(`unknown edit in ${c.name}`);
   }
   if (c.pad) doc.padding = 'x'.repeat(c.pad);

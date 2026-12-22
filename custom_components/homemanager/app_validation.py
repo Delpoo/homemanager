@@ -26,7 +26,7 @@ LIMITS = {
     "spaces": 100,
     "zoneRings": 8,
     "zoneRingPointsMin": 3,
-    "zoneRingPoints": 200,
+    "zoneRingPoints": 64,
     "symbols": 200,
     "symbolEntities": 32,
     "symbolHaDevices": 8,

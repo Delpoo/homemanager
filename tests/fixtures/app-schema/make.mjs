@@ -34,13 +34,16 @@ export const background = (id, name, light, dark, extra = {}) => ({
   ...extra,
 });
 
+/** A share of the plan as the interface writes it: rounded to 5 decimals. */
+export const share = x => Math.round(x * 1e5) / 1e5;
+
 /** A rectangle zone in shares of the plan. */
 export const rect = (x, y, w, h) => [
   [
-    [x, y],
-    [x + w, y],
-    [x + w, y + h],
-    [x, y + h],
+    [share(x), share(y)],
+    [share(x + w), share(y)],
+    [share(x + w), share(y + h)],
+    [share(x), share(y + h)],
   ],
 ];
 
@@ -277,7 +280,7 @@ export function sizeHome() {
         [col * 0.2 + 0.1, row * 0.2 + 0.12],
         [col * 0.2 + 0.1, row * 0.2 + 0.19],
         [col * 0.2, row * 0.2 + 0.19],
-      ],
+      ].map(point => point.map(share)),
     ];
     home.spaces.push(space(`space-${i + 1}`, `Space ${i + 1}`, 'room', zone, `area_${i + 1}`));
   }
