@@ -99,17 +99,10 @@ test('the validator never throws', () => {
     found(validateHome({})),
     [['schemaVersion', 'required']]
       .concat(
-        [
-          'id',
-          'name',
-          'plan',
-          'spaces',
-          'symbols',
-          'panels',
-          'alerts',
-          'automationsInNow',
-          'settings',
-        ].map(k => [k, 'required']),
+        ['id', 'name', 'plan', 'spaces', 'symbols', 'panels', 'alerts', 'automationsInNow', 'settings'].map(k => [
+          k,
+          'required',
+        ]),
       )
       .sort((a, b) => (a.join(' ') < b.join(' ') ? -1 : 1)),
   );
@@ -215,7 +208,8 @@ test('every entity and control the demo home names is in its HA', () => {
     } else if (v && typeof v === 'object') {
       for (const [k, x] of Object.entries(v)) {
         if ((k === 'entity' || k === 'sensor') && x && !HA.states[x]) missing.push(`${path}.${k} ${x}`);
-        if (k === 'attribute' && x && !(x in (HA.states[v.entity]?.attributes || {}))) missing.push(`${path}.${k} ${x}`);
+        if (k === 'attribute' && x && !(x in (HA.states[v.entity]?.attributes || {})))
+          missing.push(`${path}.${k} ${x}`);
         if (k === 'control' && x && !HA.controls[x]) missing.push(`${path}.${k} ${x}`);
         if (k === 'piece' && x && !HA.controls[v.control]?.pieces.includes(x)) missing.push(`${path}.${k} ${x}`);
         walk(x, k, `${path}.${k}`);
@@ -257,7 +251,12 @@ test('a type panel serves every symbol of its type: its keys and readings resolv
   assert.deepEqual(resolved['lounge-blind open'], { control: 'lounge-blind-rf', button: 'open' });
   assert.deepEqual(resolved['office-shutter open'], { entity: 'cover.office_shutter', service: 'open_cover' });
   assert.deepEqual(resolved['office-shutter close'], { entity: 'cover.office_shutter', service: 'close_cover' });
-  assert.ok(readingOf(doc.symbols.find(s => s.id === 'office-shutter'), 'current_position'));
+  assert.ok(
+    readingOf(
+      doc.symbols.find(s => s.id === 'office-shutter'),
+      'current_position',
+    ),
+  );
   // a block whose reading a symbol does not have is left out for that symbol only
   assert.deepEqual(leftOut, [
     ['office-ac', 'temperature'],
@@ -283,7 +282,10 @@ test('the keys Now and the own panels name resolve on their symbols', () => {
       }
   assert.ok(keys.length >= 8);
   for (const [id, key] of keys) assert.ok(resolveKey(symbol(id), key, buttonsOf), `${id} ${key}`);
-  assert.deepEqual(resolveKey(symbol('lounge-ac'), 'off', buttonsOf), { entity: 'climate.lounge_ac', service: 'turn_off' });
+  assert.deepEqual(resolveKey(symbol('lounge-ac'), 'off', buttonsOf), {
+    entity: 'climate.lounge_ac',
+    service: 'turn_off',
+  });
   assert.deepEqual(resolveKey(symbol('ceiling-fan'), 'off', buttonsOf), { control: 'ceiling-fan-rf', button: 'off' });
   assert.equal(resolveKey(symbol('fridge'), 'off', buttonsOf), null);
 });

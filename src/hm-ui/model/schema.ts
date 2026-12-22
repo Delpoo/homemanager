@@ -158,7 +158,14 @@ export const SHORTCUT_DO = ['scene', 'automation', 'open', 'key', 'service'] as 
 /** A device action: a key of a symbol (resolveKey), or a HA service on an entity, as timers.py takes it. */
 export const DEVICE_DO = ['key', 'service'] as const;
 /** The values a service action may carry, the same ones timers.py accepts (`_DATA_KEYS`). */
-export const ACTION_DATA_KEYS = ['brightness_pct', 'percentage', 'position', 'volume_level', 'temperature', 'hvac_mode'] as const;
+export const ACTION_DATA_KEYS = [
+  'brightness_pct',
+  'percentage',
+  'position',
+  'volume_level',
+  'temperature',
+  'hvac_mode',
+] as const;
 export const RULE_OPS = ['>', '<', '=', '!='] as const;
 /**
  * Link schemes that never open from a gesture: the help of Gestos says only https and app links open
@@ -684,7 +691,14 @@ export function designButtonIds(design: ControlDesign): string[] {
  * of the entity's own domain. The first list, for the demo and the tests; stage 3's adapter completes it.
  */
 export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  on: { light: 'turn_on', switch: 'turn_on', fan: 'turn_on', media_player: 'turn_on', climate: 'turn_on', input_boolean: 'turn_on' },
+  on: {
+    light: 'turn_on',
+    switch: 'turn_on',
+    fan: 'turn_on',
+    media_player: 'turn_on',
+    climate: 'turn_on',
+    input_boolean: 'turn_on',
+  },
   off: {
     light: 'turn_off',
     switch: 'turn_off',
@@ -695,7 +709,14 @@ export const KEY_SERVICES: Readonly<Record<string, Readonly<Record<string, strin
     cover: 'close_cover',
     vacuum: 'return_to_base',
   },
-  power: { light: 'toggle', switch: 'toggle', fan: 'toggle', media_player: 'toggle', input_boolean: 'toggle', cover: 'toggle' },
+  power: {
+    light: 'toggle',
+    switch: 'toggle',
+    fan: 'toggle',
+    media_player: 'toggle',
+    input_boolean: 'toggle',
+    cover: 'toggle',
+  },
   open: { cover: 'open_cover' },
   stop: { cover: 'stop_cover', vacuum: 'stop' },
   close: { cover: 'close_cover' },
@@ -829,9 +850,7 @@ export function withDefaults<T>(doc: T): T {
   const panels: Obj = { ...doc.panels };
   if (isObj(panels.now)) panels.now = withBlocks(panels.now);
   if (isObj(panels.types))
-    panels.types = Object.fromEntries(
-      Object.entries(panels.types).map(([k, t]) => [k, isObj(t) ? withBlocks(t) : t]),
-    );
+    panels.types = Object.fromEntries(Object.entries(panels.types).map(([k, t]) => [k, isObj(t) ? withBlocks(t) : t]));
   if (Array.isArray(panels.own))
     panels.own = panels.own.map(o => (isObj(o) ? withBlocks(fill(o, FIELD_DEFAULTS.ownPanel)) : o));
   return { ...doc, panels } as T;
@@ -1555,8 +1574,17 @@ function check(doc: unknown, out: Problem[]): void {
     if (!oneOf(v.do, at(p, 'do'), allowed)) return;
     fields(v, p, ['do', ...ACTION_FIELDS[v.do as string]]);
     if (v.do === 'scene' || v.do === 'automation') {
-      if (has(v, 'entity') && entity(v.entity, at(p, 'entity')) && !(v.do === 'scene' ? SCENE : AUTOMATION).test(v.entity as string))
-        add(at(p, 'entity'), 'rule', v.do === 'scene' ? 'a scene shortcut needs a scene' : 'an automation shortcut needs an automation');
+      const scene = v.do === 'scene';
+      if (
+        has(v, 'entity') &&
+        entity(v.entity, at(p, 'entity')) &&
+        !(scene ? SCENE : AUTOMATION).test(v.entity as string)
+      )
+        add(
+          at(p, 'entity'),
+          'rule',
+          scene ? 'a scene shortcut needs a scene' : 'an automation shortcut needs an automation',
+        );
     } else if (v.do === 'open') {
       const ok = has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true);
       if (ok) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
@@ -1743,7 +1771,8 @@ function check(doc: unknown, out: Problem[]): void {
         const ok = has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true);
         if (ok) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
         if (ok && where === 'type' && b.symbol !== '') add(at(bp, 'symbol'), 'rule', TYPE_NAMES_NONE);
-        if (ok && where === 'now' && b.symbol === '') add(at(bp, 'symbol'), 'rule', 'in Now this block names its symbol');
+        if (ok && where === 'now' && b.symbol === '')
+          add(at(bp, 'symbol'), 'rule', 'in Now this block names its symbol');
         if (t === 'readings' && has(b, 'open')) bool(b.open, at(bp, 'open'));
       }
     });
@@ -1811,7 +1840,8 @@ function check(doc: unknown, out: Problem[]): void {
         const RULE = ['id', 'symbol', 'name', 'source', 'op', 'value', 'minutes', 'severity', 'notify', 'on'];
         if (!fields(r, rp, RULE)) return;
         if (has(r, 'id')) id(r.id, at(rp, 'id'));
-        if (has(r, 'symbol') && symbolId(r.symbol, at(rp, 'symbol'))) ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
+        if (has(r, 'symbol') && symbolId(r.symbol, at(rp, 'symbol')))
+          ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
         if (has(r, 'name')) text(r.name, at(rp, 'name'), 1, LIMITS.name);
         if (has(r, 'source')) {
           const sp = at(rp, 'source');
