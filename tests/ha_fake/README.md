@@ -98,8 +98,8 @@ hm_fake:
   fake transmission (RF while its window is open, IR while subscribed).
 
 **Records.** Every RF send (`kind: rf`), IR transmission (`kind: ir`) and
-service call of a recorded domain (`kind: service`, with `user_id`) is kept
-(last 1000) and fired as the event `hm_fake_sent`. A record:
+service call of a recorded domain (`kind: service`, with `user_id`) is kept in
+memory (last 1000) and fired as the event `hm_fake_sent`. A record:
 `{seq, at, kind, node?, service, entity_id?, data, rejected?, user_id?}`.
 
 **Robot.** As Home Assistant's Roborock: suction is the vacuum's fan speed;
