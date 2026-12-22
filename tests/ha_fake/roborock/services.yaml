@@ -1,0 +1,5 @@
+get_maps:
+  target:
+    entity:
+      integration: roborock
+      domain: vacuum

@@ -1,0 +1,167 @@
+capture:
+  fields:
+    node:
+      required: true
+      example: test_rf_node
+      selector:
+        text:
+    medium:
+      selector:
+        select:
+          options: ["rf", "ir"]
+    timings:
+      example: "9000,-4500,560,-560"
+      selector:
+        object:
+    code:
+      example: "101101011001011001110101"
+      selector:
+        text:
+    protocol:
+      selector:
+        number:
+          min: 1
+          max: 7
+    pulse_length:
+      selector:
+        number:
+          min: 50
+          max: 2000
+    repeats:
+      selector:
+        number:
+          min: 1
+          max: 20
+    wait_us:
+      selector:
+        number:
+          min: 0
+          max: 100000
+    force:
+      selector:
+        boolean:
+sent:
+  fields:
+    kind:
+      selector:
+        select:
+          options: ["rf", "ir", "service"]
+    node:
+      selector:
+        text:
+clear_sent:
+set_online:
+  fields:
+    node:
+      required: true
+      selector:
+        text:
+    online:
+      required: true
+      selector:
+        boolean:
+set_echo:
+  fields:
+    node:
+      required: true
+      selector:
+        text:
+    echo:
+      required: true
+      selector:
+        boolean:
+set_value:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: hm_fake
+    value:
+      selector:
+        number:
+          min: -1000000
+          max: 1000000
+          step: any
+    available:
+      selector:
+        boolean:
+react:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+    value:
+      required: true
+      selector:
+        number:
+          min: -1000000
+          max: 1000000
+          step: any
+    delay:
+      selector:
+        number:
+          min: 0
+          max: 600
+          step: any
+    kind:
+      selector:
+        select:
+          options: ["rf", "ir", "service"]
+    node:
+      selector:
+        text:
+    once:
+      selector:
+        boolean:
+churn:
+  fields:
+    changes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 1000000
+    entities:
+      selector:
+        number:
+          min: 1
+          max: 10000
+    rate:
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: any
+    entity_ids:
+      selector:
+        entity:
+          multiple: true
+discover:
+  fields:
+    name:
+      required: true
+      example: test-new-node
+      selector:
+        text:
+    friendly_name:
+      selector:
+        text:
+    mac:
+      selector:
+        text:
+set_robot:
+  fields:
+    robot:
+      required: true
+      example: vacuum.robot
+      selector:
+        text:
+    routines:
+      selector:
+        object:
+    maps:
+      selector:
+        object:
+status:
