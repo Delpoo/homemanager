@@ -56,7 +56,8 @@
     "url": 2048,
     "entity": 255,
     "stateKey": 64,
-    "ruleText": 64
+    "ruleText": 64,
+    "numberMax": 1000000000
   },
   "vocabularies": {
     "SYMBOL_TYPE_IDS": [
@@ -344,6 +345,20 @@
       "<",
       "=",
       "!="
+    ],
+    "WEB_SCHEMES": [
+      "http",
+      "javascript",
+      "data",
+      "vbscript",
+      "file",
+      "blob",
+      "about",
+      "filesystem",
+      "ftp",
+      "ws",
+      "wss",
+      "view-source"
     ]
   }
 }

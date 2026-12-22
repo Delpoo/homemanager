@@ -71,6 +71,8 @@ LIMITS = {
     "entity": 255,
     "stateKey": 64,
     "ruleText": 64,
+    # No number of the home is larger than this either way (the same in JavaScript and Python).
+    "numberMax": 1000000000,
 }
 L = LIMITS
 
@@ -118,8 +120,12 @@ CONTROL_MODES = ("full", "keys", "one")
 ALERT_SCOPES = ("all", "warn", "crit")
 ACTIONS = ("scene", "automation", "open", "button")
 RULE_OPS = (">", "<", "=", "!=")
+# Link schemes that never open from a gesture (only https and app links do, maqueta.html:6096).
+WEB_SCHEMES = ("http", "javascript", "data", "vbscript", "file", "blob", "about", "filesystem", "ftp", "ws", "wss", "view-source")
 
 ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+# A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as ``lounge_ac``.
+SYMBOL_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 SERVER_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+")
 ATTRIBUTE = re.compile(r"[A-Za-z0-9_]{1,80}")
@@ -134,9 +140,15 @@ AUTOMATION = re.compile(r"automation\.[a-z0-9_]+")
 SCENE = re.compile(r"scene\.[a-z0-9_]+")
 PATH = re.compile(r"/[^ \t\r\n\x00-\x1f\x7f]*")
 URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\x00-\x1f\x7f]+")
-BAD_SCHEMES = ("javascript", "data", "vbscript", "file")
-CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
-BLANK = re.compile(r"[ \t\r\n]*")
+HTTPS = re.compile(r"[^:]+://[^/]")
+# Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
+# the bidirectional and other format controls that change how text around them reads (U+202E…).
+FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]")
+# A text made only of these shows nothing: spaces of every width, zero-width and filler characters.
+INVISIBLE = re.compile(
+    r"[\t\n\x0b\x0c\r \xa0\xad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200d\u202f\u205f-\u2064"
+    r"\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0]*"
+)
 UNSAFE_KEYS = ("__proto__", "prototype", "constructor")
 
 ROOT = ("schemaVersion", "id", "name", "plan", "spaces", "symbols", "panels", "alerts", "automationsInNow", "timerShortcuts", "settings")
@@ -253,20 +265,25 @@ class _Check:
         return True
 
     def any_num(self, value: Any, path: str) -> bool:
+        """A number with no range of its own: finite and at most ``numberMax`` either way."""
         if not _is_num(value):
             self.add(path, "type", "must be a number")
+            return False
+        if abs(value) > L["numberMax"]:
+            self.add(path, "range", f"must be between -{L['numberMax']} and {L['numberMax']}")
             return False
         return True
 
     def text(self, value: Any, path: str, low: int, high: int) -> bool:
+        """Text: ``low`` to ``high`` characters, never only invisible ones, never a control or format character."""
         if not isinstance(value, str):
             self.add(path, "type", "must be text")
             return False
-        if len(value) < low or len(value) > high or (low > 0 and BLANK.fullmatch(value)):
-            self.add(path, "length", f"must have {low} to {high} characters")
+        if len(value) < low or len(value) > high or (value and INVISIBLE.fullmatch(value)):
+            self.add(path, "length", f"must have {low} to {high} characters, at least one visible")
             return False
-        if CONTROL_CHARS.search(value):
-            self.add(path, "pattern", "must not contain control characters")
+        if FORBIDDEN_CHARS.search(value):
+            self.add(path, "pattern", "must not contain control or format characters")
             return False
         return True
 
@@ -287,6 +304,9 @@ class _Check:
 
     def id(self, value: Any, path: str) -> bool:
         return self.pattern(value, path, ID, 64)
+
+    def symbol_id(self, value: Any, path: str, empty: bool = False) -> bool:
+        return self.pattern(value, path, SYMBOL_ID, 64, empty)
 
     def server_id(self, value: Any, path: str, empty: bool = False) -> bool:
         return self.pattern(value, path, SERVER_ID, 64, empty)
@@ -356,7 +376,7 @@ class _Check:
                 check_value(item, item_path)
 
     def key_text(self, key: str, path: str, high: int) -> bool:
-        if len(key) < 1 or len(key) > high or CONTROL_CHARS.search(key):
+        if len(key) < 1 or len(key) > high or INVISIBLE.fullmatch(key) or FORBIDDEN_CHARS.search(key):
             self.add(path, "pattern", "is not an allowed name")
             return False
         return True
@@ -371,10 +391,12 @@ class _Check:
         return self.pattern(value, path, PATH, L["path"], True)
 
     def url(self, value: Any, path: str) -> None:
+        """A link that opens: ``https://…`` or an app's link; never the browser's own schemes (WEB_SCHEMES)."""
         if not self.pattern(value, path, URL, L["url"], True) or value == "":
             return
-        if value.split(":")[0].lower() in BAD_SCHEMES:
-            self.add(path, "pattern", "this kind of link is not allowed")
+        scheme = value.split(":")[0].lower()
+        if scheme in WEB_SCHEMES or (scheme == "https" and not HTTPS.match(value)):
+            self.add(path, "pattern", "only https and app links open")
 
     def reading(self, value: Any, path: str) -> bool:
         if not self.fields(value, path, ("entity", "attribute")):
@@ -584,7 +606,7 @@ class _Check:
         if not self.fields(symbol, path, SYMBOL):
             return
         if "id" in symbol:
-            self.id(symbol["id"], _at(path, "id"))
+            self.symbol_id(symbol["id"], _at(path, "id"))
         ok_type = "type" in symbol and self.one_of(symbol["type"], _at(path, "type"), SYMBOL_TYPE_IDS)
         if "name" in symbol:
             self.text(symbol["name"], _at(path, "name"), 1, L["name"])
@@ -842,7 +864,7 @@ class _Check:
         ok = "do" in action and self.one_of(action["do"], _at(path, "do"), ACTIONS)
         if "entity" in action:
             self.entity(action["entity"], _at(path, "entity"), True)
-        if "symbol" in action and self.pattern(action["symbol"], _at(path, "symbol"), ID, 64, True):
+        if "symbol" in action and self.symbol_id(action["symbol"], _at(path, "symbol"), True):
             self.ref(action["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
         if "control" in action:
             self.server_id(action["control"], _at(path, "control"), True)
@@ -944,7 +966,7 @@ class _Check:
             if "source" in block:
                 self.entity(block["source"], _at(path, "source"))
         elif kind == "controls":
-            ok_symbol = "symbol" in block and self.pattern(block["symbol"], _at(path, "symbol"), ID, 64, True)
+            ok_symbol = "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True)
             if ok_symbol:
                 self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
             ok_control = "control" in block and self.server_id(block["control"], _at(path, "control"), True)
@@ -1009,7 +1031,7 @@ class _Check:
             if "other" in block:
                 self.bool(block["other"], _at(path, "other"))
         elif kind in ("readings", "log"):
-            if "symbol" in block and self.pattern(block["symbol"], _at(path, "symbol"), ID, 64, True):
+            if "symbol" in block and self.symbol_id(block["symbol"], _at(path, "symbol"), True):
                 self.ref(block["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
             if kind == "readings" and "open" in block:
                 self.bool(block["open"], _at(path, "open"))
@@ -1075,7 +1097,7 @@ class _Check:
                     continue
                 if "id" in rule:
                     self.id(rule["id"], _at(path, "id"))
-                if "symbol" in rule and self.id(rule["symbol"], _at(path, "symbol")):
+                if "symbol" in rule and self.symbol_id(rule["symbol"], _at(path, "symbol")):
                     self.ref(rule["symbol"], _at(path, "symbol"), self.symbol_ids, "symbol")
                 if "name" in rule:
                     self.text(rule["name"], _at(path, "name"), 1, L["name"])

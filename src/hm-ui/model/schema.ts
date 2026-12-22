@@ -69,6 +69,8 @@ export const LIMITS = {
   entity: 255,
   stateKey: 64,
   ruleText: 64,
+  /** No number of the home is larger than this either way (the same in JavaScript and Python). */
+  numberMax: 1000000000,
 } as const;
 
 // —— Vocabularies ————————————————————————————————————————————————————————————————
@@ -150,6 +152,25 @@ export const CONTROL_MODES = ['full', 'keys', 'one'] as const;
 export const ALERT_SCOPES = ['all', 'warn', 'crit'] as const;
 export const ACTIONS = ['scene', 'automation', 'open', 'button'] as const;
 export const RULE_OPS = ['>', '<', '=', '!='] as const;
+/**
+ * Link schemes that never open from a gesture: the help of Gestos says only https and app links open
+ * (maqueta.html:6096). These are the browser's own schemes, plain http, and the ones that run code or read
+ * files; any other scheme is an app's (`intent:`, `tel:`, `spotify:`…).
+ */
+export const WEB_SCHEMES = [
+  'http',
+  'javascript',
+  'data',
+  'vbscript',
+  'file',
+  'blob',
+  'about',
+  'filesystem',
+  'ftp',
+  'ws',
+  'wss',
+  'view-source',
+] as const;
 
 /**
  * Every list of allowed values, by the name app_validation.py gives it too.
@@ -200,6 +221,7 @@ export const VOCABULARIES = {
   ALERT_SCOPES,
   ACTIONS,
   RULE_OPS,
+  WEB_SCHEMES,
 } as const;
 
 // —— The symbol type table (PLAN §4.5) ——————————————————————————————————————————————
@@ -626,6 +648,8 @@ export interface Problem {
 }
 
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A symbol's id: what Más opciones › ID shows (maqueta.html:6116), often a HA object id such as `lounge_ac`. */
+const SYMBOL_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const SERVER_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const ENTITY = /^[a-z][a-z0-9_]*\.[a-z0-9_]+$/;
 const ATTRIBUTE = /^[A-Za-z0-9_]{1,80}$/;
@@ -640,9 +664,15 @@ const AUTOMATION = /^automation\.[a-z0-9_]+$/;
 const SCENE = /^scene\.[a-z0-9_]+$/;
 const PATH = /^\/[^ \t\r\n\u0000-\u001f\u007f]*$/;
 const URL_RE = /^([A-Za-z][A-Za-z0-9+.-]*):[^ \t\r\n\u0000-\u001f\u007f]+$/;
-const BAD_SCHEMES = ['javascript', 'data', 'vbscript', 'file'];
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
-const BLANK = /^[ \t\r\n]*$/;
+const HTTPS = /^[^:]+:\/\/[^/]/;
+/**
+ * Characters no text may hold: controls (C0, DEL, C1 with U+0085), the line and paragraph separators and
+ * the bidirectional and other format controls that change how text around them reads (U+202E…).
+ */
+const FORBIDDEN_CHARS = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u206f\ufff9-\ufffb]/;
+/** A text made only of these shows nothing: spaces of every width, zero-width and filler characters. */
+const INVISIBLE =
+  /^[\t\n\u000b\u000c\r \u00a0\u00ad\u034f\u115f\u1160\u1680\u17b4\u17b5\u180b-\u180e\u2000-\u200d\u202f\u205f-\u2064\u2800\u3000\u3164\ufe00-\ufe0f\ufeff\uffa0]*$/;
 const UNSAFE_KEYS = ['__proto__', 'prototype', 'constructor'];
 
 type Obj = Record<string, unknown>;
@@ -704,25 +734,31 @@ function check(doc: unknown, out: Problem[]): void {
     }
     return true;
   };
+  /** A number with no range of its own: finite and at most LIMITS.numberMax either way. */
   const anyNum = (v: unknown, path: string): boolean => {
     if (!isNum(v)) {
       add(path, 'type', 'must be a number');
       return false;
     }
+    if (Math.abs(v) > LIMITS.numberMax) {
+      add(path, 'range', `must be between -${LIMITS.numberMax} and ${LIMITS.numberMax}`);
+      return false;
+    }
     return true;
   };
+  /** Text: `min` to `max` characters, never only invisible ones, never a control or format character. */
   const text = (v: unknown, path: string, min: number, max: number): boolean => {
     if (typeof v !== 'string') {
       add(path, 'type', 'must be text');
       return false;
     }
     const n = codePoints(v);
-    if (n < min || n > max || (min > 0 && BLANK.test(v))) {
-      add(path, 'length', `must have ${min} to ${max} characters`);
+    if (n < min || n > max || (n > 0 && INVISIBLE.test(v))) {
+      add(path, 'length', `must have ${min} to ${max} characters, at least one visible`);
       return false;
     }
-    if (CONTROL_CHARS.test(v)) {
-      add(path, 'pattern', 'must not contain control characters');
+    if (FORBIDDEN_CHARS.test(v)) {
+      add(path, 'pattern', 'must not contain control or format characters');
       return false;
     }
     return true;
@@ -745,6 +781,7 @@ function check(doc: unknown, out: Problem[]): void {
     return true;
   };
   const id = (v: unknown, path: string) => pattern(v, path, ID, 64);
+  const symbolId = (v: unknown, path: string, empty = false) => pattern(v, path, SYMBOL_ID, 64, empty);
   const serverId = (v: unknown, path: string, empty = false) => pattern(v, path, SERVER_ID, 64, empty);
   const entity = (v: unknown, path: string, empty = false) => pattern(v, path, ENTITY, LIMITS.entity, empty);
   const icon = (v: unknown, path: string, empty = false) => pattern(v, path, ICON, 40, empty);
@@ -814,7 +851,7 @@ function check(doc: unknown, out: Problem[]): void {
     }
   };
   const keyText = (k: string, p: string, max: number) => {
-    if (codePoints(k) < 1 || codePoints(k) > max || CONTROL_CHARS.test(k)) {
+    if (codePoints(k) < 1 || codePoints(k) > max || INVISIBLE.test(k) || FORBIDDEN_CHARS.test(k)) {
       add(p, 'pattern', 'is not an allowed name');
       return false;
     }
@@ -828,10 +865,12 @@ function check(doc: unknown, out: Problem[]): void {
     return true;
   };
   const path = (v: unknown, p: string) => pattern(v, p, PATH, LIMITS.path, true);
+  /** A link that opens: `https://…` or an app's link; never the browser's own schemes (WEB_SCHEMES). */
   const url = (v: unknown, p: string) => {
     if (!pattern(v, p, URL_RE, LIMITS.url, true) || v === '') return;
     const scheme = (v as string).split(':')[0].toLowerCase();
-    if (BAD_SCHEMES.includes(scheme)) add(p, 'pattern', 'this kind of link is not allowed');
+    if ((WEB_SCHEMES as readonly string[]).includes(scheme) || (scheme === 'https' && !HTTPS.test(v as string)))
+      add(p, 'pattern', 'only https and app links open');
   };
   const reading = (v: unknown, p: string): v is Obj => {
     if (!fields(v, p, ['entity', 'attribute'])) return false;
@@ -1038,7 +1077,7 @@ function check(doc: unknown, out: Problem[]): void {
         'pieces',
       ];
       if (!fields(s, p, SYM)) return;
-      if (has(s, 'id')) id(s.id, at(p, 'id'));
+      if (has(s, 'id')) symbolId(s.id, at(p, 'id'));
       const okType = has(s, 'type') && oneOf(s.type, at(p, 'type'), SYMBOL_TYPE_IDS);
       if (has(s, 'name')) text(s.name, at(p, 'name'), 1, LIMITS.name);
       if (has(s, 'icon')) icon(s.icon, at(p, 'icon'));
@@ -1300,8 +1339,7 @@ function check(doc: unknown, out: Problem[]): void {
     if (!fields(v, p, ['do', 'entity', 'symbol', 'control', 'button'])) return;
     const ok = has(v, 'do') && oneOf(v.do, at(p, 'do'), ACTIONS);
     if (has(v, 'entity')) entity(v.entity, at(p, 'entity'), true);
-    if (has(v, 'symbol') && pattern(v.symbol, at(p, 'symbol'), ID, 64, true))
-      ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
+    if (has(v, 'symbol') && symbolId(v.symbol, at(p, 'symbol'), true)) ref(v.symbol, at(p, 'symbol'), symbolIds, 'symbol');
     if (has(v, 'control')) serverId(v.control, at(p, 'control'), true);
     if (has(v, 'button')) serverId(v.button, at(p, 'button'), true);
     if (!ok) return;
@@ -1390,7 +1428,7 @@ function check(doc: unknown, out: Problem[]): void {
       } else if (t === 'energy') {
         if (has(b, 'source')) entity(b.source, at(bp, 'source'));
       } else if (t === 'controls') {
-        const okS = has(b, 'symbol') && pattern(b.symbol, at(bp, 'symbol'), ID, 64, true);
+        const okS = has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true);
         if (okS) ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
         const okC = has(b, 'control') && serverId(b.control, at(bp, 'control'), true);
         if (okS && okC) {
@@ -1461,7 +1499,7 @@ function check(doc: unknown, out: Problem[]): void {
           b.shortcuts.forEach((x, k) => timerShortcut(x, at(at(bp, 'shortcuts'), k)));
         if (has(b, 'other')) bool(b.other, at(bp, 'other'));
       } else if (t === 'readings' || t === 'log') {
-        if (has(b, 'symbol') && pattern(b.symbol, at(bp, 'symbol'), ID, 64, true))
+        if (has(b, 'symbol') && symbolId(b.symbol, at(bp, 'symbol'), true))
           ref(b.symbol, at(bp, 'symbol'), symbolIds, 'symbol');
         if (t === 'readings' && has(b, 'open')) bool(b.open, at(bp, 'open'));
       }
@@ -1530,7 +1568,7 @@ function check(doc: unknown, out: Problem[]): void {
         const RULE = ['id', 'symbol', 'name', 'source', 'op', 'value', 'minutes', 'severity', 'notify', 'on'];
         if (!fields(r, rp, RULE)) return;
         if (has(r, 'id')) id(r.id, at(rp, 'id'));
-        if (has(r, 'symbol') && id(r.symbol, at(rp, 'symbol'))) ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
+        if (has(r, 'symbol') && symbolId(r.symbol, at(rp, 'symbol'))) ref(r.symbol, at(rp, 'symbol'), symbolIds, 'symbol');
         if (has(r, 'name')) text(r.name, at(rp, 'name'), 1, LIMITS.name);
         if (has(r, 'source')) reading(r.source, at(rp, 'source'));
         const okOp = has(r, 'op') && oneOf(r.op, at(rp, 'op'), RULE_OPS);

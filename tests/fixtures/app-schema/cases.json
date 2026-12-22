@@ -3384,5 +3384,617 @@
         "unknown"
       ]
     ]
+  },
+  {
+    "name": "a name of no-break spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "  "
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name of ideographic spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "　"
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name of zero-width spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "​​"
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a name of a filler letter",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "name"
+        ],
+        "value": "ㅤ"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].name",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a line separator in a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "Demo home"
+      }
+    ],
+    "expect": [
+      [
+        "name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a next-line character in a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "spaces",
+          0,
+          "name"
+        ],
+        "value": "Lounge"
+      }
+    ],
+    "expect": [
+      [
+        "spaces[0].name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a right-to-left override in a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          1,
+          "name"
+        ],
+        "value": "Office ‮CA"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[1].name",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an isolate in a data label",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "label"
+        ],
+        "value": "⁦in⁩"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].label",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an emoji joined by zero-width joiners is a name",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "name"
+        ],
+        "value": "Home 👨‍👩‍👧"
+      },
+      {
+        "set": [
+          "spaces",
+          1,
+          "name"
+        ],
+        "value": "Café שלום"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a block title of spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "panels",
+          "own",
+          1,
+          "blocks",
+          0,
+          "title"
+        ],
+        "value": "   "
+      }
+    ],
+    "expect": [
+      [
+        "panels.own[1].blocks[0].title",
+        "length"
+      ]
+    ]
+  },
+  {
+    "name": "a state colour named by spaces",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          1,
+          "states",
+          " "
+        ],
+        "value": "#000000"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[1].states. ",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "integers past 2^53",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "min"
+        ],
+        "value": 9007199254740992
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "max"
+        ],
+        "value": 9007199254740993
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].min",
+        "range"
+      ],
+      [
+        "symbols[0].data[0].max",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a billion either way is allowed",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "min"
+        ],
+        "value": -1000000000
+      },
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "max"
+        ],
+        "value": 1000000000
+      },
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "value"
+        ],
+        "value": -1000000000
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a maximum past a billion",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "max"
+        ],
+        "value": 1000000001
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].max",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a rule value past a billion",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "alerts",
+          "rules",
+          0,
+          "value"
+        ],
+        "value": 1e10
+      }
+    ],
+    "expect": [
+      [
+        "alerts.rules[0].value",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a range that starts below minus a billion",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          8,
+          "data",
+          0,
+          "ranges",
+          0,
+          "from"
+        ],
+        "value": -2000000000
+      }
+    ],
+    "expect": [
+      [
+        "symbols[8].data[0].ranges[0].from",
+        "range"
+      ]
+    ]
+  },
+  {
+    "name": "a number too big for a double",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          0,
+          "data",
+          0,
+          "max"
+        ],
+        "value": 1e400
+      }
+    ],
+    "expect": [
+      [
+        "symbols[0].data[0].max",
+        "type"
+      ]
+    ]
+  },
+  {
+    "name": "a plain http link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "http://example.com/boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.options[1].url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a capitalised HTTP link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "url"
+        ],
+        "value": "HTTP://EXAMPLE.COM"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an https link with no address",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "url"
+        ],
+        "value": "https:example.com"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a blob link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "blob:https://example.com/1"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.tap.mobile",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "an about link",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "url"
+        ],
+        "value": "about:blank"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].gestures.hold.url",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "app links are allowed",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "hold",
+          "options",
+          1,
+          "url"
+        ],
+        "value": "intent://scan#Intent;scheme=demo;end"
+      },
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "mobile"
+        ],
+        "value": "tel:5550100"
+      },
+      {
+        "set": [
+          "symbols",
+          18,
+          "gestures",
+          "tap",
+          "url"
+        ],
+        "value": "demoapp:open/boiler"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a symbol id from an entity object id",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "id"
+        ],
+        "value": "boiler_plug"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a rule of a symbol id with underscores",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          13,
+          "id"
+        ],
+        "value": "herb_pot"
+      },
+      {
+        "set": [
+          "alerts",
+          "rules",
+          2,
+          "symbol"
+        ],
+        "value": "herb_pot"
+      }
+    ],
+    "expect": []
+  },
+  {
+    "name": "a symbol id with a capital",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "id"
+        ],
+        "value": "Boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].id",
+        "pattern"
+      ]
+    ]
+  },
+  {
+    "name": "a symbol id that starts with a dash",
+    "base": "world-demo",
+    "edits": [
+      {
+        "set": [
+          "symbols",
+          18,
+          "id"
+        ],
+        "value": "-boiler"
+      }
+    ],
+    "expect": [
+      [
+        "symbols[18].id",
+        "pattern"
+      ]
+    ]
   }
 ]
