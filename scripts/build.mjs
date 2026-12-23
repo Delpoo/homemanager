@@ -181,6 +181,7 @@ await build({
     'src/model/polygon.ts',
     'src/maqueta/autos-model.ts',
     'src/hm-ui/model/schema.ts',
+    'src/hm-ui/model/model.ts',
   ],
   outbase: 'src',
   outdir: '.work',
