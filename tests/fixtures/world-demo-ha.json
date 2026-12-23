@@ -1,5 +1,5 @@
 {
-  "about": "Invented Home Assistant states, registry entries and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type. Buttons are listed as the server lists them: the id it makes from an invented name (a slug with hyphens), `fn` the function chosen in «Qué botón es» or given by a part role, `part`, `partKind` and `partEntity` the part of the control the button belongs to (`''` for a loose button), `hasSignal` whether it has its signal.",
+  "about": "Invented Home Assistant states, registry entries and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type. Buttons are listed as the server lists them: the id it makes from an invented name (a slug with hyphens), `fn` the function chosen in «Qué botón es» or given by a part role, `part`, `partKind` and `partEntity` the part of the control the button belongs to (`''` for a loose button), `hasSignal` whether it has its signal. `equipment` is the single list of transmitters, receivers and microphones (docs/hm-ui-model.md, Equipment): invented nodes, the emitters first, one of them off line, one receiver that only learns, and a microphone that is not listening.",
   "states": {
     "automation.morning_blinds": {
       "state": "on",
@@ -582,5 +582,83 @@
     "switch.office_purifier_child_lock": {
       "translation_key": "child_lock"
     }
-  }
+  },
+  "equipment": [
+    {
+      "id": "lounge_blaster",
+      "kind": "emitter",
+      "name": "Lounge blaster",
+      "model": "ESPHome · IR + RF",
+      "area": "lounge",
+      "tx": [
+        "IR",
+        "RF"
+      ],
+      "rx": [
+        "IR",
+        "RF"
+      ],
+      "on": true
+    },
+    {
+      "id": "office_blaster",
+      "kind": "emitter",
+      "name": "Office blaster",
+      "model": "ESPHome · IR",
+      "area": "office",
+      "tx": [
+        "IR"
+      ],
+      "rx": [
+        "IR"
+      ],
+      "on": true
+    },
+    {
+      "id": "kitchen_bridge",
+      "kind": "emitter",
+      "name": "Kitchen bridge",
+      "model": "ESPHome · RF",
+      "area": "kitchen",
+      "tx": [
+        "RF"
+      ],
+      "rx": [
+        "RF"
+      ],
+      "on": false
+    },
+    {
+      "id": "hall_sniffer",
+      "kind": "emitter",
+      "name": "Hall sniffer",
+      "model": "ESPHome · RF receiver",
+      "area": "",
+      "tx": [],
+      "rx": [
+        "RF"
+      ],
+      "on": true
+    },
+    {
+      "id": "lounge_mic",
+      "kind": "mic",
+      "name": "Lounge microphone",
+      "model": "ESPHome · sound level",
+      "area": "lounge",
+      "tx": [],
+      "rx": [],
+      "on": true
+    },
+    {
+      "id": "office_mic",
+      "kind": "mic",
+      "name": "Office microphone",
+      "model": "ESPHome · sound level",
+      "area": "office",
+      "tx": [],
+      "rx": [],
+      "on": false
+    }
+  ]
 }
