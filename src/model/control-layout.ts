@@ -83,8 +83,8 @@ export interface ControlPiece {
   /** 0.14 · canvas only: one accent colour for the whole control. */
   accent?: string;
   /** 0.14 · canvas only: buttons the control waits for. A piece may point at one before it is learned;
-   * it shows «!» and sends nothing until then. */
-  wanted?: { id: string; name: string; icon?: string | null }[];
+   * it shows «!» and sends nothing until then. `fn` is the function it will have (docs/app-schema.md). */
+  wanted?: { id: string; name: string; icon?: string | null; fn?: string }[];
   /** 0.14 · how the symbol moves, and when. */
   symAnim?: SymAnim;
   symWhen?: 'on' | 'always';

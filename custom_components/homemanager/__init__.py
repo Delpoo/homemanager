@@ -1,7 +1,8 @@
 """HomeManager: spatial floor-plan interface for Home Assistant.
 
 The integration stores homes (spaces, devices, bindings and the SVG plan) in
-.storage, exposes them over the authenticated websocket, serves the frontend
+.storage, and the homes of the new program in stores of their own (app_homes.py),
+exposes them over the authenticated websocket, serves the frontend
 bundle and registers the HomeManager sidebar panel. Entity commands run in the
 user's HA session. Three parts call services themselves: the RF remote manager
 (rf.py) sends stored codes through ESPHome transmitters, timers (timers.py)
@@ -24,6 +25,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .app_websocket import async_register as async_register_app
 from .controls import DATA_CONTROLS, HmControls
 from .controls_websocket import async_register as async_register_controls
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
@@ -84,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_resources(hass)
     async_register_timers(hass)
     async_register_controls(hass)
+    async_register_app(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))

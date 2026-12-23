@@ -12,6 +12,8 @@ import math
 import re
 from typing import Any
 
+from .app_validation import is_button_function
+
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}\Z")
 ICON = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 # Pieces that step through levels, and pieces that pick one of several options.
@@ -108,18 +110,20 @@ def inputs(kind: str, raw: dict[str, Any], default: tuple[int, int]) -> tuple[in
 
 
 def wanted_ok(value: Any) -> bool:
-    """A list of {id, name, icon?}: ids unique, a short name, an mdi icon or none."""
+    """A list of {id, name, icon?, fn?}: ids unique, a short name, an mdi icon or none, and the function the
+    button will have once learned (one the schema's catalogue allows; the browser checks only its shape)."""
     return (
         isinstance(value, list)
         and len(value) <= MAX_WANTED
         and all(
             isinstance(item, dict)
-            and item.keys() <= {"id", "name", "icon"}
+            and item.keys() <= {"id", "name", "icon", "fn"}
             and isinstance(item.get("id"), str)
             and bool(WANTED_ID.fullmatch(item["id"]))
             and isinstance(item.get("name"), str)
             and 0 < len(item["name"].strip()) <= 40
             and (item.get("icon") is None or isinstance(item["icon"], str) and bool(ICON.fullmatch(item["icon"])))
+            and ("fn" not in item or is_button_function(item["fn"]))
             for item in value
         )
         and len({item["id"] for item in value}) == len(value)
@@ -135,6 +139,15 @@ def wanted_ids(layout: Any) -> set[str]:
     if not isinstance(wanted, list):
         return set()
     return {item["id"] for item in wanted if isinstance(item, dict) and isinstance(item.get("id"), str)}
+
+
+def wanted_function(layout: Any, button_id: str) -> str | None:
+    """The function a button the canvas waits for will have once learned, if it has one."""
+    canvas = next((item for item in layout if isinstance(item, dict) and item.get("type") == "canvas"), None) if isinstance(layout, list) else None
+    wanted = canvas.get("wanted") if canvas else None
+    item = next((item for item in wanted if isinstance(item, dict) and item.get("id") == button_id), None) if isinstance(wanted, list) else None
+    fn = item.get("fn") if item else None
+    return fn if is_button_function(fn) else None
 
 
 def check_piece(raw: dict[str, Any], kind: str, used: list[str], is_ref: Callable[[str], bool]) -> dict[str, Any]:
@@ -230,7 +243,7 @@ def check_piece(raw: dict[str, Any], kind: str, used: list[str], is_ref: Callabl
             _check(raw.get("form") == "window" and value in ("l", "r"), key)
         elif key == "wanted":
             _check(kind == "canvas" and wanted_ok(value), key)
-            value = [{name: item[name] for name in ("id", "name", "icon") if name in item} for item in value]
+            value = [{name: item[name] for name in ("id", "name", "icon", "fn") if name in item} for item in value]
         look[key] = value
     _check(raw.get("hold") != "other" or "holdButton" in raw, "holdButton")
     if kind in LEVELS and send_by(kind, raw) == "level":

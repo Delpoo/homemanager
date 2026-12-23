@@ -8,8 +8,8 @@ port of the v24 mockup.
   `SYMBOL_TYPES`, `FIELD_DEFAULTS`, `TYPE_KEYS`, `FULL_KEYS`, `withDefaults`, `normalizeHome`,
   `validateHome`, `resolveKey`).
 - **The same checks on the server:** `custom_components/homemanager/app_validation.py`
-  (`FIELD_DEFAULTS`, `TYPE_KEYS`, `with_defaults`, `normalize_home`, `validate_home`). No websocket command uses it yet;
-  `app/home/save` will (stage 3).
+  (`FIELD_DEFAULTS`, `TYPE_KEYS`, `with_defaults`, `normalize_home`, `validate_home`). `app/home/save`
+  uses it ([app-home.md](app-home.md): the commands, the revision, the version check and the images).
 - **Fixtures both run over:** `tests/fixtures/app-schema/`, `tests/fixtures/world-demo.json` and,
   for the demo's Home Assistant, `tests/fixtures/world-demo-ha.json` (see
   [Fixtures and tests](#fixtures-and-tests)).
@@ -134,10 +134,11 @@ home saved today must load tomorrow.
 - **A new value of a list** (a hero scene, a block type, a symbol type) needs no default: old
   homes simply do not use it.
 - **A tab older than the program.** A tab left open across an update runs the old program.
-  `app/home/save` (stage 3) sends the program's version with the home and the server refuses a
-  save from another version: the interface says «Recargá la página» and nothing is lost. A browser
-  that receives a home its own `validateHome` rejects (a newer home it does not know) offers to
-  reload instead of showing an error.
+  `app/home/save`, `delete` and `move` send the program's version (`app_version`, the release)
+  and the server refuses a write from another one with `version_mismatch`
+  ([app-home.md](app-home.md#a-tab-older-than-the-program)): the interface says «Recargá la
+  página» and nothing is lost. A browser that receives a home its own `validateHome` rejects (a
+  newer home it does not know) offers to reload instead of showing an error.
 - **Only a change that cannot be filled** (a field that changes meaning or shape) bumps
   `schemaVersion`, with an upgrade step from the previous version in both languages. («Sin
   migraciones» is about the old app's homes, not about this format.)
@@ -284,7 +285,8 @@ rule): the main entity's object id (`climate.lounge_ac` → `lounge_ac`), else t
 with the id cut to leave room for it (64 in all). It never changes afterwards, even when the
 entity does.
 
-**A portable symbol's space.** `app/home/move` (stage 3) sends only positions; for a portable
+**A portable symbol's space.** `app/home/move`
+([app-home.md](app-home.md#moving-a-portable-symbol)) sends only positions; for a portable
 symbol the server sets `space` to the space whose zone holds the new position. A symbol outside
 every zone keeps the space it had, as «Revisar espacios» allows (m:9367). Where zones overlap (a
 closet inside a bedroom) the smallest zone wins; with equal areas, the later space in `spaces`.
@@ -411,7 +413,7 @@ control is linked from the start.
 | `fan` | `fan` without an air sign | full | `fan` | yes |
 | `robot` | `vacuum` | full | `robot` (stage 4) | yes |
 | `cover` | `cover` | full | `cover` | yes |
-| `purifier` | `fan` plus `air_quality` or a `pm25` sensor | fan's | `purifier` | yes |
+| `purifier` | `fan` plus `air_quality` or a `pm25` sensor, or a `fan` with a purifier's `preset_modes` | fan's | `purifier` | yes |
 | `plant` | `plant`, or a `moisture` sensor | custom | `plant` | no |
 | `energy` | a `power` or `energy` sensor | custom | `energy` (stage 4) | no |
 | `fridge` | (chosen by hand) | custom | `fridge` (stage 4) | no |
@@ -420,10 +422,11 @@ control is linked from the start.
 | `custom` | anything else (`switch`, `input_boolean`, a `media_player` that is no TV…) | custom («A medida») | generic (stage 4) | when the user links one |
 
 `proposeSymbolType(entities)` applies the table: what is controlled decides first (in the order
-above), then what is only read. The user can always change the type. PLAN §4.5 also proposes a
-purifier by its `preset_modes`; `EntityHint` carries only the entity id and device class, so
-today only `air_quality` or a `pm25` sensor says purifier: stage 3 adds the `preset_modes`
-attribute to `EntityHint`.
+above), then what is only read. The user can always change the type. A purifier is also a `fan`
+whose own `preset_modes` (PLAN §4.5; `EntityHint` carries the attribute) include a mode only a
+purifier has, case and spaces ignored: `favorite` (Xiaomi), `allergen`, `bacteria`, `pollution`,
+`pollen` (Philips) or `pet` (Levoit) (`PURIFIER_PRESETS`). A fan's own modes (`normal`, `nature`,
+`sleep`, `auto`…) say nothing, nor do the modes of another entity (an air's, a humidifier's).
 
 ## Symbols and controls
 
@@ -443,20 +446,27 @@ attribute to `EntityHint`.
   ([Keys](#readings-sources-and-keys-one-panel-for-many-symbols)); button ids are slugs of the
   names the owner gave (`Prender` → `prender`, `Temp +` → `temp`) and say nothing.
   The server keeps `fn` for the buttons of an IR and an `hm:` control and for the RF buttons
-  without a part role (in `rf_model.py`, the IR model of `remotes.py` and `controls.py`; every
-  button of an RF blind is loose), from the mockup's `FN` catalogue (m:3880, `newCtl` m:4728): the
-  creation guide fills it and the Editor's «Qué botón es» changes it (stage 5). An RF button with
-  a role takes it from the role (`rf_model.py` `ROLES`, see the parts below), unless the owner
-  chose another in «Qué botón es»: a stored function wins over the role. The controls list
-  returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (`ControlButton`):
+  without a part role (`fn` of `rf_model.py` `Button`, of `ir_model.py` `IrButton` and of the
+  buttons of `controls.py`; every button of an RF blind is loose), from the mockup's `FN` catalogue
+  (m:3880, `newCtl` m:4728; [the catalogue](#symbols-and-controls)): the creation guide fills it and
+  the Editor's «Qué botón es» changes it (stage 5). An RF button with a role takes it from the role
+  (`rf_model.py` `ROLES`, see the parts below), unless the owner chose another in «Qué botón es»: a
+  stored function wins over the role. It is set by the commands that save and learn buttons
+  (`remotes/control/save`, `rf/button/save`, `remotes/ir/save`, `remotes/ir/button/edit`, in
+  `docs/remotes.md`): left out it stays, `null` or `''` takes it away, and one the catalogue does
+  not have is refused (`invalid_function`). A button the design waits for keeps its function in
+  the canvas (`wanted[].fn`), so learning the first button of a control without signals keeps the
+  functions of the others, and a button learned for a waiting one takes its function. The controls
+  list returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (`ControlButton`):
   `fn` `''` while it has none; `part` the part it belongs to and `partKind` that part's kind
   (`fan`, `light`), both `''` for a loose button; `partEntity` the part's HA entity, `''` if it
-  has none; `hasSignal` false while it waits for its signal (a button the design wants,
-  `controls.py` l.309–312, and every button of a new `hm:` control; pressing one gives
-  `no_signal`). Only `hasSignal: true` counts as a signal: a button without the field has none. An
-  RF button with two roles (an «all off» that is the off of the fan part and of the light part) is
-  listed once per role, with the same id. The server writes these fields in snake_case
-  (`has_signal`, `part_kind`, `part_entity`); stage 3's adapter gives them the schema's names.
+  has none; `hasSignal` false while it cannot be sent: a button the design wants and every button
+  of a new `hm:` control (pressing one gives `no_signal`), and an IR button whose carrier is still
+  unknown (`ir_carrier_unknown`). Only `hasSignal: true` counts as a signal: a button without the
+  field has none. An RF button with two roles (an «all off» that is the off of the fan part and of
+  the light part) is listed once per role, with the same id. The server writes these fields in
+  snake_case and keeps the button's `name` and `icon`: `{ id, name, icon, fn, part, part_kind,
+  part_entity, has_signal }`; stage 3's adapter gives them the schema's names.
 - **A key presses only what its symbol may press** (`usableButtons` in `schema.ts`): never a
   button without its signal, so a new `hm:` control beside a `climate` leaves `off` to
   `climate.turn_off`; a loose button always, except on a light symbol when the control has a
@@ -508,6 +518,17 @@ button of a function of several commands has `<fn>.<part>`:
 A function's id is what comes before the first dot and its part what follows (no function id has a
 dot, so `temp.24.5` is `temp` at 24.5). A function the owner stored for an RF button wins over its
 role. IR parts (stage 5) are named as RF parts.
+
+**The catalogue** is `BUTTON_FUNCTIONS` in `schema.ts`: each function of the mockup's `FN` for the
+seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the real pieces m:7820–7824; the
+brands m:3967, m:5150) with its kind and the parts a button of it may be; `RF_ROLE_FUNCTIONS` holds the
+roles above. `isButtonFunction(name)` applies the table: a bare id is a toggle, an action, or a value
+or options sent by one button that advances (`speed`, `fanMode`); a part is one of the function's, or
+a level of a value (`speed.2`, `fanSpeed6.3`, `temp.24.5`: up to 5 digits and 2 decimals); every RF
+role's function is one. The information pieces, the custom pieces and a colour's options are not in
+it (no key uses them): stage 5 adds what «Qué botón es» needs. `app_validation.py` has the same
+catalogue (`BUTTON_FUNCTIONS`, `RF_ROLE_FUNCTIONS`, `is_button_function`) and the server stores only
+the functions it allows; both test suites check them against `functions` in `limits.json`.
 
 ## Readings, sources and keys: one panel for many symbols
 
@@ -597,7 +618,7 @@ robot's `clean` ← `clean`, `clean.start` (the toggle first, as `power`); a fan
 purifier's `auto`, `night`, `favorite` ← `purMode.auto`, `purMode.sleep` or `fanMode.night`
 (m:3906), `purMode.manual` (the mode at a fixed level); a tv's `youtube` ← `cBrand.youtube`. Every function in `TYPE_KEYS` is one
 the `FN` catalogue or an RF role gives ([A function and its parts](#symbols-and-controls);
-`app-schema.test.mjs` checks it against the catalogue).
+both test suites check it with `isButtonFunction` and `is_button_function`).
 
 `resolveKey(symbol, key, buttonsOf)` turns a key of a block into what to send:
 
@@ -888,7 +909,7 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 | `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, 30 symbols with at least two of each type and two on each type's panel (on the cover panel one with a control and one without; an IR-only air; a tv whose main entity is a `remote`; two purifiers whose switches the type's panel shows; a climate with the humidity first; a plant whose main entity is `plant.*`; a ceiling fan whose remote has a fan part and a light part), every block type, 2 own panels, 4 alert rules |
 | `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names (the blinds and a tv with a device class), the registry's translation keys, and every control with its buttons as the controls list gives them (`ControlButton`) and pieces |
 | `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid. An edit sets, deletes or pushes a value, or `zones` fills every space with the biggest zones; a case with `"defaults": true` runs `withDefaults` before the check |
-| `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS` and `TYPE_KEYS`, read by both test suites |
+| `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS`, `TYPE_KEYS` and the button functions (`functions`: the catalogue, the RF roles, and names each side must take or refuse), read by both test suites |
 | `tests/fixtures/app-schema/rounding.json` | shares and their rounding, which `normalizeHome` and `normalize_home` must both give |
 | `tests/fixtures/app-schema/make.mjs` | builders with the defaults of a new symbol, block and home; `node tests/fixtures/app-schema/make.mjs` rewrites `size.json` |
 
@@ -961,13 +982,14 @@ Only what needs the interface of stage 3 to answer:
   and «Umbral» when «Medido» is chosen; minimum, maximum and whole numbers in every minute stepper
   (`Step19` m:9491 takes any typed value; timers and «deja de responder» 1–1440); the phone picker
   of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a name left empty
-  (block title, key, tile, switch, shortcut, option label) shows its default name; the controls list
-  returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (a stored function,
-  else an RF role's, else `''`), its fields renamed from the server's snake_case (`has_signal` →
-  `hasSignal`, `part_kind`, `part_entity`); adding a `plant.*` entity adds its attribute readings
-  by itself (`moisture`, `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names
-  its attributes, those it has); `preset_modes` in
-  `EntityHint`; Dispositivos lets the user change what a reading
+  (block title, key, tile, switch, shortcut, option label) shows its default name; the adapter
+  reads the controls list's buttons as `{ id, fn, part, partKind, partEntity, hasSignal }` (the
+  server already gives `fn` and the part: a stored function, else an RF role's, else `''`), its
+  fields renamed from the server's snake_case (`has_signal` → `hasSignal`, `part_kind`,
+  `part_entity`); adding a `plant.*` entity adds its attribute readings by itself (`moisture`,
+  `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names its attributes, those it
+  has); «Agregar aparato» passes each entity's `preset_modes` to `proposeSymbolType` (`EntityHint`
+  has the field); Dispositivos lets the user change what a reading
   is; a type's panel offers only «Este aparato» in its control block; template blocks with fixed
   `t-` ids and added blocks with `b-` ids; a new timers block with the product's list in a type's
   panel and empty in Now and own panels; automatic shortcut names cut to 40 with «…»; a zone

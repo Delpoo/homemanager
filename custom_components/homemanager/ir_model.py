@@ -9,7 +9,9 @@ import re
 from typing import Any
 
 from .errors import ModelError
-from .rf_model import ID, MAX_BUTTONS, MAX_DESCRIPTION, _icon, _int, _optional_text, _text, fingerprint, validate_layout
+from .rf_model import (
+    ID, MAX_BUTTONS, MAX_DESCRIPTION, _icon, _int, _optional_text, _stored_function, _text, fingerprint, validate_layout,
+)
 
 MAX_TIMINGS = 4096
 MAX_DURATION_US = 2_000_000
@@ -69,6 +71,8 @@ class IrButton:
     signal: IrSignal
     emitter: str | None
     provenance: dict[str, Any] | None = None
+    # What the button does (docs/app-schema.md); None while it has no function.
+    fn: str | None = None
 
     @classmethod
     def from_dict(cls, button_id: str, raw: Any) -> IrButton:
@@ -87,6 +91,7 @@ class IrButton:
             IrSignal.from_dict(raw.get("signal")),
             _emitter(emitter) if emitter is not None else None,
             provenance or None,
+            _stored_function(raw.get("fn")),
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -95,6 +100,8 @@ class IrButton:
             data["emitter"] = self.emitter
         if self.provenance:
             data["provenance"] = dict(self.provenance)
+        if self.fn is not None:
+            data["fn"] = self.fn
         return data
 
     def public(self) -> dict[str, Any]:

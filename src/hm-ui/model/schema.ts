@@ -297,11 +297,21 @@ export const SYMBOL_TYPES: Record<SymbolTypeId, SymbolTypeInfo> = {
   custom: { sheet: 'custom', panel: 'generic', stage4: true, controls: 'linked', icon: 'tune' },
 };
 
-/** What «Agregar aparato» knows of one entity of the HA device being added. */
+/**
+ * What «Agregar aparato» knows of one entity of the HA device being added: its id, its device class and, for a
+ * `fan`, its `preset_modes` attribute (a purifier is a `fan` whose modes are a purifier's).
+ */
 export interface EntityHint {
   entity_id: string;
   device_class?: string | null;
+  preset_modes?: readonly string[] | null;
 }
+
+/**
+ * Preset modes only an air purifier has (case ignored): Xiaomi's «Favorite», Philips' «Allergen», «Bacteria»,
+ * «Pollution», «Pollen», Levoit's «Pet». A fan's own modes (`normal`, `nature`, `sleep`, `auto`…) say nothing.
+ */
+export const PURIFIER_PRESETS = ['favorite', 'allergen', 'bacteria', 'pollution', 'pollen', 'pet'] as const;
 
 /** Domains that turn on and off but have no type of their own: they give «A medida». */
 export const ON_OFF_DOMAINS = ['switch', 'input_boolean', 'humidifier', 'water_heater', 'siren', 'valve'] as const;
@@ -314,7 +324,15 @@ export function proposeSymbolType(entities: readonly EntityHint[]): SymbolTypeId
   const dom = (e: EntityHint) => e.entity_id.split('.')[0];
   const cls = (e: EntityHint) => e.device_class || '';
   const any = (f: (e: EntityHint) => boolean) => entities.some(f);
-  const purifierSign = any(e => dom(e) === 'air_quality' || (dom(e) === 'sensor' && cls(e) === 'pm25'));
+  const purifierModes = (e: EntityHint) =>
+    Array.isArray(e.preset_modes) &&
+    e.preset_modes.some(
+      mode => typeof mode === 'string' && (PURIFIER_PRESETS as readonly string[]).includes(mode.trim().toLowerCase()),
+    );
+  const purifierSign = any(
+    e =>
+      dom(e) === 'air_quality' || (dom(e) === 'sensor' && cls(e) === 'pm25') || (dom(e) === 'fan' && purifierModes(e)),
+  );
   const controlled: [(e: EntityHint) => boolean, SymbolTypeId][] = [
     [e => dom(e) === 'climate', 'ac'],
     [e => dom(e) === 'vacuum', 'robot'],
@@ -729,6 +747,125 @@ export function designButtonIds(design: ControlDesign): string[] {
     for (const step of p.sequence) if ('button' in step) add(step.button);
   }
   return out;
+}
+
+// —— Button functions: what each button of a control does ———————————————————————————————
+
+/** How a function's buttons work: the kind decides which of its names a button may have (isButtonFunction). */
+export type FunctionKind = 'toggle' | 'action' | 'value' | 'rel' | 'options' | 'pad' | 'brand';
+
+const ACT: readonly [FunctionKind, readonly string[]] = ['action', []];
+const ONOFF: readonly [FunctionKind, readonly string[]] = ['toggle', ['on', 'off']];
+const UPDOWN: readonly [FunctionKind, readonly string[]] = ['value', ['up', 'down']];
+const levels = (n: number) => Array.from({ length: n }, (_, k) => String(k + 1));
+
+/**
+ * The mockup's `FN` catalogue for the seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the
+ * real pieces of m:7820–7824; the app brands m:3967, m:5150): each function's kind and the parts a button of
+ * it may be (docs/app-schema.md, «A function and its parts»). The information pieces and the custom ones are
+ * left out: no key uses them; a colour's options are colours, no key's either. The server checks the `fn` it
+ * stores against the same catalogue (`app_validation.py` `BUTTON_FUNCTIONS`, shared in limits.json).
+ */
+export const BUTTON_FUNCTIONS: Readonly<Record<string, readonly [FunctionKind, readonly string[]]>> = {
+  power: ONOFF,
+  temp: UPDOWN,
+  acTemp: UPDOWN,
+  acStep: ['rel', ['up', 'down']],
+  acMode: ['options', ['cool', 'heat', 'dry', 'fan', 'auto']],
+  acFan: ['options', ['auto', 'low', 'mid', 'high']],
+  vane: ['options', ['auto', ...levels(5), 'swing']],
+  swing: ONOFF,
+  eco: ONOFF,
+  turbo: ACT,
+  sleep: ONOFF,
+  timer: ['options', ['0', '1', '2', '4', '8']],
+  acPresets: ['pad', []],
+  sendState: ACT,
+  smartSet: ACT,
+  tmStop: ACT,
+  tmStart: ACT,
+  tmTime: ['rel', ['up', 'down']],
+  oneMode: ACT,
+  ambilight: ACT,
+  sources: ACT,
+  guide: ACT,
+  tvInfo: ACT,
+  volume: ['rel', ['up', 'down']],
+  channel: ['rel', ['up', 'down']],
+  mute: ONOFF,
+  exit: ACT,
+  dpad: ['pad', ['up', 'down', 'left', 'right', 'ok']],
+  media: ['pad', ['prev', 'rew', 'play_pause', 'ff', 'next']],
+  numpad: ['pad', ['0_9']],
+  back: ACT,
+  home: ACT,
+  menu: ACT,
+  colors: ['pad', ['red', 'green', 'yellow', 'blue']],
+  source: ['options', ['tv', 'hdmi1', 'hdmi2', 'apps']],
+  cBrand: ['brand', ['films', 'music', 'videos', 'news', 'netflix', 'youtube', 'prime', 'apps']],
+  bright: UPDOWN,
+  ct: UPDOWN,
+  color: ['options', []],
+  scene: ['options', ['read', 'relax', 'night', 'party']],
+  speed: ['value', ['up', 'down', ...levels(5)]],
+  fanSpeed6: ['value', ['up', 'down', ...levels(6)]],
+  fanSpeed5: ['value', ['up', 'down', ...levels(5)]],
+  fanMode: ['options', ['normal', 'natural', 'night']],
+  oscillate: ONOFF,
+  direction: ONOFF,
+  lightOn: ONOFF,
+  purMode: ['options', ['auto', 'sleep', 'manual', 'level']],
+  clean: ['toggle', ['start', 'pause']],
+  dock: ACT,
+  programs: ['pad', []],
+  rooms: ['options', ['kitchen', 'living', 'bed', 'bath']],
+  cleanRooms: ACT,
+  suction: ['options', ['quiet', 'std', 'turbo', 'max']],
+  mopLevel: ['options', ['0', 'low', 'mid', 'high']],
+  spot: ACT,
+  locate: ACT,
+  coverPad: ['pad', ['open', 'stop', 'close']],
+  position: UPDOWN,
+  tilt: UPDOWN,
+  favorite: ACT,
+};
+
+/**
+ * What the roles of an RF part become (`rf_model.py` `ROLES`, 12 speeds at most). The server lists a light
+ * part's buttons with these names; resolveKey reads them as `lightOn…` on a symbol that is not a light.
+ */
+export const RF_ROLE_FUNCTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  fan: {
+    on: 'power.on',
+    off: 'power.off',
+    toggle: 'power',
+    speed_up: 'speed.up',
+    speed_down: 'speed.down',
+    direction: 'direction',
+    ...Object.fromEntries(levels(12).map(n => [`speed_${n}`, `speed.${n}`])),
+  },
+  light: { on: 'power.on', off: 'power.off', toggle: 'power' },
+};
+
+/** A level of a value sent by level (`sendBy: 'level'`): a number, a decimal one keeping its dot (`temp.24.5`). */
+const FUNCTION_LEVEL = /^[0-9]{1,5}(?:\.[0-9]{1,2})?$/;
+
+/**
+ * Whether a button may have this function: a function's id is before the first dot and its part after it. A
+ * bare id is a toggle, an action, or a value or options sent by one button that advances; a part is one of
+ * the function's, or a level of a value (`speed.2`, `temp.24.5`); an RF role's name always is
+ * (RF_ROLE_FUNCTIONS). `''` is no function.
+ */
+export function isButtonFunction(name: unknown): boolean {
+  if (typeof name !== 'string' || name.length > 64) return false;
+  if (Object.values(RF_ROLE_FUNCTIONS).some(roles => Object.values(roles).includes(name))) return true;
+  const dot = name.indexOf('.');
+  const id = dot < 0 ? name : name.slice(0, dot);
+  if (!Object.prototype.hasOwnProperty.call(BUTTON_FUNCTIONS, id)) return false;
+  const [kind, parts] = BUTTON_FUNCTIONS[id];
+  if (dot < 0) return ['toggle', 'action', 'value', 'options'].includes(kind);
+  const part = name.slice(dot + 1);
+  return parts.includes(part) || (kind === 'value' && FUNCTION_LEVEL.test(part));
 }
 
 // —— Keys: an action of a symbol, resolved per symbol ——————————————————————————————————

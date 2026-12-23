@@ -8,9 +8,14 @@ STORAGE_VERSION = 1
 STORAGE_MINOR_VERSION = 3
 STORAGE_KEY = "homemanager.homes"
 PLAN_STORAGE_KEY_PREFIX = "homemanager.plans."
+IMAGE_STORAGE_KEY_PREFIX = "homemanager.images."
+# Homes of the new program (app_homes.py, docs/app-home.md): the list of their ids, and one store per home.
+APP_STORAGE_KEY = "homemanager.app_homes"
+APP_HOME_STORAGE_KEY_PREFIX = "homemanager.app_home."
 
 # Same limits as the frontend contract (docs/contract.md). The configuration is
 # sent to every viewer over the websocket, whose frames are limited to 4 MiB.
+# Also the cap of each home of the new program (app_validation.LIMITS["homeBytes"]).
 MAX_CONFIGURATION_BYTES = 3 * 1024 * 1024
 MAX_PLAN_BYTES = 1024 * 1024
 # A drawing as it comes from a program, before sanitizing, must still fit a websocket frame.

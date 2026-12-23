@@ -68,8 +68,8 @@ Estos controles propios se guardan en `.storage/homemanager.controls`. Todo cont
 
 | Comando | Permiso | Resultado |
 | --- | --- | --- |
-| `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones con `has_signal`, diseño, nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
-| `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control. Deja de avisar a quien deja de ser lector |
+| `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones (`{id, name, icon, fn, part, part_kind, part_entity, has_signal}`, abajo), diseño, nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
+| `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control o la entidad de una parte RF (al crearse o al cambiar de id). Deja de avisar a quien deja de ser lector |
 | `homemanager/remotes/press` `{control_id, button_id}` | Administrador o lector seleccionado | `{result: "sent", via: "rf" \| "ir" \| "ha", emitter}`. Un botón sin señal responde `no_signal` |
 | `homemanager/remotes/control/get` `{control_id}` | **Administrador** | El control con la acción, el objetivo y los datos de cada botón |
 | `homemanager/remotes/control/save` `{control_id?, control, expected_updated_at?}` | **Administrador** | Crea (sin `control_id`) o cambia un control `ha` o `none` |
@@ -78,6 +78,16 @@ Estos controles propios se guardan en `.storage/homemanager.controls`. Todo cont
 | `homemanager/remotes/absolute/send` `{control_id, command, fields?}` | Administrador o lector seleccionado | Aire de estado completo: `send`, `run-program`, `resend`, `preset` o `powerful`. Responde como `absolute/state` |
 | `homemanager/remotes/absolute/state` | Administrador o lector seleccionado | `{controls}`: estado, programas, diseño, nombre del emisor y `updated_at`. Sin señales ni configuración |
 | `homemanager/remotes/absolute/state/subscribe` | Administrador o lector seleccionado | El mismo `{controls}` al suscribirse y después de cada cambio |
+
+### Función de cada botón
+
+Cada botón dice qué hace (`fn`), con un nombre del catálogo del esquema (`docs/app-schema.md`, «A function and its parts»): `power`, `power.on`, `temp.up`, `acMode.cool`, `coverPad.open`, `speed.3`… Así las teclas del programa nuevo encuentran el botón por lo que hace y no por su identificador.
+
+- Los botones IR, los de los controles `hm:` y los botones RF sin rol guardan su propia función. Un botón RF con rol en una parte toma la del rol (`on` → `power.on`, `off` → `power.off`, `toggle` → `power`, `speed_<n>` → `speed.<n>`, `speed_up` → `speed.up`, `speed_down` → `speed.down`, `direction` → `direction`). Si además tiene una función propia, gana la propia.
+- Se pone al guardar o aprender el botón: en cada botón de `remotes/control/save`, en `button` de `rf/button/save`, en `remotes/ir/save` y en `changes` de `remotes/ir/button/edit`. Si no se envía, el botón conserva la que tenía. `null` o `""` la quita. Una función que el catálogo no tiene responde `invalid_function` y no se guarda nada.
+- Un botón que el diseño espera guarda en el lienzo la función que tendrá (`wanted[].fn`). Al aprender el primer botón de un control `none`, el aprendido conserva su función y los demás la conservan en el lienzo. Un botón aprendido para uno que se esperaba toma su función.
+
+En la lista, cada botón es `{id, name, icon, fn, part, part_kind, part_entity, has_signal}`. `fn` es la función propia, si no la del rol, si no `""`. `part`, `part_kind` (`fan` o `light`) y `part_entity` (la entidad de esa parte en Home Assistant) dicen a qué parte RF pertenece. En un botón suelto los tres son `""`. Un botón RF con dos roles aparece una vez por rol, con el mismo `id`. `has_signal` es `true` sólo si el botón se puede enviar. Es `false` en un botón que el diseño espera, en un botón `hm:` sin acción y en un botón IR cuya portadora todavía es desconocida.
 
 `homemanager/remotes/absolute` sigue siendo el comando del administrador para crear, configurar y diseñar. Los botones de los controles `ha` con acción también son entidades `button`. Los errores de una acción de Home Assistant se distinguen de la regla de lectores: `ha_unauthorized`, `unknown_service`, `invalid_target`, `invalid_ha_command` y `ha_command_failed`.
 

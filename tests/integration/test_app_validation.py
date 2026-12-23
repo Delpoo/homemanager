@@ -8,11 +8,14 @@ import pytest
 
 from custom_components.homemanager import app_validation
 from custom_components.homemanager.app_validation import (
+    BUTTON_FUNCTIONS,
     FIELD_DEFAULTS,
     LIMITS,
+    RF_ROLE_FUNCTIONS,
     SCHEMA_VERSION,
     TYPE_KEYS,
     home_bytes,
+    is_button_function,
     normalize_home,
     validate_home,
     with_defaults,
@@ -105,6 +108,23 @@ def test_limits_and_lists_match_the_shared_copy():
     assert SHARED["typeKeys"] == TYPE_KEYS
     for name, values in SHARED["vocabularies"].items():
         assert list(getattr(app_validation, name)) == values, name
+    # The button functions the controls store: BUTTON_FUNCTIONS and RF_ROLE_FUNCTIONS of schema.ts.
+    assert SHARED["functions"]["catalogue"] == BUTTON_FUNCTIONS
+    assert SHARED["functions"]["rfRoles"] == RF_ROLE_FUNCTIONS
+
+
+def test_the_server_stores_only_the_functions_the_shared_catalogue_allows():
+    """The same names tests/model/app-schema.test.mjs checks with isButtonFunction."""
+    for name in SHARED["functions"]["valid"]:
+        assert is_button_function(name), name
+    for name in SHARED["functions"]["invalid"]:
+        assert not is_button_function(name), repr(name)
+    # Every function a key looks for is one of them.
+    for keys in TYPE_KEYS.values():
+        for functions in keys.values():
+            assert all(is_button_function(name) for name in functions), functions
+    for value in (None, 3, ["power"], "temp.2\u0663"):
+        assert not is_button_function(value), repr(value)
 
 
 def test_every_field_with_a_default_has_a_case_that_leaves_it_out():
