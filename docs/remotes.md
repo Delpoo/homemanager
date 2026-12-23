@@ -69,7 +69,7 @@ Estos controles propios se guardan en `.storage/homemanager.controls`. Todo cont
 | Comando | Permiso | Resultado |
 | --- | --- | --- |
 | `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones (`{id, name, icon, fn, part, part_kind, part_entity, has_signal}`, abajo), diseño, nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
-| `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control. Deja de avisar a quien deja de ser lector |
+| `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control o la entidad de una parte RF (al crearse o al cambiar de id). Deja de avisar a quien deja de ser lector |
 | `homemanager/remotes/press` `{control_id, button_id}` | Administrador o lector seleccionado | `{result: "sent", via: "rf" \| "ir" \| "ha", emitter}`. Un botón sin señal responde `no_signal` |
 | `homemanager/remotes/control/get` `{control_id}` | **Administrador** | El control con la acción, el objetivo y los datos de cada botón |
 | `homemanager/remotes/control/save` `{control_id?, control, expected_updated_at?}` | **Administrador** | Crea (sin `control_id`) o cambia un control `ha` o `none` |

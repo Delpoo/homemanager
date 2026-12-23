@@ -5,7 +5,7 @@ active user who is an administrator or a viewer chosen in the integration option
 saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remotes/library`,
 `remotes/absolute`, `remotes/resources`) keep working as they were.
 
-- `remotes/controls` (+ `/subscribe`): every control, as readers see it;
+- `remotes/controls` (+ `/subscribe`): every control, as readers see it, each button with its function and part;
 - `remotes/press`: a button of any control; a Home Assistant button runs with the presser's context;
 - `remotes/control/get|save|delete|learn`: HomeManager's own controls (`ha`, `none`), administrators;
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
@@ -22,7 +22,8 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 
 from .absolute_remotes import DATA_ABSOLUTE, SEND_COMMANDS, AbsoluteRemotes
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
@@ -140,10 +141,27 @@ def _subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, 
     connection.send_result(msg_id)
 
 
+def _part_entities(hass: HomeAssistant) -> Callable[[Callable[[], None]], Callable[[], None]]:
+    """The list names the Home Assistant entity of each RF part (`part_entity`): it changes when such an
+    entity is added (after its part is saved) or gets another id."""
+
+    def subscribe(listener: Callable[[], None]) -> Callable[[], None]:
+        @callback
+        def changed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+            entry = er.async_get(hass).async_get(event.data["entity_id"])
+            if entry is not None and entry.platform == DOMAIN and entry.domain in ("fan", "light"):
+                listener()
+
+        return hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, changed)
+
+    return subscribe
+
+
 @websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/controls/subscribe"})
 @callback
 def ws_controls_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Pushes an empty event whenever a control changes (RF, IR or HomeManager's own); clients read the list again."""
+    """Pushes an empty event whenever a control changes (RF, IR or HomeManager's own) or the entity of an RF
+    part does; clients read the list again."""
     msg_id = msg["id"]
     if not _read_allowed(hass, connection, msg_id):
         return
@@ -152,7 +170,7 @@ def ws_controls_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveC
     except (ModelError, KeyError):
         connection.send_error(msg_id, "not_loaded", "the HomeManager integration is not loaded")
         return
-    _subscribe(hass, connection, msg_id, [controls.subscribe, rf.async_subscribe, library.subscribe_ir],
+    _subscribe(hass, connection, msg_id, [controls.subscribe, rf.async_subscribe, library.subscribe_ir, _part_entities(hass)],
                lambda: connection.send_message(websocket_api.event_message(msg_id, {})))
 
 

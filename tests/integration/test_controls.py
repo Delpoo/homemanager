@@ -548,3 +548,37 @@ def test_a_stored_function_the_catalogue_does_not_have_is_dropped_and_the_contro
     assert IrButton.from_dict("a", {"name": "A", "signal": SIGNAL, "fn": "power"}).as_dict()["fn"] == "power"
     record = _record("demo", {"name": "Demo", "how": "none", "buttons": {"a": {"name": "A", "fn": "light.on"}, "b": {"name": "B", "fn": "power"}}})
     assert record["buttons"] == {"a": {"name": "A", "icon": None}, "b": {"name": "B", "icon": None, "fn": "power"}}
+
+
+async def test_the_list_follows_the_entity_of_an_rf_part(hass, world) -> None:
+    """A part's entity is added after its part is saved, and its id may change in Home Assistant: an open
+    subscription hears both, and nothing about other entities."""
+    admin, reader = world["admin"], world["reader"]
+    subscription = await _call(reader, "homemanager/remotes/controls/subscribe")
+    assert subscription["success"]
+
+    async def events() -> int:
+        await hass.async_block_till_done()
+        heard = 0
+        while True:
+            try:
+                async with asyncio.timeout(0.2):
+                    assert (await reader.receive_json())["event"] == {}
+            except TimeoutError:
+                return heard
+            heard += 1
+
+    async def entity() -> str:
+        listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+        return next(item for item in listed if item["id"] == "rf:demo-fan")["buttons"][0]["part_entity"]
+
+    parts = [{"name": "Demo fan", "kind": "fan", "roles": {"toggle": "power"}}]
+    assert (await _call(admin, "homemanager/rf/parts/save", remote_id="demo-fan", parts=parts))["success"]
+    assert await events() >= 2
+    registry = er.async_get(hass)
+    fan = registry.async_get_entity_id("fan", DOMAIN, "rf_demo-fan_demo-fan")
+    assert fan and await entity() == fan
+    registry.async_update_entity(fan, new_entity_id="fan.renamed_demo")
+    assert await events() == 1 and await entity() == "fan.renamed_demo"
+    registry.async_update_entity("input_boolean.demo", new_entity_id="input_boolean.other")
+    assert await events() == 0

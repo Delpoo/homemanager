@@ -17,8 +17,8 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .ir_model import IrRemote, IrSignal
 from .model import ModelError
-from .rf import RfManager
 from .piece_look import wanted_function
+from .rf import RfManager
 from .rf_model import MAX_BUTTONS, MAX_REMOTES, _function, _text, append_layout_button, remove_layout_button, slug
 
 DATA_REMOTES = f"{DOMAIN}_remotes"
