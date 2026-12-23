@@ -104,7 +104,14 @@ export const withProduct = (p: Partial<Product> = {}): Product => ({ ...EMPTY_PR
  */
 export const READING_IDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   ac: { hvac: 'state', temp: 'temperature', hum: 'humidity', power: 'power' },
-  tv: { tvState: 'state', vol: 'volume_level', input: 'source', tvPower: 'power' },
+  tv: {
+    tvState: 'state',
+    vol: 'volume_level',
+    input: 'source',
+    netDown: 'download',
+    netPing: 'ping',
+    tvPower: 'power',
+  },
   light: { lState: 'state', bri: 'brightness', kelvin: 'color_temp_kelvin', lPower: 'power' },
   fan: { fState: 'state', speed: 'percentage', fPower: 'power' },
   robot: { rState: 'state', battery: 'battery', area: 'cleaned_area', rTime: 'cleaning_time' },
