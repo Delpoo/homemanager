@@ -223,7 +223,7 @@ class AppHomes:
         self._listeners: dict[str, set[Listener]] = {}
         self._connection_counts: dict[int, int] = {}
         # The server's own readers of every home (state_source.py, alerts.py): not subscriptions, never counted.
-        self._watchers: set[Listener] = set()
+        self._watchers: dict[Listener, None] = {}
         # The release this server runs (manifest.json); a save from a panel built for another one is refused.
         self.program_version: str | None = None
 
@@ -426,8 +426,8 @@ class AppHomes:
     @callback
     def async_watch(self, listener: Listener) -> Callable[[], None]:
         """Every save, move and delete of any home, as `_notify` gives them, for the server's own pieces."""
-        self._watchers.add(listener)
-        return lambda: self._watchers.discard(listener)
+        self._watchers[listener] = None
+        return lambda: self._watchers.pop(listener, None)
 
     @callback
     def async_close(self) -> None:
