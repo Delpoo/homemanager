@@ -1,8 +1,15 @@
-"""Stage 5 of the controls: how they send (send_settings.py). Set up and unloaded here, with their websocket
-commands; administrators change the settings.
+"""Stage 5 of the controls: how they send (send_settings.py) and whether the device answered (responses.py).
+Set up and unloaded here, with their websocket commands.
 
-- `remotes/send_settings/get` {control_id} → `{control_id, confirm, buttons, emitter_backup, travel_s}`.
+Readers (administrators and the viewers chosen in the options) press, so they also read the answers and
+follow them; administrators change the settings.
+
+- `remotes/send_settings/get` {control_id} → `{control_id, confirm, buttons, emitter_backup, travel_s, sensors}`;
+  `sensors` says how often each sensor of the settings publishes: `{entity_id: {interval_ms, slow}}`.
 - `remotes/send_settings/save` {control_id, confirm?, buttons?, emitter_backup?, travel_s?} → the same answer.
+- `remotes/responses/list` {control_id, button_id?, limit?} → `{control_id, responses: [{button_id, at, method,
+  result, attempts, power_w?, power_change_w?, level_db?, noise_db?, interval_ms?, value?}]}`, newest first.
+- `remotes/responses/subscribe` {control_id?}: each `homemanager_response` event, as it happens.
 """
 
 from __future__ import annotations
@@ -12,24 +19,32 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
+from .const import MAX_SUBSCRIPTIONS_TOTAL
 from .controls import HmControls
 from .errors import ModelError
 from .ir import IrManager
 from .remotes import RemotesLibrary
+from .responses import DATA_RESPONSES, MAX_PER_BUTTON, Responses
 from .rf import RfManager
 from .send_settings import DATA_SEND_SETTINGS, SendSettings
+from .websocket import _read_allowed
 
 CONTROL_ID = vol.All(str, vol.Length(min=4, max=80))
+ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
 
 
 async def async_setup(hass: HomeAssistant, rf: RfManager, library: RemotesLibrary, ir: IrManager, controls: HmControls) -> None:
     settings = SendSettings(hass, rf, library, ir, controls)
     await settings.async_load()
+    responses = Responses(hass, settings, rf, ir)
+    await responses.async_load()
     hass.data[DATA_SEND_SETTINGS] = settings
+    hass.data[DATA_RESPONSES] = responses
     rf.backup_for = ir.backup_for = settings.backup_for
-    for command in (ws_settings_get, ws_settings_save):
+    rf.on_pressed = ir.on_pressed = responses.on_pressed
+    for command in (ws_settings_get, ws_settings_save, ws_responses_list, ws_responses_subscribe):
         websocket_api.async_register_command(hass, command)
 
 
@@ -38,6 +53,8 @@ async def async_unload(hass: HomeAssistant, rf: RfManager | None, ir: IrManager 
         if manager is not None:
             manager.backup_for = None
             manager.on_pressed = None
+    if (responses := hass.data.pop(DATA_RESPONSES, None)) is not None:
+        await responses.async_close()
     if (settings := hass.data.pop(DATA_SEND_SETTINGS, None)) is not None:
         settings.close()
 
@@ -58,7 +75,11 @@ async def _answer(connection: websocket_api.ActiveConnection, msg_id: int, work:
 
 
 def _settings_answer(hass: HomeAssistant, settings: SendSettings, source: str, remote_id: str) -> dict[str, Any]:
-    return settings.public(source, remote_id)
+    answer = settings.public(source, remote_id)
+    record = settings.record(source, remote_id)
+    entities = {value for layer in (record.get("confirm"), *(record.get("buttons") or {}).values())
+                for name, value in (layer or {}).items() if name in ("power_sensor", "sound_sensor", "state_entity") and value}
+    return {**answer, "sensors": _part(hass, DATA_RESPONSES).sensor_info(entities)}
 
 
 @websocket_api.require_admin
@@ -90,3 +111,51 @@ async def ws_settings_save(hass: HomeAssistant, connection: websocket_api.Active
         return _settings_answer(hass, settings, *settings.backing(msg["control_id"]))
 
     await _answer(connection, msg["id"], work())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/responses/list",
+    vol.Required("control_id"): CONTROL_ID,
+    vol.Optional("button_id"): ITEM_ID,
+    vol.Optional("limit", default=MAX_PER_BUTTON): vol.All(int, vol.Range(min=1, max=MAX_PER_BUTTON * 64)),
+})
+@websocket_api.async_response
+async def ws_responses_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+
+    async def work() -> dict[str, Any]:
+        settings: SendSettings = _part(hass, DATA_SEND_SETTINGS)
+        source, remote_id = settings.backing(msg["control_id"])
+        rows = _part(hass, DATA_RESPONSES).list(source, remote_id, msg.get("button_id"), msg["limit"])
+        return {"control_id": settings.public_id(source, remote_id), "responses": rows}
+
+    await _answer(connection, msg["id"], work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/responses/subscribe", vol.Optional("control_id"): CONTROL_ID})
+@callback
+def ws_responses_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Pushes every step of «Did it respond?» (the `homemanager_response` event), of one control or of all."""
+    msg_id = msg["id"]
+    if not _read_allowed(hass, connection, msg_id):
+        return
+    try:
+        responses: Responses = _part(hass, DATA_RESPONSES)
+        wanted = None
+        if "control_id" in msg:
+            settings: SendSettings = _part(hass, DATA_SEND_SETTINGS)
+            wanted = settings.public_id(*settings.backing(msg["control_id"]))
+        if len(responses.listeners) >= MAX_SUBSCRIPTIONS_TOTAL:
+            raise ModelError("too_many_subscriptions", "too many open subscriptions")
+    except ModelError as error:
+        connection.send_error(msg_id, error.code, str(error))
+        return
+
+    @callback
+    def forward(payload: dict[str, Any]) -> None:
+        if wanted is None or payload["control_id"] == wanted:
+            connection.send_message(websocket_api.event_message(msg_id, payload))
+
+    connection.subscriptions[msg_id] = responses.subscribe(forward)
+    connection.send_result(msg_id)

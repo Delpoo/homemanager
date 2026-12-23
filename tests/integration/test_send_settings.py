@@ -26,7 +26,7 @@ async def test_a_control_starts_with_the_default_settings_and_saves_its_own(
     admin = await hass_ws_client(hass)
     await rf_remote(admin, buttons={"Speed 1": None, "Speed 2": None})
     assert await ok(admin, f"{SETTINGS}/get", control_id="rf:fan") == {
-        "control_id": "rf:fan", "confirm": DEFAULT_CONFIRM, "buttons": {}, "emitter_backup": None, "travel_s": None}
+        "control_id": "rf:fan", "confirm": DEFAULT_CONFIRM, "buttons": {}, "emitter_backup": None, "travel_s": None, "sensors": {}}
 
     saved = await save_settings(admin, "rf:fan", confirm={"method": "power", "power_sensor": "sensor.lamp_power", "power_w": 25},
                                 buttons={"speed-2": {"method": "sound", "sound_sensor": "sensor.living_sound", "on_fail": "retry"}},
@@ -34,6 +34,9 @@ async def test_a_control_starts_with_the_default_settings_and_saves_its_own(
     assert saved["confirm"] == {**DEFAULT_CONFIRM, "method": "power", "power_sensor": "sensor.lamp_power", "power_w": 25}
     assert saved["buttons"] == {"speed-2": {"method": "sound", "sound_sensor": "sensor.living_sound", "on_fail": "retry"}}
     assert (saved["emitter_backup"], saved["travel_s"]) == ("test_combo_node", 21.5)
+    # How often each sensor publishes: one reading so far, so it cannot say.
+    assert saved["sensors"] == {"sensor.lamp_power": {"interval_ms": None, "slow": True},
+                                "sensor.living_sound": {"interval_ms": None, "slow": True}}
     await hass.async_block_till_done()
     assert hass_storage["homemanager.send_settings"]["data"]["controls"]["rf:fan"]["emitter_backup"] == "test_combo_node"
 
