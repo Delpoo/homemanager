@@ -95,7 +95,17 @@ function leaveAgain19() {
   if (el && el.isConnected) el.scrollIntoView({ block: 'nearest' });
 }
 
-const NEW19 = { was: true };
+const NEW19 = {
+  was: true,
+
+  key: o =>
+    JSON.stringify(
+      Object.keys(o)
+        .sort()
+        .filter(k => k !== 'ctlVal' && (k === 'design' || !/^d[a-z]/.test(k)))
+        .map(k => [k, k === 'controls' ? o.controls.filter(x => x.id !== o.dnew) : o[k]]),
+    ),
+};
 
 function dirtyHere19() {
   const c = ctxNow();

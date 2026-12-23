@@ -383,7 +383,7 @@ function Disenador() {
     leave(() => {
       NEW19.was = dirtyHere19();
       set(o => {
-        NEW19.snap = JSON.stringify(o.controls);
+        NEW19.snap = NEW19.key(o);
         return { dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null };
       });
     });
@@ -470,7 +470,7 @@ function Disenador() {
         dsnap: null,
         dleave: null,
       }));
-      if (!NEW19.was && JSON.stringify(s.controls.filter(x => x.id !== s.dnew)) === NEW19.snap) undirtyHere19();
+      if (!NEW19.was && NEW19.key(s) === NEW19.snap) undirtyHere19();
     } else set({ dnew: '', dstep: '', dsnap: null, dleave: null });
   };
 
