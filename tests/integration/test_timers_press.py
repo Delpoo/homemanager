@@ -4,7 +4,9 @@ Invented remotes, codes and entities only."""
 from datetime import timedelta
 
 import pytest
+import voluptuous as vol
 
+from homeassistant.components import websocket_api
 from homeassistant.core import ServiceCall
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
@@ -103,6 +105,7 @@ async def test_with_when_it_presses_only_if_the_device_is_off_or_on(hass, world,
                                        "symbol": "heater", "minutes": 30}, world["admin"].id)
     # The state that counts is the one when the timer fires, not when it was started.
     hass.states.async_set("switch.test_heater", state)
+    await hass.async_block_till_done()
     await _later(hass, 31)
     assert len(world["recorded"]) == (1 if pressed else 0)
     if pressed:
@@ -160,7 +163,21 @@ async def test_a_button_timer_comes_back_after_a_restart(hass, world, hass_stora
     await again.async_close()
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager_test/timers_start_before",
+    vol.Required("entity_id"): str,
+    vol.Required("service"): str,
+    vol.Optional("data"): dict,
+    vol.Required("minutes"): int,
+})
+@websocket_api.async_response
+async def _start_before(hass, connection, msg):
+    """`homemanager/timers/start` as it was declared before button timers, to compare its answers."""
+    connection.send_result(msg["id"])
+
+
 async def test_websocket_starts_both_shapes_and_answers_today_s_shape_as_before(hass, world, hass_ws_client):
+    websocket_api.async_register_command(hass, _start_before)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "homemanager/timers/start", "control": "rf:test-fan", "button": "lamp-off",
                                     "when": "on", "home": "flat", "symbol": "ceiling-lamp", "minutes": 45})
@@ -171,17 +188,20 @@ async def test_websocket_starts_both_shapes_and_answers_today_s_shape_as_before(
     await client.send_json_auto_id({"type": "homemanager/timers/start", "entity_id": "switch.test_service_plug", "service": "turn_off", "minutes": 5})
     answer = await client.receive_json()
     assert answer["success"] and set(answer["result"]) == {"id", "entity_id", "service", "data", "minutes", "end"}
-    # A message of today's shape that is wrong gets today's answer, word for word.
-    for message, text in (
-        ({"service": "turn_off", "minutes": 5}, "required key not provided at 'entity_id'. Got None"),
-        ({"entity_id": "switch.x", "service": "turn_off", "minutes": "5"}, "expected int at 'minutes'. Got '5'"),
-        ({"entity_id": "switch.x", "service": "turn_off", "minutes": 5, "extra": 1}, "not a valid option at 'extra'. Got 1"),
-        ({"entity_id": "switch.x", "minutes": 5}, "required key not provided at 'service'. Got None"),
-        ({"entity_id": "switch.x", "service": "turn_off", "data": [], "minutes": 5}, "expected dict at 'data'. Got []"),
-        ({"entity_id": "switch.x", "service": "turn_off", "minutes": 5, "home": "flat"}, "not a valid option at 'home'. Got 'flat'"),
+    # A message of today's shape that is wrong gets today's answer, word for word, in this Home Assistant's wording.
+    for message in (
+        {"service": "turn_off", "minutes": 5},
+        {"entity_id": "switch.x", "service": "turn_off", "minutes": "5"},
+        {"entity_id": "switch.x", "service": "turn_off", "minutes": 5, "extra": 1},
+        {"entity_id": "switch.x", "minutes": 5},
+        {"entity_id": "switch.x", "service": "turn_off", "data": [], "minutes": 5},
+        {"entity_id": "switch.x", "service": "turn_off", "minutes": 5, "home": "flat"},
     ):
+        await client.send_json_auto_id({"type": "homemanager_test/timers_start_before", **message})
+        before = (await client.receive_json())["error"]
         await client.send_json_auto_id({"type": "homemanager/timers/start", **message})
-        assert (await client.receive_json())["error"] == {"code": "invalid_format", "message": text}
+        assert (await client.receive_json())["error"] == before
+        assert before["code"] == "invalid_format" and (message.get("extra") is None or "extra" in before["message"])
     # The button shape is checked as strictly.
     await client.send_json_auto_id({"type": "homemanager/timers/start", "control": "rf:test-fan", "button": "lamp-off",
                                     "when": "later", "home": "flat", "symbol": "ceiling-lamp", "minutes": 5})
