@@ -373,6 +373,27 @@ async def test_learning_a_button_of_a_control_without_signals_makes_it_infrared(
     assert (await _call(reader, "homemanager/remotes/press", control_id="hm:template", button_id="power"))["error"]["code"] == "control_not_found"
 
 
+async def test_a_learned_button_keeps_its_own_name_in_the_list(hass, world) -> None:
+    """The list gives each button the name it was given («Temp +», «Fan only»), with or without a function: the
+    interface shows it as the button's label (stage 3's adapter maps `name` → `label`). A learned button with no
+    function keeps its name and `fn: ''` and still sends its own signal."""
+    admin, reader = world["admin"], world["reader"]
+    created = (await _call(admin, "homemanager/remotes/control/save", control={"name": "Study AC", "how": "none", "buttons": [
+        {"id": "temp-up", "name": "Temp +"}, {"id": "fan-only", "name": "Fan only"}]}))["result"]
+    capture = await _call(admin, "homemanager/remotes/ir/capture", receiver_id=RX)
+    candidate = (await admin.receive_json())["event"]["candidate_id"]
+    await _call(admin, "unsubscribe_events", subscription=capture["id"])
+    learned = await _call(admin, "homemanager/remotes/control/learn", control_id=created["id"], button_id="temp-up",
+                          ir={"candidate_id": candidate, "emitter_id": TX, "carrier_hz": 38_000, "carrier_source": "known"})
+    assert learned["success"]
+    listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+    control = next(item for item in listed if item["id"] == "hm:study-ac")
+    assert control["buttons"] == [_row("temp-up", "Temp +"), _row("fan-only", "Fan only", has_signal=False)]
+    world["ir_send"].reset_mock()
+    pressed = await _call(reader, "homemanager/remotes/press", control_id="hm:study-ac", button_id="temp-up")
+    assert pressed["result"]["via"] == "ir" and world["ir_send"].call_args.args[0] == TX
+
+
 async def test_learning_a_button_of_a_control_without_signals_makes_it_rf(hass, world, monkeypatch) -> None:
     admin = world["admin"]
 

@@ -75,6 +75,13 @@ export interface WorldControl {
   /** Its design as the Editor keeps it (`MockDesign`); the type's template when missing. */
   design?: MockDesign;
 }
+/**
+ * The name a control's button shows: its `label` when it has one (a learned button's «Temp +»), else its
+ * function's name from the catalogue (`fnName`, the parts' `cmdLabel`), else ''.
+ */
+export const buttonLabel = (button: Pick<ControlButton, 'label' | 'fn'>, fnName: (fn: string) => string): string =>
+  typeof button.label === 'string' && button.label !== '' ? button.label : button.fn ? fnName(button.fn) : '';
+
 export interface WorldHa {
   states: Record<string, HaState>;
   controls: Record<string, WorldControl>;

@@ -457,8 +457,11 @@ purifier has, case and spaces ignored: `favorite` (Xiaomi), `allergen`, `bacteri
   not have is refused (`invalid_function`). A button the design waits for keeps its function in
   the canvas (`wanted[].fn`), so learning the first button of a control without signals keeps the
   functions of the others, and a button learned for a waiting one takes its function. The controls
-  list returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (`ControlButton`):
-  `fn` `''` while it has none; `part` the part it belongs to and `partKind` that part's kind
+  list returns each button as `{ id, label?, fn, part, partKind, partEntity, hasSignal }`
+  (`ControlButton`): `label` the name it shows, one text, as it was given (a learned button's
+  «Temp +»; missing, the interface shows its function's name from the catalogue, `cmdLabel`); `fn`
+  `''` while it has none (a button with no function keeps its `label` and still sends its own
+  signal until «Qué botón es» gives it one, stage 5); `part` the part it belongs to and `partKind` that part's kind
   (`fan`, `light`), both `''` for a loose button; `partEntity` the part's HA entity, `''` if it
   has none; `hasSignal` false while it cannot be sent: a button the design wants and every button
   of a new `hm:` control (pressing one gives `no_signal`), and an IR button whose carrier is still
@@ -466,7 +469,7 @@ purifier has, case and spaces ignored: `favorite` (Xiaomi), `allergen`, `bacteri
   field has none. An RF button with two roles (an «all off» that is the off of the fan part and of
   the light part) is listed once per role, with the same id. The server writes these fields in
   snake_case and keeps the button's `name` and `icon`: `{ id, name, icon, fn, part, part_kind,
-  part_entity, has_signal }`; stage 3's adapter gives them the schema's names.
+  part_entity, has_signal }`; stage 3's adapter gives them the schema's names (`name` → `label`).
 - **A key presses only what its symbol may press** (`usableButtons` in `schema.ts`): never a
   button without its signal, so a new `hm:` control beside a `climate` leaves `off` to
   `climate.turn_off`; a loose button always, except on a light symbol when the control has a
@@ -985,10 +988,10 @@ Only what needs the interface of stage 3 to answer:
   (`Step19` m:9491 takes any typed value; timers and «deja de responder» 1–1440); the phone picker
   of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a name left empty
   (block title, key, tile, switch, shortcut, option label) shows its default name; the adapter
-  reads the controls list's buttons as `{ id, fn, part, partKind, partEntity, hasSignal }` (the
-  server already gives `fn` and the part: a stored function, else an RF role's, else `''`), its
-  fields renamed from the server's snake_case (`has_signal` → `hasSignal`, `part_kind`,
-  `part_entity`); adding a `plant.*` entity adds its attribute readings by itself (`moisture`,
+  reads the controls list's buttons as `{ id, label?, fn, part, partKind, partEntity, hasSignal }`
+  (the server already gives `fn` and the part: a stored function, else an RF role's, else `''`,
+  and each button's `name`), its fields renamed from the server's (`name` → `label`, `has_signal`
+  → `hasSignal`, `part_kind`, `part_entity`); adding a `plant.*` entity adds its attribute readings by itself (`moisture`,
   `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names its attributes, those it
   has); «Agregar aparato» passes each entity's `preset_modes` to `proposeSymbolType` (`EntityHint`
   has the field); Dispositivos lets the user change what a reading

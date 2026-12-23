@@ -1030,10 +1030,17 @@ export const KEY_VALUE_SERVICES: Readonly<Record<string, Readonly<Record<string,
  * has its signal: a button the design wants and the buttons of a new `hm:` control wait for theirs, and
  * pressing one sends nothing. Only `hasSignal: true` counts as a signal (a missing field is none). An RF
  * button with two roles is listed once per role, with the same id. The server sends `has_signal`,
- * `part_kind`, `part_entity`: stage 3's adapter gives them these names.
+ * `part_kind`, `part_entity` and the button's `name`: stage 3's adapter gives them these names (`name` →
+ * `label`).
  */
 export interface ControlButton {
   id: string;
+  /**
+   * The name the button shows, one text, as it was given (a learned button's «Temp +»). Missing: the interface
+   * shows its function's name from the catalogue (`cmdLabel`). A button with no function (`fn: ''`) keeps its
+   * label and still sends its own signal until it is given one (stage 5, «Qué botón es»).
+   */
+  label?: string;
   fn: string;
   part: string;
   partKind: string;

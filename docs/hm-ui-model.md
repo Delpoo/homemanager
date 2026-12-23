@@ -61,7 +61,10 @@ const model = createModel(world, { product, random });
   | `equipment` | `Equipment[]` | The one list of emitters, receivers and microphones ([Equipment](#equipment)). |
 
   `name` and `design` of a control are new in this contract and optional: a world without them
-  works.
+  works. Each button is a `ControlButton` ([app-schema.md](app-schema.md), «Symbols and
+  controls»); its optional `label` is the name it shows, kept as the world gives it.
+  `buttonLabel(button, cmdLabel)` gives the name to show: the `label` when set, else the
+  function's name.
 - **`images`** is `{ [sha256]: url }`: the address of each image the home's backgrounds name
   (`data:` addresses in the tests and the demo; from the server's `image/get` from stage 3).
 - **`product`** holds the tables that ship with the program and are the same for every home:
