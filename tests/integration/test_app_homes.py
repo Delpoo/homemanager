@@ -455,3 +455,26 @@ async def test_new_homes_survive_a_restart_and_old_homes_are_untouched(hass, set
     expected["panels"]["own"][0]["name"] = ""
     assert got["revision"] == 1 and got["document"] == expected
     assert (await _ask(reloaded, {"type": "homemanager/home/get", "home_id": "demo"}))["result"]["revision"] == 1
+
+
+async def test_a_failed_write_stores_and_lists_nothing(hass, hass_storage, monkeypatch):
+    store = HomeManagerStore(hass)
+    await store.async_load()
+
+    async def broken(data):
+        raise OSError("disk full")
+
+    # The list cannot be written: the new home's own file is taken back.
+    monkeypatch.setattr(store.app._index, "async_save", broken)
+    with pytest.raises(ModelError) as caught:
+        await store.app.async_save("demo", None, _demo(), None)
+    assert caught.value.code == "storage_error"
+    assert store.app.summaries() == [] and f"{APP_HOME_STORAGE_KEY_PREFIX}demo" not in hass_storage
+    monkeypatch.undo()
+    home = await store.app.async_save("demo", None, _demo(), None)
+    # The home's file cannot be written: the stored home and its revision stay as they were.
+    monkeypatch.setattr(store.app._store("demo"), "async_save", broken)
+    with pytest.raises(ModelError) as caught:
+        await store.app.async_save("demo", home.revision, {**_demo(), "name": "Renamed"}, None)
+    assert caught.value.code == "storage_error"
+    assert store.app.get("demo").revision == 1 and store.app.get("demo").document["name"] == "Demo home"

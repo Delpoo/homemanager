@@ -108,7 +108,11 @@ def _in_ring(ring: list, x: float, y: float) -> bool:
 
 
 def _ring_area(ring: list) -> float:
-    return abs(sum(x * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * y for i, (x, y) in enumerate(ring))) / 2
+    total = 0.0
+    for i, (x, y) in enumerate(ring):
+        u, v = ring[(i + 1) % len(ring)]
+        total += x * v - u * y
+    return abs(total) / 2
 
 
 def space_at(spaces: list[dict[str, Any]], x: float, y: float) -> str | None:
@@ -128,7 +132,7 @@ def space_at(spaces: list[dict[str, Any]], x: float, y: float) -> str | None:
 def _share(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
         raise ModelError("invalid_move", "a position is a share of the plan, 0 to 1")
-    return float(value) if isinstance(value, float) else value
+    return value
 
 
 def moved_document(document: dict[str, Any], moves: list[dict[str, Any]]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
