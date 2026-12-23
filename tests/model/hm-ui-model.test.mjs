@@ -18,6 +18,7 @@ import {
   createModel,
   emittersFor,
   emptyHome,
+  fichaAlerts,
   equipmentSummary,
   fichaToSymbol,
   fitFromPreview,
@@ -316,7 +317,7 @@ test('document → Ficha state → document, with no loss, for every symbol of t
   }
   assert.deepEqual(m.home(), home, 'writing every Ficha back unchanged leaves the home as it was');
   // The alerts and the palette go through the Ficha too.
-  assert.deepEqual(mergeRules(home.alerts.rules, 'lounge-ac', m.ficha('lounge-ac').alerts), home.alerts.rules);
+  assert.deepEqual(mergeRules(home.alerts.rules, 'lounge-ac', fichaAlerts(m.ficha('lounge-ac'))), home.alerts.rules);
   assert.deepEqual(m.ficha('lounge-ac').mine, home.settings.palette);
 });
 
@@ -395,25 +396,48 @@ test('the Ficha writes each field where the document keeps it', () => {
 test('readings: ticked ones are the document’s, unticked ones stay known to the Ficha', () => {
   const m = model();
   const id = 'lounge-ac';
-  m.setFicha(id, st => ({ readings: { ...st.readings, temperature: false } }));
+  // The Ficha speaks the product's keys (makeInit's `temp`, `hvac`); the document keeps its reading ids.
+  assert.deepEqual(m.ficha(id).readings, { hvac: true, temp: true });
+  assert.deepEqual(
+    m.ficha(id).readingRefs.map(r => r.id),
+    ['state', 'temperature'],
+  );
+  assert.deepEqual(
+    m.ficha(id).data.map(d => d.src),
+    m
+      .symbol(id)
+      .data.map(d =>
+        'reading' in d.source ? { temperature: 'temp', state: 'hvac' }[d.source.reading] : srcOf(d.source),
+      ),
+  );
+  assert.equal(m.ficha(id).alerts[0].src, 'temp');
+  m.setFicha(id, st => ({ readings: { ...st.readings, temp: false } }));
   assert.deepEqual(
     m.symbol(id).readings.map(r => r.id),
     ['state'],
   );
-  assert.equal(m.ficha(id).readings.temperature, false);
+  assert.equal(m.ficha(id).readings.temp, false);
   m.setFicha(id, { open: { device: true } });
-  assert.equal(m.ficha(id).readings.temperature, false, 'still known after another change');
-  m.setFicha(id, st => ({ readings: { ...st.readings, temperature: true } }));
+  assert.equal(m.ficha(id).readings.temp, false, 'still known after another change');
+  m.setFicha(id, st => ({ readings: { ...st.readings, temp: true } }));
   ok(m, 'with the reading ticked again');
   assert.deepEqual(
     m.symbol(id).readings.map(r => r.id),
     ['state', 'temperature'],
   );
   const table = m.readTable(id);
-  assert.deepEqual(table.temperature.n, ['Temperatura', 'Temperature'], 'the product names a known reading');
-  assert.equal(table.temperature.v, 24.2, 'the value comes from HA');
-  assert.equal(table.state.v, 'cool');
-  assert.equal(m.readTable('lounge-blind').current_position.v, 80, 'an attribute reading');
+  assert.deepEqual(Object.keys(table), ['hvac', 'temp'], 'by the Ficha’s keys');
+  assert.deepEqual(table.temp.n, ['Temperatura', 'Temperature'], 'the product names a known reading');
+  assert.equal(table.temp.v, 24.2, 'the value comes from HA');
+  assert.deepEqual([table.temp.entity, table.temp.attribute], ['sensor.lounge_temperature', ''], 'where it reads from');
+  assert.equal(table.hvac.v, 'cool');
+  const blind = m.readTable('lounge-blind').cpos;
+  assert.equal(blind.v, 80, 'an attribute reading');
+  assert.equal(blind.attribute, 'current_position');
+  // An alert written in the Ficha by key goes to the document by reading id.
+  m.setFicha(id, st => ({ alerts: st.alerts.map(a => ({ ...a, src: 'hvac' })) }));
+  assert.equal(m.home().alerts.rules.find(r => r.symbol === id).source.reading, 'state');
+  ok(m, 'with an alert written by key');
   assert.deepEqual(READING_IDS.ac, { hvac: 'state', temp: 'temperature', hum: 'humidity', power: 'power' });
 });
 
@@ -450,8 +474,8 @@ test('an entity a reading names stays in entities but is not a link; the way bac
   const st = m.ficha(id);
   assert.deepEqual(
     st.links.map(l => l.id),
-    ['ha:binary_sensor.lounge_window'],
-    'only the entity no reading names is a link',
+    ['lounge-ac', 'ha:binary_sensor.lounge_window'],
+    'the remote, then only the entity no reading names',
   );
   assert.deepEqual(fichaToSymbol(st), before, 'document → Ficha → document');
   m.setFicha(id, {});
@@ -472,9 +496,11 @@ test('an entity a reading names stays in entities but is not a link; the way bac
   m.setFicha(id, s => ({ links: s.links.filter(l => l.id !== 'ha:binary_sensor.lounge_window') }));
   assert.deepEqual(m.entitiesOf(id), ['climate.lounge_ac', 'sensor.lounge_temperature', 'sensor.lounge_ac_power']);
   ok(m, 'without the link');
+  assert.equal(m.ficha(id).links, null, 'with only the remote left, no links');
+  assert.deepEqual(m.controlsOf(id), ['ir:lounge-ac'], 'the remote stays');
   // A link the Ficha adds goes after the others.
   m.setFicha(id, s => ({
-    links: [...s.links, { id: 'ha:sensor.lounge_door', kind: 'sensor', via: 'ha', name: ['', ''] }],
+    links: [...(s.links || []), { id: 'ha:sensor.lounge_door', kind: 'sensor', via: 'ha', name: ['', ''] }],
   }));
   assert.deepEqual(m.entitiesOf(id), [
     'climate.lounge_ac',
@@ -485,15 +511,40 @@ test('an entity a reading names stays in entities but is not a link; the way bac
   ok(m, 'with a new link');
 });
 
+test('HomeManager’s own control (`hm:`) holds the side pieces; the Ficha shows no remote for it', () => {
+  const m = model();
+  const id = 'reading-lamp';
+  m.linkControl(id, 'hm:reading-lamp');
+  const st = m.ficha(id);
+  assert.equal(st.remote, '', 'as makeInit had it for the lamp');
+  assert.equal(st.via, 'ha');
+  assert.equal(st.links, null);
+  assert.deepEqual(st.controlIds, ['hm:reading-lamp']);
+  assert.equal(st.ctl, 'hm:reading-lamp', 'the Ficha shows its design');
+  const before = m.symbol(id);
+  assert.deepEqual(fichaToSymbol(st), before, 'document → Ficha → document');
+  ok(m, 'with an hm: control');
+  // A remote chosen in the Ficha goes first; the own control stays.
+  m.setFicha(id, { remote: 'desk-light', via: 'rf' });
+  assert.deepEqual(m.controlsOf(id), ['rf:desk-light', 'hm:reading-lamp']);
+  assert.equal(m.ficha(id).remote, 'desk-light');
+  ok(m, 'with a remote too');
+  // A bare id finds the control it stands for.
+  m.setFicha(id, s => ({ name: `${s.name}!` }));
+  assert.deepEqual(m.controlsOf(id), ['rf:desk-light', 'hm:reading-lamp']);
+});
+
 test('a symbol with several devices and controls: links, the control the Ficha shows, unlinking', () => {
   const m = model();
   const id = 'ceiling-fan';
   const st = m.ficha(id);
   assert.equal(st.device, 'fan.ceiling_fan');
-  assert.equal(st.remote, 'rf:ceiling-fan');
+  assert.equal(st.remote, 'ceiling-fan', 'the bare id, as makeInit had it');
   assert.equal(st.via, 'rf');
-  // The fan reads its light (`light` reading), so the light is a reading, not a link (as KINDS had it).
-  assert.deepEqual(st.links, []);
+  assert.deepEqual(st.controlIds, ['rf:ceiling-fan']);
+  // The fan reads its light (`light` reading), so the light is a reading, not a link; with nothing besides the
+  // remote, `links` is null, as makeInit had it.
+  assert.equal(st.links, null);
   // The side piece of the world's design (`speed`) is on in the Ficha: the template's piece ids are stable.
   const speed = st.controls.find(c => c.id === 'speed');
   assert.equal(speed.plan.on, true);
@@ -504,7 +555,8 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   assert.deepEqual(
     m.ficha(id).links.map(l => [l.id, l.via]),
     [
-      ['rf:desk-light', 'rf'],
+      ['ceiling-fan', 'rf'],
+      ['desk-light', 'rf'],
       ['ha:switch.ceiling_fan_timer', 'ha'],
     ],
   );

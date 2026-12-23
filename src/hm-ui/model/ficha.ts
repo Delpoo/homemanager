@@ -20,7 +20,7 @@ import type {
   SymbolReading,
   SymbolTypeId,
 } from './schema.js';
-import { pieceIdFor, symbolIdFor } from './ids.js';
+import { bareControlId, pieceIdFor, symbolIdFor } from './ids.js';
 
 // —— Product tables (stay in the code; passed in) ——————————————————————————————————————————
 
@@ -114,6 +114,82 @@ export function productReading(product: Product, type: string, readingId: string
   return (key && product.kinds[type]?.read[key]) || null;
 }
 
+/** A symbol's reading ids ↔ the keys its Ficha uses for them. */
+export interface ReadingKeys {
+  /** The Ficha's key of a reading id: the product's key (`temperature` → `temp`), else the id itself. */
+  key(id: string): string;
+  /** The reading id of a Ficha key (the way back). */
+  id(key: string): string;
+}
+
+/**
+ * The Ficha speaks the product's reading keys, as `makeInit` did (`temp`, `hvac`, `tvState`, `bri`…):
+ * `READING_IDS` the other way round. A reading the product has no key for keeps its id, and so does one whose
+ * product key is already another reading's id of the same symbol, so no two readings share a key.
+ */
+export function readingKeys(type: string, ids: readonly string[]): ReadingKeys {
+  const forward = READING_IDS[type] || {};
+  const back: Record<string, string> = {};
+  for (const [k, id] of Object.entries(forward)) back[id] = k;
+  const toKey = new Map<string, string>();
+  const toId = new Map<string, string>();
+  for (const id of ids) {
+    const want = back[id];
+    const key = want && want !== id && !ids.includes(want) && !toId.has(want) ? want : id;
+    if (toId.has(key)) continue;
+    toKey.set(id, key);
+    toId.set(key, id);
+  }
+  return {
+    key: id => toKey.get(id) ?? (back[id] && !toId.has(back[id]) ? back[id] : id),
+    id: key => toId.get(key) ?? forward[key] ?? key,
+  };
+}
+
+/** A `src` text with its reading id turned into a Ficha key (an entity's `src` stays as it is). */
+const srcToKey = (src: unknown, keys: ReadingKeys): string => {
+  const t = String(src ?? '');
+  return t && !t.includes('.') ? keys.key(t) : t;
+};
+/** A Ficha `src` back to the document's text (a key turned into its reading id). */
+const srcToId = (src: unknown, keys: ReadingKeys): string => {
+  const t = String(src ?? '');
+  return t && !t.includes('.') ? keys.id(t) : t;
+};
+
+/** The reading keys of a Ficha state, from its `readingRefs` (the document's ids). */
+export const fichaReadingKeys = (st: FichaState): ReadingKeys =>
+  readingKeys(
+    String(st.kind ?? ''),
+    (Array.isArray(st.readingRefs) ? st.readingRefs : []).map((r: SymbolReading) => r.id),
+  );
+
+/** The Ficha's alerts with each `src` back to the document's reading id (what `mergeRules` gets). */
+export const fichaAlerts = (st: FichaState): Record<string, any>[] => {
+  const keys = fichaReadingKeys(st);
+  return (Array.isArray(st.alerts) ? st.alerts : []).map((a: Record<string, any>) => ({
+    ...a,
+    src: srcToId(a.src, keys),
+  }));
+};
+
+// —— Controls as the Ficha shows them ————————————————————————————————————————————————————
+
+/** HomeManager's own control of a symbol (`hm:…`): it holds the side pieces; the Ficha shows no remote for it. */
+const isOwnControl = (id: string): boolean => id.startsWith('hm:');
+
+/**
+ * A control id as the Ficha gives it (`living-ac`) back to the document's: the one of the symbol's controls with
+ * that bare id, an id that already has its kind, else a new one of the kind `via` says (`hm:` when it says `ha`).
+ */
+function controlIdOf(bare: string, via: unknown, ids: readonly string[]): string {
+  if (!bare) return '';
+  if (/^(rf|ir|hm):/.test(bare)) return bare;
+  const have = ids.find(i => !isOwnControl(i) && bareControlId(i) === bare);
+  if (have) return have;
+  return via === 'ir' || via === 'rf' ? `${via}:${bare}` : `hm:${bare}`;
+}
+
 // —— Text forms of document values ——————————————————————————————————————————————————————
 
 /**
@@ -169,16 +245,19 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   infra: { home: 'symbol', path: 'infra' },
   panel: { home: 'symbol', path: 'panel' },
   device: { home: 'symbol', path: 'entities[0]' },
-  remote: { home: 'symbol', path: 'controls[0]' },
+  remote: {
+    home: 'symbol',
+    path: "controls: the first that is not `hm:`, without its kind (`ir:study-ac` → `study-ac`); `''` if none",
+  },
   links: {
     home: 'symbol',
-    path: 'controls[1…] (id `rf:`/`ir:`/`hm:`), entities[1…] that no reading names (id `ha:<entity>`)',
+    path: 'null, or when there is more than the remote: every control that is not `hm:` (bare id, the remote first) and the entities[1…] that no reading names (`ha:<entity>`)',
   },
   haDevices: { home: 'symbol', path: 'haDevices' },
   standalone: { home: 'symbol', path: 'standalone' },
   readings: {
     home: 'symbol',
-    path: 'readings (the ids ticked; entity and attribute from readingRefs); their entities stay in entities',
+    path: 'readings: the ticked ones, by the product’s key (`temp` ↔ `temperature`, `readingKeys`); entity and attribute from readingRefs; their entities stay in entities',
   },
   stateEntity: { home: 'symbol', path: 'stateSource.entity' },
   stateAttr: { home: 'symbol', path: 'stateSource.attribute' },
@@ -192,7 +271,10 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   shape: { home: 'symbol', path: 'look.shape' },
   color: { home: 'symbol', path: 'look.color' },
   symStyle: { home: 'symbol', path: 'look.style' },
-  data: { home: 'symbol', path: 'data (`src` ↔ source, `decimals` text ↔ number; `open` interface)' },
+  data: {
+    home: 'symbol',
+    path: 'data (`src` ↔ source, a reading by its key; `decimals` text ↔ number; `open` interface, the first open at first)',
+  },
   anim: { home: 'symbol', path: 'anim' },
   alertLook: { home: 'symbol', path: 'alertLook.anim, .border, .mark, .pos (`halo` derived from anim)' },
   sevColors: { home: 'symbol', path: 'alertLook.colors' },
@@ -206,7 +288,7 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   pieces: { home: 'symbol', path: 'pieces (the side pieces of every control of the symbol)' },
   alerts: {
     home: 'home',
-    path: 'alerts.rules where symbol = id (`src` ↔ source.reading, `dur` ↔ minutes, `sev` ↔ severity, `≠` ↔ `!=`)',
+    path: 'alerts.rules where symbol = id (`src` ↔ source.reading by its key, `dur` ↔ minutes, `sev` ↔ severity, `≠` ↔ `!=`)',
   },
   mine: { home: 'home', path: 'settings.palette («Mi paleta», shared by every symbol)' },
   controls: {
@@ -215,7 +297,8 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   },
   canvas: { home: 'design', path: 'the design’s canvas' },
   tmpl: { home: 'design', path: 'the design’s template' },
-  via: { home: 'derived', path: 'from controls[0]: `ir`, `rf`, else `ha`' },
+  via: { home: 'derived', path: 'from the remote’s control: `ir`, `rf`, else `ha`' },
+  controlIds: { home: 'derived', path: 'controls, the document’s ids (the way back of remote and links)' },
   entityOrder: { home: 'derived', path: 'entities, in the document’s order (the way back keeps it)' },
   ctl: { home: 'interface', path: 'the control whose design the Ficha shows (controls[0] by default)' },
   readingRefs: { home: 'interface', path: 'every reading the Ficha knows, ticked or not' },
@@ -583,11 +666,27 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
   const ui = ctx.ui || {};
   const nameOf = ctx.nameOf || ((id: string) => id);
   const ctl = fichaControl(sym, ui);
-  const rows = (ui.rowOpen || {}) as Record<string, boolean>;
+  // With nothing kept yet, the first data item is open, as makeInit had it (`open: true` on the product's first).
+  const rows = (ui.rowOpen || (sym.data[0] ? { [`data:${sym.data[0].id}`]: true } : {})) as Record<string, boolean>;
   const known = Array.isArray(ui.readingRefs) ? (ui.readingRefs as SymbolReading[]) : [];
   const refs = [...sym.readings.map(r => ({ ...r })), ...known.filter(k => !sym.readings.some(r => r.id === k.id))];
   /** The entities a reading names: the Ficha shows them as readings, not as links (they stay in `entities`). */
   const read = new Set(sym.readings.map(r => r.entity));
+  const keys = readingKeys(
+    sym.type,
+    refs.map(r => r.id),
+  );
+  /** The controls the Ficha shows: HomeManager's own (`hm:`) only hold the side pieces. */
+  const shown = sym.controls.filter(c => !isOwnControl(c));
+  const haLinks = sym.entities
+    .slice(1)
+    .filter(e => !read.has(e))
+    .map(e => ({
+      id: `ha:${e}`,
+      kind: DOMAIN_KIND[e.split('.')[0]] || sym.type,
+      via: 'ha',
+      name: [nameOf(e), nameOf(e)],
+    }));
   const [tap, tapX] = gestureState(sym.gestures.tap);
   const [hold, holdX] = gestureState(sym.gestures.hold);
   const controls = mergePlans(ctx.design.controls, sym.pieces, ctl);
@@ -605,24 +704,25 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
     infra: sym.infra,
     panel: sym.panel,
     device: sym.entities[0] || '',
-    remote: sym.controls[0] || '',
-    via: viaOf(sym.controls[0] || ''),
-    links: [
-      ...sym.controls.slice(1).map(id => ({ id, kind: sym.type, via: viaOf(id), name: [nameOf(id), nameOf(id)] })),
-      ...sym.entities
-        .slice(1)
-        .filter(e => !read.has(e))
-        .map(e => ({
-          id: `ha:${e}`,
-          kind: DOMAIN_KIND[e.split('.')[0]] || sym.type,
-          via: 'ha',
-          name: [nameOf(e), nameOf(e)],
-        })),
-    ],
+    remote: bareControlId(shown[0] || ''),
+    via: viaOf(shown[0] || ''),
+    links:
+      shown.length > 1 || haLinks.length
+        ? [
+            ...shown.map(id => ({
+              id: bareControlId(id),
+              kind: sym.type,
+              via: viaOf(id),
+              name: [nameOf(id), nameOf(id)],
+            })),
+            ...haLinks,
+          ]
+        : null,
+    controlIds: [...sym.controls],
     haDevices: [...sym.haDevices],
     standalone: sym.standalone,
     entityOrder: [...sym.entities],
-    readings: Object.fromEntries(refs.map(r => [r.id, sym.readings.some(x => x.id === r.id)])),
+    readings: Object.fromEntries(refs.map(r => [keys.key(r.id), sym.readings.some(x => x.id === r.id)])),
     readingRefs: refs,
     stateEntity: sym.stateSource.entity,
     stateAttr: sym.stateSource.attribute,
@@ -636,7 +736,10 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
     shape: sym.look.shape,
     color: sym.look.color,
     symStyle: sym.look.style,
-    data: sym.data.map(d => dataState(d, !!rows[`data:${d.id}`])),
+    data: sym.data.map(d => {
+      const item = dataState(d, !!rows[`data:${d.id}`]);
+      return { ...item, src: srcToKey(item.src, keys) };
+    }),
     anim: { ...sym.anim },
     alertLook: {
       halo: sym.alertLook.anim === 'halo',
@@ -651,7 +754,12 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
     hold,
     holdX,
     pieces: clone(sym.pieces),
-    alerts: ctx.rules.filter(r => r.symbol === sym.id).map(r => alertState(r, !!rows[`alert:${r.id}`])),
+    alerts: ctx.rules
+      .filter(r => r.symbol === sym.id)
+      .map(r => {
+        const a = alertState(r, !!rows[`alert:${r.id}`]);
+        return { ...a, src: srcToKey(a.src, keys) };
+      }),
     mine: [...ctx.palette],
     ctl,
     controls,
@@ -670,17 +778,41 @@ export function fichaToSymbol(
   st: FichaState,
   newPieceId: (taken: string[]) => string = taken => uniqueSide(taken),
 ): HomeSymbol {
-  const links: { id: string }[] = Array.isArray(st.links) ? st.links : [];
-  const controls = [st.remote, ...links.filter(l => !l.id.startsWith('ha:')).map(l => l.id)].filter(
-    (id): id is string => typeof id === 'string' && id !== '',
-  );
+  const links: { id: string; via?: string }[] = Array.isArray(st.links) ? st.links : [];
+  const ids: string[] = Array.isArray(st.controlIds) ? st.controlIds.map(String) : [];
+  // The remote and the control links, back to the document's ids; HomeManager's own controls stay where they were.
+  const remote = controlIdOf(String(st.remote ?? ''), st.via, ids);
+  const wantedControls = [
+    ...new Set(
+      [
+        remote,
+        ...links.filter(l => !String(l.id).startsWith('ha:')).map(l => controlIdOf(String(l.id), l.via, ids)),
+      ].filter(Boolean),
+    ),
+  ];
+  let controls = [
+    ...ids.filter(i => isOwnControl(i) || wantedControls.includes(i)),
+    ...wantedControls.filter(i => !ids.includes(i)),
+  ];
+  // A new remote takes the place of the one before it (before the next control shown, else where the old one
+  // was); with none before, it goes first, the main control, ahead of HomeManager's own.
+  const oldRemote = ids.find(c => !isOwnControl(c)) || '';
+  if (remote && remote !== oldRemote) {
+    const rest = controls.filter(c => c !== remote);
+    const next = rest.findIndex(c => !isOwnControl(c));
+    const at = !oldRemote ? 0 : next >= 0 ? next : Math.min(ids.indexOf(oldRemote), rest.length);
+    rest.splice(at, 0, remote);
+    controls = rest;
+  }
   const refs: SymbolReading[] = Array.isArray(st.readingRefs) ? st.readingRefs : [];
-  const ticked = (st.readings || {}) as Record<string, boolean>;
+  const keys = fichaReadingKeys(st);
+  const tickedKeys = (st.readings || {}) as Record<string, boolean>;
+  const isTicked = (r: SymbolReading) => Boolean(tickedKeys[keys.key(r.id)]);
   // The main device, the HA links and the entity of every ticked reading, in the order the document had them;
   // what is new goes after it (links first, then readings).
   const wanted = [
-    ...links.filter(l => l.id.startsWith('ha:')).map(l => l.id.slice(3)),
-    ...refs.filter(r => ticked[r.id]).map(r => r.entity),
+    ...links.filter(l => String(l.id).startsWith('ha:')).map(l => String(l.id).slice(3)),
+    ...refs.filter(isTicked).map(r => r.entity),
   ];
   const order: string[] = Array.isArray(st.entityOrder) ? st.entityOrder : [];
   const entities = [
@@ -705,7 +837,7 @@ export function fichaToSymbol(
     haDevices: [...(st.haDevices || [])],
     controls,
     standalone: Boolean(st.standalone),
-    readings: refs.filter(r => ticked[r.id]).map(r => ({ id: r.id, entity: r.entity, attribute: r.attribute })),
+    readings: refs.filter(isTicked).map(r => ({ id: r.id, entity: r.entity, attribute: r.attribute })),
     stateSource: {
       entity: st.stateEntity,
       attribute: st.stateAttr,
@@ -722,7 +854,7 @@ export function fichaToSymbol(
       color: st.color,
       style: st.symStyle,
     },
-    data: (st.data || []).map(dataItem),
+    data: (st.data || []).map((d: Record<string, any>) => dataItem({ ...d, src: srcToId(d.src, keys) })),
     anim: {
       on: st.anim.on,
       while: st.anim.while,

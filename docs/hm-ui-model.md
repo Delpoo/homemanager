@@ -151,8 +151,10 @@ a new home (the old one is never edited) and tell the subscribers.
 - `setFicha(id, patch | fn)`: writes the state back; each field goes where it lives (the symbol,
   the home's alert rules, the palette, the control's design or the interface).
 - `resetFicha(id)`: forgets the symbol's interface state.
-- `readTable(id)`: the readings the Ficha lists, by reading id: the product's name, unit, kind and
-  range, plus `src` (where it reads from) and `v` (the value now, a number where it reads as one).
+- `readTable(id)`: the readings the Ficha lists (the mockup's `READ`), by the Ficha's reading key
+  (`temp`, `hvac`…): the product's name, unit, kind and range, plus `entity` and `attribute` (where
+  it reads from, for the interface to write that text in each language), `src` (that text as one
+  fallback) and `v` (the value now, a number where it reads as one).
 
 **Designs**
 
@@ -217,14 +219,24 @@ parts read it as before, with its values from the symbol, the home and the contr
 and written back is the same home (`tests/model/hm-ui-model.test.mjs`, «document → Ficha →
 document»).
 
-- Readings are keyed by the document's reading ids (`temperature`, `state`, `volume_level`…), the
-  same on every symbol of a type, so one type panel finds the same reading on every symbol
-  ([app-schema.md](app-schema.md), «Readings»). `READING_IDS` maps the mockup's keys
-  (`temp`, `hvac`, `vol`…) to them.
-- A data item's or an alert's `src` is a reading id (no dot) or an entity (`sensor.x`, or
-  `sensor.x#attribute` for an attribute).
-- `remote` and `links` hold document ids: `ir:…`, `rf:…`, `hm:…` for controls, `ha:<entity>` for
-  extra devices.
+- **Reading keys.** The document names readings by what they measure (`temperature`, `state`,
+  `volume_level`…), the same on every symbol of a type, so one type panel finds the same reading
+  on every symbol ([app-schema.md](app-schema.md), «Readings»). The Ficha speaks the product's
+  keys, as `makeInit` did (`temp`, `hvac`, `vol`…): in `readings`, in each data item's and alert's
+  `src` and in `readTable`. `READING_IDS` maps the product's keys to the document's ids;
+  `readingKeys(type, ids)` goes both ways for one symbol. A reading the product has no key for
+  keeps its id. Only `readingRefs` holds the document's ids.
+- A data item's or an alert's `src` is a reading key (no dot) or an entity (`sensor.x`, or
+  `sensor.x#attribute` for an attribute). The model writes the Ficha's alerts back with
+  `fichaAlerts(state)`, which turns their keys back into reading ids.
+- **Controls as `makeInit` had them.** `remote` is the bare id of the first control that is not
+  HomeManager's own (`ir:study-ac` → `study-ac`), `''` when there is none: a lamp whose only
+  control is `hm:lamp` (which holds its side pieces) has `remote: ''` and `via: 'ha'`. `links` is
+  `null` unless there is more than the remote; then it lists every control but HomeManager's own,
+  the remote first, by bare id, and then the extra devices (`ha:<entity>`). `controlIds` keeps the
+  document's ids: on the way back a bare id finds its control there, HomeManager's own controls
+  stay where they were, and a new control gets its kind from its `via` (`ir:`, `rf:`, else
+  `hm:`).
 - An entity in `entities[1…]` that a reading names (an air conditioner's power sensor) is shown
   as that reading, not as a link, as `KINDS` had it. On the way back `entities` keeps the main
   device, the `ha:` links and the entity of every ticked reading, in the order the document had
@@ -255,11 +267,11 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `infra` | symbol | `infra` |
 | `panel` | symbol | `panel` |
 | `device` | symbol | `entities[0]` |
-| `remote` | symbol | `controls[0]` |
-| `links` | symbol | `controls[1…]` (id `rf:`, `ir:`, `hm:`), the `entities[1…]` that no reading names (id `ha:<entity>`) |
+| `remote` | symbol | `controls`: the first that is not `hm:`, without its kind (`ir:study-ac` → `study-ac`); `''` if none |
+| `links` | symbol | `null`, or when there is more than the remote: every control that is not `hm:` (bare id, the remote first) and the `entities[1…]` that no reading names (`ha:<entity>`) |
 | `haDevices` | symbol | `haDevices` |
 | `standalone` | symbol | `standalone` |
-| `readings` | symbol | `readings` (the ids ticked; entity and attribute from `readingRefs`); their entities stay in `entities` |
+| `readings` | symbol | `readings`: the ticked ones, by the product's key (`temp` ↔ `temperature`, `readingKeys`); entity and attribute from `readingRefs`; their entities stay in `entities` |
 | `stateEntity` | symbol | `stateSource.entity` |
 | `stateAttr` | symbol | `stateSource.attribute` |
 | `feedback` | symbol | `stateSource.readingType` (optimistic ↔ reported, transmitter ↔ sendOnly) |
@@ -272,7 +284,7 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `shape` | symbol | `look.shape` |
 | `color` | symbol | `look.color` |
 | `symStyle` | symbol | `look.style` |
-| `data` | symbol | `data` (`src` ↔ `source`, `decimals` text ↔ number; `open` is interface state) |
+| `data` | symbol | `data` (`src` ↔ `source`, a reading by its key; `decimals` text ↔ number; `open` is interface state, the first item open at first) |
 | `anim` | symbol | `anim` |
 | `alertLook` | symbol | `alertLook.anim`, `.border`, `.mark`, `.pos` (`halo` comes from `anim`) |
 | `sevColors` | symbol | `alertLook.colors` |
@@ -281,12 +293,13 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `hold` | symbol | `gestures.hold.do` |
 | `holdX` | symbol | `gestures.hold.*`, as `tapX` |
 | `pieces` | symbol | `pieces` (the side pieces of every control of the symbol) |
-| `alerts` | home | `alerts.rules` where `symbol` is the id (`src` ↔ `source.reading`, `dur` ↔ `minutes`, `sev` ↔ `severity`, `≠` ↔ `!=`) |
+| `alerts` | home | `alerts.rules` where `symbol` is the id (`src` ↔ `source.reading` by its key, `dur` ↔ `minutes`, `sev` ↔ `severity`, `≠` ↔ `!=`) |
 | `mine` | home | `settings.palette` («Mi paleta», shared by every symbol) |
 | `controls` | design | the pieces of the design of `ctl`; each `plan` ↔ the symbol's side pieces of that control |
 | `canvas` | design | the design's canvas |
 | `tmpl` | design | the design's template |
-| `via` | derived | from `controls[0]`: `ir`, `rf`, else `ha` |
+| `via` | derived | from the remote's control: `ir`, `rf`, else `ha` |
+| `controlIds` | derived | `controls`, the document's ids (the way back of `remote` and `links`) |
 | `entityOrder` | derived | `entities`, in the document's order (the way back keeps it) |
 | `ctl` | interface | the control whose design the Ficha shows (`controls[0]` by default) |
 | `readingRefs` | interface | every reading the Ficha knows, ticked or not |
@@ -314,14 +327,14 @@ each symbol and the world's Home Assistant.
 | `entity` | world | `symbol.entities[0]` |
 | `room` | world | `symbol.space` |
 | `at` | world | `symbol.position` |
-| `via` | world | derived from `symbol.controls[0]` |
-| `remote` | world | `symbol.controls[0]` |
+| `via` | world | derived from the remote's control |
+| `remote` | world | the first of `symbol.controls` that is not `hm:`, bare |
 | `others` | world | the other symbols on the same control: `symbolsUsingControl` |
-| `links` | world | `symbol.controls[1…]`, the `symbol.entities[1…]` that no reading names |
+| `links` | world | `symbol.controls` but `hm:` ones, the `symbol.entities[1…]` that no reading names |
 | `alerts` | world | `home.alerts.rules` of the symbol |
-| `read.<key>.n` (name), `.u` (unit), `.kind`, `.min`, `.max`, `.opts`, `.icon` | product | `product.kinds[type].read[readingId]` |
-| `read.<key>.src` | world | `symbol.readings[readingId]` (entity and attribute) |
-| `read.<key>.v` | world | `ha.states[entity]` (`readTable(id)[readingId].v`) |
+| `read.<key>.n` (name), `.u` (unit), `.kind`, `.min`, `.max`, `.opts`, `.icon` | product | `product.kinds[type].read[key]` |
+| `read.<key>.src` | world | the symbol's reading of that key (`readTable(id)[key].entity`, `.attribute`) |
+| `read.<key>.v` | world | `ha.states[entity]` (`readTable(id)[key].v`) |
 | `data` | product | the data items a new symbol of the type starts with (`addSymbol`); then `symbol.data` |
 
 The robot's cleaning time (`rTime`), which the mockup added to `KINDS.robot.read` apart, is a
@@ -488,13 +501,16 @@ product, a seeded random and an invented equipment list:
    only: its side pieces cannot be saved, because a side piece names one of the symbol's
    controls. Saving them needs an `hm:` control of its own (stage 3 or 5).
 2. **Lookups by the mockup's remote ids** (`REMOTES[s.remote]`, `CONFIRM`, `REMOTE_KIND`,
-   `REMOTE_AREA`, `LEARNED22`, `missOf`) now get document control ids (`ir:study-ac`). The world
-   keeps every one of those tables by the id without its kind, `REMOTES` and `LEARNED22`
-   included, so the parts look them all up with `bareControlId(id)`. They stay world tables in
-   stage 2; none moves to `ha.controls`.
+   `REMOTE_AREA`, `LEARNED22`, `missOf`): the world keeps every one of those tables by the id
+   without its kind, `REMOTES` and `LEARNED22` included. The Ficha's `remote` and `links` give
+   bare ids, so they work as in the mockup; code that holds a document id (`ctl`, `controlIds`,
+   a gesture's `control`, a side piece's `control`) looks them up with `bareControlId(id)`. They
+   stay world tables in stage 2; none moves to `ha.controls`.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
 4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
    Home Assistant gives them (stage 4).
 5. **Template panels** are `[]` until stage 3 writes them as document blocks.
-6. **No change to the home document's schema** was needed.
+6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
+   `name`, an entity's `friendly_name`), where `makeInit` had one per language.
+7. **No change to the home document's schema** was needed.
