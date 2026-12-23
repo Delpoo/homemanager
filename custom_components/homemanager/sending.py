@@ -1,8 +1,8 @@
-"""Stage 5 of the controls: how they send (send_settings.py) and whether the device answered (responses.py).
-Set up and unloaded here, with their websocket commands.
+"""Stage 5 of the controls: how they send (send_settings.py), whether the device answered (responses.py) and
+windows to a percentage (window.py). Set up and unloaded here, with their websocket commands.
 
-Readers (administrators and the viewers chosen in the options) press, so they also read the answers and
-follow them; administrators change the settings.
+Readers (administrators and the viewers chosen in the options) press, so they also read the answers, follow
+them and move windows; administrators change the settings.
 
 - `remotes/send_settings/get` {control_id} → `{control_id, confirm, buttons, emitter_backup, travel_s, sensors}`;
   `sensors` says how often each sensor of the settings publishes: `{entity_id: {interval_ms, slow}}`.
@@ -10,6 +10,8 @@ follow them; administrators change the settings.
 - `remotes/responses/list` {control_id, button_id?, limit?} → `{control_id, responses: [{button_id, at, method,
   result, attempts, power_w?, power_change_w?, level_db?, noise_db?, interval_ms?, value?}]}`, newest first.
 - `remotes/responses/subscribe` {control_id?}: each `homemanager_response` event, as it happens.
+- `remotes/window/move` {control_id, position, open?, close?, stop?} or {entity_id, position}.
+- `remotes/window/assume` {control_id, position}; `remotes/window/state` {control_id?} → `{windows: [...]}`.
 """
 
 from __future__ import annotations
@@ -30,9 +32,11 @@ from .responses import DATA_RESPONSES, MAX_PER_BUTTON, Responses
 from .rf import RfManager
 from .send_settings import DATA_SEND_SETTINGS, SendSettings
 from .websocket import _read_allowed
+from .window import DATA_WINDOW, WindowMover
 
 CONTROL_ID = vol.All(str, vol.Length(min=4, max=80))
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
+POSITION = vol.All(int, vol.Range(min=0, max=100))
 
 
 async def async_setup(hass: HomeAssistant, rf: RfManager, library: RemotesLibrary, ir: IrManager, controls: HmControls) -> None:
@@ -42,9 +46,11 @@ async def async_setup(hass: HomeAssistant, rf: RfManager, library: RemotesLibrar
     await responses.async_load()
     hass.data[DATA_SEND_SETTINGS] = settings
     hass.data[DATA_RESPONSES] = responses
+    hass.data[DATA_WINDOW] = WindowMover(hass, settings, rf, ir, responses)
     rf.backup_for = ir.backup_for = settings.backup_for
     rf.on_pressed = ir.on_pressed = responses.on_pressed
-    for command in (ws_settings_get, ws_settings_save, ws_responses_list, ws_responses_subscribe):
+    for command in (ws_settings_get, ws_settings_save, ws_responses_list, ws_responses_subscribe, ws_window_move,
+                    ws_window_assume, ws_window_state):
         websocket_api.async_register_command(hass, command)
 
 
@@ -53,6 +59,8 @@ async def async_unload(hass: HomeAssistant, rf: RfManager | None, ir: IrManager 
         if manager is not None:
             manager.backup_for = None
             manager.on_pressed = None
+    if (window := hass.data.pop(DATA_WINDOW, None)) is not None:
+        await window.async_close()
     if (responses := hass.data.pop(DATA_RESPONSES, None)) is not None:
         await responses.async_close()
     if (settings := hass.data.pop(DATA_SEND_SETTINGS, None)) is not None:
@@ -159,3 +167,59 @@ def ws_responses_subscribe(hass: HomeAssistant, connection: websocket_api.Active
 
     connection.subscriptions[msg_id] = responses.subscribe(forward)
     connection.send_result(msg_id)
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/window/move",
+    vol.Exclusive("control_id", "window"): CONTROL_ID,
+    vol.Exclusive("entity_id", "window"): vol.All(str, vol.Length(min=3, max=255)),
+    vol.Required("position"): POSITION,
+    vol.Optional("open"): ITEM_ID,
+    vol.Optional("close"): ITEM_ID,
+    vol.Optional("stop"): ITEM_ID,
+})
+@websocket_api.async_response
+async def ws_window_move(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A learned control: `{result: "sent", via, from, to, direction, seconds, stop, calibrating, backup?}` (or
+    `{result: "unchanged"}`); a Home Assistant cover: `{result: "sent", via: "ha", to}`."""
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+
+    async def work() -> dict[str, Any]:
+        window: WindowMover = _part(hass, DATA_WINDOW)
+        if "entity_id" in msg:
+            return await window.async_move_cover(msg["entity_id"], msg["position"], connection.context(msg))
+        if "control_id" not in msg:
+            raise ModelError("invalid_window", "name a control or a cover")
+        given = {role: msg[role] for role in ("open", "close", "stop") if role in msg}
+        return await window.async_move(msg["control_id"], msg["position"], given)
+
+    await _answer(connection, msg["id"], work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/window/assume", vol.Required("control_id"): CONTROL_ID,
+                                  vol.Required("position"): POSITION})
+@websocket_api.async_response
+async def ws_window_assume(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Corrects the assumed position of a window, as `rf/assume` corrects an RF entity: nothing is sent."""
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+
+    async def work() -> None:
+        await _part(hass, DATA_WINDOW).async_assume(msg["control_id"], msg["position"])
+
+    await _answer(connection, msg["id"], work())
+
+
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/window/state", vol.Optional("control_id"): CONTROL_ID})
+@callback
+def ws_window_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """`{windows: [{control_id, position, at, moving: {direction, to, position, seconds_left} | null, travel_s}]}`."""
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+    try:
+        rows = _part(hass, DATA_WINDOW).state(msg.get("control_id"))
+    except ModelError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+        return
+    connection.send_result(msg["id"], {"windows": rows})
