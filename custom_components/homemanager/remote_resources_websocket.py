@@ -13,7 +13,7 @@ from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
 from .control_revision import NOT_SENT
 from .errors import ModelError
 from .ir import DATA_IR
-from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
+from .ir_libraries import DATA_IR_LIBRARIES, MAX_BATCH_FILES, IrLibraries
 from .remote_catalog import MAX_DOCUMENT, MAX_ENTRIES, SOURCES, parse_catalog
 
 TEXT = vol.All(str, vol.Length(min=1, max=120))
@@ -153,13 +153,32 @@ def ws_libraries(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
 @websocket_api.require_admin
 @websocket_api.websocket_command({
-    vol.Required("type"): "homemanager/remotes/libraries/add", **CATALOG,
-    vol.Required("name"): TEXT, vol.Required("brand"): TEXT, vol.Required("model"): TEXT,
+    vol.Required("type"): "homemanager/remotes/libraries/add", vol.Required("source"): vol.In(SOURCES),
+    vol.Exclusive("document", "catalog"): vol.All(str, vol.Length(min=1, max=MAX_DOCUMENT)),
+    # Stage 5 · many files at a time; a later chunk names the library it adds to.
+    vol.Exclusive("documents", "catalog"): vol.All([{
+        vol.Optional("name"): vol.All(str, vol.Length(max=120)),
+        vol.Required("document"): vol.All(str, vol.Length(min=1, max=MAX_DOCUMENT)),
+    }], vol.Length(min=1, max=MAX_BATCH_FILES)),
+    vol.Optional("library_id"): ID,
+    vol.Optional("name"): TEXT, vol.Optional("brand"): TEXT, vol.Optional("model"): TEXT,
 })
 @websocket_api.async_response
 async def ws_library_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """One file (`document`, as before), or a chunk of many (`documents`: `{name?, document}`), which creates a library
+    or, with `library_id`, adds to it. A chunk is answered with what was added and what each file gave."""
+    creating = "library_id" not in msg
+    if ("document" in msg) is ("documents" in msg) or ("document" in msg and not creating) or (
+            creating and any(key not in msg for key in ("name", "brand", "model"))):
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT,
+                              "send one document with its name, brand and model, or documents")
+        return
     try:
-        result = await _libraries(hass).async_add(msg["source"], msg["document"], msg["name"], msg["brand"], msg["model"])
+        if "document" in msg:
+            result = await _libraries(hass).async_add(msg["source"], msg["document"], msg["name"], msg["brand"], msg["model"])
+        else:
+            result = await _libraries(hass).async_add_batch(msg["source"], msg["documents"], msg.get("name"),
+                                                            msg.get("brand"), msg.get("model"), msg.get("library_id"))
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
     else:

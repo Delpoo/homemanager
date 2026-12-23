@@ -1,9 +1,15 @@
 """0.14 · «Mis bibliotecas»: infrared catalog files kept to recognise a remote and bring its buttons.
 
-A library is a parsed Flipper-IRDB, SmartIR or IRremoteESP8266 file with a name, brand and model.
-Only the supported signals are kept (name and raw timings). A captured signal is compared with
+A library is a parsed Flipper-IRDB, SmartIR, IRremoteESP8266 or (stage 5) Broadlink file with a name, brand and
+model. Only the supported signals are kept (name and raw timings). A captured signal is compared with
 every kept signal; the closest ones say which library and button it probably is. Codes never
 leave Home Assistant: the app gets names, scores and counts.
+
+Stage 5 · a library can also be made of many files, which the browser sends in chunks (`async_add_batch`): the
+first chunk creates the library, each later one names it (`library_id`) and adds its signals. Each signal of a
+batch is named after its file (`<file> · <name>`); one already in the library is not added twice; a file that
+cannot be read is reported and the others are kept. A library holds at most `MAX_LIBRARY_ENTRIES` signals and
+`MAX_LIBRARY_TIMINGS` durations: a chunk that would pass them is refused whole (`library_full`).
 """
 
 from __future__ import annotations
@@ -17,8 +23,8 @@ from homeassistant.helpers.storage import Store
 
 from .errors import ModelError
 from .ir_model import IrSignal
-from .remote_catalog import SOURCES, parse_catalog
-from .rf_model import _text
+from .remote_catalog import MAX_DOCUMENT, SOURCES, parse_catalog
+from .rf_model import MAX_NAME, _text
 
 DATA_IR_LIBRARIES = "homemanager_ir_libraries"
 STORE_KEY = "homemanager.ir_libraries"
@@ -27,6 +33,12 @@ MAX_LIBRARIES = 8
 TOLERANCE = 0.25
 MIN_SCORE = 0.75
 COMPARE = 160
+# Stage 5 · what one library may hold, however many files it is made of, and what one chunk may carry.
+MAX_LIBRARY_ENTRIES = 1024
+MAX_LIBRARY_TIMINGS = 262_144
+MAX_BATCH_FILES = 32
+# Home Assistant reads a websocket message of up to 4 MiB: a chunk stays well below it.
+MAX_BATCH_BYTES = 2 * 1024 * 1024
 
 
 def similarity(a: list[int] | tuple[int, ...], b: list[int] | tuple[int, ...]) -> float:
@@ -139,6 +151,61 @@ class IrLibraries:
             self.items = items
             return self.public(item)
 
+    async def async_add_batch(self, source: str, files: list[dict[str, Any]], name: str | None = None,
+                              brand: str | None = None, model: str | None = None,
+                              library_id: str | None = None) -> dict[str, Any]:
+        """Stage 5 · one chunk of many files: a new library (`name`, `brand` and `model`), or more signals for
+        `library_id`, of the same source. Answers the library as `libraries/list` gives it, with what was added
+        (`added`) and what each file gave (`files`: `{name, added, duplicates, unsupported, error}`)."""
+        if not isinstance(files, list) or not 1 <= len(files) <= MAX_BATCH_FILES:
+            raise ModelError("invalid_catalog", f"send 1 to {MAX_BATCH_FILES} files at a time")
+        if any(not isinstance(item, dict) or not isinstance(item.get("document"), str) for item in files):
+            raise ModelError("invalid_catalog", "each file is a document")
+        if sum(len(item["document"]) for item in files) > MAX_BATCH_BYTES:
+            raise ModelError("invalid_catalog", "send the files in smaller chunks")
+        if source not in SOURCES:
+            raise ModelError("invalid_catalog", "select a supported catalog format")
+        parsed = await self.hass.async_add_executor_job(_parse_files, source, files)
+        async with self.lock:
+            if library_id is None:
+                if len(self.items) >= MAX_LIBRARIES:
+                    raise ModelError("too_many_libraries", f"at most {MAX_LIBRARIES} libraries")
+                item = {"id": uuid4().hex, "source": source, "name": _text(name, "name"), "brand": _text(brand, "brand"),
+                        "model": _text(model, "model"), "entries": []}
+            else:
+                item = dict(self._item(library_id))
+                if item["source"] != source:
+                    raise ModelError("invalid_catalog", "a library holds files of one format")
+                item["entries"] = list(item["entries"])
+            known = {_signal(entry).fingerprint for entry in item["entries"]}
+            report = []
+            for file_name, rows, error in parsed:
+                row = {"name": file_name, "added": 0, "duplicates": 0, "unsupported": 0, "error": error}
+                for label, signal in rows:
+                    if signal is None:
+                        row["unsupported"] += 1
+                    elif signal.fingerprint in known:
+                        row["duplicates"] += 1
+                    else:
+                        known.add(signal.fingerprint)
+                        entry_name = f"{file_name} · {label}" if file_name else label
+                        item["entries"].append({"name": entry_name[:MAX_NAME], "carrier_hz": signal.carrier_hz,
+                                                "timings_us": list(signal.timings_us)})
+                        row["added"] += 1
+                report.append(row)
+            added = sum(row["added"] for row in report)
+            if library_id is None and not added:
+                raise ModelError("invalid_catalog", "the files have no supported infrared signal")
+            if (len(item["entries"]) > MAX_LIBRARY_ENTRIES
+                    or sum(len(entry["timings_us"]) for entry in item["entries"]) > MAX_LIBRARY_TIMINGS):
+                raise ModelError("library_full", f"a library holds at most {MAX_LIBRARY_ENTRIES} signals")
+            _check(item)
+            items = {**self.items, item["id"]: item}
+            if added or library_id is None:
+                await self.store.async_save({"libraries": items})
+                self.items = items
+            return {**self.public(item), "added": added, "files": report}
+
     async def async_recognise(self, library_id: str, enabled: bool) -> dict[str, Any]:
         """Whether a capture is compared with this library (on by default)."""
         async with self.lock:
@@ -163,6 +230,25 @@ class IrLibraries:
         """The same, in a worker thread: eight full libraries are millions of comparisons, and Home
         Assistant must not wait for them. The list of libraries is taken here, on the event loop."""
         return await self.hass.async_add_executor_job(match_items, list(self.items.values()), tuple(timings), limit)
+
+
+def _parse_files(source: str, files: list[dict[str, Any]]) -> list[tuple[str, list[tuple[str, IrSignal | None]], str | None]]:
+    """Each file of a batch: its name, its signals (None for an unsupported one) and why it could not be read.
+    Pure: it runs off the event loop."""
+    parsed = []
+    for index, item in enumerate(files, start=1):
+        name = item.get("name") if isinstance(item.get("name"), str) and item["name"].strip() else f"#{index}"
+        name = name.strip()[:60]
+        if len(item["document"]) > MAX_DOCUMENT:
+            parsed.append((name, [], "invalid_catalog"))
+            continue
+        try:
+            rows = parse_catalog(source, item["document"])
+        except ModelError as error:
+            parsed.append((name, [], error.code))
+            continue
+        parsed.append((name, [(label, signal) for label, signal, _ in rows], None))
+    return parsed
 
 
 def _signal(entry: dict[str, Any]) -> IrSignal:
