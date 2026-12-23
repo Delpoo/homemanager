@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "empty",
+  "name": "Empty home",
+  "plan": {
+    "size": {
+      "w": 1200,
+      "h": 800
+    },
+    "backgrounds": [],
+    "active": ""
+  },
+  "spaces": [],
+  "symbols": [],
+  "panels": {
+    "now": {
+      "followSpace": false,
+      "blocks": []
+    },
+    "types": {},
+    "own": []
+  },
+  "alerts": {
+    "general": {
+      "offline": {
+        "on": true,
+        "minutes": 10
+      },
+      "battery": {
+        "on": true,
+        "below": 15
+      }
+    },
+    "phones": [],
+    "rules": []
+  },
+  "automationsInNow": [],
+  "settings": {
+    "initialView": null,
+    "size": {
+      "grow": true,
+      "whole": 100,
+      "space": 160,
+      "min": 60,
+      "max": 200
+    },
+    "palette": []
+  }
+}

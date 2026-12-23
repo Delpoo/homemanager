@@ -180,6 +180,7 @@ await build({
     'src/shell/runtime-feed.ts',
     'src/model/polygon.ts',
     'src/maqueta/autos-model.ts',
+    'src/hm-ui/model/schema.ts',
   ],
   outbase: 'src',
   outdir: '.work',
