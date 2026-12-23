@@ -184,6 +184,18 @@ export interface HmModel {
   areaName(area: string): string;
   /** Where a symbol is: its space's name, else the area of the first of its entities that has one, else ''. */
   placeOf(id: string): string;
+  /**
+   * Where an entity is: the place of the first symbol that has it, else the space that holds its Home Assistant
+   * area, else that area's name, else ''.
+   */
+  entityPlace(entity: string): string;
+  /** Where a control is: the place of the first symbol that uses it and has one, else ''. */
+  controlPlace(controlId: string): string;
+  /**
+   * What an entity can be read for: '' (its state) and each attribute that holds a number or a text, leaving out
+   * the ones Home Assistant uses to describe the entity (its name, unit, limits, steps, lists of options).
+   */
+  entityReadings(entity: string): string[];
 
   // Selection (STORE.kind → STORE.sel)
   selected(): string;
@@ -249,6 +261,9 @@ export interface HmModel {
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+/** The attributes Home Assistant uses to describe an entity, not to report on it (entityReadings). */
+const DESCRIBES =
+  /^(friendly_name|unit_of_measurement|device_class|state_class|icon|entity_picture|attribution|supported_features|supported_color_modes|color_mode|assumed_state|restored|editable|id|options|.*_list|.*_modes|min_.*|max_.*|.*_step|target_temp_.*)$/;
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Builds the model of one home. `world` undefined (or without a home) is the empty home. */
@@ -320,6 +335,29 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       if (typeof area === 'string' && areaName(area)) return areaName(area);
     }
     return '';
+  };
+  const areaPlace = (area: string): string => (area && home.spaces.find(s => s.area === area)?.name) || areaName(area);
+  const entityPlace = (entity: string): string => {
+    const s = home.symbols.find(x => x.entities.includes(entity));
+    const at = s ? placeOf(s.id) : '';
+    if (at) return at;
+    const area = ha.registry[entity]?.area_id;
+    return typeof area === 'string' ? areaPlace(area) : '';
+  };
+  const controlPlace = (controlId: string): string => {
+    for (const s of using(controlId)) {
+      const at = placeOf(s.id);
+      if (at) return at;
+    }
+    return '';
+  };
+  const entityReadings = (entity: string): string[] => {
+    const s = ha.states[entity];
+    if (!s) return [];
+    const own = Object.entries(s.attributes || {})
+      .filter(([a, v]) => (typeof v === 'number' || typeof v === 'string') && !DESCRIBES.test(a))
+      .map(([a]) => a);
+    return ['', ...own];
   };
   const nameOf = (id: string): string => {
     if (/^(rf|ir|hm):/.test(id)) return ha.controls[id]?.name || id.slice(3);
@@ -517,6 +555,9 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     nameOf,
     areaName,
     placeOf,
+    entityPlace,
+    controlPlace,
+    entityReadings,
 
     selected: () => sel,
     select: id => {

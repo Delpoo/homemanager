@@ -1,0 +1,119 @@
+import { expect } from '@playwright/test';
+import { test } from '../browser/local-test.mjs';
+import { demoWorld } from './demo-world.mjs';
+
+// The Ficha on the demo home (PLAN §6 «Etapa 2», line F). Each symbol opens its own Ficha by id, so two symbols
+// of one type never share one; a symbol shows every control it uses; the space menu lists the spaces drawn on the
+// plan (and the symbol's own, when it is one that is not); the position shows two decimals of where the symbol
+// is, without the field jumping while one types; the device lists come from the home (each device's place, its
+// readings).
+async function openUso(page, world) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e.message || e)));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/tests/browser/fixtures/hm-ui.html');
+  await page.waitForFunction(() => window.hm?.ready);
+  await page.evaluate(o => window.hm.open(o), { world });
+  await page.waitForFunction(() => window.hm.root(0).querySelector('#root')?.children.length > 0);
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  return errors;
+}
+
+// From Uso, as a person does: the symbol on the plan, then «Edit symbol»
+async function openFicha(page, name) {
+  const root = page.locator('homemanager-test');
+  await root.locator(`.u2 .usym-body[aria-label="${name}"]`).click();
+  await root.getByRole('button', { name: 'Edit symbol' }).click();
+  await expect(root.getByRole('textbox', { name: 'Device name' })).toHaveValue(name);
+  return root;
+}
+
+// Back to Uso with no symbol picked: on a phone the picked symbol's sheet covers the plan
+async function backToUso(page) {
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  const back = page.locator('homemanager-test').getByRole('button', { name: 'Back to Now' });
+  if (await back.isVisible()) await back.click();
+}
+
+const fixed = n => String(Math.round(n * 100) / 100);
+
+// A section of the Ficha's side (Devices, More options), opened when it is closed
+async function section(root, name) {
+  const head = root.locator('.f2:not(.cp2) .mhb', { hasText: name });
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}
+const xyOf = root => root.locator('.f2:not(.cp2) input.tx.n[type="number"]');
+
+// Two symbols of one type (the demo home's TVs). A phone reaches the second by moving Uso's plan, which Uso's own
+// tests cover; the Ficha it opens is the same
+const twoTvs = world => world.home.symbols.filter(s => ['lounge-tv', 'kitchen-tv'].includes(s.id));
+const PHONE = 'the second symbol is reached by moving the plan';
+
+test('two symbols of one type each open their own Ficha', async ({ page }, info) => {
+  test.skip(!!info.project.use.isMobile, PHONE);
+  const world = demoWorld('en');
+  const tvs = twoTvs(world);
+  expect(tvs.map(s => s.type)).toEqual(['tv', 'tv']);
+  const errors = await openUso(page, world);
+  for (const s of tvs) {
+    const root = await openFicha(page, s.name);
+    await expect(root.getByRole('combobox', { name: 'Space' })).toHaveValue(s.space);
+    await section(root, 'More options');
+    const xy = xyOf(root);
+    await expect(xy.nth(0)).toHaveValue(fixed(s.position.x));
+    await expect(xy.nth(1)).toHaveValue(fixed(s.position.y));
+    await backToUso(page);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("the space menu lists the spaces on the plan, and the symbol's own", async ({ page }, info) => {
+  test.skip(!!info.project.use.isMobile, PHONE);
+  const world = demoWorld('en');
+  const onPlan = world.home.spaces.filter(sp => sp.zone && sp.zone.length);
+  const off = world.home.spaces.find(sp => !(sp.zone && sp.zone.length));
+  expect(off).toBeTruthy();
+  const [a, b] = twoTvs(world);
+  b.space = off.id;
+  await openUso(page, world);
+  let root = await openFicha(page, a.name);
+  const menu = () => root.getByRole('combobox', { name: 'Space' });
+  expect(await menu().locator('option').allTextContents()).toEqual([...onPlan.map(sp => sp.name), 'No space']);
+  await backToUso(page);
+  root = await openFicha(page, b.name);
+  await expect(menu()).toHaveValue(off.id);
+  expect(await menu().locator('option').allTextContents()).toEqual([
+    ...world.home.spaces.filter(sp => onPlan.includes(sp) || sp === off).map(sp => sp.name),
+    'No space',
+  ]);
+});
+
+test('the position keeps what one types until it is set, then shows two decimals', async ({ page }) => {
+  const world = demoWorld('en');
+  const s = world.home.symbols.find(x => x.type === 'ac' && x.position);
+  s.mobility = 'free';
+  await openUso(page, world);
+  const root = await openFicha(page, s.name);
+  await section(root, 'More options');
+  const x = xyOf(root).first();
+  await x.fill('');
+  await x.pressSequentially('0.315');
+  await expect(x).toHaveValue('0.315');
+  await x.press('Enter');
+  await x.blur();
+  await expect(x).toHaveValue('0.32');
+});
+
+test('a symbol with two controls lists both', async ({ page }) => {
+  const world = demoWorld('en');
+  const s = world.home.symbols.find(x => x.type === 'ac' && x.position && x.controls.length);
+  const other = Object.keys(world.ha.controls).find(c => /^(ir|rf):/.test(c) && !s.controls.includes(c));
+  s.controls = [...s.controls, other];
+  const errors = await openUso(page, world);
+  const root = await openFicha(page, s.name);
+  await section(root, 'Devices');
+  const names = await root.locator('.f2:not(.cp2) .li.dev19 b.ell').allTextContents();
+  for (const c of s.controls) expect(names.join(' | ')).toContain(world.ha.controls[c].name || c.slice(3));
+  expect(errors).toEqual([]);
+});

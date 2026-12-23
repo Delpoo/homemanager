@@ -1231,6 +1231,62 @@ const mics19 = () => homeModel().microphones().map(eqMock);
 
 const withPlace = (what, room) => [what, T(...room)].filter(Boolean).join(' · ');
 
+const placeOrNone = at => (at ? [at, at] : ['Sin espacio', 'No space']);
+
+const readingsText = (entity, kindName) => {
+  const n = homeModel().entityReadings(entity).length;
+  const word = n === 1 ? ['lectura', 'reading'] : ['lecturas', 'readings'];
+  return kindName
+    ? [`${kindName[0]} · ${n} ${word[0]}`, `${kindName[1]} · ${n} ${word[1]}`]
+    : [`${n} ${word[0]}`, `${n} ${word[1]}`];
+};
+
+const ADDABLE_DOMAINS = [
+  'climate',
+  'humidifier',
+  'media_player',
+  'remote',
+  'light',
+  'fan',
+  'vacuum',
+  'cover',
+  'switch',
+  'sensor',
+  'binary_sensor',
+  'device_tracker',
+  'lock',
+  'water_heater',
+  'valve',
+];
+const DOMAIN_ICON = {
+  switch: 'power',
+  sensor: 'gauge',
+  binary_sensor: 'door',
+  device_tracker: 'router',
+  lock: 'lock',
+  water_heater: 'water',
+  valve: 'water',
+};
+
+const haAddable = () => {
+  const m = homeModel();
+  const on = new Set(m.symbols().flatMap(s => s.entities || []));
+  const groups = new Map(m.home().spaces.map(sp => [sp.name, []]));
+  for (const id of Object.keys(m.ha().states || {})) {
+    const dom = id.split('.')[0];
+    if (!ADDABLE_DOMAINS.includes(dom)) continue;
+    const kind = Object.keys(DEVICE_DOMAINS).find(k => DEVICE_DOMAINS[k].includes(dom));
+    const at = m.entityPlace(id);
+    if (!groups.has(at)) groups.set(at, []);
+    groups
+      .get(at)
+      .push([id, [devName(id), devName(id)], kind ? KINDS[kind].icon : DOMAIN_ICON[dom] || 'link', dom, on.has(id)]);
+  }
+  const none = groups.get('') || [];
+  groups.delete('');
+  return [...groups, ['', none]].filter(([, l]) => l.length);
+};
+
 const CONFIRM = W('CONFIRM', {});
 
 Object.assign(FN, {

@@ -35,9 +35,15 @@ const KIND_OF = f =>
 
 const MAX_PLAN = 4;
 
-const DEVS = W('DEVS', []);
-
-const REMOTE_AREA = W('REMOTE_AREA', {});
+function Share2({ v, disabled, onSet }) {
+  const [draft, setDraft] = useState(null);
+  const shown = draft !== null ? draft : String(Math.round(v * 100) / 100);
+  const commit = x => {
+    if (x !== '' && Number.isFinite(+x)) onSet(+x);
+    setDraft(null);
+  };
+  return html`<input className="tx n" type="number" step="0.01" value=${shown} disabled=${disabled} onChange=${e => (e.nativeEvent && e.nativeEvent.inputType ? setDraft(e.target.value) : commit(e.target.value))} onBlur=${e => draft !== null && commit(e.target.value)} onKeyDown=${e => e.key === 'Enter' && commit(e.target.value)} />`;
+}
 
 const SHOW = {
   text: ['Texto', 'Text', 'text'],
@@ -679,25 +685,20 @@ function FichaInner({ kind, setKind, s }) {
     const x = formsOf(fn).find(q => q[0] === fm);
     return x ? T(...x[1]) : '';
   };
-  const others = [
-    [200, 560, 'bulb'],
-    [680, 170, 'fridge'],
-    [700, 620, 'thermo'],
-    [830, 500, 'curtain'],
-    [380, 640, 'tv'],
-  ].filter(([x, y]) => Math.hypot(x - cxp, y - cyp) > 90);
+  const others = homeModel()
+    .symbols()
+    .filter(x => x.id !== s.id && x.position)
+    .map(x => {
+      const p = planPx(x.position);
+      return [x.id, p.x, p.y, (KINDS[x.type] || {}).icon || x.icon || 'shape'];
+    })
+    .filter(([, x, y]) => Math.hypot(x - cxp, y - cyp) > 90);
 
   return html`<div className="f2">
     <div className="stage">
-      <div className="floor" style=${{ left: 60, top: 70, width: 820, height: 760 }}></div>
-      <div className="wall" style=${{ left: 520, top: 70, width: 8, height: 760 }}></div>
-      <div className="wall" style=${{ left: 520, top: 380, width: 360, height: 8 }}></div>
-      <div className="win" style=${{ left: 300, top: 70, width: 120, height: 8 }}></div>
-      <div className="win" style=${{ left: 872, top: 420, width: 8, height: 110 }}></div>
-      <span className="room" style=${{ left: 84, top: 92 }}>${T('Living', 'Living room')}</span>
-      <span className="room" style=${{ left: 548, top: 92 }}>${T('Cocina', 'Kitchen')}</span>
-      <span className="room" style=${{ left: 548, top: 404 }}>${T('Dormitorio', 'Bedroom')}</span>
-      ${others.map(([x, y, n]) => html`<span key=${n} className="psym" style=${{ left: x, top: y }}><${Ic} n=${n} s=${20} /></span>`)}
+      <${PlanBg} />
+      ${rooms3().map(([id, n, , at]) => html`<span key=${id} className="room" style=${{ left: at[0], top: at[1] }}>${T(...n)}</span>`)}
+      ${others.map(([id, x, y, n]) => html`<span key=${id} className="psym" style=${{ left: x, top: y }}><${Ic} n=${n} s=${20} /></span>`)}
       <div className=${cx('sym-at', !s.use && 'editing')} style=${{ left: cxp, top: cyp }} onClick=${e => {
         e.stopPropagation();
         onSymbolUse();
@@ -732,7 +733,12 @@ function FichaInner({ kind, setKind, s }) {
         <button type="button" className="sym-icon-btn" onClick=${() => toast(T('Abre el selector de íconos, igual que hoy.', 'Opens the icon picker, same as today.'))} title=${T('Ícono del dispositivo', 'Device icon')} aria-label=${T('Ícono del dispositivo', 'Device icon')}><${Ic} n=${K.icon} s=${26} /></button>
         <div className="col" style=${{ gap: 4, minWidth: 0 }}>
           <input className="title-in" value=${s.name} onChange=${e => set({ name: e.target.value })} aria-label=${T('Nombre del dispositivo', 'Device name')} />
-          <label className="space"><${Ic} n="marker" s=${15} /><select value=${s.room} onChange=${e => set({ room: e.target.value })} aria-label=${T('Espacio', 'Space')}>${W('FichaInner.spaceOptions', null)}<option value="">${T('Sin espacio', 'No space')}</option></select></label>
+          <label className="space"><${Ic} n="marker" s=${15} /><select value=${s.room} onChange=${e => set({ room: e.target.value })} aria-label=${T('Espacio', 'Space')}>${homeModel()
+            .home()
+            .spaces.filter(sp => (sp.zone && sp.zone.length) || sp.id === s.room)
+            .map(
+              sp => html`<option key=${sp.id} value=${sp.id}>${sp.name}</option>`,
+            )}<option value="">${T('Sin espacio', 'No space')}</option></select></label>
         </div>
         <span className="hbtns"><label className=${cx('infra19', s.infra && 'on')} title=${T('Infraestructura: se oculta en el uso diario', 'Infrastructure: hidden in everyday use')}><${Ic} n="lan" s=${16} /><${Tog} on=${s.infra} onChange=${v => set({ infra: v })} label=${T('Infraestructura', 'Infrastructure')} /></label><button type="button" className="ib" onClick=${() => set({ ask: { key: 'device', label: T('Borrar', 'Delete'), text: LANG === 'es' ? `¿Borrar «${s.name}» del plano? Se pierden su aspecto, sus indicadores, sus alertas y sus controles en el plano.` : `Delete «${s.name}» from the plan? Its look, indicators, alerts and plan controls are lost.`, yes: () => toast(LANG === 'es' ? `«${s.name}» se borró. «Deshacer» lo trae de vuelta.` : `«${s.name}» was deleted. «Undo» brings it back.`) } })} aria-label=${T('Borrar aparato', 'Delete device')} title=${T('Borrar aparato', 'Delete device')}><${Ic} n="trash" s=${17} /></button>${!NAV.length && html`<button type="button" className="ib" onClick=${() => leaveEdit19()} aria-label=${T('Cerrar', 'Close')} title=${T('Cerrar', 'Close')}><${Ic} n="close" s=${18} w=${2} /></button>`}</span>
       </div>
@@ -1220,7 +1226,7 @@ function FichaInner({ kind, setKind, s }) {
             ['editable', T('Editable', 'Editable')],
             ['portable', T('Portátil', 'Portable')],
           ]} onChange=${v => set({ mobility: v, fixedOk: false })} label=${T('Movilidad', 'Mobility')} /><//>
-          <${Row} icon="move" label=${T('Posición', 'Position')} wide><div className="row" style=${{ gap: 6 }}><span className="sub">X</span><input className="tx n" type="number" step="0.01" value=${s.posX} disabled=${s.mobility === 'fixed' && !s.fixedOk} onChange=${e => set({ posX: +e.target.value })} /><span className="sub">Y</span><input className="tx n" type="number" step="0.01" value=${s.posY} disabled=${s.mobility === 'fixed' && !s.fixedOk} onChange=${e => set({ posY: +e.target.value })} />${s.mobility === 'fixed' && !s.fixedOk && html`<button type="button" className="ib" onClick=${() => set({ fixedOk: true })} title=${T('Corregir ubicación fija', 'Correct fixed location')}><${Ic} n="lockOpen" s=${16} /></button>`}</div><//>
+          <${Row} icon="move" label=${T('Posición', 'Position')} wide><div className="row" style=${{ gap: 6 }}><span className="sub">X</span><${Share2} v=${s.posX} disabled=${s.mobility === 'fixed' && !s.fixedOk} onSet=${v => set({ posX: v })} /><span className="sub">Y</span><${Share2} v=${s.posY} disabled=${s.mobility === 'fixed' && !s.fixedOk} onSet=${v => set({ posY: v })} />${s.mobility === 'fixed' && !s.fixedOk && html`<button type="button" className="ib" onClick=${() => set({ fixedOk: true })} title=${T('Corregir ubicación fija', 'Correct fixed location')}><${Ic} n="lockOpen" s=${16} /></button>`}</div><//>
           <div className="sec" style=${{ marginTop: 6 }}><span>${T('Fuente de estado', 'State source')}</span></div>
           <${Row} icon="db" label=${T('Entidad', 'Entity')} wide><input className="tx" value=${s.stateEntity} onChange=${e => set({ stateEntity: e.target.value })} /><//>
           <${Row} label=${T('Atributo', 'Attribute')} wide><input className="tx" value=${s.stateAttr} placeholder=${T('Estado principal', 'Main state')} onChange=${e => set({ stateAttr: e.target.value })} /><//>
@@ -1244,8 +1250,6 @@ function FichaInner({ kind, setKind, s }) {
     </aside>
   </div>`;
 }
-
-const ATTR_CODE = W('ATTR_CODE', {});
 
 const DIR = { n: -90, ne: -45, e: 0, se: 45, s: 90, sw: 135, w: 180, nw: -135, c: 25 };
 
@@ -1279,7 +1283,7 @@ function symParts(s, S0) {
     const r = READ[d.src],
       v = readValue(s, d),
       col = itemColor(d, v);
-    const src = { human: T(...r.src), code: ATTR_CODE[d.src] || d.src };
+    const src = { human: T(...r.src), code: r.code || String(d.src).replace('#', ' · ') };
     const colours =
       d.colorMode === 'ranges'
         ? d.ranges.map(g => [g.color, `${g.from}–${g.to} ${r.u || ''}`])
@@ -1566,8 +1570,6 @@ function SymbolMap({ s, fx, onClose, onEdit }) {
   </div>`;
 }
 
-const HA_DEVS = W('HA_DEVS', []);
-
 function AddDevicePanel({ onClose, toast }) {
   const [q, setQ] = useState('');
   const match = n =>
@@ -1583,14 +1585,16 @@ function AddDevicePanel({ onClose, toast }) {
     );
     onClose();
   };
-  const groups = HA_DEVS.map(([r, list]) => [r, list.filter(x => match(x[1]))]).filter(([, l]) => l.length);
+  const groups = haAddable()
+    .map(([r, list]) => [r, list.filter(x => match(x[1]))])
+    .filter(([, l]) => l.length);
   const addBtn = n =>
     html`<button type="button" className="ib" onClick=${() => add(n)} title=${T('Agregar al plano', 'Add to the plan')} aria-label=${T('Agregar', 'Add') + ' ' + T(...n)}><${Ic} n="plus" s=${18} w=${2} /></button>`;
   return html`<div className="adp">
     <div className="sheet-head"><span className="sym-icon-btn"><${Ic} n="plus" s=${24} /></span><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Agregar aparato', 'Add device')}</b><span className="sub">${T('De Home Assistant o sin vincular', 'From Home Assistant or unlinked')}</span></div><button type="button" className="ib" data-hm-back="" onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${18} w=${2} /></button></div>
     <div className="panel-body"><div className="v15">
       <label className="v-search"><${Ic} n="search" s=${16} c="#6B7A72" /><input id="add-device-search" value=${q} onInput=${e => setQ(e.target.value)} placeholder=${T('Buscar en Home Assistant', 'Search Home Assistant')} aria-label=${T('Buscar en Home Assistant', 'Search Home Assistant')} /></label>
-      ${groups.map(([r, l]) => html`<div key=${r || 'none'} className="v15" style=${{ gap: 6 }}><div className="v-sec">${r ? T(...rooms3().find(x => x[0] === r)[1]) : T('Sin espacio', 'No space')}</div><div className="v-list">${l.map(x => html`<div key=${x[0]} className="v-li"><span className="v-ic"><${Ic} n=${x[2]} s=${16} /></span><span className="t"><b>${T(...x[1])}</b><small>${x[3]}</small></span>${x[4] ? html`<span className="v-tag">${T('En el plano', 'On the plan')}</span>` : addBtn(x[1])}</div>`)}</div></div>`)}
+      ${groups.map(([r, l]) => html`<div key=${r || 'none'} className="v15" style=${{ gap: 6 }}><div className="v-sec">${r || T('Sin espacio', 'No space')}</div><div className="v-list">${l.map(x => html`<div key=${x[0]} className="v-li"><span className="v-ic"><${Ic} n=${x[2]} s=${16} /></span><span className="t"><b>${T(...x[1])}</b><small>${x[3]}</small></span>${x[4] ? html`<span className="v-tag">${T('En el plano', 'On the plan')}</span>` : addBtn(x[1])}</div>`)}</div></div>`)}
       ${!groups.length && html`<span className="sub">${T('Ningún aparato se llama así.', 'No device has that name.')}</span>`}
       <div className="v-sec">${T('Sin vincular', 'Unlinked')}</div>
       <div className="v-list"><div className="v-li"><span className="v-ic"><${Ic} n="shape" s=${16} /></span><span className="t"><b>${T('Un dibujo o recordatorio', 'A drawing or reminder')}</b><small>${T('No necesita aparato', 'Needs no device')}</small></span>${addBtn(['Símbolo nuevo', 'New symbol'])}</div></div>
@@ -1619,14 +1623,22 @@ function Devices19({ s, set, K, nRead, toast }) {
     kind: REMOTE_KIND[k] || 'fan',
     icon: KINDS[REMOTE_KIND[k] || 'fan'].icon,
     name: REMOTES[k][1],
-    area: REMOTE_AREA[k] || ['Sin espacio', 'No space'],
+    area: placeOrNone(homeModel().controlPlace(REMOTES[k][0] + ':' + k)),
     det: [
       `Control · ${REMOTES[k][0].toUpperCase()} · ${REMOTES[k][2].length} botones`,
       `Remote · ${REMOTES[k][0].toUpperCase()} · ${REMOTES[k][2].length} buttons`,
     ],
     via: REMOTES[k][0],
   }));
-  const devRows = DEVS.map(d => ({ ...d, via: 'ha' }));
+  const devRows = haDevices19().map(d => ({
+    id: 'ha:' + d.id,
+    kind: d.kind,
+    icon: KINDS[d.kind].icon,
+    name: d.name,
+    area: placeOrNone(d.area[0]),
+    det: readingsText(d.id, KIND_NAME[d.kind]),
+    via: 'ha',
+  }));
   const rows = (tab === 'rem' ? remRows : tab === 'dev' ? devRows : [...devRows, ...remRows]).filter(
     r => !q || (T(...r.name) + ' ' + T(...r.area) + ' ' + r.id).toLowerCase().includes(q.toLowerCase()),
   );
@@ -1648,7 +1660,7 @@ function Devices19({ s, set, K, nRead, toast }) {
     l.via === 'ha'
       ? l.main
         ? `${s.device} · ${nRead} ${T('lecturas', 'readings')}`
-        : l.id.replace(/^ha:/, '') + ' · ' + W('Devices19.linkedReadings', '')
+        : l.id.replace(/^ha:/, '') + ' · ' + T(...readingsText(l.id.replace(/^ha:/, '')))
       : `${T(...(REMOTES[l.id] || [0, ['', '']])[1])} · ${(REMOTES[l.id] || [0, 0, []])[2].length} ${T('botones', 'buttons')}`;
   return html`<div className="col" style=${{ gap: 8 }}>
     ${

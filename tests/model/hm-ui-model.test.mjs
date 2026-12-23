@@ -951,6 +951,43 @@ test('one list of equipment: emitters, receivers and microphones', () => {
   assert.equal(a.placeOf(placed.id), home.spaces.find(s => s.id === placed.space).name);
   assert.equal(a.placeOf('nobody'), '');
   assert.equal(m.placeOf(DEMO.symbols[0].id), DEMO.spaces.find(s => s.id === DEMO.symbols[0].space).name);
+  // an entity is where its symbol is, else in the space of its area, else in its area; a control, where the
+  // first symbol that uses it is
+  const free = { 'sensor.t_lounge': { area_id: 'lounge' }, 'sensor.t_garage': { area_id: 'garage' } };
+  const b = createModel({
+    home,
+    ha: {
+      ...structuredClone(HA),
+      registry: { ...registry, ...free },
+      equipment: EQUIPMENT,
+      areas,
+      states: {
+        ...structuredClone(HA.states),
+        'climate.t': {
+          state: 'cool',
+          attributes: {
+            friendly_name: 'T',
+            unit_of_measurement: '°C',
+            current_temperature: 21,
+            hvac_modes: ['cool'],
+            min_temp: 7,
+            source: 'HDMI 1',
+            supported_features: 3,
+          },
+        },
+      },
+    },
+  });
+  assert.equal(b.entityPlace(loose.entities[0]), 'Garage');
+  assert.equal(b.entityPlace(placed.entities[0]), home.spaces.find(s => s.id === placed.space).name);
+  assert.equal(b.entityPlace('sensor.t_lounge'), 'Lounge', "a space with the area wins over the area's name");
+  assert.equal(b.entityPlace('sensor.t_garage'), 'Garage');
+  assert.equal(b.entityPlace('sensor.nowhere'), '');
+  const ctl = home.symbols.find(s => s.space && s.controls.length);
+  assert.equal(b.controlPlace(ctl.controls[0]), home.spaces.find(s => s.id === ctl.space).name);
+  assert.equal(b.controlPlace('ir:nobody'), '');
+  assert.deepEqual(b.entityReadings('climate.t'), ['', 'current_temperature', 'source']);
+  assert.deepEqual(b.entityReadings('sensor.nowhere'), []);
   assert.deepEqual(
     emittersFor(EQUIPMENT, 'rx', 'IR').map(e => e.id),
     ['hall-node', 'ir-eye'],

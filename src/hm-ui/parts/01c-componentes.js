@@ -2022,7 +2022,11 @@ function readOf(kind, id) {
       const src = R.attribute
         ? [`${where} › ${R.n[0].toLowerCase()}`, `${where} › ${R.n[1].toLowerCase()}`]
         : [where, where];
-      return [r, { n: R.n, src, v: R.v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon }];
+      const code = R.entity ? R.entity + (R.attribute ? ' · ' + R.attribute : '') : '';
+      return [
+        r,
+        { n: R.n, src, code, v: R.v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon },
+      ];
     }),
   );
   const st = homeModel().ficha(sid);

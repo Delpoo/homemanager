@@ -138,6 +138,25 @@ const model = createModel(world, { product, random });
   (`CONFIRM`, `Confirm22.*`), the history, the libraries and the protocols. The app shows them
   empty; the private comparison keeps the mockup's values.
 
+### Ficha
+
+- **Each symbol has its own Ficha** by id (`storeSymbol(id)`, from Uso's «Edit symbol»), so two
+  symbols of one type never share one.
+- **The plan** is the home's, as Uso's and Controles': the background (`PlanBg`), the spaces'
+  names (`rooms3`) and the home's other symbols as small icons at their position, leaving out the
+  ones within 90 px of the symbol. The stage clips (`overflow: clip`).
+- **The space menu** lists the spaces drawn on the plan (those with a zone), in the home's order,
+  and the symbol's own space when it has no zone, then «No space».
+- **The position** shows two decimals of where the symbol is (`Share2`); what one types stays as
+  typed until it is set (Enter, leaving the field, the arrows), so the field never jumps.
+- **Where a reading comes from**, in its code form: the entity, and `· attribute` when it reads one
+  (`code` in `readOf`'s table).
+- **The device lists**: «Link a device» lists the entities of the types' domains
+  (`DEVICE_DOMAINS`, as the create wizard), each with its place (`entityPlace`) and its readings
+  (`entityReadings`), and the learned controls with their place (`controlPlace`). «Add device»
+  lists the entities a symbol can show (`ADDABLE_DOMAINS`), by place: the home's spaces in their
+  order, then other areas, then «No space»; one that a symbol already has says «On the plan».
+
 ## What it replaces
 
 | Mockup | Model | Notes |
@@ -501,6 +520,13 @@ interface Equipment {
 - `placeOf(id)`: where a symbol is, as Uso's sheet says it: its space's name, else the area of the
   first of its entities that has one (`ha.registry[entity].area_id`, `ha.areas`), else `''` (the
   meter on the electrical panel). `areaName(area)`: an area's name, `''` when unknown.
+- `entityPlace(entity)`: where an entity is: the place of the first symbol that has it (`placeOf`),
+  else the home's space that holds its Home Assistant area, else that area's name, else `''`.
+  `controlPlace(id)`: where a control is: the place of the first symbol that uses it and has one,
+  else `''`. The Ficha's device lists say each device's and each control's place with them.
+- `entityReadings(entity)`: what an entity can be read for: `''` (its state) and each attribute that
+  holds a number or a text, leaving out the ones Home Assistant uses to describe the entity (its
+  name, unit, class, features, limits, steps and lists of options). The Ficha's «N readings».
 - `checkEquipment(list)`: the list's problems as `equipment[i].field: code` (`unknown`,
   `required`, `pattern`, `duplicate`, `enum`, `length`, `type`, `rule` for a microphone that
   sends or learns).

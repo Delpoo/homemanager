@@ -296,7 +296,7 @@ const haDevices19 = () => {
     if (!kind) return [];
     const r = reg[id] || {};
     const name = devName(id);
-    const area = m.areaName(r.area_id || '');
+    const area = m.entityPlace(id);
     return [{ id, kind, name: [name, name], via: r.platform || '', area: [area, area] }];
   });
 };
