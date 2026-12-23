@@ -586,5 +586,503 @@
         "locate"
       ]
     }
+  },
+  "functions": {
+    "catalogue": {
+      "power": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "temp": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acTemp": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acStep": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acMode": [
+        "options",
+        [
+          "cool",
+          "heat",
+          "dry",
+          "fan",
+          "auto"
+        ]
+      ],
+      "acFan": [
+        "options",
+        [
+          "auto",
+          "low",
+          "mid",
+          "high"
+        ]
+      ],
+      "vane": [
+        "options",
+        [
+          "auto",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "swing"
+        ]
+      ],
+      "swing": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "eco": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "turbo": [
+        "action",
+        []
+      ],
+      "sleep": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "timer": [
+        "options",
+        [
+          "0",
+          "1",
+          "2",
+          "4",
+          "8"
+        ]
+      ],
+      "acPresets": [
+        "pad",
+        []
+      ],
+      "sendState": [
+        "action",
+        []
+      ],
+      "smartSet": [
+        "action",
+        []
+      ],
+      "tmStop": [
+        "action",
+        []
+      ],
+      "tmStart": [
+        "action",
+        []
+      ],
+      "tmTime": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "oneMode": [
+        "action",
+        []
+      ],
+      "ambilight": [
+        "action",
+        []
+      ],
+      "sources": [
+        "action",
+        []
+      ],
+      "guide": [
+        "action",
+        []
+      ],
+      "tvInfo": [
+        "action",
+        []
+      ],
+      "volume": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "channel": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "mute": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "exit": [
+        "action",
+        []
+      ],
+      "dpad": [
+        "pad",
+        [
+          "up",
+          "down",
+          "left",
+          "right",
+          "ok"
+        ]
+      ],
+      "media": [
+        "pad",
+        [
+          "prev",
+          "rew",
+          "play_pause",
+          "ff",
+          "next"
+        ]
+      ],
+      "numpad": [
+        "pad",
+        [
+          "0_9"
+        ]
+      ],
+      "back": [
+        "action",
+        []
+      ],
+      "home": [
+        "action",
+        []
+      ],
+      "menu": [
+        "action",
+        []
+      ],
+      "colors": [
+        "pad",
+        [
+          "red",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      ],
+      "source": [
+        "options",
+        [
+          "tv",
+          "hdmi1",
+          "hdmi2",
+          "apps"
+        ]
+      ],
+      "cBrand": [
+        "brand",
+        [
+          "films",
+          "music",
+          "videos",
+          "news",
+          "netflix",
+          "youtube",
+          "prime",
+          "apps"
+        ]
+      ],
+      "bright": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "ct": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "color": [
+        "options",
+        []
+      ],
+      "scene": [
+        "options",
+        [
+          "read",
+          "relax",
+          "night",
+          "party"
+        ]
+      ],
+      "speed": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      ],
+      "fanSpeed6": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      ],
+      "fanSpeed5": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      ],
+      "fanMode": [
+        "options",
+        [
+          "normal",
+          "natural",
+          "night"
+        ]
+      ],
+      "oscillate": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "direction": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "lightOn": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "purMode": [
+        "options",
+        [
+          "auto",
+          "sleep",
+          "manual",
+          "level"
+        ]
+      ],
+      "clean": [
+        "toggle",
+        [
+          "start",
+          "pause"
+        ]
+      ],
+      "dock": [
+        "action",
+        []
+      ],
+      "programs": [
+        "pad",
+        []
+      ],
+      "rooms": [
+        "options",
+        [
+          "kitchen",
+          "living",
+          "bed",
+          "bath"
+        ]
+      ],
+      "cleanRooms": [
+        "action",
+        []
+      ],
+      "suction": [
+        "options",
+        [
+          "quiet",
+          "std",
+          "turbo",
+          "max"
+        ]
+      ],
+      "mopLevel": [
+        "options",
+        [
+          "0",
+          "low",
+          "mid",
+          "high"
+        ]
+      ],
+      "spot": [
+        "action",
+        []
+      ],
+      "locate": [
+        "action",
+        []
+      ],
+      "coverPad": [
+        "pad",
+        [
+          "open",
+          "stop",
+          "close"
+        ]
+      ],
+      "position": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "tilt": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "favorite": [
+        "action",
+        []
+      ]
+    },
+    "rfRoles": {
+      "fan": {
+        "on": "power.on",
+        "off": "power.off",
+        "toggle": "power",
+        "speed_up": "speed.up",
+        "speed_down": "speed.down",
+        "direction": "direction",
+        "speed_1": "speed.1",
+        "speed_2": "speed.2",
+        "speed_3": "speed.3",
+        "speed_4": "speed.4",
+        "speed_5": "speed.5",
+        "speed_6": "speed.6",
+        "speed_7": "speed.7",
+        "speed_8": "speed.8",
+        "speed_9": "speed.9",
+        "speed_10": "speed.10",
+        "speed_11": "speed.11",
+        "speed_12": "speed.12"
+      },
+      "light": {
+        "on": "power.on",
+        "off": "power.off",
+        "toggle": "power"
+      }
+    },
+    "valid": [
+      "power",
+      "power.on",
+      "power.off",
+      "lightOn",
+      "lightOn.off",
+      "acMode.cool",
+      "oneMode",
+      "coverPad.open",
+      "dpad.ok",
+      "media.play_pause",
+      "numpad.0_9",
+      "temp.up",
+      "acStep.down",
+      "volume.up",
+      "fanSpeed6.3",
+      "speed.2",
+      "speed.12",
+      "temp.24.5",
+      "clean.start",
+      "cBrand.youtube",
+      "speed",
+      "fanMode",
+      "sendState",
+      "favorite"
+    ],
+    "invalid": [
+      "",
+      "light",
+      "light.on",
+      "fanMode.auto",
+      "fanMode.favorite",
+      "speed.x",
+      "acMode.cool.x",
+      "coverPad",
+      "acStep",
+      "volume",
+      "cBrand",
+      "power.",
+      ".on",
+      "Power",
+      "power.on\n",
+      "temp.-1",
+      "temp.24.555",
+      "toString",
+      "constructor",
+      "__proto__",
+      "power.on ",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
   }
 }

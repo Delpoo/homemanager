@@ -509,6 +509,17 @@ A function's id is what comes before the first dot and its part what follows (no
 dot, so `temp.24.5` is `temp` at 24.5). A function the owner stored for an RF button wins over its
 role. IR parts (stage 5) are named as RF parts.
 
+**The catalogue** is `BUTTON_FUNCTIONS` in `schema.ts`: each function of the mockup's `FN` for the
+seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the real pieces m:7820–7824; the
+brands m:3967, m:5150) with its kind and the parts a button of it may be; `RF_ROLE_FUNCTIONS` holds the
+roles above. `isButtonFunction(name)` applies the table: a bare id is a toggle, an action, or a value
+or options sent by one button that advances (`speed`, `fanMode`); a part is one of the function's, or
+a level of a value (`speed.2`, `fanSpeed6.3`, `temp.24.5`: up to 5 digits and 2 decimals); every RF
+role's function is one. The information pieces, the custom pieces and a colour's options are not in
+it (no key uses them): stage 5 adds what «Qué botón es» needs. `app_validation.py` has the same
+catalogue (`BUTTON_FUNCTIONS`, `RF_ROLE_FUNCTIONS`, `is_button_function`) and the server stores only
+the functions it allows; both test suites check them against `functions` in `limits.json`.
+
 ## Readings, sources and keys: one panel for many symbols
 
 A type's panel is used by every symbol of that type (Paneles, «Símbolos con este panel»,
@@ -597,7 +608,7 @@ robot's `clean` ← `clean`, `clean.start` (the toggle first, as `power`); a fan
 purifier's `auto`, `night`, `favorite` ← `purMode.auto`, `purMode.sleep` or `fanMode.night`
 (m:3906), `purMode.manual` (the mode at a fixed level); a tv's `youtube` ← `cBrand.youtube`. Every function in `TYPE_KEYS` is one
 the `FN` catalogue or an RF role gives ([A function and its parts](#symbols-and-controls);
-`app-schema.test.mjs` checks it against the catalogue).
+both test suites check it with `isButtonFunction` and `is_button_function`).
 
 `resolveKey(symbol, key, buttonsOf)` turns a key of a block into what to send:
 
@@ -888,7 +899,7 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 | `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, 30 symbols with at least two of each type and two on each type's panel (on the cover panel one with a control and one without; an IR-only air; a tv whose main entity is a `remote`; two purifiers whose switches the type's panel shows; a climate with the humidity first; a plant whose main entity is `plant.*`; a ceiling fan whose remote has a fan part and a light part), every block type, 2 own panels, 4 alert rules |
 | `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names (the blinds and a tv with a device class), the registry's translation keys, and every control with its buttons as the controls list gives them (`ControlButton`) and pieces |
 | `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid. An edit sets, deletes or pushes a value, or `zones` fills every space with the biggest zones; a case with `"defaults": true` runs `withDefaults` before the check |
-| `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS` and `TYPE_KEYS`, read by both test suites |
+| `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS`, `TYPE_KEYS` and the button functions (`functions`: the catalogue, the RF roles, and names each side must take or refuse), read by both test suites |
 | `tests/fixtures/app-schema/rounding.json` | shares and their rounding, which `normalizeHome` and `normalize_home` must both give |
 | `tests/fixtures/app-schema/make.mjs` | builders with the defaults of a new symbol, block and home; `node tests/fixtures/app-schema/make.mjs` rewrites `size.json` |
 

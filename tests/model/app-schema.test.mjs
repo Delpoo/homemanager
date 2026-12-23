@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
+  BUTTON_FUNCTIONS,
   FULL_KEYS,
   LIMITS,
   SCHEMA_VERSION,
@@ -13,12 +14,14 @@ import {
   FIELD_DEFAULTS,
   KEY_SERVICES,
   KEY_VALUE_SERVICES,
+  RF_ROLE_FUNCTIONS,
   TIMER_KEYS,
   TOGGLE_FUNCTIONS,
   TYPE_KEYS,
   VOCABULARIES,
   designButtonIds,
   homeBytes,
+  isButtonFunction,
   normalizeHome,
   proposeSymbolType,
   resolveKey,
@@ -122,6 +125,8 @@ test('the limits and lists match the shared copy the Python validator reads', ()
   assert.deepEqual(SHARED.defaults, JSON.parse(JSON.stringify(FIELD_DEFAULTS)));
   assert.deepEqual(SHARED.typeKeys, JSON.parse(JSON.stringify(TYPE_KEYS)));
   assert.deepEqual(SHARED.vocabularies, JSON.parse(JSON.stringify(VOCABULARIES)));
+  assert.deepEqual(SHARED.functions.catalogue, JSON.parse(JSON.stringify(BUTTON_FUNCTIONS)));
+  assert.deepEqual(SHARED.functions.rfRoles, JSON.parse(JSON.stringify(RF_ROLE_FUNCTIONS)));
   assert.deepEqual(Object.keys(SYMBOL_TYPES), [...SYMBOL_TYPE_IDS]);
   for (const [type, keys] of Object.entries(FULL_KEYS))
     for (const key of keys) assert.ok(TYPE_KEYS[type][key], `${type} ${key}`);
@@ -690,127 +695,41 @@ test('services with values are stage 4 data: they complete «Completo» of an ai
   );
 });
 
-/**
- * The mockup's `FN` catalogue for the seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the
- * real pieces of m:7820–7824; the app brands m:3967, m:5150): each function's kind and the parts a button of it
- * may be (docs/app-schema.md, «Parts»). The information pieces and the custom ones are left out: no key uses
- * them; a colour's options are colours, no key's either.
- */
-const ACT = ['action', []];
-const ONOFF = ['toggle', ['on', 'off']];
-const UPDOWN = ['value', ['up', 'down']];
-const levels = n => Array.from({ length: n }, (_, k) => String(k + 1));
-const FN = {
-  power: ONOFF,
-  temp: UPDOWN,
-  acTemp: UPDOWN,
-  acStep: ['rel', ['up', 'down']],
-  acMode: ['options', ['cool', 'heat', 'dry', 'fan', 'auto']],
-  acFan: ['options', ['auto', 'low', 'mid', 'high']],
-  vane: ['options', ['auto', ...levels(5), 'swing']],
-  swing: ONOFF,
-  eco: ONOFF,
-  turbo: ACT,
-  sleep: ONOFF,
-  timer: ['options', ['0', '1', '2', '4', '8']],
-  acPresets: ['pad', []],
-  sendState: ACT,
-  smartSet: ACT,
-  tmStop: ACT,
-  tmStart: ACT,
-  tmTime: ['rel', ['up', 'down']],
-  oneMode: ACT,
-  ambilight: ACT,
-  sources: ACT,
-  guide: ACT,
-  tvInfo: ACT,
-  volume: ['rel', ['up', 'down']],
-  channel: ['rel', ['up', 'down']],
-  mute: ONOFF,
-  exit: ACT,
-  dpad: ['pad', ['up', 'down', 'left', 'right', 'ok']],
-  media: ['pad', ['prev', 'rew', 'play_pause', 'ff', 'next']],
-  numpad: ['pad', ['0_9']],
-  back: ACT,
-  home: ACT,
-  menu: ACT,
-  colors: ['pad', ['red', 'green', 'yellow', 'blue']],
-  source: ['options', ['tv', 'hdmi1', 'hdmi2', 'apps']],
-  cBrand: ['brand', ['films', 'music', 'videos', 'news', 'netflix', 'youtube', 'prime', 'apps']],
-  bright: UPDOWN,
-  ct: UPDOWN,
-  color: ['options', []],
-  scene: ['options', ['read', 'relax', 'night', 'party']],
-  speed: ['value', ['up', 'down', ...levels(5)]],
-  fanSpeed6: ['value', ['up', 'down', ...levels(6)]],
-  fanSpeed5: ['value', ['up', 'down', ...levels(5)]],
-  fanMode: ['options', ['normal', 'natural', 'night']],
-  oscillate: ONOFF,
-  direction: ONOFF,
-  lightOn: ONOFF,
-  purMode: ['options', ['auto', 'sleep', 'manual', 'level']],
-  clean: ['toggle', ['start', 'pause']],
-  dock: ACT,
-  programs: ['pad', []],
-  rooms: ['options', ['kitchen', 'living', 'bed', 'bath']],
-  cleanRooms: ACT,
-  suction: ['options', ['quiet', 'std', 'turbo', 'max']],
-  mopLevel: ['options', ['0', 'low', 'mid', 'high']],
-  spot: ACT,
-  locate: ACT,
-  coverPad: ['pad', ['open', 'stop', 'close']],
-  position: UPDOWN,
-  tilt: UPDOWN,
-  favorite: ACT,
-};
-/**
- * What an RF part's roles become (rf_model.py `ROLES`, 12 speeds at most): a fan part's, and a light part's,
- * which a symbol that is not a light reads as `lightOn…`.
- */
-const RF_FUNCTIONS = [
-  'power',
-  'power.on',
-  'power.off',
-  'speed.up',
-  'speed.down',
-  'direction',
-  ...levels(12).map(n => `speed.${n}`),
-  'lightOn',
-  'lightOn.on',
-  'lightOn.off',
-];
-/**
- * A function's id is before the first dot and its part after it (a level may have its own dot, `temp.24.5`). A
- * bare id: a toggle, an action, or a value or options sent by one button that advances.
- */
-const validFunction = name => {
-  if (RF_FUNCTIONS.includes(name)) return true;
-  const dot = name.indexOf('.');
-  const fn = dot < 0 ? name : name.slice(0, dot);
-  if (!Object.hasOwn(FN, fn)) return false;
-  const [kind, parts] = FN[fn];
-  return dot < 0 ? ['toggle', 'action', 'value', 'options'].includes(kind) : parts.includes(name.slice(dot + 1));
-};
+/** The RF role names the browser may read for a light part on a symbol that is not a light (resolveKey). */
+const LIGHT_READINGS = ['lightOn', 'lightOn.on', 'lightOn.off'];
 
 test('every function a key looks for is one the FN catalogue or an RF role gives', () => {
   for (const [type, keys] of Object.entries(TYPE_KEYS))
     for (const [key, fns] of Object.entries(keys))
-      for (const fn of fns) assert.ok(validFunction(fn), `${type} ${key} ${fn}`);
+      for (const fn of fns) assert.ok(isButtonFunction(fn), `${type} ${key} ${fn}`);
   for (const [id, control] of Object.entries(HA.controls))
     for (const b of control.buttons) {
-      assert.ok(validFunction(b.fn), `${id} ${b.id} ${b.fn}`);
+      assert.ok(isButtonFunction(b.fn), `${id} ${b.id} ${b.fn}`);
       assert.deepEqual(Object.keys(b), ['id', 'fn', 'part', 'partKind', 'partEntity', 'hasSignal'], `${id} ${b.id}`);
     }
   // the names the first table had, which no button can have
   for (const fn of ['light', 'light.on', 'fanMode.auto', 'fanMode.favorite', 'speed.x', 'acMode.cool.x', 'coverPad'])
-    assert.equal(validFunction(fn), false, fn);
+    assert.equal(isButtonFunction(fn), false, fn);
   // a level sent by advancing or cyclic options are one button, the bare id; no key uses them
-  for (const fn of ['speed', 'fanMode', 'numpad.0_9']) assert.equal(validFunction(fn), true, fn);
+  for (const fn of ['speed', 'fanMode', 'numpad.0_9']) assert.equal(isButtonFunction(fn), true, fn);
+  // every RF role gives a function, and a light part's read on a fan is one too
+  for (const roles of Object.values(RF_ROLE_FUNCTIONS))
+    for (const fn of Object.values(roles)) assert.ok(isButtonFunction(fn), fn);
+  for (const fn of LIGHT_READINGS) assert.ok(isButtonFunction(fn), fn);
   // the toggles a timer never presses blindly are the bare FN toggles the keys use
   const bare = Object.values(TYPE_KEYS)
     .flatMap(keys => Object.values(keys).flat())
-    .filter(fn => !fn.includes('.') && FN[fn][0] === 'toggle');
+    .filter(fn => !fn.includes('.') && BUTTON_FUNCTIONS[fn][0] === 'toggle');
   assert.deepEqual([...new Set(bare)].sort(), [...TOGGLE_FUNCTIONS].sort());
+});
+
+test('the server stores only the functions the shared catalogue allows', () => {
+  // the same names test_app_validation.py checks with is_button_function
+  for (const fn of SHARED.functions.valid) assert.equal(isButtonFunction(fn), true, fn);
+  for (const fn of SHARED.functions.invalid) assert.equal(isButtonFunction(fn), false, JSON.stringify(fn));
+  // a value sent by level names the level, with its decimals (docs/app-schema.md, «A function and its parts»)
+  assert.ok(isButtonFunction('temp.24.5') && isButtonFunction('fanSpeed6.6') && !isButtonFunction('acMode.24'));
+  for (const fn of [null, undefined, 3, ['power']]) assert.equal(isButtonFunction(fn), false, String(fn));
 });
 
 test('in a timer a key never toggles blindly', () => {
