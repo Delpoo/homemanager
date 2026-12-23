@@ -36,6 +36,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp
@@ -82,6 +83,20 @@ def entry_online(entry: ConfigEntry) -> bool:
     if entry.state is not ConfigEntryState.LOADED:
         return False
     return getattr(getattr(entry, "runtime_data", None), "available", True) is not False
+
+
+@dataclass(frozen=True, slots=True)
+class Sent:
+    """How a press went out: the node that sent it, and why the backup sent it instead of the main one."""
+
+    emitter: str
+    backup_reason: str | None = None
+
+    def answer(self) -> dict[str, Any]:
+        """`{"result": "sent"}`, plus `backup: {emitter, reason}` when the backup emitter sent it."""
+        if self.backup_reason is None:
+            return {"result": "sent"}
+        return {"result": "sent", "backup": {"emitter": self.emitter, "reason": self.backup_reason}}
 
 
 @dataclass
@@ -222,6 +237,10 @@ class RfManager:
         self.echoes: dict[str, dict[str, Any]] = {}
         self._echo_tasks: set[asyncio.Task[None]] = set()
         self.on_learned: Callable[[str, str, str, Candidate], None] | None = None
+        # Stage 5 (send_settings.py, responses.py): the backup node of a remote, and what follows a press
+        # (the «Did it respond?» check), called with ("rf", remote id, button id, when the send began).
+        self.backup_for: Callable[[str, str], str | None] | None = None
+        self.on_pressed: Callable[[str, str, str, float], None] | None = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -465,6 +484,26 @@ class RfManager:
                     raise ModelError("transmitter_offline", f"{transmitter} is not connected") from None
                 raise ModelError("transmitter_failed", f"{transmitter} did not accept the transmission") from None
 
+    async def _send_remote(self, remote_id: str, remote: Remote, bits: str) -> Sent:
+        """Sends through the remote's transmitter, or through its backup (send_settings.py) when the main one
+        is offline or its send fails. The backup is never tried for a code the firmware rejects."""
+        main = remote.transmitter
+        backup = self.backup_for("rf", remote_id) if self.backup_for else None
+        if backup == main:
+            backup = None
+        if backup is not None and (self.node_offline(main) or not self.hass.services.has_service("esphome", f"{main}_{SEND_ACTION}")):
+            await self._send(backup, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+            return Sent(backup, "unavailable")
+        try:
+            await self._send(main, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+        except ModelError as error:
+            if backup is None or error.code not in ("transmitter_offline", "transmitter_failed", "transmitter_unavailable"):
+                raise
+            _LOGGER.debug("Sending %s through its backup transmitter: %s", remote_id, error.code)
+            await self._send(backup, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+            return Sent(backup, "failed")
+        return Sent(main)
+
     async def _dispatch(self, transmitter: str, protocol: int, bits: str, pulse_us: int, repeats: int, wait_us: int) -> None:
         await self.hass.services.async_call(
             "esphome",
@@ -519,21 +558,27 @@ class RfManager:
         return {tag: {"receiver": node, "status": "observed" if blocks[tag] else "not_observed" if tag in ready else "indeterminate",
                       "blocks": blocks[tag]} for tag, node in receivers.items()}
 
-    async def async_press(self, remote_id: str, button_id: str) -> dict[str, Any]:
+    async def async_press(self, remote_id: str, button_id: str, *, check: bool = True) -> dict[str, Any]:
+        """Every press of an RF button comes here: the websocket, the remote's entities (so automations and
+        timers), the controls and the diagnostics. Answers `{"result": "sent"}`, with `backup` when the backup
+        transmitter sent it. Then, unless `check` is false, the «Did it respond?» check starts (responses.py)."""
         remote = self.library.get(remote_id)
         button = remote.buttons.get(button_id)
         if button is None:
             raise ModelError("button_not_found", "unknown button")
         listen = await self._listen_for(button.code)
+        began = dt_util.utcnow().timestamp()
         try:
-            await self._send(remote.transmitter, remote.protocol, button.code, remote.pulse_us, remote.repeats, remote.wait_us)
+            sent = await self._send_remote(remote_id, remote, button.code)
         except Exception:
             listen.cancel()
             raise
         task = self.hass.async_create_background_task(listen.finish(remote_id), f"homemanager rf echo {remote_id}")
         self._echo_tasks.add(task)
         task.add_done_callback(self._echo_tasks.discard)
-        return {"result": "sent"}
+        if check and self.on_pressed is not None:
+            self.on_pressed("rf", remote_id, button_id, began)
+        return sent.answer()
 
     async def _listen_for(self, code: str) -> _Echo:
         """Opens a short receive window on every receiver with the package and

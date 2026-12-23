@@ -120,6 +120,15 @@ class IrProxy:
                 emitters.append(summary)
         return {"receivers": receivers, "emitters": emitters}
 
+    def emitter_online(self, emitter_id: str) -> bool:
+        """Whether the emitter can send now: its node is connected and its entity is not `unavailable`."""
+        try:
+            target = self._get(emitter_id, receive=False)
+        except ModelError:
+            return False
+        state = self.hass.states.get(target.entity_id) if target.entity_id else None
+        return state is None or state.state != STATE_UNAVAILABLE
+
     def _get(self, target_id: str, *, receive: bool) -> _Proxy:
         matches = [
             target for target in self._targets()
