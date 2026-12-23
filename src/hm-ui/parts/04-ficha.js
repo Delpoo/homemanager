@@ -113,7 +113,7 @@ function itemColor(it, v) {
 
 function itemText(it, v) {
   const r = READ[it.src];
-  if (r.kind === 'enum') return T(...STATE_NAME[v]);
+  if (r.kind === 'enum') return T(...stateName(v));
   let t = fmtNum(v, it.decimals);
   if (it.unit && r.u) t += (r.u === '%' ? '' : ' ') + r.u;
   return (it.label ? it.label + ' ' : '') + t;
@@ -265,7 +265,7 @@ function Sym({ s, size, onPart, drag, dragId, showTargets, fx }) {
       if (d.show === 'led')
         return html`<span key=${d.id} className=${cx('sym-led', dragId === d.id && 'drag')} onPointerDown=${down} onClick=${part('data', d.id)} title=${T(...SHOW.led)} style=${{ ...common, background: c }}></span>`;
       if (d.show === 'badge')
-        return html`<span key=${d.id} className=${cx('sym-badge', dragId === d.id && 'drag')} onPointerDown=${down} onClick=${part('data', d.id)} style=${{ ...common, background: c, color: isDark(c) ? '#FFFFFF' : '#1F2A24' }}>${READ[d.src].kind === 'num' ? Math.round(v) : T(...STATE_NAME[v]).slice(0, 3)}</span>`;
+        return html`<span key=${d.id} className=${cx('sym-badge', dragId === d.id && 'drag')} onPointerDown=${down} onClick=${part('data', d.id)} style=${{ ...common, background: c, color: isDark(c) ? '#FFFFFF' : '#1F2A24' }}>${READ[d.src].kind === 'num' ? Math.round(v) : T(...stateName(v)).slice(0, 3)}</span>`;
       const [gx, gy] = TAG_GAP[d.pos];
       return html`<span key=${d.id} className=${cx('sym-tag', dragId === d.id && 'drag')} onPointerDown=${down} onClick=${part('data', d.id)} style=${{ ...common, left: common.left + gx, top: common.top + gy, transform: TAG_TF[d.pos], color: c, fontSize: { s: 10.5, m: 12, l: 14 }[d.size] }}>${d.icon && html`<${Ic} n=${d.icon} s=${12} w=${2} />`}${itemText(d, v)}</span>`;
     })}
@@ -290,7 +290,7 @@ function Sym({ s, size, onPart, drag, dragId, showTargets, fx }) {
 function Ficha() {
   const S = useStore();
   if (!S.s) S.s = makeInit(S.kind);
-  READ = KINDS[S.kind].read;
+  READ = readOf(S.kind, S.s.id);
   return html`<${FichaInner} key=${S.kind} kind=${S.kind} setKind=${storeKind} s=${S.s} />`;
 }
 
@@ -401,7 +401,8 @@ function FichaInner({ kind, setKind, s }) {
   };
 
   const K = KINDS[kind];
-  const [cxp, cyp] = K.at;
+  const { w: planW, h: planH } = homeModel().planSize();
+  const [cxp, cyp] = [px2(s.posX * planW), px2(s.posY * planH)];
   const symSize = 46;
   const planCtls = s.controls.filter(c => c.plan.on);
   const kOf = c => (c.plan.grow ? s.scale / 100 : 1);
@@ -809,7 +810,7 @@ function FichaInner({ kind, setKind, s }) {
               <div className="item-h">
                 <button type="button" className="item-hb" onClick=${() => up(x => ({ open: !x.open }))} aria-expanded=${d.open}>
                   <span className="tile">${html`<${Ic} n=${SHOW[d.show][2]} s=${16} />`}</span>
-                  <span className="col" style=${{ minWidth: 0 }}><b>${T(SHOW[d.show][0], SHOW[d.show][1])}</b><span className="sub ell">${T(...r.n)} · ${r.kind === 'num' ? fmtNum(v, '') + ' ' + r.u : T(...STATE_NAME[v])}</span></span>
+                  <span className="col" style=${{ minWidth: 0 }}><b>${T(SHOW[d.show][0], SHOW[d.show][1])}</b><span className="sub ell">${T(...r.n)} · ${r.kind === 'num' ? fmtNum(v, '') + ' ' + r.u : T(...stateName(v))}</span></span>
                   <${Ic} n=${d.open ? 'chevUp' : 'chevDown'} s=${16} w=${2} c="#6B7A72" />
                 </button>
                 <button type="button" className="ib" onClick=${() => up(x => ({ visible: !x.visible }))} title=${d.visible ? T('Ocultar', 'Hide') : T('Mostrar', 'Show')}><${Ic} n=${d.visible ? 'eye' : 'eyeOff'} s=${17} /></button>
@@ -912,7 +913,7 @@ function FichaInner({ kind, setKind, s }) {
                     <div className="colline"><span>${T('Fuera de los rangos', 'Outside the ranges')}</span><${ColorBtn} value=${d.color} onChange=${c => up({ color: c })} label=${T('Color fuera de los rangos', 'Colour outside the ranges')} align="right" /></div>
                   </div>`
                   }
-                  ${d.colorMode === 'state' && r.kind === 'enum' && html`<div className="col" style=${{ gap: 2 }}>${r.opts.map(o => html`<div key=${o} className="colline"><span>${T(...STATE_NAME[o])}</span><${ColorBtn} value=${d.states[o]} onChange=${c => up(x => ({ states: { ...x.states, [o]: c } }))} label=${T(...STATE_NAME[o])} align="right" /></div>`)}<div className="colline"><span>${T('Si no hay dato', 'When there is no data')}</span><${ColorBtn} value=${d.color} onChange=${c => up({ color: c })} label=${T('Si no hay dato', 'When there is no data')} align="right" /></div></div>`}
+                  ${d.colorMode === 'state' && r.kind === 'enum' && html`<div className="col" style=${{ gap: 2 }}>${r.opts.map(o => html`<div key=${o} className="colline"><span>${T(...stateName(o))}</span><${ColorBtn} value=${d.states[o]} onChange=${c => up(x => ({ states: { ...x.states, [o]: c } }))} label=${T(...stateName(o))} align="right" /></div>`)}<div className="colline"><span>${T('Si no hay dato', 'When there is no data')}</span><${ColorBtn} value=${d.color} onChange=${c => up({ color: c })} label=${T('Si no hay dato', 'When there is no data')} align="right" /></div></div>`}
                   ${d.show === 'ring' && html`<div className="colline"><span>${T('Parte vacía del anillo', 'Empty part of the ring')}</span><${ColorBtn} value=${d.empty} onChange=${c => up({ empty: c })} label=${T('Parte vacía del anillo', 'Empty part of the ring')} align="right" /></div>`}
                   ${
                     d.colorMode === 'ranges' &&
@@ -1137,7 +1138,7 @@ function FichaInner({ kind, setKind, s }) {
               <div className="item-h">
                 <button type="button" className="item-hb" onClick=${() => up(x => ({ open: !x.open }))} aria-expanded=${a.open}>
                   <span className="sevdot" style=${{ background: s.sevColors[a.sev] }}></span>
-                  <span className="col" style=${{ minWidth: 0 }}><b className="ell">${a.name}</b><span className="sub ell">${T(...r.n)} ${a.op} ${r.kind === 'enum' ? T(...STATE_NAME[a.value]) : a.value + ' ' + r.u}${a.dur ? ` · ${a.dur} min` : ''}</span></span>
+                  <span className="col" style=${{ minWidth: 0 }}><b className="ell">${a.name}</b><span className="sub ell">${T(...r.n)} ${a.op} ${r.kind === 'enum' ? T(...stateName(a.value)) : a.value + ' ' + r.u}${a.dur ? ` · ${a.dur} min` : ''}</span></span>
                   ${live && html`<span className="chip-live">${T('Activa', 'Active')}</span>`}
                 </button>
                 <${Tog} on=${a.on} onChange=${v => up({ on: v })} label=${a.name} />
@@ -1160,7 +1161,7 @@ function FichaInner({ kind, setKind, s }) {
                     ? html`<${Row} icon="gauge" label=${T('Es', 'Is')} wide><div className="row" style=${{ gap: 6 }}><${Seg} small=${true} value=${a.op} options=${[
                         ['=', '='],
                         ['≠', '≠'],
-                      ]} onChange=${x => up({ op: x })} label=${T('Condición', 'Condition')} /><select className="sel" value=${a.value} onChange=${e => up({ value: e.target.value })} aria-label=${T('Estado', 'State')}>${r.opts.map(o => html`<option key=${o} value=${o}>${T(...STATE_NAME[o])}</option>`)}</select></div><//>`
+                      ]} onChange=${x => up({ op: x })} label=${T('Condición', 'Condition')} /><select className="sel" value=${a.value} onChange=${e => up({ value: e.target.value })} aria-label=${T('Estado', 'State')}>${r.opts.map(o => html`<option key=${o} value=${o}>${T(...stateName(o))}</option>`)}</select></div><//>`
                     : html`<${Row} icon="gauge" label=${T('Es', 'Is')} wide><div className="row" style=${{ gap: 6 }}><${Seg} small=${true} value=${a.op} options=${[
                         ['>', '>'],
                         ['<', '<'],
@@ -1380,7 +1381,7 @@ function symParts(s, S0) {
             .filter(a => a.src)
             .map(
               a =>
-                `${T(...READ[a.src].n)} ${a.op} ${READ[a.src].kind === 'enum' ? T(...STATE_NAME[a.value]) : a.value + ' ' + (READ[a.src].u || '')}${a.dur ? ` · ${a.dur} min` : ''}`,
+                `${T(...READ[a.src].n)} ${a.op} ${READ[a.src].kind === 'enum' ? T(...stateName(a.value)) : a.value + ' ' + (READ[a.src].u || '')}${a.dur ? ` · ${a.dur} min` : ''}`,
             )
             .join(' · ') || T('Simulada desde Alertas', 'Simulated from Alerts'),
       },
@@ -1407,7 +1408,7 @@ function symParts(s, S0) {
       ),
       src: {
         human: T('Si está prendido', 'Whether it is on'),
-        code: pw ? `${ctlName(pw)} · ${T('lo último enviado', 'last sent')}` : KINDS[s.kind].entity,
+        code: pw ? `${ctlName(pw)} · ${T('lo último enviado', 'last sent')}` : s.device,
       },
       colours: [
         [
@@ -1431,7 +1432,7 @@ function symParts(s, S0) {
       `El ícono dice qué aparato es. Estilo ${T(...STYLES[pickStyle(s.symStyle)].n)}${s.color ? ', color ' + s.color : ''}.`,
       `The icon tells which device it is. ${STYLES[pickStyle(s.symStyle)].n[1]} style${s.color ? ', colour ' + s.color : ''}.`,
     ),
-    src: { human: T('Lo elegís en Aspecto', 'Chosen in Look'), code: KINDS[s.kind].entity },
+    src: { human: T('Lo elegís en Aspecto', 'Chosen in Look'), code: s.device },
     colours: [],
     now: T(...STYLES[pickStyle(s.symStyle)].n),
     mod: 'look',
@@ -1485,7 +1486,7 @@ function symParts(s, S0) {
 }
 
 function SymbolMap({ s, fx, onClose, onEdit }) {
-  READ = KINDS[s.kind].read;
+  READ = readOf(s.kind, s.id);
   const S0 = 96;
   const { parts, W, H } = symParts(s, S0);
   const [pick, setPick] = useState(parts[0] ? parts[0].id : '');
@@ -1577,7 +1578,7 @@ function AddDevicePanel({ onClose, toast }) {
     <div className="sheet-head"><span className="sym-icon-btn"><${Ic} n="plus" s=${24} /></span><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Agregar aparato', 'Add device')}</b><span className="sub">${T('De Home Assistant o sin vincular', 'From Home Assistant or unlinked')}</span></div><button type="button" className="ib" data-hm-back="" onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${18} w=${2} /></button></div>
     <div className="panel-body"><div className="v15">
       <label className="v-search"><${Ic} n="search" s=${16} c="#6B7A72" /><input id="add-device-search" value=${q} onInput=${e => setQ(e.target.value)} placeholder=${T('Buscar en Home Assistant', 'Search Home Assistant')} aria-label=${T('Buscar en Home Assistant', 'Search Home Assistant')} /></label>
-      ${groups.map(([r, l]) => html`<div key=${r || 'none'} className="v15" style=${{ gap: 6 }}><div className="v-sec">${r ? T(...ROOMS3.find(x => x[0] === r)[1]) : T('Sin espacio', 'No space')}</div><div className="v-list">${l.map(x => html`<div key=${x[0]} className="v-li"><span className="v-ic"><${Ic} n=${x[2]} s=${16} /></span><span className="t"><b>${T(...x[1])}</b><small>${x[3]}</small></span>${x[4] ? html`<span className="v-tag">${T('En el plano', 'On the plan')}</span>` : addBtn(x[1])}</div>`)}</div></div>`)}
+      ${groups.map(([r, l]) => html`<div key=${r || 'none'} className="v15" style=${{ gap: 6 }}><div className="v-sec">${r ? T(...rooms3().find(x => x[0] === r)[1]) : T('Sin espacio', 'No space')}</div><div className="v-list">${l.map(x => html`<div key=${x[0]} className="v-li"><span className="v-ic"><${Ic} n=${x[2]} s=${16} /></span><span className="t"><b>${T(...x[1])}</b><small>${x[3]}</small></span>${x[4] ? html`<span className="v-tag">${T('En el plano', 'On the plan')}</span>` : addBtn(x[1])}</div>`)}</div></div>`)}
       ${!groups.length && html`<span className="sub">${T('Ningún aparato se llama así.', 'No device has that name.')}</span>`}
       <div className="v-sec">${T('Sin vincular', 'Unlinked')}</div>
       <div className="v-list"><div className="v-li"><span className="v-ic"><${Ic} n="shape" s=${16} /></span><span className="t"><b>${T('Un dibujo o recordatorio', 'A drawing or reminder')}</b><small>${T('No necesita aparato', 'Needs no device')}</small></span>${addBtn(['Símbolo nuevo', 'New symbol'])}</div></div>
@@ -1596,10 +1597,7 @@ function Devices19({ s, set, K, nRead, toast }) {
     id: 'ha:' + s.device,
     kind: s.kind,
     via: 'ha',
-    name: [
-      (K.others.find(x => x[0] === s.device) || [0, s.device])[1],
-      (K.others.find(x => x[0] === s.device) || [0, s.device])[1],
-    ],
+    name: [devName(s.device), devName(s.device)],
     main: true,
   };
   const extra = (s.links || []).filter(l => l.id !== main.id);
@@ -1681,7 +1679,7 @@ function Devices19({ s, set, K, nRead, toast }) {
         if (typeof go === 'function') go('controles');
       }} title=${T('Abrir en Controles', 'Open in Controls')} aria-label=${T('Abrir en Controles', 'Open in Controls')}><${Ic} n="chevRight" s=${16} w=${2} /></button></div>`
     }
-    ${s.picking && html`<div className="card pad col" style=${{ gap: 6 }}>${K.others.map(([id, n]) => html`<button key=${id} type="button" className=${cx('pickrow', s.device === id && 'on')} onClick=${() => set({ device: id, picking: false })}><span className="radio"><i></i></span><span className="col"><span>${n}</span><span className="sub">${id}</span></span></button>`)}</div>`}
+    ${s.picking && html`<div className="card pad col" style=${{ gap: 6 }}>${devOthers(s.kind, s.device).map(([id, n]) => html`<button key=${id} type="button" className=${cx('pickrow', s.device === id && 'on')} onClick=${() => set({ device: id, picking: false })}><span className="radio"><i></i></span><span className="col"><span>${n}</span><span className="sub">${id}</span></span></button>`)}</div>`}
     ${
       pick
         ? html`<div className="dpick2">

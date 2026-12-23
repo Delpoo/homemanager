@@ -133,7 +133,7 @@ function Disenador() {
   if (!S.s) S.s = makeInit(S.kind);
   const s = S.s,
     set = storeSet;
-  READ = KINDS[S.kind].read;
+  READ = readOf(S.kind, s.id);
   const cv = canvasOf(s);
   const [toastMsg, setToast] = useState('');
   useEffect(() => {
@@ -1173,7 +1173,7 @@ const powerOpts22 = () =>
   ]);
 
 const micOpts22 = () =>
-  MICS.map(m => [
+  mics19().map(m => [
     m.id,
     'mic',
     T(...m.name),
@@ -1234,7 +1234,7 @@ function Confirm22({ s, c, up, viaHA }) {
       [null, [['auto', 'auto', T('Como el control', 'As the remote'), autoName]]],
       [T('Sólo este botón', 'This button only'), CONF22.map(([v, ic, n]) => [v, ic, T(...n)])],
     ]} onChange=${v => up(c.id, { confirm: v })} label=${T('Cómo saber si respondió', 'How to know it answered')} /><//>
-    ${!own && eff !== 'none' && html`<div className="cf-auto"><span className="sub">${[usesPower && T(...(ENT19.find(e => e[0] === meter) || ['', ['Medidor', 'Meter']])[1]), usesSound && T(...(MICS.find(x => x.id === mic) || { name: ['Micrófono', 'Microphone'] }).name)].filter(Boolean).join(' · ')}</span><button type="button" className="lnk" onClick=${() => up(c.id, { confirm: cf.method })}>${T('Cambiar sólo para este botón', 'Change for this button only')}</button></div>`}
+    ${!own && eff !== 'none' && html`<div className="cf-auto"><span className="sub">${[usesPower && T(...(ENT19.find(e => e[0] === meter) || ['', ['Medidor', 'Meter']])[1]), usesSound && T(...(mics19().find(x => x.id === mic) || { name: ['Micrófono', 'Microphone'] }).name)].filter(Boolean).join(' · ')}</span><button type="button" className="lnk" onClick=${() => up(c.id, { confirm: cf.method })}>${T('Cambiar sólo para este botón', 'Change for this button only')}</button></div>`}
     ${own && usesPower && html`<${Row} icon="flash" label=${T('Medidor', 'Meter')} wide><${Drop22} value=${meter} groups=${[[T('Medidores de consumo', 'Power meters'), powerOpts22()]]} onChange=${v => setK({ meter: v })} label=${T('Medidor', 'Meter')} /><//><${Row} icon="gauge" label=${T('Sube al menos', 'Rises at least')}><${Step19} value=${k.delta ?? cf.delta ?? 40} onChange=${v => setK({ delta: v })} unit="W" steps=${[5, 10, 20, 40, 80, 150, 300, 600]} /><//>`}
     ${own && usesSound && html`<${Row} icon="mic" label=${T('Micrófono', 'Microphone')} wide><${Drop22} value=${mic} groups=${[[T('Micrófonos', 'Microphones'), micOpts22()]]} onChange=${v => setK({ mic: v })} label=${T('Micrófono', 'Microphone')} /><//><${Row} icon="beep22" label=${T('Su pitido', 'Its beep')} wide><span className="cf-beep">${rec ? html`<span className="cf-rec"><i></i>${T('Apretá el botón real…', 'Press the real button…')}</span>` : html`<b>${beep ? `${fmt19(Math.round(beep.hz / 100) / 10)} kHz · ${beep.ms} ms` : T('Sin grabar', 'Not recorded')}</b>`}${beep ? html`<button type="button" className="ib sm" disabled=${rec} onClick=${() => setRec(true)} title=${T('Grabar de nuevo', 'Record again')} aria-label=${T('Grabar de nuevo', 'Record again')}><${Ic} n="mic" s=${15} /></button>` : html`<button type="button" className="btn sm" disabled=${rec} onClick=${() => setRec(true)}><${Ic} n="mic" s=${14} />${T('Grabar', 'Record')}</button>`}</span><//>`}
     ${own && eff === 'state' && html`<div className="cf-ent"><${EntPick19} value=${k.ent || W('Confirm22.stateSensor', '')} onChange=${v => setK({ ent: v })} label=${T('Sensor que cambia', 'Sensor that changes')} /></div>`}

@@ -120,7 +120,7 @@ function Controles() {
     const watts = Object.keys(kd.read).filter(k => kd.read[k].kind === 'num' && kd.read[k].u === 'W');
     const useP = cf.method === 'power' || cf.method === 'both',
       useS = cf.method === 'sound' || cf.method === 'both';
-    const mic = MICS.find(m => m.id === cf.mic);
+    const mic = mics19().find(m => m.id === cf.mic);
     const T0 = L.cft || '';
     const runTest = () => {
       l({ cft: 'send' });
@@ -172,8 +172,8 @@ function Controles() {
           )
         : useP
           ? T(
-              `El consumo subió ${kd.read[cf.sensor]?.v ?? 600} W a los 2,1 s`,
-              `Power rose ${kd.read[cf.sensor]?.v ?? 600} W after 2.1 s`,
+              `El consumo subió ${readOf(rkind)[cf.sensor]?.v ?? 600} W a los 2,1 s`,
+              `Power rose ${readOf(rkind)[cf.sensor]?.v ?? 600} W after 2.1 s`,
             )
           : '';
     const node = (k, ic, lbl) => {
@@ -220,7 +220,7 @@ function Controles() {
           useS &&
           html`<div className="sec"><span>${T('Sonido', 'Sound')}</span></div>
           <div className="card pad col" style=${{ gap: 6 }}>
-            <${Row} icon="mic" label=${T('Micrófono', 'Microphone')} wide><select className="sel" value=${cf.mic} onChange=${e => upc({ mic: e.target.value })}>${MICS.map(m => html`<option key=${m.id} value=${m.id}>${T(...m.name)}${m.on ? '' : ' · ' + T('por instalar', 'to install')}</option>`)}</select><//>
+            <${Row} icon="mic" label=${T('Micrófono', 'Microphone')} wide><select className="sel" value=${cf.mic} onChange=${e => upc({ mic: e.target.value })}>${mics19().map(m => html`<option key=${m.id} value=${m.id}>${T(...m.name)}${m.on ? '' : ' · ' + T('por instalar', 'to install')}</option>`)}</select><//>
             ${mic && !mic.on && html`<div className="irwarn"><${Ic} n="warn" s=${16} w=${2} /><span>${T('Este micrófono todavía no está instalado.', 'This microphone is not installed yet.')}</span><button type="button" className="btn" onClick=${() => go2('', { cpOpen: 'devices' })}><${Ic} n="router" s=${14} />${T('Equipos', 'Devices')}</button></div>`}
             <div className=${cx('cfbeep', L.cfl && 'on')}>
               <span className="spec">${Array.from({ length: 18 }, (_, i) => {
@@ -312,7 +312,7 @@ function CreateWizard({ onCancel, toast, sub }) {
   const [last, send, setLast] = useSend19();
   const custom = w.kind === 'custom';
   const kind = custom ? STORE.kind : w.kind || 'ac';
-  if (w.kind) READ = KINDS[kind].read;
+  if (w.kind) READ = readOf(kind);
   const designs = useMemo(
     () => (w.kind && !custom ? Object.fromEntries(DESIGN_DEF.map(([id]) => [id, buildDesign(w.kind, id)])) : {}),
     [w.kind],
@@ -408,8 +408,8 @@ function CreateWizard({ onCancel, toast, sub }) {
       cpview: '',
       cpFrom: '',
       links:
-        KINDS[kind].links && !custom
-          ? [{ ...KINDS[kind].links[0], id: via === 'ha' ? 'ha:' + haEnt.id : id, via }, ...KINDS[kind].links.slice(1)]
+        kindLinks(kind) && !custom
+          ? [{ ...kindLinks(kind)[0], id: via === 'ha' ? 'ha:' + haEnt.id : id, via }, ...kindLinks(kind).slice(1)]
           : null,
       canvas: {
         rows: 0,
@@ -916,7 +916,7 @@ function Library19({ x }) {
     </div>`;
 }
 
-const MICS20 = W('MICS20', []);
+const mics20 = () => mics19().map(m => [m.id, m.name, m.model, m.room, m.on]);
 
 function ControlesHome20({ x }) {
   const { go2, l, head, badge, back2, setToast } = x;
@@ -943,8 +943,8 @@ function ControlesHome20({ x }) {
             }}><span className="tile"><${Ic} n=${KINDS[REMOTE_KIND[id] || 'fan'].icon} s=${17} /></span><span className="col" style=${{ minWidth: 0 }}><b>${T(...REMOTES[id][1])}</b><span className="sub">${REMOTES[id][2].length} ${T('botones', 'buttons')}</span></span>${badge(REMOTES[id][0].toUpperCase())}<${Ic} n="chevRight" s=${16} w=${2} c="#8A968F" /></button>`,
         )}</div>
       <//>
-      <${Mod} id="c-devices" icon="router" title=${T('Equipos', 'Devices')} sum=${`${EMIT19.filter(e => e.on).length} / ${EMIT19.length} ${T('en línea', 'online')} · ${MICS20.length} ${T('micrófonos', 'microphones')}`} open=${open === 'devices'} onToggle=${() => tog('devices')}>
-        <div className="card">${EMIT19.map(
+      <${Mod} id="c-devices" icon="router" title=${T('Equipos', 'Devices')} sum=${`${emit19().filter(e => e.on).length} / ${emit19().length} ${T('en línea', 'online')} · ${mics20().length} ${T('micrófonos', 'microphones')}`} open=${open === 'devices'} onToggle=${() => tog('devices')}>
+        <div className="card">${emit19().map(
           e => html`<div key=${e.id} className=${cx('eqrow', devOpen === e.id && 'open')}>
           <button type="button" className="eq-h" onClick=${() => setDevOpen(devOpen === e.id ? '' : e.id)} aria-expanded=${devOpen === e.id}>
             <span className="ep-ic"><${Ic} n="router" s=${17} /><i className=${cx('led', e.on ? 'ok' : 'off')}></i></span>
@@ -954,7 +954,7 @@ function ControlesHome20({ x }) {
           ${devOpen === e.id && html`<div className="eq-b"><div className="kv19"><div><span className="sub">${T('Señales', 'Signals')}</span><b>${[...new Set([...e.tx, ...e.rx])].join(' + ')}</b></div><div><span className="sub">${T('Estado', 'State')}</span><b>${e.on ? T('En línea', 'Online') : T('Sin conexión', 'Offline')}</b></div></div><span className="sub">${T('Lo usan', 'Used by')}: ${usesOf(e).join(' · ') || T('ningún control', 'no remote')}</span><div className="grid2"><button type="button" className="btn" disabled=${!e.tx.length || !e.on} onClick=${() => setToast(T('Envía una señal de prueba con ', 'Sends a test signal with ') + T(...e.name))}><${Ic} n="send" s=${15} />${T('Probar', 'Try')}</button><button type="button" className="btn" onClick=${() => setToast(T('Cambia el nombre del equipo.', 'Renames the device.'))}><${Ic} n="pencil" s=${15} />${T('Renombrar', 'Rename')}</button></div></div>`}
         </div>`,
         )}
-        ${MICS20.map(([id, n, m, r, on]) => html`<div key=${id} className="eqrow"><div className="eq-h static"><span className="ep-ic"><${Ic} n="mic" s=${17} /><i className=${cx('led', on ? 'ok' : 'off')}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...n)}</b><span className="sub ell">${m} · ${T(...r)}</span></span><span className="kchip">${on ? T('Escucha', 'Listens') : T('Por instalar', 'To install')}</span></div></div>`)}</div>
+        ${mics20().map(([id, n, m, r, on]) => html`<div key=${id} className="eqrow"><div className="eq-h static"><span className="ep-ic"><${Ic} n="mic" s=${17} /><i className=${cx('led', on ? 'ok' : 'off')}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...n)}</b><span className="sub ell">${m} · ${T(...r)}</span></span><span className="kchip">${on ? T('Escucha', 'Listens') : T('Por instalar', 'To install')}</span></div></div>`)}</div>
         <button type="button" className="btn w" onClick=${() => setToast(T('Busca equipos nuevos en la red (ESPHome).', 'Looks for new devices on the network (ESPHome).'))}><${Ic} n="search" s=${16} />${T('Buscar equipos nuevos', 'Look for new devices')}</button>
       <//>
       <${Mod} id="c-libs" icon="db" title=${T('Bibliotecas', 'Libraries')} sum=${LIBS19.length + ' ' + T('tuyas', 'yours') + ' · ' + T('y la incluida', 'and the built-in one')} open=${open === 'libs'} onToggle=${() => tog('libs')}>
@@ -966,11 +966,25 @@ function ControlesHome20({ x }) {
 
 const RDES23 = {};
 
+const kindLinks = kind => {
+  const id = symbolFor(kind);
+  return (id && (homeModel().ficha(id) || {}).links) || null;
+};
+
 const designOf23 = (rid, rkind) => {
   if (STORE.s && STORE.s.remote === rid) return STORE.s;
   if (RDES23[rid]) return RDES23[rid];
-  if (KINDS[rkind] && KINDS[rkind].remote === rid) {
-    RDES23[rid] = makeInit(rkind);
+  const owner = homeModel()
+    .symbols()
+    .find(
+      x =>
+        x.type === rkind &&
+        homeModel()
+          .controlsOf(x.id)
+          .some(c => !c.startsWith('hm:') && c.slice(c.indexOf(':') + 1) === rid),
+    );
+  if (owner) {
+    RDES23[rid] = makeInit(rkind, owner.id);
     return RDES23[rid];
   }
   return null;

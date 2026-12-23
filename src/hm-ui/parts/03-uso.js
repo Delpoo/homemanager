@@ -207,7 +207,7 @@ function UsoControl({ kind, toast }) {
         USO_S[kind] = { ...USO_S[kind], ...(typeof p === 'function' ? p(USO_S[kind]) : p) };
         force(x => x + 1);
       };
-  READ = KINDS[kind].read;
+  READ = readOf(kind, st.id);
   return html`<div className="usebody"><${ControlBody} s=${st} set=${set} helpBtn=${true} mode="use" onSend=${(c, t) => toast(t === '@inactive' ? T(`«${ctlName(c)}» todavía no tiene su botón aprendido.`, `«${ctlName(c)}» has no learned button yet.`) : t === '@open' ? T('Ya está abierto', 'Already open') : t === '@power' ? T('Prende o apaga', 'Turns on or off') : ctlName(c) + ' · ' + T('envía', 'sends') + ' «' + t + '»')} /></div>`;
 }
 
@@ -299,8 +299,6 @@ function FridgeScreen() {
   </div>`;
 }
 
-const U_PLAN_AT = W('U_PLAN_AT', {});
-
 function Uso() {
   const [sel, setSel] = useState('');
   const [toastMsg, setToast] = useState('');
@@ -311,6 +309,7 @@ function Uso() {
   const [robot, setRobot] = useState({ cleaning: true, bat: 64, suction: 'std', rooms: W('Uso.robotRooms', '') });
   const [ptab, setPtab] = useState('screen');
   const [map, setMap] = useState(false);
+  const [pvOther, setPvOther] = useState({});
 
   const [zoom, setZoom] = useState({ room: '', k: 1 });
   const [layOff, setLayOff] = useState({});
@@ -344,7 +343,7 @@ function Uso() {
     return () => clearTimeout(t);
   }, [toastMsg]);
   const upd = setter => p => setter(o => ({ ...o, ...p }));
-  const dev = U_DEV.find(d => d.id === sel);
+  const dev = uDev().find(d => d.id === sel);
   const tag = d =>
     ({
       ac: ac.on ? `${String(ac.set).replace('.', LANG === 'es' ? ',' : '.')}°` : T('Apagado', 'Off'),
@@ -398,7 +397,7 @@ function Uso() {
       cy0 = H / 2,
       S = zoom.k;
     if (zoom.room) {
-      const r = ROOMS3.find(x => x[0] === zoom.room)[2];
+      const r = rooms3().find(x => x[0] === zoom.room)[2];
       S = Math.min(W / (r[2] + 140), H / (r[3] + 140), 2.4) * zoom.k;
       cx0 = r[0] + r[2] / 2;
       cy0 = r[1] + r[3] / 2;
@@ -411,9 +410,9 @@ function Uso() {
   const ROOM_IC = W('Uso.roomIcons', {});
   const ROOM_CLIMA = W('Uso.roomClimate', {});
   const zk = f => setZoom(z => ({ ...z, k: Math.max(0.6, Math.min(3, Number((z.k * f).toFixed(3)))) }));
-  const hidden = id => !!layOff[LAYER_OF[id]];
+  const hidden = id => !!layOff[layerOf19()[id]];
   const anyOff = LAYERS.some(([k]) => layOff[k]);
-  const roomName = zoom.room ? T(...ROOMS3.find(r => r[0] === zoom.room)[1]) : T('Casa entera', 'Whole home');
+  const roomName = zoom.room ? T(...rooms3().find(r => r[0] === zoom.room)[1]) : T('Casa entera', 'Whole home');
   useEffect(() => {
     const f = () => {
       if (typeof screen !== 'undefined' && screen !== 'uso') return;
@@ -428,11 +427,11 @@ function Uso() {
 
   useEffect(() => {
     const f = e => {
-      const d = U_DEV.find(x => x.id === e.detail);
+      const d = uDev().find(x => x.id === e.detail);
       if (!d) return;
       setSel(d.id);
       setPtab('screen');
-      setZoom({ room: U_ROOM[d.id] || '', k: 1 });
+      setZoom({ room: uRoom()[d.id] || '', k: 1 });
     };
     window.addEventListener('hm-open-dev', f);
     return () => window.removeEventListener('hm-open-dev', f);
@@ -451,16 +450,18 @@ function Uso() {
         <div className="wall" style=${{ left: 520, top: 380, width: 360, height: 8 }}></div>
         <div className="win" style=${{ left: 300, top: 70, width: 120, height: 8 }}></div>
         <div className="doorgap" style=${{ left: 520, top: 268, width: 8, height: 64 }}></div>
-        ${ROOMS3.map(([id, n, , at]) => html`<button key=${id} type="button" className="room rbtn" style=${{ left: at[0], top: at[1] }} onClick=${() => setZoom({ room: id, k: 1 })} title=${T('Ver', 'Show') + ' ' + T(...n)}>${T(...n)}</button>`)}
-        ${U_DEV.filter(d => !hidden(d.id)).map(d => {
-          const on = d.id === 'ac' ? ac.on : d.id === 'lamp' ? light.on : d.id === 'tv' ? tv.on : true;
-          const ring =
-            d.id === 'ac' && ac.on
-              ? `conic-gradient(#3F8F5F ${((W('Uso.acNow', 0) - 16) / 14) * 100}%, #E3E7E1 0)`
-              : d.id === 'meter'
-                ? `conic-gradient(#D98B1F ${W('Uso.meterLoad', '')}%, #E3E7E1 0)`
-                : 'transparent';
-          return html`<div key=${d.id} className=${cx('usym', sel === d.id && 'picked', d.id === 'door' && GS.anim !== 'none' && 'alerting', d.id === 'lamp' && light.on && 'glow', animOf(d))} style=${{ left: d.x, top: d.y }}>
+        ${rooms3().map(([id, n, , at]) => html`<button key=${id} type="button" className="room rbtn" style=${{ left: at[0], top: at[1] }} onClick=${() => setZoom({ room: id, k: 1 })} title=${T('Ver', 'Show') + ' ' + T(...n)}>${T(...n)}</button>`)}
+        ${uDev()
+          .filter(d => !hidden(d.id))
+          .map(d => {
+            const on = d.id === 'ac' ? ac.on : d.id === 'lamp' ? light.on : d.id === 'tv' ? tv.on : true;
+            const ring =
+              d.id === 'ac' && ac.on
+                ? `conic-gradient(#3F8F5F ${((W('Uso.acNow', 0) - 16) / 14) * 100}%, #E3E7E1 0)`
+                : d.id === 'meter'
+                  ? `conic-gradient(#D98B1F ${W('Uso.meterLoad', '')}%, #E3E7E1 0)`
+                  : 'transparent';
+            return html`<div key=${d.id} className=${cx('usym', sel === d.id && 'picked', d.id === 'door' && GS.anim !== 'none' && 'alerting', d.id === 'lamp' && light.on && 'glow', animOf(d))} style=${{ left: d.x, top: d.y }}>
             <span className="usym-ring" style=${{ background: ring }}>
               <button type="button" className="usym-body" onPointerDown=${down(d)} onPointerUp=${upFn(d)} onPointerLeave=${() => clearTimeout(holdTimer.current)} onContextMenu=${e => {
                 e.preventDefault();
@@ -471,17 +472,20 @@ function Uso() {
             ${d.id === 'door' && html`<i className="ubadge">${W('Uso.doorBadge', '')}</i>`}
             <span className="utag">${tag(d)}</span>
           </div>`;
-        })}
-        ${Object.keys(U_PLAN)
+          })}
+        ${Object.keys(uPlan())
           .filter(id => !hidden(id))
           .map(id => {
-            const d = U_DEV.find(x => x.id === id);
-            const [dx, dy] = U_PLAN_AT[id];
-            const [val, onV] = PV[id];
-            return html`<div key=${'p-' + id} className="pctl" style=${{ left: d.x + dx, top: d.y + dy }}><${Ctl} c=${U_PLAN[id]} v=${val} onV=${onV} place="plan" st=${GS.style} onSend=${t => setToast(t === '@power' ? T('Prende o apaga', 'Turns on or off') + ' ' + T(...d.name) : t === '@open' ? (openCtl(d), T('Control completo de', 'Full control of') + ' ' + T(...d.name)) : T(...d.name) + ' · ' + T('envía', 'sends') + ' «' + t + '»')} /></div>`;
+            const d = uDev().find(x => x.id === id);
+            const [dx, dy] = uPlanAt()[id];
+            const [val, onV] = PV[id] || [
+              pvOther[id] ?? 0,
+              u => setPvOther(o => ({ ...o, [id]: typeof u === 'function' ? u(o[id] ?? 0) : u })),
+            ];
+            return html`<div key=${'p-' + id} className="pctl" style=${{ left: d.x + dx, top: d.y + dy }}><${Ctl} c=${uPlan()[id]} v=${val} onV=${onV} place="plan" st=${GS.style} onSend=${t => setToast(t === '@power' ? T('Prende o apaga', 'Turns on or off') + ' ' + T(...d.name) : t === '@open' ? (openCtl(d), T('Control completo de', 'Full control of') + ' ' + T(...d.name)) : T(...d.name) + ' · ' + T('envía', 'sends') + ' «' + t + '»')} /></div>`;
           })}
       </div>
-      <${RoomBar19} rooms=${ROOMS3.map(([id, n]) => [id === 'living' ? 'sala' : id, n])} room=${zoom.room === 'living' ? 'sala' : zoom.room} setRoom=${id => setZoom({ room: id === 'sala' ? 'living' : id, k: 1 })} alerts=${W('Uso.roomAlerts', {})} min=${chipMin} setMin=${setChipMin} />
+      <${RoomBar19} rooms=${rooms3().map(([id, n]) => [id === 'living' ? 'sala' : id, n])} room=${zoom.room === 'living' ? 'sala' : zoom.room} setRoom=${id => setZoom({ room: id === 'sala' ? 'living' : id, k: 1 })} alerts=${W('Uso.roomAlerts', {})} min=${chipMin} setMin=${setChipMin} />
       <div className="uzoom" role="group" aria-label=${T('Zoom', 'Zoom')}>
         <button type="button" className="ub" onClick=${() => zk(1.25)} title=${T('Acercar', 'Zoom in')} aria-label=${T('Acercar', 'Zoom in')}><${Ic} n="plus" s=${17} w=${2} /></button>
         <button type="button" className="ub" onClick=${() => zk(0.8)} title=${T('Alejar', 'Zoom out')} aria-label=${T('Alejar', 'Zoom out')}><${Ic} n="minus" s=${17} w=${2} /></button>
@@ -526,7 +530,7 @@ function Uso() {
         ${dev.kind === 'energy' && html`<${EnergyScreen} />`}
         ${dev.kind === 'ac' && html`<${AcScreen} st=${ac} set=${upd(setAc)} />`}
         ${dev.kind === 'light' && html`<${LightScreen} st=${light} set=${upd(setLight)} />`}
-        ${dev.kind === 'curtain' && html`<${CurtainScreen} st=${cur} set=${upd(setCur)} />`}
+        ${dev.kind === 'cover' && html`<${CurtainScreen} st=${cur} set=${upd(setCur)} />`}
         ${dev.kind === 'climate' && html`<${ClimateScreen} />`}
         ${dev.kind === 'door' && html`<${DoorScreen} toast=${setToast} />`}
         ${dev.kind === 'fridge' && html`<${FridgeScreen} />`}
@@ -567,8 +571,6 @@ function DevExtras({ id, toast }) {
     <button type="button" className="btn dex-ha" onClick=${() => toast(T('Abre este aparato en Home Assistant.', 'Opens this device in Home Assistant.'))}><${Ic} n="haInfo" s=${16} />${T('Abrir en Home Assistant', 'Open in Home Assistant')}</button>
   </div>`;
 }
-
-const LAYER_OF = W('LAYER_OF', {});
 
 const LAYERS = [
   ['devices', ['Dispositivos', 'Devices'], 'remote'],

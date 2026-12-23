@@ -131,6 +131,15 @@ const STATE_NAME = {
 
 const KIND_LIST = ['ac', 'tv', 'light', 'fan', 'robot', 'cover'];
 
+const DEVICE_DOMAINS = {
+  ac: ['climate', 'humidifier'],
+  tv: ['media_player', 'remote'],
+  light: ['light'],
+  fan: ['fan'],
+  robot: ['vacuum'],
+  cover: ['cover'],
+};
+
 const KIND_NAME = {
   ac: ['Aire', 'AC', 'ac'],
   tv: ['Tele', 'TV', 'tv'],
@@ -971,6 +980,7 @@ const CMD_ES = {
   Max: 'Máximo',
   All: 'Todo',
   ...W('CMD_ES', {}),
+  ...W('CMD_ES.1754', {}),
 };
 
 const cmdLabel = cm => (LANG === 'es' ? CMD_ES[cm] || cm : cm);
@@ -997,57 +1007,12 @@ const rEnum = (es, enN, srcEs, srcEn, v, opts, icon) => ({
 
 const KINDS = {
   ac: {
-    name: W('KINDS.ac.name', ['', '']),
     icon: 'ac',
-    entity: W('KINDS.ac.entity', ''),
-    room: W('KINDS.ac.room', ''),
-    at: W('KINDS.ac.at', []),
-    via: W('KINDS.ac.via', ''),
-    remote: W('KINDS.ac.remote', ''),
-    others: W('KINDS.ac.others', []),
     read: {
-      temp: rNum(
-        'Temperatura',
-        'Temperature',
-        W('KINDS.ac.read.temp.src.es', ''),
-        W('KINDS.ac.read.temp.src.en', ''),
-        W('KINDS.ac.read.temp.v', null),
-        '°C',
-        16,
-        30,
-        'thermo',
-      ),
-      hum: rNum(
-        'Humedad',
-        'Humidity',
-        W('KINDS.ac.read.hum.src.es', ''),
-        W('KINDS.ac.read.hum.src.en', ''),
-        W('KINDS.ac.read.hum.v', null),
-        '%',
-        0,
-        100,
-        'water',
-      ),
-      power: rNum(
-        'Consumo',
-        'Power',
-        W('KINDS.ac.read.power.src.es', ''),
-        W('KINDS.ac.read.power.src.en', ''),
-        W('KINDS.ac.read.power.v', null),
-        'W',
-        0,
-        3000,
-        'flash',
-      ),
-      hvac: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.ac.read.hvac.src.es', ''),
-        W('KINDS.ac.read.hvac.src.en', ''),
-        W('KINDS.ac.read.hvac.v', null),
-        ['cool', 'heat', 'dry', 'fan_only', 'off'],
-        'ac',
-      ),
+      temp: rNum('Temperatura', 'Temperature', '', '', null, '°C', 16, 30, 'thermo'),
+      hum: rNum('Humedad', 'Humidity', '', '', null, '%', 0, 100, 'water'),
+      power: rNum('Consumo', 'Power', '', '', null, 'W', 0, 3000, 'flash'),
+      hvac: rEnum('Estado', 'State', '', '', null, ['cool', 'heat', 'dry', 'fan_only', 'off'], 'ac'),
     },
     data: [
       {
@@ -1089,58 +1054,14 @@ const KINDS = {
         ranges: [{ from: 60, to: 100, color: '#3F7FBF' }],
       },
     ],
-    alerts: W('KINDS.ac.alerts', []),
   },
   tv: {
-    name: W('KINDS.tv.name', ['', '']),
     icon: 'tv',
-    entity: W('KINDS.tv.entity', ''),
-    room: W('KINDS.tv.room', ''),
-    at: W('KINDS.tv.at', []),
-    via: W('KINDS.tv.via', ''),
-    remote: W('KINDS.tv.remote', ''),
-    others: W('KINDS.tv.others', []),
     read: {
-      tvState: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.tv.read.tvState.src.es', ''),
-        W('KINDS.tv.read.tvState.src.en', ''),
-        W('KINDS.tv.read.tvState.v', null),
-        ['on', 'standby', 'off'],
-        'tv',
-      ),
-      vol: rNum(
-        'Volumen',
-        'Volume',
-        W('KINDS.tv.read.vol.src.es', ''),
-        W('KINDS.tv.read.vol.src.en', ''),
-        W('KINDS.tv.read.vol.v', null),
-        '%',
-        0,
-        100,
-        'volume',
-      ),
-      input: rEnum(
-        'Entrada',
-        'Input',
-        W('KINDS.tv.read.input.src.es', ''),
-        W('KINDS.tv.read.input.src.en', ''),
-        W('KINDS.tv.read.input.v', null),
-        ['tv', 'hdmi1', 'hdmi2', 'apps'],
-        'input',
-      ),
-      tvPower: rNum(
-        'Consumo',
-        'Power',
-        W('KINDS.tv.read.tvPower.src.es', ''),
-        W('KINDS.tv.read.tvPower.src.en', ''),
-        W('KINDS.tv.read.tvPower.v', null),
-        'W',
-        0,
-        300,
-        'flash',
-      ),
+      tvState: rEnum('Estado', 'State', '', '', null, ['on', 'standby', 'off'], 'tv'),
+      vol: rNum('Volumen', 'Volume', '', '', null, '%', 0, 100, 'volume'),
+      input: rEnum('Entrada', 'Input', '', '', null, ['tv', 'hdmi1', 'hdmi2', 'apps'], 'input'),
+      tvPower: rNum('Consumo', 'Power', '', '', null, 'W', 0, 300, 'flash'),
     },
     data: [
       {
@@ -1155,59 +1076,14 @@ const KINDS = {
       { id: 'd2', show: 'text', src: 'input', pos: 's', size: 's', color: '#5F6E66' },
       { id: 'd3', show: 'badge', src: 'vol', pos: 'sw', color: '#6F6BB8' },
     ],
-    alerts: W('KINDS.tv.alerts', []),
   },
   light: {
-    name: W('KINDS.light.name', ['', '']),
     icon: 'bulb',
-    entity: W('KINDS.light.entity', ''),
-    room: W('KINDS.light.room', ''),
-    at: W('KINDS.light.at', []),
-    via: W('KINDS.light.via', ''),
-    others: W('KINDS.light.others', []),
     read: {
-      lState: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.light.read.lState.src.es', ''),
-        W('KINDS.light.read.lState.src.en', ''),
-        W('KINDS.light.read.lState.v', null),
-        ['on', 'off'],
-        'bulb',
-      ),
-      bri: rNum(
-        'Brillo',
-        'Brightness',
-        W('KINDS.light.read.bri.src.es', ''),
-        W('KINDS.light.read.bri.src.en', ''),
-        W('KINDS.light.read.bri.v', null),
-        '%',
-        0,
-        100,
-        'sun',
-      ),
-      kelvin: rNum(
-        'Tono',
-        'Warmth',
-        W('KINDS.light.read.kelvin.src.es', ''),
-        W('KINDS.light.read.kelvin.src.en', ''),
-        W('KINDS.light.read.kelvin.v', null),
-        'K',
-        2700,
-        6500,
-        'thermo',
-      ),
-      lPower: rNum(
-        'Consumo',
-        'Power',
-        W('KINDS.light.read.lPower.src.es', ''),
-        W('KINDS.light.read.lPower.src.en', ''),
-        W('KINDS.light.read.lPower.v', null),
-        'W',
-        0,
-        60,
-        'flash',
-      ),
+      lState: rEnum('Estado', 'State', '', '', null, ['on', 'off'], 'bulb'),
+      bri: rNum('Brillo', 'Brightness', '', '', null, '%', 0, 100, 'sun'),
+      kelvin: rNum('Tono', 'Warmth', '', '', null, 'K', 2700, 6500, 'thermo'),
+      lPower: rNum('Consumo', 'Power', '', '', null, 'W', 0, 60, 'flash'),
     },
     data: [
       {
@@ -1232,49 +1108,13 @@ const KINDS = {
       },
       { id: 'd3', show: 'text', src: 'bri', pos: 's', size: 's', color: '#5F6E66' },
     ],
-    alerts: W('KINDS.light.alerts', []),
   },
   fan: {
-    name: W('KINDS.fan.name', ['', '']),
     icon: 'fan',
-    entity: W('KINDS.fan.entity', ''),
-    room: W('KINDS.fan.room', ''),
-    at: W('KINDS.fan.at', []),
-    via: W('KINDS.fan.via', ''),
-    remote: W('KINDS.fan.remote', ''),
-    others: W('KINDS.fan.others', []),
     read: {
-      fState: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.fan.read.fState.src.es', ''),
-        W('KINDS.fan.read.fState.src.en', ''),
-        W('KINDS.fan.read.fState.v', null),
-        ['on', 'off'],
-        'fan',
-      ),
-      speed: rNum(
-        'Velocidad',
-        'Speed',
-        W('KINDS.fan.read.speed.src.es', ''),
-        W('KINDS.fan.read.speed.src.en', ''),
-        W('KINDS.fan.read.speed.v', null),
-        '',
-        1,
-        5,
-        'fan',
-      ),
-      fPower: rNum(
-        'Consumo',
-        'Power',
-        W('KINDS.fan.read.fPower.src.es', ''),
-        W('KINDS.fan.read.fPower.src.en', ''),
-        W('KINDS.fan.read.fPower.v', null),
-        'W',
-        0,
-        80,
-        'flash',
-      ),
+      fState: rEnum('Estado', 'State', '', '', null, ['on', 'off'], 'fan'),
+      speed: rNum('Velocidad', 'Speed', '', '', null, '', 1, 5, 'fan'),
+      fPower: rNum('Consumo', 'Power', '', '', null, 'W', 0, 80, 'flash'),
     },
     data: [
       { id: 'd1', show: 'badge', src: 'speed', pos: 'ne', open: true, color: '#3E9C9C' },
@@ -1287,48 +1127,13 @@ const KINDS = {
         states: { on: '#3E9C9C', off: '#9AA59F' },
       },
     ],
-    alerts: W('KINDS.fan.alerts', []),
   },
   robot: {
-    name: W('KINDS.robot.name', ['', '']),
     icon: 'robot',
-    entity: W('KINDS.robot.entity', ''),
-    room: W('KINDS.robot.room', ''),
-    at: W('KINDS.robot.at', []),
-    via: W('KINDS.robot.via', ''),
-    others: W('KINDS.robot.others', []),
     read: {
-      rState: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.robot.read.rState.src.es', ''),
-        W('KINDS.robot.read.rState.src.en', ''),
-        W('KINDS.robot.read.rState.v', null),
-        ['docked', 'cleaning', 'returning', 'paused', 'error'],
-        'robot',
-      ),
-      battery: rNum(
-        'Batería',
-        'Battery',
-        W('KINDS.robot.read.battery.src.es', ''),
-        W('KINDS.robot.read.battery.src.en', ''),
-        W('KINDS.robot.read.battery.v', null),
-        '%',
-        0,
-        100,
-        'battery',
-      ),
-      area: rNum(
-        'Limpiado',
-        'Cleaned',
-        W('KINDS.robot.read.area.src.es', ''),
-        W('KINDS.robot.read.area.src.en', ''),
-        W('KINDS.robot.read.area.v', null),
-        'm²',
-        0,
-        80,
-        'rooms',
-      ),
+      rState: rEnum('Estado', 'State', '', '', null, ['docked', 'cleaning', 'returning', 'paused', 'error'], 'robot'),
+      battery: rNum('Batería', 'Battery', '', '', null, '%', 0, 100, 'battery'),
+      area: rNum('Limpiado', 'Cleaned', '', '', null, 'm²', 0, 80, 'rooms'),
     },
     data: [
       {
@@ -1358,37 +1163,12 @@ const KINDS = {
       },
       { id: 'd3', show: 'text', src: 'area', pos: 's', size: 's', icon: 'rooms', color: '#5F6E66' },
     ],
-    alerts: W('KINDS.robot.alerts', []),
   },
   cover: {
-    name: W('KINDS.cover.name', ['', '']),
     icon: 'curtain',
-    entity: W('KINDS.cover.entity', ''),
-    room: W('KINDS.cover.room', ''),
-    at: W('KINDS.cover.at', []),
-    via: W('KINDS.cover.via', ''),
-    others: W('KINDS.cover.others', []),
     read: {
-      cState: rEnum(
-        'Estado',
-        'State',
-        W('KINDS.cover.read.cState.src.es', ''),
-        W('KINDS.cover.read.cState.src.en', ''),
-        W('KINDS.cover.read.cState.v', null),
-        ['open', 'closed', 'opening', 'closing'],
-        'curtain',
-      ),
-      cpos: rNum(
-        'Posición',
-        'Position',
-        W('KINDS.cover.read.cpos.src.es', ''),
-        W('KINDS.cover.read.cpos.src.en', ''),
-        W('KINDS.cover.read.cpos.v', null),
-        '%',
-        0,
-        100,
-        'curtain',
-      ),
+      cState: rEnum('Estado', 'State', '', '', null, ['open', 'closed', 'opening', 'closing'], 'curtain'),
+      cpos: rNum('Posición', 'Position', '', '', null, '%', 0, 100, 'curtain'),
     },
     data: [
       {
@@ -1405,7 +1185,6 @@ const KINDS = {
       },
       { id: 'd2', show: 'text', src: 'cpos', pos: 's', size: 's', color: '#5F6E66' },
     ],
-    alerts: W('KINDS.cover.alerts', []),
   },
 };
 
@@ -1443,7 +1222,12 @@ FORMS.options.splice(
 
 FORMS.cReading.push(['display', ['Pantalla', 'Display'], 'dispIc']);
 
-const MICS = W('MICS', []);
+const eqMock = e => {
+  const room = homeModel().equipmentSpace(e);
+  return { id: e.id, name: [e.name, e.name], model: e.model, room: [room, room], tx: e.tx, rx: e.rx, on: e.on };
+};
+
+const mics19 = () => homeModel().microphones().map(eqMock);
 
 const CONFIRM = W('CONFIRM', {});
 
@@ -1766,7 +1550,7 @@ Object.assign(TEMPLATE_D, {
         'lightOn',
         {
           ...G(0, 1, 1, 1),
-          src: W('TEMPLATE_D.fan.lightSrc', ''),
+          src: '',
           look: { accent: '#E9A23B' },
           panel: { form: 'lamp' },
           plan: { on: true, form: 'round', size: 's', at: 'n' },
@@ -1776,7 +1560,7 @@ Object.assign(TEMPLATE_D, {
         'bright',
         {
           ...G(1, 1, 3, 1),
-          src: W('TEMPLATE_D.fan.lightSrc', ''),
+          src: '',
           look: { accent: '#E9A23B' },
           panel: { form: 'fader', o: 'h' },
         },
@@ -1794,7 +1578,7 @@ Object.assign(TEMPLATE_D, {
         'lightOn',
         {
           ...G(0, 1, 1, 1),
-          src: W('TEMPLATE_D.fan.lightSrc', ''),
+          src: '',
           look: { accent: '#E9A23B' },
           panel: { form: 'lamp' },
           plan: { on: true, form: 'round', size: 's', at: 'n' },
@@ -1804,7 +1588,7 @@ Object.assign(TEMPLATE_D, {
         'bright',
         {
           ...G(1, 1, 3, 1),
-          src: W('TEMPLATE_D.fan.lightSrc', ''),
+          src: '',
           look: { accent: '#E9A23B' },
           panel: { form: 'fader', o: 'h' },
         },
@@ -1828,7 +1612,7 @@ Object.assign(TEMPLATE_D, {
           plan: { on: true, form: 'round', size: 's', at: 'se' },
         },
       ],
-      ['programs', { ...G(0, 1, 4, 2), progs: PROGS, panel: { form: 'cards' } }],
+      ['programs', { ...G(0, 1, 4, 2), panel: { form: 'cards' } }],
       ['rooms', { ...G(0, 3, 4, 1), panel: { form: 'segment' } }],
       ['suction', { ...G(0, 4, 2, 1), panel: { form: 'bars' } }],
       ['mopLevel', { ...G(2, 4, 2, 1), panel: { form: 'bars' } }],
@@ -1850,7 +1634,7 @@ Object.assign(TEMPLATE_D, {
           plan: { on: true, form: 'round', size: 's', at: 'se' },
         },
       ],
-      ['programs', { ...G(0, 1, 4, 2), progs: PROGS, panel: { form: 'cards' } }],
+      ['programs', { ...G(0, 1, 4, 2), panel: { form: 'cards' } }],
       ['rooms', { ...G(0, 3, 4, 1), panel: { form: 'segment' } }],
       ['suction', { ...G(0, 4, 2, 1), panel: { form: 'bars' } }],
       ['mopLevel', { ...G(2, 4, 2, 1), panel: { form: 'bars' } }],
@@ -1858,21 +1642,7 @@ Object.assign(TEMPLATE_D, {
   },
 });
 
-KINDS.fan.name = W('KINDS.fan.name.1720', ['', '']);
-
-KINDS.fan.links = W('KINDS.fan.links.1721', []);
-
-KINDS.robot.read.rTime = rNum(
-  'Tiempo',
-  'Time',
-  W('KINDS.robot.read.rTime.src.es', ''),
-  W('KINDS.robot.read.rTime.src.en', ''),
-  W('KINDS.robot.read.rTime.v', null),
-  'min',
-  0,
-  180,
-  'clock',
-);
+KINDS.robot.read.rTime = rNum('Tiempo', 'Time', '', '', null, 'min', 0, 180, 'clock');
 
 Object.assign(FN, {
   vane: {
@@ -1953,9 +1723,10 @@ FN.turbo.n = ['Turbo', 'Powerful'];
 
 FN.rooms.multi = true;
 
-FN.rooms.opts = W('FN.rooms.opts.1746', []);
-
-FN.rooms.cmd = W('FN.rooms.cmd.1747', []);
+Object.defineProperties(FN.rooms, {
+  opts: { get: () => W('FN.rooms.opts.1746', []), enumerable: true, configurable: true },
+  cmd: { get: () => W('FN.rooms.cmd.1747', []), enumerable: true, configurable: true },
+});
 
 FORMS.value.push(['pair', ['Dos teclas ▼ ▲', 'Two keys ▼ ▲'], 'split']);
 
@@ -1977,7 +1748,6 @@ Object.assign(CMD_ES, {
   'Time +': 'Hora +',
   'Time −': 'Hora −',
   'Clean rooms': 'Limpiar ambientes',
-  ...W('CMD_ES.1754', {}),
 });
 
 Object.assign(DESIGN_CANVAS, { ac: { classic: { cols: 3, cell: 64, gap: 8 } } });
@@ -2216,7 +1986,7 @@ Object.assign(TEMPLATE_D.robot, {
         plan: { on: true, form: 'round', size: 's', at: 'se' },
       },
     ],
-    ['programs', { ...G(0, 1, 4, 2), progs: PROGS, panel: { form: 'cards' } }],
+    ['programs', { ...G(0, 1, 4, 2), panel: { form: 'cards' } }],
     ['rooms', { ...G(0, 3, 4, 1), panel: { form: 'segment' } }],
     ['suction', { ...G(0, 4, 2, 1), panel: { form: 'bars' } }],
     ['mopLevel', { ...G(2, 4, 2, 1), panel: { form: 'bars' } }],
@@ -2238,7 +2008,7 @@ Object.assign(TEMPLATE_D.robot, {
         plan: { on: true, form: 'round', size: 's', at: 'se' },
       },
     ],
-    ['programs', { ...G(0, 1, 4, 2), progs: PROGS, panel: { form: 'cards' } }],
+    ['programs', { ...G(0, 1, 4, 2), panel: { form: 'cards' } }],
     ['rooms', { ...G(0, 3, 4, 1), panel: { form: 'segment' } }],
     ['suction', { ...G(0, 4, 2, 1), panel: { form: 'bars' } }],
     ['mopLevel', { ...G(2, 4, 2, 1), panel: { form: 'bars' } }],
@@ -2441,7 +2211,7 @@ Object.entries({ dpad: 'cross', numpad: 'grid', cMore: 'pop' }).forEach(([fn, d]
   FORMS[fn] = [...FORMS[fn].filter(x => x[0] === d), ...FORMS[fn].filter(x => x[0] !== d)];
 });
 
-let READ = KINDS.ac.read;
+let READ = {};
 
 const SHOW_DEFAULT = {
   text: '#1F2A24',
@@ -2521,19 +2291,82 @@ const ROBOT_CTLS = {
   locate: newCtl('locate', { panel: { form: 'round', size: 's' } }),
 };
 
-const U_DEV = W('U_DEV', []);
+const px2 = v => Math.round(v * 100) / 100;
 
-const U_PLAN = W('U_PLAN', {});
+const spaceName = id =>
+  (
+    homeModel()
+      .home()
+      .spaces.find(x => x.id === id) || {}
+  ).name || '';
+
+const uDev = () => {
+  const m = homeModel(),
+    { w, h } = m.planSize();
+  return m.symbols().map(s => {
+    const room = spaceName(s.space);
+    return {
+      id: s.id,
+      kind: s.type,
+      x: px2(s.position.x * w),
+      y: px2(s.position.y * h),
+      icon: s.icon,
+      name: [s.name, s.name],
+      room: [room, room],
+    };
+  });
+};
+
+const uPlan = () =>
+  Object.fromEntries(
+    homeModel()
+      .symbols()
+      .filter(s => s.pieces.length)
+      .map(s => [s.id, ((homeModel().ficha(s.id) || {}).controls || []).find(c => c.plan && c.plan.on)])
+      .filter(([, c]) => c),
+  );
+
+const uPlanAt = () =>
+  Object.fromEntries(
+    homeModel()
+      .symbols()
+      .filter(s => s.pieces.length)
+      .map(s => [s.id, [s.pieces[0].dx, s.pieces[0].dy]]),
+  );
 
 const SEVC = { info: '#3F7FBF', warn: '#D98B1F', crit: '#C0392B' };
 
 const SEVN = { info: ['Info', 'Info'], warn: ['Aviso', 'Warning'], crit: ['Crítico', 'Critical'] };
 
-const ROOMS3 = W('ROOMS3', []);
+const rooms3 = () => {
+  const { w, h } = homeModel().planSize();
+  return homeModel()
+    .home()
+    .spaces.filter(s => s.zone && s.zone[0] && s.zone[0].length)
+    .map(s => {
+      const xs = s.zone[0].map(p => p[0] * w),
+        ys = s.zone[0].map(p => p[1] * h);
+      const x = px2(Math.min(...xs)),
+        y = px2(Math.min(...ys));
+      return [s.id, [s.name, s.name], [x, y, px2(Math.max(...xs) - x), px2(Math.max(...ys) - y)], [x + 24, y + 22]];
+    });
+};
 
-const U_ROOM = W('U_ROOM', {});
+const uRoom = () =>
+  Object.fromEntries(
+    homeModel()
+      .symbols()
+      .map(s => [s.id, s.space]),
+  );
 
-const udev = id => U_DEV.find(d => d.id === id);
+const layerOf19 = () =>
+  Object.fromEntries(
+    homeModel()
+      .symbols()
+      .map(s => [s.id, homeModel().layerOf(s.id)]),
+  );
+
+const udev = id => uDev().find(d => d.id === id);
 
 const nmOf = x => (Array.isArray(x.name) ? T(...x.name) : x.name);
 
@@ -2572,11 +2405,11 @@ const NOW_WALL0 = [
 
 const NOWS = { home: NOW_HOME0.map(b => ({ ...b })), wall: NOW_WALL0.map(b => ({ ...b })), subs: new Set(), seq: 20 };
 
-const EMIT19 = W('EMIT19', []);
+const emit19 = () => homeModel().emitters().map(eqMock);
 
 const em19 = id =>
-  EMIT19.find(e => e.id === id) ||
-  EMIT19[0] || { id: '', name: ['—', '—'], model: '', room: ['', ''], tx: [], rx: [], on: false };
+  emit19().find(e => e.id === id) ||
+  emit19()[0] || { id: '', name: ['—', '—'], model: '', room: ['', ''], tx: [], rx: [], on: false };
 
 const HA_ACT19 = {
   cover: ['open_cover', 'close_cover', 'stop_cover', 'set_cover_position', 'set_cover_tilt_position', 'toggle'],
@@ -2639,7 +2472,60 @@ const DEV20 = W('DEV20', []);
 
 const dev20 = k => DEV20.find(d => d[0] === k) || DEV20[0] || ['', '', ['', '']];
 
-const DEVKEYS20 = W('DEVKEYS20', {});
+const DEVKEYS20 = {
+  ac: [
+    ['power', 'power', ['Prender', 'Power']],
+    ['cool', 'snow', ['Frío', 'Cool']],
+    ['heat', 'fire', ['Calor', 'Heat']],
+    ['dry', 'water', ['Seco', 'Dry']],
+    ['fanm', 'fan', ['Ventilar', 'Fan']],
+    ['up', 'plus', ['Temp +', 'Temp +']],
+    ['down', 'minus', ['Temp −', 'Temp −']],
+    ['turbo', 'flash', ['Turbo', 'Turbo']],
+    ['eco', 'leaf', ['Ahorro', 'Eco']],
+    ['swing', 'sync', ['Oscilar', 'Swing']],
+    ['send', 'sendState', ['Reenviar', 'Resend']],
+  ],
+  light: [
+    ['power', 'power', ['Prender', 'Power']],
+    ['read', 'sun', ['Leer', 'Read']],
+    ['relax', 'moon', ['Relax', 'Relax']],
+    ['night', 'moon', ['Noche', 'Night']],
+  ],
+  fan: [
+    ['power', 'power', ['Prender', 'Power']],
+    ['s1', 'fan', ['Vel. 1', 'Speed 1']],
+    ['s3', 'fan', ['Vel. 3', 'Speed 3']],
+    ['s6', 'fan', ['Vel. 6', 'Speed 6']],
+    ['light', 'bulb', ['Luz', 'Light']],
+    ['dir', 'sync', ['Dirección', 'Direction']],
+  ],
+  cover: [
+    ['open', 'chevUp', ['Abrir', 'Open']],
+    ['stop', 'stopSq', ['Parar', 'Stop']],
+    ['close', 'chevDown', ['Cerrar', 'Close']],
+    ['fav', 'star', ['Favorita', 'Favourite']],
+  ],
+  purifier: [
+    ['power', 'power', ['Prender', 'Power']],
+    ['auto', 'auto', ['Auto', 'Auto']],
+    ['night', 'moon', ['Noche', 'Night']],
+    ['fav', 'star', ['Favorito', 'Favourite']],
+  ],
+  tv: [
+    ['power', 'power', ['Prender', 'Power']],
+    ['volup', 'volume', ['Volumen +', 'Volume +']],
+    ['mute', 'volumeOff', ['Silencio', 'Mute']],
+    ['yt', 'play', ['YouTube', 'YouTube']],
+    ['home', 'home', ['Inicio', 'Home']],
+  ],
+  robot: [
+    ['clean', 'play', ['Limpiar', 'Clean']],
+    ['pause', 'pause', ['Pausa', 'Pause']],
+    ['dock', 'home', ['A la base', 'To the dock']],
+    ['locate', 'target', ['Encontrar', 'Locate']],
+  ],
+};
 
 const ACTS20 = W('ACTS20', []);
 

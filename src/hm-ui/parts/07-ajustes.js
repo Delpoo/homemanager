@@ -332,7 +332,7 @@ function AjAlerts19({ toast }) {
           open === a.id &&
           html`<div className="albody">
           <${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${nmOf(a)} onInput=${e => upd(a.id, { name: e.target.value })} /><//>
-          <${Row} icon="link" label=${T('Aparato', 'Device')} wide><select className="sel" value=${a.dev} onChange=${e => upd(a.id, { dev: e.target.value })}>${U_DEV.map(d => html`<option key=${d.id} value=${d.id}>${T(...d.name)}</option>`)}</select><//>
+          <${Row} icon="link" label=${T('Aparato', 'Device')} wide><select className="sel" value=${a.dev} onChange=${e => upd(a.id, { dev: e.target.value })}>${uDev().map(d => html`<option key=${d.id} value=${d.id}>${T(...d.name)}</option>`)}</select><//>
           ${typeof a.val === 'number' && html`<${Row} icon="gauge" label=${T('Cuando', 'When')} wide><span className="row" style=${{ gap: 6 }}><button type="button" className="opbtn" onClick=${() => upd(a.id, { op: a.op === '>' ? '<' : '>' })} title=${T('Tocá para cambiar', 'Tap to change')}>${a.op === '>' ? T('más de', 'above') : T('menos de', 'below')}</button><${Step19} value=${a.val} onChange=${v => upd(a.id, { val: v })} unit=${(AL_READS[a.dev] || []).find(x => x[0] === a.read)?.[2] || ''} steps=${null} /></span><//>`}
           <${Row} icon="clock" label=${T('Durante', 'For')}><${Step19} value=${a.dur} onChange=${v => upd(a.id, { dur: v })} unit="min" steps=${DUR_STEPS} /><//>
           <${Row} icon="sevIc" label=${T('Gravedad', 'Severity')} wide><${Seg} small value=${a.sev} options=${['info', 'warn', 'crit'].map(k => [k, T(...SEVN[k])])} onChange=${v => upd(a.id, { sev: v })} label=${T('Gravedad', 'Severity')} /><//>

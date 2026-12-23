@@ -87,6 +87,26 @@ const model = createModel(world, { product, random });
   that first symbol, or the type's own start when there is none.
 - **Tests and the private comparison** use `storeSymbol(symbolOfType(type))` where the mockup picked
   a type's example device, and `storeSymbol(id)` for any symbol.
+- **The Ficha state:** `makeInit(kind, id)` is `ficha(id)` of that symbol, of the symbol on show
+  when it has that type, or of the type's first symbol (`symbolFor(kind)`). Only a type the home has
+  no symbol of gets `productInit(kind)`: the type's template, with no name, entity, readings' values,
+  rules or controls.
+- **Readings:** `READ` is `readOf(kind, id)`, built from `readTable(id)`. The interface writes
+  «where it reads from» as the entity's name (`nameOf`), and for an attribute the reading's own
+  name after it (`Living room AC › temperature`). With no symbol, `readOf` gives the product's
+  readings with no source and no value. With a symbol, a reading of its type that the symbol does not
+  have comes after its own, also empty, since the Ficha reads every reading of its type. A data item
+  or an alert whose source is an entity (`climate.x`, `sensor.x#attribute`) has its own row, read
+  from `ha.states` (`entityRead`). A state that `STATE_NAME` does not know is shown as its own
+  text (`stateName`).
+- **Everything else it showed of the example device** comes from the home: the position on the plan
+  from the Ficha's `posX`/`posY` and `planSize()`; the picker of entities from every entity of
+  `ha.states` in the type's domains (`DEVICE_DOMAINS`), the symbol's own first; a remote's design from
+  the symbol whose controls hold that remote (not `hm:` ones); the links a new fan remote starts with
+  from the type's first symbol; Uso's symbols, side pieces, rooms and layers from `symbols()`,
+  `home().spaces` and `layerOf`; emitters and microphones from `emitters()` and `microphones()`.
+  `KINDS` keeps only the product: names, icons, reading tables without source or value, data,
+  templates.
 
 ## What it replaces
 

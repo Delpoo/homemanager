@@ -1942,7 +1942,91 @@ baseOf = function (c) {
   return { action: 'btn', toggle: 'sw', value: 'lvl', rel: 'lvl', options: 'opt' }[f.k];
 };
 
-function makeInit(kind) {
+function symbolFor(kind) {
+  const cur = STORE.sel ? homeModel().symbol(STORE.sel) : null;
+  return cur && cur.type === kind ? cur.id : symbolOfType(kind);
+}
+
+function readOf(kind, id) {
+  const sid = id || symbolFor(kind);
+  const K = KINDS[kind] || KINDS.ac;
+  const empty = Object.fromEntries(Object.entries(K.read).map(([r, R]) => [r, { ...R, src: ['', ''], v: null }]));
+  if (!sid) return empty;
+  const table = Object.fromEntries(
+    Object.entries(homeModel().readTable(sid)).map(([r, R]) => {
+      const where = R.entity ? homeModel().nameOf(R.entity) : '';
+      const src = R.attribute
+        ? [`${where} › ${R.n[0].toLowerCase()}`, `${where} › ${R.n[1].toLowerCase()}`]
+        : [where, where];
+      return [r, { n: R.n, src, v: R.v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon }];
+    }),
+  );
+  const st = homeModel().ficha(sid);
+  const items = st ? [...(st.data || []), ...(st.alerts || [])] : [];
+  const ents = {};
+  for (const it of items) {
+    const src = String(it.src || '');
+    if (src.includes('.') && !(src in table)) ents[src] = [...(ents[src] || []), ...Object.keys(it.states || {})];
+  }
+  return {
+    ...table,
+    ...Object.fromEntries(Object.entries(empty).filter(([r]) => !(r in table))),
+    ...Object.fromEntries(Object.entries(ents).map(([src, opts]) => [src, entityRead(src, opts)])),
+  };
+}
+
+function entityRead(src, more = []) {
+  const i = src.indexOf('#');
+  const ent = i < 0 ? src : src.slice(0, i);
+  const attr = i < 0 ? '' : src.slice(i + 1);
+  const s = homeModel().ha().states[ent];
+  const raw = s ? (attr ? s.attributes[attr] : s.state) : null;
+  const num =
+    typeof raw === 'number'
+      ? raw
+      : typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw))
+        ? Number(raw)
+        : null;
+  const where = s ? homeModel().nameOf(ent) : ent;
+  const name = attr ? `${where} › ${attr}` : where;
+  const list = s && !attr ? s.attributes.hvac_modes || s.attributes.options || [] : [];
+  const opts = [
+    ...new Set([...(Array.isArray(list) ? list : []), ...more, ...(num === null && raw !== null ? [String(raw)] : [])]),
+  ];
+  const u = s && !attr && typeof s.attributes.unit_of_measurement === 'string' ? s.attributes.unit_of_measurement : '';
+  return {
+    n: [name, name],
+    src: [name, name],
+    v: num ?? raw,
+    u,
+    kind: num === null && raw !== null ? 'enum' : 'num',
+    min: 0,
+    max: 100,
+    opts,
+    icon: 'gauge',
+  };
+}
+
+const stateName = v => STATE_NAME[v] || [String(v ?? '—'), String(v ?? '—')];
+
+const devName = id => (id && homeModel().nameOf(id)) || id;
+
+function devOthers(kind, current) {
+  const doms = DEVICE_DOMAINS[kind] || [];
+  const dom = e => doms.indexOf(e.split('.')[0]);
+  const ids = Object.keys(homeModel().ha().states || {})
+    .filter(e => dom(e) >= 0)
+    .sort((a, b) => dom(a) - dom(b));
+  const list = current && ids.includes(current) ? [current, ...ids.filter(e => e !== current)] : ids;
+  return list.map(e => [e, devName(e)]);
+}
+
+function makeInit(kind, id) {
+  const sid = id || symbolFor(kind);
+  return (sid && homeModel().ficha(sid)) || productInit(kind);
+}
+
+function productInit(kind) {
   const K = KINDS[kind];
   const item = d => {
     const r = K.read[d.src];
@@ -1983,8 +2067,8 @@ function makeInit(kind) {
     help: {},
     flash: '',
     open: { perif: true },
-    name: T(...K.name),
-    room: K.room,
+    name: '',
+    room: '',
     infra: false,
     scale: 100,
     roomScale: 160,
@@ -1996,7 +2080,7 @@ function makeInit(kind) {
     colOpen: false,
     mods: ['device', 'indicators', 'rules', 'gestures', 'anim', 'controls'],
     undo: null,
-    device: K.entity,
+    device: '',
     standalone: false,
     picking: false,
     readings: Object.fromEntries(Object.keys(K.read).map(k => [k, true])),
@@ -2006,7 +2090,7 @@ function makeInit(kind) {
     alertLook: { halo: true, anim: 'halo', border: false, mark: 'number', pos: 'nw' },
     sevColors: { info: '#4F8FBF', warn: '#D98B1F', crit: '#D0453A' },
     simulate: false,
-    alerts: K.alerts.map(a => ({ open: false, ...a, name: T(...a.name) })),
+    alerts: [],
     tap: '',
     hold: '',
     gPick: '',
@@ -2026,9 +2110,9 @@ function makeInit(kind) {
       fbPath: '',
       options: opts,
     },
-    via: K.via,
-    remote: K.remote || '',
-    links: K.links ? K.links.map(l => ({ ...l })) : null,
+    via: '',
+    remote: '',
+    links: null,
     tmpl: kind,
     ctlUndo: null,
     adding: false,
@@ -2051,7 +2135,7 @@ function makeInit(kind) {
     fixedOk: false,
     posX: 0.31,
     posY: 0.22,
-    stateEntity: K.entity,
+    stateEntity: '',
     stateAttr: '',
     feedback: 'optimistic',
   };
@@ -2257,7 +2341,7 @@ function NSpark({ data, color = '#4F7A5A' }) {
 }
 
 function NowBody({ b, st, room, onOpen, toast }) {
-  const inRoom = id => !room || U_ROOM[id] === room;
+  const inRoom = id => !room || uRoom()[id] === room;
   const go = id => onOpen && onOpen(id);
   const say = t => toast && toast(t);
   const row = (id, v) =>
@@ -2276,7 +2360,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
   if (b.type === 'climate') {
     const tiles = W('NowBody.climate', []).filter(([r]) => (!room || r === room) && (!b.rooms || b.rooms.includes(r)));
     return tiles.length
-      ? html`<div className="nclim">${tiles.map(([r, id, t, hu]) => html`<button key=${r} type="button" onClick=${() => go(id)}><small>${T(...ROOMS3.find(x => x[0] === r)[1])}</small><b>${dec(t)}°</b><small><${Ic} n="water" s=${12} /> ${hu} %</small></button>`)}</div>`
+      ? html`<div className="nclim">${tiles.map(([r, id, t, hu]) => html`<button key=${r} type="button" onClick=${() => go(id)}><small>${T(...rooms3().find(x => x[0] === r)[1])}</small><b>${dec(t)}°</b><small><${Ic} n="water" s=${12} /> ${hu} %</small></button>`)}</div>`
       : empty(T('Sin sensores en este espacio', 'No sensors in this space'));
   }
   if (b.type === 'energy') {
@@ -2332,7 +2416,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
 function EmitterPick({ value, onChange, sig, mode, label, icon }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const list = EMIT19.filter(e => (mode === 'rx' ? e.rx : e.tx).includes(sig));
+  const list = emit19().filter(e => (mode === 'rx' ? e.rx : e.tx).includes(sig));
   const cur = list.find(e => e.id === value) || list[0];
   const rows = list.filter(
     e => !q || (T(...e.name) + ' ' + e.model + ' ' + T(...e.room)).toLowerCase().includes(q.toLowerCase()),

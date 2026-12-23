@@ -943,21 +943,21 @@ test('one list of equipment: emitters, receivers and microphones', () => {
   assert.deepEqual(signalsOf(EQUIPMENT[0]), ['IR', 'RF']);
 });
 
-// —— The table of FICHA_FIELDS covers makeInit and the symbol ————————————————————————————————
+// —— The table of FICHA_FIELDS covers the Ficha's start and the symbol ————————————————————————————————
 
-test('FICHA_FIELDS names every field of makeInit and every field of a symbol', t => {
+test('FICHA_FIELDS names every field of the Ficha\'s start (productInit) and every field of a symbol', t => {
   const src = readFileSync(new URL('../../src/hm-ui/parts/01c-componentes.js', import.meta.url), 'utf8').replace(
     /\r\n/g,
     '\n',
   );
-  const at = src.indexOf('function makeInit(kind)');
-  if (at < 0) return t.skip('makeInit is no longer in the parts');
+  const at = src.indexOf('function productInit(kind)');
+  if (at < 0) return t.skip('productInit is no longer in the parts');
   const body = src.slice(at);
   const start = body.indexOf('\n  return {\n');
   const ret = body.slice(start, body.indexOf('\n  };\n}', start));
   const keys = [...ret.matchAll(/^ {4}([A-Za-z]\w*)(?=[:,])/gm)].map(x => x[1]);
-  assert.ok(keys.length > 50, 'makeInit read');
-  for (const k of keys) assert.ok(FICHA_FIELDS[k], `makeInit's ${k} has a place`);
+  assert.ok(keys.length > 50, 'productInit read');
+  for (const k of keys) assert.ok(FICHA_FIELDS[k], `productInit's ${k} has a place`);
   const symbolPaths = Object.values(FICHA_FIELDS)
     .filter(f => f.home === 'symbol')
     .map(f => f.path.match(/^[a-zA-Z]+/)[0]);
