@@ -205,7 +205,7 @@ export const ARREGLOS = [
   // the side with more room. clipBox19 is what is left of the screen after every box around that cuts.
   {
     from: 'function ColorBtn({',
-    to: "function clipBox19(el) {\n  let top = 0, bottom = innerHeight;\n  for (let n = el.parentElement || el.parentNode?.host; n; n = n.parentElement || n.parentNode?.host) {\n    const cs = getComputedStyle(n);\n    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {\n      const b = n.getBoundingClientRect();\n      top = Math.max(top, b.top);\n      bottom = Math.min(bottom, b.bottom);\n    }\n  }\n  return { top, bottom };\n}\n\nfunction fitPop19(el) {\n  if (!el) return;\n  el.style.transform = '';\n  let n = el.parentElement;\n  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;\n  const r = el.getBoundingClientRect();\n  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };\n  const lo = Math.max(b.left, 0) + 6, hi = Math.min(b.right, innerWidth) - 6;\n  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;\n  const v = clipBox19(el), top = v.top + 6, bot = v.bottom - 6;\n  const a = el.offsetParent && el.offsetParent.getBoundingClientRect();\n  const flip = a && r.top >= a.top && r.top - a.top <= 80 && a.top - 4 - r.height >= top;\n  const dy = r.bottom <= bot ? 0 : flip ? a.top - 4 - r.height - r.top : Math.max(bot - r.bottom, top - r.top);\n  if (dx || dy) el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;\n}\n\nfunction fitDrop19(el) {\n  if (!el) return;\n  const st = el.style;\n  st.top = st.bottom = st.maxHeight = '';\n  const r = el.getBoundingClientRect(), a = el.parentElement.getBoundingClientRect(), v = clipBox19(el);\n  if (r.top >= v.top + 4 && r.bottom <= v.bottom - 4) return;\n  const below = v.bottom - a.bottom - 10, above = a.top - v.top - 10;\n  const down = r.height <= below || (r.height > above && below >= above);\n  st.top = down ? 'calc(100% + 4px)' : 'auto';\n  st.bottom = down ? 'auto' : 'calc(100% + 4px)';\n  if (r.height > (down ? below : above)) st.maxHeight = Math.max(120, down ? below : above) + 'px';\n}\n\nfunction askInView19(el) {\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveInView19(el) {\n  leaveInView19.el = el;\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveAgain19() {\n  const el = leaveInView19.el;\n  if (el && el.isConnected) el.scrollIntoView({ block: 'nearest' });\n}\n\nconst NEW19 = {\n  was: true,\n  // what the place saves, without the new piece: the Editor's own keys (dsel, dnew, dstep…) and the live values are not\n  key: o => JSON.stringify(Object.keys(o).sort().filter(k => k !== 'ctlVal' && (k === 'design' || !/^d[a-z]/.test(k))).map(k => [k, k === 'controls' ? o.controls.filter(x => x.id !== o.dnew) : o[k]])),\n};\n\nfunction dirtyHere19() {\n  const c = ctxNow();\n  return !c || DIRTY[c].has(placeName19());\n}\n\nfunction undirtyHere19() {\n  const c = ctxNow();\n  if (c && DIRTY[c].delete(placeName19())) paintEdit19();\n}\n\nfunction ColorBtn({",
+    to: "function clipBox19(el) {\n  let top = 0, bottom = innerHeight;\n  for (let n = el.parentElement || el.parentNode?.host; n; n = n.parentElement || n.parentNode?.host) {\n    const cs = getComputedStyle(n);\n    if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {\n      const b = n.getBoundingClientRect();\n      top = Math.max(top, b.top);\n      bottom = Math.min(bottom, b.bottom);\n    }\n  }\n  return { top, bottom };\n}\n\nfunction fitPop19(el) {\n  if (!el) return;\n  el.style.transform = '';\n  let n = el.parentElement;\n  while (n && getComputedStyle(n).overflowX === 'visible') n = n.parentElement || n.parentNode?.host;\n  const r = el.getBoundingClientRect();\n  const b = n ? n.getBoundingClientRect() : { left: 0, right: innerWidth };\n  const lo = Math.max(b.left, 0) + 6, hi = Math.min(b.right, innerWidth) - 6;\n  const dx = r.left < lo ? lo - r.left : r.right > hi ? Math.max(hi - r.right, lo - r.left) : 0;\n  const v = clipBox19(el), top = v.top + 6, bot = v.bottom - 6;\n  const a = el.offsetParent && el.offsetParent.getBoundingClientRect();\n  const flip = a && r.top >= a.top && r.top - a.top <= 80 && a.top - 4 - r.height >= top;\n  const dy = r.bottom <= bot ? 0 : flip ? a.top - 4 - r.height - r.top : Math.max(bot - r.bottom, top - r.top);\n  if (dx || dy) el.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;\n}\n\nfunction fitDrop19(el) {\n  if (!el) return;\n  const st = el.style;\n  st.top = st.bottom = st.maxHeight = '';\n  const r = el.getBoundingClientRect(), a = el.parentElement.getBoundingClientRect(), v = clipBox19(el);\n  if (r.top >= v.top + 4 && r.bottom <= v.bottom - 4) return;\n  const below = v.bottom - a.bottom - 10, above = a.top - v.top - 10;\n  const down = r.height <= below || (r.height > above && below >= above);\n  st.top = down ? 'calc(100% + 4px)' : 'auto';\n  st.bottom = down ? 'auto' : 'calc(100% + 4px)';\n  if (r.height > (down ? below : above)) st.maxHeight = Math.max(120, down ? below : above) + 'px';\n}\n\nfunction askInView19(el) {\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveInView19(el) {\n  leaveInView19.el = el;\n  if (el) el.scrollIntoView({ block: 'nearest' });\n}\n\nfunction leaveAgain19() {\n  const el = leaveInView19.el;\n  if (el && el.isConnected) el.scrollIntoView({ block: 'nearest' });\n}\n\nconst NEW19 = {\n  was: true,\n  // what the place saves, without the new piece: the Editor's own keys (named one by one) and the live values are not\n  ed: new Set(['ctlVal', 'dask', 'dcat', 'dcatFor', 'dctl', 'ddone', 'dhelp', 'dlearn', 'dlearnName', 'dlearnOpen', 'dleave', 'dmode', 'dnew', 'dnewPlan', 'dredo', 'dsel', 'dsnap', 'dsrc', 'dstep', 'dtab', 'dtoast', 'dundo']),\n  key: o => JSON.stringify(Object.keys(o).sort().filter(k => !NEW19.ed.has(k)).map(k => [k, k === 'controls' ? o.controls.filter(x => x.id !== o.dnew) : o[k]])),\n};\n\nfunction dirtyHere19() {\n  const c = ctxNow();\n  return !c || DIRTY[c].has(placeName19());\n}\n\nfunction undirtyHere19() {\n  const c = ctxNow();\n  if (c && DIRTY[c].delete(placeName19())) paintEdit19();\n}\n\nfunction ColorBtn({",
     why: 'una caja que se abre se corre hacia adentro del panel y de la pantalla, también para arriba; una lista desplegable abre donde entra',
   },
   ...[
@@ -451,9 +451,91 @@ export const ARREGLOS = [
   },
   {
     from: "if (sel && s.dnew === sel.id) set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null }));",
-    to: "if (sel && s.dnew === sel.id) { set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null })); if (!NEW19.was && NEW19.key(s) === NEW19.snap) undirtyHere19(); }",
-    why: 'cancelar un botón nuevo deja el lugar como estaba',
+    to: "if (sel && s.dnew === sel.id) { set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null })); if (!NEW19.was && NEW19.key(s) === NEW19.snap) undirtyHere19(); else markDirty19(); }",
+    why: 'cancelar un botón nuevo deja el lugar como estaba; si no vuelve a como estaba al abrirlo (o se guardó en el medio), lo que saca cuenta',
   },
+  // Round 7, finding 1: the copy a new button takes was never cleared, and «Put it in the remote» used it without
+  // taking its own; after a Save, cancelling it could take away the mark of a real change (a saved piece removed).
+  // «Put it in the remote» takes its copy as «New button» does, and saving or discarding clears it.
+  {
+    from: "const placeLearned = cm => commit(o => { const c = newCtl('cButton', { name: cmdLabel(cm), cmds: [cm], panel: { form: 'pill' } }); return { controls: packGrid([...o.controls, c], cv.cols), ctlVal: { ...o.ctlVal, ...valsFor([c]) }, dsel: c.id, dnew: c.id, ddone: ['what'], dstep: 'form', dsnap: null }; });",
+    to: "const placeLearned = cm => { NEW19.was = dirtyHere19(); commit(o => { NEW19.snap = NEW19.key(o); const c = newCtl('cButton', { name: cmdLabel(cm), cmds: [cm], panel: { form: 'pill' } }); return { controls: packGrid([...o.controls, c], cv.cols), ctlVal: { ...o.ctlVal, ...valsFor([c]) }, dsel: c.id, dnew: c.id, ddone: ['what'], dstep: 'form', dsnap: null }; }); };",
+    why: 'poner una señal en el control toma su copia, como «Botón nuevo»',
+  },
+  {
+    from: 'function clearDirty19(c = ctxNow()) { if (c) DIRTY[c] = new Set(); paintEdit19(); }',
+    to: 'function clearDirty19(c = ctxNow()) { if (c) DIRTY[c] = new Set(); NEW19.was = true; paintEdit19(); }',
+    why: 'guardar o descartar deja vieja la copia de un botón nuevo',
+  },
+  // Round 7, finding 2: Undo and Redo of the Editor change its pieces, also after a Save.
+  {
+    from: 'onClick=${() => set(o => ({ controls: o.dundo[o.dundo.length - 1], dundo: o.dundo.slice(0, -1), dredo: [...(o.dredo || []), o.controls] }))}',
+    to: 'onClick=${() => { markDirty19(); set(o => ({ controls: o.dundo[o.dundo.length - 1], dundo: o.dundo.slice(0, -1), dredo: [...(o.dredo || []), o.controls] })); }}',
+    why: 'Deshacer cambia las piezas: cuenta',
+  },
+  {
+    from: 'onClick=${() => set(o => ({ controls: o.dredo[o.dredo.length - 1], dredo: o.dredo.slice(0, -1), dundo: [...(o.dundo || []), o.controls] }))}',
+    to: 'onClick=${() => { markDirty19(); set(o => ({ controls: o.dredo[o.dredo.length - 1], dredo: o.dredo.slice(0, -1), dundo: [...(o.dundo || []), o.controls] })); }}',
+    why: 'Rehacer cambia las piezas: cuenta',
+  },
+  // Round 7, finding 3: what only opens, closes or shows a notice counted as a change. A change of the alerts counts
+  // where it is made (a new alert was counted only by the tap on «New alert»); a timer is an action in Home
+  // Assistant, not a change of the plan, like cancelling one.
+  {
+    from: 'const [al, setAl] = useState(',
+    to: 'const [al, setAl0] = useState(',
+    why: 'un cambio de las alertas cuenta',
+    after: 'function AjAlerts19({ toast }) {',
+  },
+  {
+    from: 'const upd = (id, p) => setAl(l => l.map(a => (a.id === id ? { ...a, ...p } : a)));',
+    to: 'const setAl = f => (markDirty19(), setAl0(f));\n  const upd = (id, p) => setAl(l => l.map(a => (a.id === id ? { ...a, ...p } : a)));',
+    why: 'un cambio de las alertas cuenta',
+    after: 'function AjAlerts19({ toast }) {',
+  },
+  ...[
+    [
+      "onClick=${() => { set({ dsel: '', dtab: 'ctl' }); if (typeof go === 'function') go('disenador'); }}>",
+      '«Editar» del control completo',
+    ],
+    ['onClick=${() => setPick(true)}><${Ic} n="plus" s=${16} w=${2.2} />${T(\'Nueva alerta\'', '«Nueva alerta»'],
+    ["onClick=${() => { setOpen(''); toast(T('Alerta guardada.', 'Alert saved.')); }}", 'el Listo de una alerta'],
+    [
+      "onClick=${() => setNt({ dev: 'ac', key: 'off', min: 30 })}",
+      '«Nuevo temporizador»',
+      '<${Drop22} wide value=${nt.dev} groups=${devOpts22()}',
+    ],
+    [
+      "onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}",
+      'el Cancelar de un temporizador nuevo',
+      '<${Drop22} wide value=${nt.dev} groups=${devOpts22()}',
+    ],
+    [
+      'onClick=${() => { autoSet(S => { S.timers = [...S.timers,',
+      'iniciar un temporizador',
+      '<${Drop22} wide value=${nt.dev} groups=${devOpts22()}',
+    ],
+    ["onClick=${() => setEdit(edit === x.id ? '' : x.id)}", 'abrir o cerrar «Renombrar» de un hogar'],
+    ['onClick=${() => set({ dlearnOpen: true })}', '«Aprender una señal»'],
+    ["onClick=${() => toast(T('Descarga una copia del plano y sus espacios.'", '«Exportar», que por ahora sólo avisa,'],
+    ["onClick=${() => toast(T('Trae una copia guardada;", '«Importar», que por ahora sólo avisa,'],
+    [
+      "onClick=${() => toast(T('Duplica el hogar con su plano y sus símbolos.'",
+      '«Duplicar» un hogar, que por ahora sólo avisa,',
+    ],
+    [
+      "onClick=${() => toast(T('Abre el editor de zonas en este espacio.'",
+      '«Dibujar o mover», que por ahora sólo avisa,',
+    ],
+    ["onClick=${() => toast(T('Vuelve a revisar la casa.'", '«Revisar de nuevo», que por ahora sólo avisa,'],
+    // the piece it puts counts by itself (commit), and the tap counted first would hide the place's copy
+    ['onClick=${() => onPlace(cm)}', 'el toque en «Ponerla en el control» (la pieza que pone cuenta sola)'],
+  ].map(([from, what, after]) => ({
+    from,
+    to: 'data-nav="1" ' + from,
+    why: what + ' no es un cambio',
+    ...(after ? { after } : {}),
+  })),
   {
     from: 'const [panels, setPanels] = useState(',
     to: 'const [panels, setPanels0] = useState(',

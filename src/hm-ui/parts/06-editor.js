@@ -471,6 +471,7 @@ function Disenador() {
         dleave: null,
       }));
       if (!NEW19.was && NEW19.key(s) === NEW19.snap) undirtyHere19();
+      else markDirty19();
     } else set({ dnew: '', dstep: '', dsnap: null, dleave: null });
   };
 
@@ -943,8 +944,10 @@ function Disenador() {
     const remote = REMOTES[s.remote];
     const learned = remote ? remote[2] : [];
     const missing = [...new Set(s.controls.flatMap(c => missOf(s, c)))];
-    const placeLearned = cm =>
+    const placeLearned = cm => {
+      NEW19.was = dirtyHere19();
       commit(o => {
+        NEW19.snap = NEW19.key(o);
         const c = newCtl('cButton', { name: cmdLabel(cm), cmds: [cm], panel: { form: 'pill' } });
         return {
           controls: packGrid([...o.controls, c], cv.cols),
@@ -956,6 +959,7 @@ function Disenador() {
           dsnap: null,
         };
       });
+    };
     return html`<div className="col" style=${{ gap: 10 }}>
       ${
         s.dask?.key === 'tpl' &&
@@ -1032,8 +1036,22 @@ function Disenador() {
         <button type="button" className=${cx('sg', mode === 'try' && 'on')} onClick=${() => set({ dmode: 'try' })}><${Ic} n="tap" s=${15} w=${2} />${T('Probar', 'Try')}</button>
       </div>
       <div className="dtools">
-        <button type="button" className="ib" disabled=${!(s.dundo || []).length} onClick=${() => set(o => ({ controls: o.dundo[o.dundo.length - 1], dundo: o.dundo.slice(0, -1), dredo: [...(o.dredo || []), o.controls] }))} title=${T('Deshacer', 'Undo')}><${Ic} n="undo" s=${17} /></button>
-        <button type="button" className="ib" disabled=${!(s.dredo || []).length} onClick=${() => set(o => ({ controls: o.dredo[o.dredo.length - 1], dredo: o.dredo.slice(0, -1), dundo: [...(o.dundo || []), o.controls] }))} title=${T('Rehacer', 'Redo')}><${Ic} n="redo" s=${17} /></button>
+        <button type="button" className="ib" disabled=${!(s.dundo || []).length} onClick=${() => {
+          markDirty19();
+          set(o => ({
+            controls: o.dundo[o.dundo.length - 1],
+            dundo: o.dundo.slice(0, -1),
+            dredo: [...(o.dredo || []), o.controls],
+          }));
+        }} title=${T('Deshacer', 'Undo')}><${Ic} n="undo" s=${17} /></button>
+        <button type="button" className="ib" disabled=${!(s.dredo || []).length} onClick=${() => {
+          markDirty19();
+          set(o => ({
+            controls: o.dredo[o.dredo.length - 1],
+            dredo: o.dredo.slice(0, -1),
+            dundo: [...(o.dundo || []), o.controls],
+          }));
+        }} title=${T('Rehacer', 'Redo')}><${Ic} n="redo" s=${17} /></button>
         <button type="button" className="ib" onClick=${() => {
           if (typeof go === 'function') navBack(() => go('ficha'));
         }} title=${T('Volver', 'Back')} data-x=${T('Volver a la ficha', 'Back to the sheet')}><${Ic} n="chevLeft" s=${18} w=${2} /></button>
@@ -1069,7 +1087,7 @@ function ButtonsMod19({ s, set, select, startNew, placeLearned, open, onToggle }
   return html`<${Mod} id="d-buttons" icon="remote" title=${T('Botones', 'Buttons')} sum=${`${pieces.length} · ${ha ? 'Home Assistant' : remote ? remote[0].toUpperCase() : ''}`} open=${open} onToggle=${onToggle}>
     <${SendBar19} last=${last} setLast=${setLast} />
     <${ButtonsList19} pieces=${pieces} learned=${remote ? remote[2] : []} haOf=${ha ? cm => guessHa(s.kind, cm) && DOMAIN19[s.kind] + '.' + guessHa(s.kind, cm) : null} onSend=${(n, h) => send(n, 'a', h ? { ha: h } : {})} onPlace=${placeLearned} onSelect=${select} onHistory=${() => {}} toast=${t => set({ dtoast: t })} compact />
-    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => startNew(false)}><${Ic} n="plus" s=${16} w=${2.2} />${T('Botón nuevo', 'New button')}</button><button type="button" className="btn" onClick=${() => set({ dlearnOpen: true })}><${Ic} n="rf" s=${16} />${T('Aprender una señal', 'Learn a signal')}</button></div>
+    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => startNew(false)}><${Ic} n="plus" s=${16} w=${2.2} />${T('Botón nuevo', 'New button')}</button><button type="button" className="btn" data-nav="1" onClick=${() => set({ dlearnOpen: true })}><${Ic} n="rf" s=${16} />${T('Aprender una señal', 'Learn a signal')}</button></div>
   <//>`;
 }
 

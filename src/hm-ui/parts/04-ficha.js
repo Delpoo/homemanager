@@ -1673,7 +1673,7 @@ function Devices19({ s, set, K, nRead, toast }) {
     ${
       !s.standalone &&
       s.controls.length > 0 &&
-      html`<div className="fullrow"><span className="tile g"><${Ic} n="remote" s=${17} /></span><span className="col" style=${{ minWidth: 0 }}><b>${T('Control completo', 'Full control')}</b><span className="sub ell">${s.controls.filter(c => c.panel.on).length} ${T('controles', 'controls')} · ${T('junta los botones de todos', 'joins the buttons of all of them')}</span></span><button type="button" className="btn sm pri" onClick=${() => {
+      html`<div className="fullrow"><span className="tile g"><${Ic} n="remote" s=${17} /></span><span className="col" style=${{ minWidth: 0 }}><b>${T('Control completo', 'Full control')}</b><span className="sub ell">${s.controls.filter(c => c.panel.on).length} ${T('controles', 'controls')} · ${T('junta los botones de todos', 'joins the buttons of all of them')}</span></span><button type="button" className="btn sm pri" data-nav="1" onClick=${() => {
         set({ dsel: '', dtab: 'ctl' });
         if (typeof go === 'function') go('disenador');
       }}><${Ic} n="design" s=${14} />${T('Editar', 'Edit')}</button><button type="button" className="ib sm" onClick=${() => {

@@ -779,6 +779,15 @@ test('what really changes something counts, and what only opens or goes back doe
     await page.mouse.up();
     await page.waitForTimeout(400);
   };
+  // Save at the top, as a person saves; another screen by its door
+  const save = async () => {
+    await page.evaluate(() => window.hm.root().querySelector('#tedit-save').click());
+    await page.waitForTimeout(700);
+  };
+  const go = screen => async () => {
+    await page.evaluate(s => window.hm.api().go(s), screen);
+    await page.waitForTimeout(400);
+  };
   const want = {};
   const got = {};
   for (const [name, screen, steps, changed] of [
@@ -878,6 +887,100 @@ test('what really changes something counts, and what only opens or goes back doe
         ['.mhb', 'Devices'],
         ['button', 'Link another device or remote'],
         ['.foot19 .btn', 'Cancel'],
+      ],
+      false,
+    ],
+    [
+      'Sheet: Devices › Link another device or remote › Any entity › Cancel',
+      'ficha',
+      [
+        ['.mhb', 'Devices'],
+        ['button', 'Link another device or remote'],
+        ['.lnk', 'Any entity'],
+        ['.foot19 .btn', 'Cancel'],
+      ],
+      false,
+    ],
+    // round 7: the copy a new button takes went stale after a Save: what a new piece cancelled takes away from a saved
+    // place counts («Put it in the remote» needs learned signals: the walk in the disposable HA has them)
+    [
+      'Editor: New button › a kind › Save › Cancel',
+      'disenador',
+      [
+        ['.grid2 > button.btn', 'New button'],
+        ['.gtiles .gtile.cat'],
+        save,
+        go('disenador'),
+        ['.step-f button', 'Cancel'],
+      ],
+      true,
+    ],
+    // round 7: Undo after a Save changes the pieces
+    [
+      'Editor: drag a piece › Save › Undo',
+      'disenador',
+      [drag('.dstage .cel.edit'), save, go('disenador'), ['button[title="Undo"]']],
+      true,
+    ],
+    // round 7: what only goes somewhere, opens or closes
+    ['Editor: Learn a signal', 'disenador', [['.grid2 > button.btn', 'Learn a signal']], false],
+    [
+      'Sheet: Devices › Full control › Edit, and back to the Sheet',
+      'ficha',
+      [['.mhb', 'Devices'], ['.fullrow button', 'Edit'], go('ficha')],
+      false,
+    ],
+    [
+      'Settings: Alerts › New alert › Close',
+      'ajustes',
+      [['.nbrow', 'Alerts'], ['button', 'New alert'], ['.card .ib.sm[aria-label="Close"]']],
+      false,
+    ],
+    // a new alert counts by itself, now that «New alert» does not
+    [
+      'Settings: Alerts › New alert › a kind',
+      'ajustes',
+      [['.nbrow', 'Alerts'], ['button', 'New alert'], ['.gtiles .gtile']],
+      true,
+    ],
+    [
+      'Settings: When → Do › New timer › Cancel',
+      'ajustes',
+      [
+        ['.nbrow', 'When → Do'],
+        ['button', 'New timer'],
+        ['.foot19 .btn', 'Cancel'],
+      ],
+      false,
+    ],
+    // a timer is an action in Home Assistant, not a change of the plan
+    [
+      'Settings: When → Do › New timer › Start',
+      'ajustes',
+      [
+        ['.nbrow', 'When → Do'],
+        ['button', 'New timer'],
+        ['.foot19 .btn.pri', 'Start'],
+      ],
+      false,
+    ],
+    // buttons that for now only show a notice
+    [
+      'Settings: Plan and spaces › Export, Import',
+      'ajustes',
+      [
+        ['.nbrow', 'Plan and spaces'],
+        ['button', 'Export'],
+        ['button', 'Import'],
+      ],
+      false,
+    ],
+    [
+      'Settings: Home status › Check again',
+      'ajustes',
+      [
+        ['.nbrow', 'Home status'],
+        ['button', 'Check again'],
       ],
       false,
     ],

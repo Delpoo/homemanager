@@ -98,11 +98,35 @@ function leaveAgain19() {
 const NEW19 = {
   was: true,
 
+  ed: new Set([
+    'ctlVal',
+    'dask',
+    'dcat',
+    'dcatFor',
+    'dctl',
+    'ddone',
+    'dhelp',
+    'dlearn',
+    'dlearnName',
+    'dlearnOpen',
+    'dleave',
+    'dmode',
+    'dnew',
+    'dnewPlan',
+    'dredo',
+    'dsel',
+    'dsnap',
+    'dsrc',
+    'dstep',
+    'dtab',
+    'dtoast',
+    'dundo',
+  ]),
   key: o =>
     JSON.stringify(
       Object.keys(o)
         .sort()
-        .filter(k => k !== 'ctlVal' && (k === 'design' || !/^d[a-z]/.test(k)))
+        .filter(k => !NEW19.ed.has(k))
         .map(k => [k, k === 'controls' ? o.controls.filter(x => x.id !== o.dnew) : o[k]]),
     ),
 };
@@ -2438,7 +2462,7 @@ function ButtonsList19({ pieces, learned, haOf, onSend, onPlace, onSelect, onHis
     ${
       unused.length > 0 &&
       html`<div className="sec"><span>${T('Señales sin usar', 'Unused signals')} · ${unused.length}</span></div>
-    <${SBox24} cls="card" max="min(32vh, 260px)">${unused.map(cm => html`<div key=${cm} className="li lrow"><i className="led free"></i><span className="col" style=${{ minWidth: 0 }}><span className="ell">${cmdLabel(cm)}</span><span className="sub">${T('Aprendida, sin botón en el control', 'Learned, no button in the remote')}</span></span><span className="row" style=${{ gap: 2 }}><button type="button" className="ib sm" onClick=${() => onSend(cmdLabel(cm))} title=${T('Probar', 'Try')} aria-label=${T('Probar', 'Try')}><${Ic} n="send" s=${15} /></button>${onPlace && html`<button type="button" className="ib sm on" onClick=${() => onPlace(cm)} title=${T('Ponerla en el control', 'Put it in the remote')} aria-label=${T('Ponerla en el control', 'Put it in the remote')}><${Ic} n="plus" s=${15} w=${2.2} /></button>`}</span></div>`)}<//>`
+    <${SBox24} cls="card" max="min(32vh, 260px)">${unused.map(cm => html`<div key=${cm} className="li lrow"><i className="led free"></i><span className="col" style=${{ minWidth: 0 }}><span className="ell">${cmdLabel(cm)}</span><span className="sub">${T('Aprendida, sin botón en el control', 'Learned, no button in the remote')}</span></span><span className="row" style=${{ gap: 2 }}><button type="button" className="ib sm" onClick=${() => onSend(cmdLabel(cm))} title=${T('Probar', 'Try')} aria-label=${T('Probar', 'Try')}><${Ic} n="send" s=${15} /></button>${onPlace && html`<button type="button" className="ib sm on" data-nav="1" onClick=${() => onPlace(cm)} title=${T('Ponerla en el control', 'Put it in the remote')} aria-label=${T('Ponerla en el control', 'Put it in the remote')}><${Ic} n="plus" s=${15} w=${2.2} /></button>`}</span></div>`)}<//>`
     }
   </div>`;
 }
@@ -2534,6 +2558,7 @@ function hmDialog19({ icon = 'warn', title, text, list, buttons }) {
 
 function clearDirty19(c = ctxNow()) {
   if (c) DIRTY[c] = new Set();
+  NEW19.was = true;
   paintEdit19();
 }
 
