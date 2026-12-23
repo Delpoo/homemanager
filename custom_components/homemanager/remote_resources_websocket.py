@@ -59,6 +59,8 @@ def ws_resources(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         vol.Optional("state"): {str: vol.Any(bool, str, int, float)},
         vol.Optional("layout"): vol.Any(None, vol.All(list, vol.Length(max=160))),
         vol.Optional("program_id"): ID, vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
+        # Stage 5 · `resend`: how many times (1-3) and the pause after each signal (ms); checked by the model.
+        vol.Optional("times"): int, vol.Optional("gap_ms"): int,
     },
     # Optional: the `updated_at` the client read (remotes/absolute/state). With it, a control changed in
     # between is not touched (`revision_conflict`) and the answer adds `updated_at`.

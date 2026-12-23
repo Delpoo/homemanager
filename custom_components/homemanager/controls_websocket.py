@@ -12,7 +12,9 @@ saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remote
   (`rf/parts/save` generalized; that one keeps working for RF remotes as it was), administrators;
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
   save the favourite, POWERFUL); `remotes/absolute` stays the administrator's command;
-- `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control.
+- `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control;
+- `remotes/resend` (stage 5): «Resend state» of any control: a full-state air's state as one signal, a learned or
+  Home Assistant control's buttons one by one, or a Home Assistant climate's state through `climate.*`; readers.
 """
 
 from __future__ import annotations
@@ -97,7 +99,8 @@ def _still_reader(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (ws_controls, ws_controls_subscribe, ws_press, ws_control_get, ws_control_save, ws_control_delete,
-                    ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe, ws_control_parts_save):
+                    ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe, ws_control_parts_save,
+                    ws_resend):
         websocket_api.async_register_command(hass, command)
 
 
@@ -271,6 +274,9 @@ async def ws_control_learn(hass: HomeAssistant, connection: websocket_api.Active
     vol.Optional("fields", default=dict): {
         vol.Optional("state"): {str: vol.Any(bool, str, int, float)},
         vol.Optional("program_id"): ITEM_ID,
+        # Stage 5 · `resend`: 1 to 3 times, with a pause of 200 to 2000 ms after each signal.
+        vol.Optional("times"): int,
+        vol.Optional("gap_ms"): int,
     },
 })
 @websocket_api.async_response
@@ -342,5 +348,51 @@ async def ws_control_parts_save(hass: HomeAssistant, connection: websocket_api.A
                                                                msg.get("expected_updated_at", NOT_SENT)),
                                       "HomeManager control parts")
         return await asyncio.shield(task)
+
+    await _send(connection, msg["id"], work())
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/resend",
+    # One of: a full-state air (its state as one signal), a control's buttons one by one, a climate of Home Assistant.
+    vol.Exclusive("absolute_id", "what"): ITEM_ID,
+    vol.Exclusive("control_id", "what"): CONTROL_ID,
+    vol.Exclusive("entity_id", "what"): TARGET_ID,
+    # With control_id: the buttons that make the state, in the order they are sent.
+    vol.Optional("buttons"): vol.All([ITEM_ID], vol.Length(min=1, max=12)),
+    # With entity_id: what of the climate's state is sent again (all when left out).
+    vol.Optional("parts"): vol.All([vol.In(("mode", "temperature", "fan", "swing"))], vol.Length(min=1, max=4)),
+    # 1 to 3 times (1 when left out), with a pause of 200 to 2000 ms (500) after each signal or action.
+    vol.Optional("times"): int,
+    vol.Optional("gap_ms"): int,
+})
+@websocket_api.async_response
+async def ws_resend(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Stage 5 · «Resend state», for readers as `remotes/press`. Answers {result: "sent", via, how: full|each|climate,
+    sent: how many signals or actions went}, plus `services` for a climate and `control` for a full-state air (as
+    `remotes/absolute/state` gives it)."""
+    if not _read_allowed(hass, connection, msg["id"]):
+        return
+    options = {key: msg[key] for key in ("times", "gap_ms") if key in msg}
+
+    async def work() -> dict[str, Any]:
+        if "absolute_id" in msg:
+            manager = _absolute(hass)
+            times = options.get("times", 1)
+            task = hass.async_create_task(manager.async_command("resend", msg["absolute_id"], options),
+                                          "HomeManager resend state")
+            await asyncio.shield(task)
+            control = next((item for item in manager.reader_state()["controls"] if item["id"] == msg["absolute_id"]), {})
+            return {"result": "sent", "via": "ir", "how": "full", "sent": times, "control": control}
+        controls = _controls(hass)
+        if "control_id" in msg:
+            if "buttons" not in msg:
+                raise ModelError("invalid_resend", "name the buttons to send, in order")
+            job = controls.async_resend_buttons(msg["control_id"], msg["buttons"], options, connection.context(msg))
+        elif "entity_id" in msg:
+            job = controls.async_resend_climate(msg["entity_id"], msg.get("parts"), options, connection.context(msg))
+        else:
+            raise ModelError("invalid_resend", "name a full-state air, a control or a climate")
+        return await asyncio.shield(hass.async_create_task(job, "HomeManager resend state"))
 
     await _send(connection, msg["id"], work())

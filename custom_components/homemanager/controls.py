@@ -26,7 +26,10 @@ all `''` for a loose button; a button with two roles is listed once per role. IR
 the schema's names (`partKind`, `partEntity`, `hasSignal`).
 
 Stage 5 · `async_put_parts` saves the parts of any learned control, IR or RF (`remotes/control/parts/save`);
-a Home Assistant control has none: it is made of Home Assistant entities already.
+a Home Assistant control has none: it is made of Home Assistant entities already. «Resend state»
+(`remotes/resend`) sends a state again button by button with a pause (`async_resend_buttons`), or through the
+`climate.*` actions of a Home Assistant climate (`async_resend_climate`); a full-state air sends it as one
+signal (absolute_remotes.py).
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.climate.const import ClimateEntityFeature
 from homeassistant.core import Context, HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound, Unauthorized
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -50,6 +54,7 @@ from .app_validation import RF_ROLE_FUNCTIONS
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
+from .absolute_remotes import resend_options, signal_seconds
 from .ir import IrManager
 from .ir_model import IrRemote
 from .piece_look import ICON as PIECE_ICON, MAX_WANTED, wanted_ids
@@ -71,6 +76,10 @@ TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 MAX_TARGETS = 20
 MAX_DATA_BYTES = 8192
 WANTED_NAME = 40
+# Stage 5 · «Resend state» button by button: at most this many buttons, sent 1 to 3 times.
+MAX_RESEND_BUTTONS = 12
+# The climate's parts «Resend state» may send, in the order it sends them (after `climate.turn_on`).
+CLIMATE_PARTS = ("mode", "temperature", "fan", "swing")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -265,6 +274,8 @@ class HmControls:
         self.writable = True
         self.lock = asyncio.Lock()
         self.listeners: set[Callable[[], None]] = set()
+        # The pause between the signals or actions of «Resend state» (tests record it).
+        self.sleep: Callable[[float], Any] = asyncio.sleep
 
     async def async_load(self) -> None:
         """Unreadable data never stops HomeManager: its controls are left out and it is not written."""
@@ -477,6 +488,94 @@ class HmControls:
             raise ModelError("invalid_ha_command", "Home Assistant does not accept this action's target or data") from None
         except HomeAssistantError:
             raise ModelError("ha_command_failed", "Home Assistant could not run the action") from None
+
+    # Resending a state (stage 5) --------------------------------------------
+
+    def _pause_after(self, source: str, ident: str, button_id: str) -> float:
+        """Seconds an IR button's signal lasts: the next one waits for it to end (the emitter is busy until then)."""
+        if source != "ir":
+            return 0.0
+        button = self._library.ir_remote(ident).buttons.get(button_id)
+        return signal_seconds(button.signal) if button else 0.0
+
+    async def async_resend_buttons(self, control_id: str, buttons: list[str], options: dict[str, Any],
+                                   context: Context) -> dict[str, Any]:
+        """«Resend state» button by button: these buttons of the control, in order, each after the previous one
+        ended and the pause passed (`gap_ms`, 200–2000, 500 when left out), the whole series 1 to 3 times
+        (`times`). Every button is checked before anything is sent."""
+        times, gap_ms = resend_options(options)
+        if not isinstance(buttons, list) or not 1 <= len(buttons) <= MAX_RESEND_BUTTONS:
+            raise ModelError("invalid_resend", f"resend 1 to {MAX_RESEND_BUTTONS} buttons")
+        source, ident, record = self._backing(control_id)
+        for button_id in buttons:
+            if source == "rf":
+                remote = self._rf.library.get(ident)
+                if button_id not in remote.buttons:
+                    self._no_signal(remote.layout, button_id)
+            elif source == "ir":
+                remote = self._library.ir_remote(ident)
+                if button_id not in remote.buttons:
+                    self._no_signal(remote.layout, button_id)
+            else:
+                assert record is not None
+                if button_id not in record["buttons"]:
+                    raise ModelError("button_not_found", "unknown button")
+                if "service" not in record["buttons"][button_id]:
+                    raise ModelError("no_signal", "this button has no signal or action yet")
+        sent = 0
+        pause = 0.0
+        for _round in range(times):
+            for button_id in buttons:
+                if sent:
+                    await self.sleep(pause + gap_ms / 1000)
+                result = await self.async_press(control_id, button_id, context)
+                pause = self._pause_after(source, ident, button_id)
+                sent += 1
+        return {"result": "sent", "via": result["via"], "how": "each", "sent": sent}
+
+    async def async_resend_climate(self, entity_id: str, parts: list[str] | None, options: dict[str, Any],
+                                   context: Context) -> dict[str, Any]:
+        """«Resend state» of a Home Assistant climate: its own state again through its `climate.*` actions, with
+        the context of whoever asked (Home Assistant checks their rights): `climate.turn_off` when it is off, else
+        `climate.turn_on`, `set_hvac_mode`, `set_temperature`, `set_fan_mode` and `set_swing_mode`, each only when
+        the climate supports it and `parts` (mode, temperature, fan, swing; all when left out) asks for it."""
+        times, gap_ms = resend_options(options)
+        wanted = set(CLIMATE_PARTS if parts is None else parts)
+        if not wanted <= set(CLIMATE_PARTS):
+            raise ModelError("invalid_resend", f"a climate resends {', '.join(CLIMATE_PARTS)}")
+        state = self.hass.states.get(entity_id) if isinstance(entity_id, str) and entity_id.startswith("climate.") else None
+        if state is None or state.state in ("unavailable", "unknown"):
+            raise ModelError("entity_not_found", "that climate is not available in Home Assistant")
+        features = ClimateEntityFeature(state.attributes.get("supported_features") or 0)
+        attributes = state.attributes
+        calls: list[tuple[str, dict[str, Any]]] = []
+        if state.state == "off":
+            calls.append(("turn_off", {}) if ClimateEntityFeature.TURN_OFF in features else ("set_hvac_mode", {"hvac_mode": "off"}))
+        else:
+            if ClimateEntityFeature.TURN_ON in features:
+                calls.append(("turn_on", {}))
+            if "mode" in wanted:
+                calls.append(("set_hvac_mode", {"hvac_mode": state.state}))
+            if "temperature" in wanted:
+                if ClimateEntityFeature.TARGET_TEMPERATURE in features and attributes.get("temperature") is not None:
+                    calls.append(("set_temperature", {"temperature": attributes["temperature"]}))
+                elif (ClimateEntityFeature.TARGET_TEMPERATURE_RANGE in features
+                      and None not in (attributes.get("target_temp_low"), attributes.get("target_temp_high"))):
+                    calls.append(("set_temperature", {"target_temp_low": attributes["target_temp_low"],
+                                                      "target_temp_high": attributes["target_temp_high"]}))
+            if "fan" in wanted and ClimateEntityFeature.FAN_MODE in features and attributes.get("fan_mode") is not None:
+                calls.append(("set_fan_mode", {"fan_mode": attributes["fan_mode"]}))
+            if "swing" in wanted and ClimateEntityFeature.SWING_MODE in features and attributes.get("swing_mode") is not None:
+                calls.append(("set_swing_mode", {"swing_mode": attributes["swing_mode"]}))
+        sent = 0
+        for _round in range(times):
+            for service, data in calls:
+                if sent:
+                    await self.sleep(gap_ms / 1000)
+                await self._run({"service": f"climate.{service}", "data": data, "target": {"entity_id": entity_id}}, context)
+                sent += 1
+        return {"result": "sent", "via": "ha", "how": "climate", "sent": sent,
+                "services": [f"climate.{service}" for service, _ in calls]}
 
     async def async_press_entity(self, ident: str, button_id: str, context: Context | None) -> None:
         """A `button` entity of a Home Assistant control (button.py): the caller's context goes on."""

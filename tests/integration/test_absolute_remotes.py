@@ -1,13 +1,14 @@
-"""Verify absolute Mitsubishi state, local adapters, and persistent schedule dispatch."""
-from datetime import UTC, datetime
+"""Verify absolute Mitsubishi state, local adapters, and sends through the air's Home Assistant buttons
+(stage 5: the server's own schedules moved to Home Assistant automations)."""
 from unittest.mock import Mock
 
+from homeassistant.exceptions import HomeAssistantError
 import pytest
 
 from custom_components.homemanager.absolute_profiles import (
     MITSUBISHI, checksum, decode_frame, decode_signal, encode_frame, encode_signal,
 )
-from custom_components.homemanager.absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes, occurrence
+from custom_components.homemanager.absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
 from custom_components.homemanager.errors import ModelError
 from custom_components.homemanager.ir_proxy import IrProxy
 from custom_components.homemanager.remote_catalog import parse_catalog
@@ -63,7 +64,7 @@ async def _call(client, suffix, **fields):
     return result["result"]
 
 
-async def test_import_and_create_absolute_schedule_persist_with_explicit_power(
+async def test_import_and_create_absolute_then_turn_off_with_its_button_persists_the_request(
     hass, setup_integration, hass_ws_client, hass_storage, monkeypatch,
 ):
     monkeypatch.setattr(IrProxy, "devices", lambda self: {"receivers": [], "emitters": [{"id": TX, "name": "Synthetic"}]})
@@ -86,39 +87,39 @@ async def test_import_and_create_absolute_schedule_persist_with_explicit_power(
         "remote_id": saved["id"], "button_id": saved["buttons"][0]["id"], "emitter": TX,
     })
     assert "seed" not in created and created["requested"] is None
-    control = await _call(admin, "absolute", command="schedule", control_id=created["id"], fields={
-        "days": [2], "zone": "UTC", "time": "12:34", "power": False, "state": created["state"],
-    })
+    # Stage 5 · the planned exception: schedules are Home Assistant automations of the air's buttons now.
+    assert created["schedules"] == []
+    await admin.send_json_auto_id({"type": "homemanager/remotes/absolute", "command": "schedule", "control_id": created["id"],
+                                   "fields": {"days": [2], "zone": "UTC", "time": "12:34", "power": False, "state": created["state"]}})
+    assert (await admin.receive_json())["error"]["code"] == "schedules_moved"
+    assert "schedules" not in hass_storage["homemanager.absolute_remotes"]["data"]["controls"][created["id"]]
+    await hass.async_block_till_done()
     send.assert_not_called()
-    now = datetime(2026, 11, 11, 12, 34, tzinfo=UTC)
-    assert occurrence(control["schedules"][0], now)
-    absolute: AbsoluteRemotes = hass.data[DATA_ABSOLUTE]
-    await absolute.async_tick(now)
-    await absolute.async_tick(now)
+    await hass.services.async_call("button", "press", {"entity_id": "button.synthetic_ac_turn_off"}, blocking=True)
     assert send.call_count == 1
     assert not decode_frame(decode_signal(send.call_args.args[1]))["power"]
+    absolute: AbsoluteRemotes = hass.data[DATA_ABSOLUTE]
     result = absolute.resources()["controls"][0]
-    assert result["requested"]["status"] == "sent"
-    assert result["schedules"][0]["result"] == "sent"
+    assert result["requested"]["status"] == "sent" and result["state"]["power"] is False
     assert hass_storage["homemanager.absolute_remotes"]["data"]["controls"][created["id"]]["requested"]["state"]["power"] is False
     assert await hass.config_entries.async_reload(setup_integration.entry_id)
     await hass.async_block_till_done()
     restored = hass.data[DATA_ABSOLUTE]
-    assert restored.resources()["controls"][0]["schedules"][0]["result"] == "sent"
-    await restored.async_tick(now)
+    assert restored.resources()["controls"][0]["requested"]["status"] == "sent"
     assert send.call_count == 1
 
 
-async def test_an_emitter_that_fails_unexpectedly_does_not_stop_other_schedules(
+async def test_an_emitter_that_fails_on_one_air_does_not_stop_another(
     hass, setup_integration, hass_ws_client, monkeypatch,
 ):
+    """An automation pressing two airs' buttons: the first emitter failing leaves the second one working."""
     monkeypatch.setattr(IrProxy, "devices", lambda self: {"receivers": [], "emitters": [{"id": TX, "name": "Synthetic"}]})
     calls = []
 
     def send(self, emitter, signal, **kwargs):
         calls.append(emitter)
         if len(calls) == 1:
-            raise RuntimeError("emitter not ready")
+            raise ModelError("ir_emitter_unavailable", "emitter not ready")
 
     monkeypatch.setattr(IrProxy, "send", send)
     admin = await hass_ws_client(hass)
@@ -128,18 +129,17 @@ async def test_an_emitter_that_fails_unexpectedly_does_not_stop_other_schedules(
     saved = (await _call(admin, "resources"))["learned"][0]
     assert imported["added"] == 1
     for name in ("First AC", "Second AC"):
-        created = await _call(admin, "absolute", command="create", fields={
+        await _call(admin, "absolute", command="create", fields={
             "profile": MITSUBISHI, "name": name, "brand": "Example", "model": "144",
             "remote_id": saved["id"], "button_id": saved["buttons"][0]["id"], "emitter": TX,
         })
-        await _call(admin, "absolute", command="schedule", control_id=created["id"], fields={
-            "days": [2], "zone": "UTC", "time": "12:34", "power": True, "state": created["state"],
-        })
-    absolute: AbsoluteRemotes = hass.data[DATA_ABSOLUTE]
-    await absolute.async_tick(datetime(2026, 11, 11, 12, 34, tzinfo=UTC))
+    await hass.async_block_till_done()
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("button", "press", {"entity_id": "button.first_ac_turn_on"}, blocking=True)
+    await hass.services.async_call("button", "press", {"entity_id": "button.second_ac_turn_on"}, blocking=True)
     assert len(calls) == 2
-    results = sorted(row["schedules"][0]["result"] for row in absolute.resources()["controls"])
-    assert results == ["send_failed", "sent"]
+    results = {row["name"]: row["requested"] for row in hass.data[DATA_ABSOLUTE].resources()["controls"]}
+    assert results["First AC"] is None and results["Second AC"]["status"] == "sent"
 
 
 async def test_programs_of_the_air_are_whole_states_run_with_one_tap(
