@@ -316,7 +316,8 @@ class HmControls:
         return (device.name_by_user or device.name or node) if device else node
 
     def _ir_name(self, emitter: str | None) -> str | None:
-        return next((row["name"] for row in self._ir.devices()["emitters"] if row["id"] == emitter), None)
+        # A disconnected emitter keeps its name (ir_proxy lists it offline).
+        return next((row["name"] for row in self._ir.devices(offline=True)["emitters"] if row["id"] == emitter), None)
 
     @staticmethod
     def _row(button_id: str, name: str, icon: str | None, fn: str | None, has_signal: bool,

@@ -9,6 +9,7 @@ from hashlib import sha256
 from time import monotonic
 from typing import TYPE_CHECKING
 
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
@@ -37,6 +38,8 @@ class _Proxy:
     registry_id: str | None
     device: str | None
     device_name: str
+    # False while its node is disconnected: ESPHome keeps the entry loaded and the entities described.
+    connected: bool = True
 
 
 class IrProxy:
@@ -46,7 +49,9 @@ class IrProxy:
         self.hass = hass
         self._busy_until: dict[str, float] = {}
 
-    def _targets(self) -> Iterator[_Proxy]:
+    def _targets(self, *, offline: bool = False) -> Iterator[_Proxy]:
+        """The IR emitters and receivers of connected nodes; with `offline`, also those of disconnected ones
+        (`connected` false), which are listed but never used."""
         entries = self.hass.config_entries.async_loaded_entries("esphome")
         if not entries:
             return
@@ -58,7 +63,7 @@ class IrProxy:
         registry = er.async_get(self.hass)
         for entry in entries:
             runtime = getattr(entry, "runtime_data", None)
-            if runtime is None or not runtime.available or runtime.device_info is None:
+            if runtime is None or runtime.device_info is None or not (runtime.available or offline):
                 continue
             for info in runtime.info.get(InfraredInfo, {}).values():
                 identity = build_device_unique_id(runtime.device_info.mac_address, info)
@@ -84,6 +89,7 @@ class IrProxy:
                     registry_id=entity.id if entity else None,
                     device=entity.device_id if entity else None,
                     device_name=device_name or name,
+                    connected=bool(runtime.available),
                 )
 
     def devices(self) -> dict[str, list[dict[str, str | None]]]:
@@ -92,6 +98,21 @@ class IrProxy:
         for target in sorted(self._targets(), key=lambda item: (item.name.casefold(), item.proxy_id)):
             # `device` (Home Assistant device id) and `device_name` let the Devices
             # page show each physical board once, with its RF and IR capabilities.
+            summary = {"id": target.proxy_id, "name": target.name, "device": target.device, "device_name": target.device_name}
+            if target.can_receive:
+                receivers.append(summary)
+            if target.can_send:
+                emitters.append(summary)
+        return {"receivers": receivers, "emitters": emitters}
+
+    def offline_devices(self) -> dict[str, list[dict[str, str | None]]]:
+        """The IR emitters and receivers of disconnected nodes, as `devices()` lists the others: the devices
+        list shows them offline instead of leaving them out."""
+        receivers = []
+        emitters = []
+        for target in sorted(self._targets(offline=True), key=lambda item: (item.name.casefold(), item.proxy_id)):
+            if target.connected:
+                continue
             summary = {"id": target.proxy_id, "name": target.name, "device": target.device, "device_name": target.device_name}
             if target.can_receive:
                 receivers.append(summary)

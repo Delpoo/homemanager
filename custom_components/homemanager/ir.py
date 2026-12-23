@@ -47,8 +47,15 @@ class IrManager:
         self._save_lock = asyncio.Lock()
         self._diagnostic_receivers: set[str] = set()
 
-    def devices(self) -> dict[str, Any]:
-        return self._proxy.devices()
+    def devices(self, *, offline: bool = False) -> dict[str, Any]:
+        """The emitters and receivers that can be used now. With `offline` (the devices list), also those of
+        a disconnected node, marked `online: false`; the others are listed as before."""
+        if not offline:
+            return self._proxy.devices()
+        online, away = self._proxy.devices(), self._proxy.offline_devices()
+        return {kind: sorted([*online[kind], *({**row, "online": False} for row in away[kind])],
+                             key=lambda row: (str(row["name"]).casefold(), row["id"]))
+                for kind in ("receivers", "emitters")}
 
     def _forget_candidate(self, candidate_id: str) -> None:
         if candidate := self._candidates.pop(candidate_id, None):

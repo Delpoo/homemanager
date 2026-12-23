@@ -29,8 +29,9 @@ import secrets
 import time
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
@@ -73,6 +74,14 @@ ECHO_OPEN_TIMEOUT_SECONDS = 1.0
 
 def _now() -> float:
     return time.monotonic()
+
+
+def entry_online(entry: ConfigEntry) -> bool:
+    """Whether an ESPHome node is connected. Its config entry stays loaded while the device is away, so the
+    entry's state is not enough: ESPHome's runtime data says whether the API connection is up."""
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
+    return getattr(getattr(entry, "runtime_data", None), "available", True) is not False
 
 
 @dataclass
@@ -256,7 +265,8 @@ class RfManager:
     # Transmitters and ESPHome devices -------------------------------------
 
     def transmitters(self) -> list[dict[str, Any]]:
-        """ESPHome devices that expose the HomeManager send action."""
+        """ESPHome devices that expose the HomeManager send action. A disconnected node keeps its actions
+        registered, as ESPHome does: it stays in the list with `online: false` and sends nothing."""
         found = []
         for service in sorted(self.hass.services.async_services_for_domain("esphome")):
             if not service.endswith(f"_{SEND_ACTION}"):
@@ -269,6 +279,7 @@ class RfManager:
                     "name": (device.name_by_user or device.name) if device else node,
                     "device_id": device.id if device else None,
                     "can_capture": self.hass.services.has_service("esphome", f"{node}_{CAPTURE_ACTION}"),
+                    "online": not self.node_offline(node),
                 }
             )
         return found
@@ -290,7 +301,7 @@ class RfManager:
                     "device_id": device.id if device else None,
                     "manufacturer": device.manufacturer if device else None,
                     "model": device.model if device else None,
-                    "online": entry.state is ConfigEntryState.LOADED,
+                    "online": entry_online(entry),
                     "has_package": self.hass.services.has_service("esphome", f"{node}_{SEND_ACTION}"),
                     "can_capture": self.hass.services.has_service("esphome", f"{node}_{CAPTURE_ACTION}"),
                 }
@@ -317,13 +328,28 @@ class RfManager:
         slugs = sorted((addon.get("state") != "started", str(addon.get("slug"))) for addon in addons if "esphome" in str(addon.get("slug", "")))
         return f"/hassio/ingress/{slugs[0][1]}" if slugs else None
 
-    def _device(self, node: str) -> dr.DeviceEntry | None:
-        registry = dr.async_get(self.hass)
+    def _entry(self, node: str) -> ConfigEntry | None:
         for entry in self.hass.config_entries.async_entries("esphome"):
             if str(entry.data.get("device_name", "")).replace("-", "_") == node:
-                devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
-                return devices[0] if devices else None
+                return entry
         return None
+
+    def _device(self, node: str) -> dr.DeviceEntry | None:
+        entry = self._entry(node)
+        if entry is None:
+            return None
+        devices = dr.async_entries_for_config_entry(dr.async_get(self.hass), entry.entry_id)
+        return devices[0] if devices else None
+
+    def node_offline(self, node: str) -> bool:
+        """Whether ESPHome says the node is disconnected (its runtime data, while the entry stays loaded).
+        A node HomeManager knows nothing more about is not called offline: only its action tells."""
+        entry = self._entry(node)
+        return entry is not None and getattr(getattr(entry, "runtime_data", None), "available", None) is False
+
+    def node_name(self, node: str) -> str:
+        device = self._device(node)
+        return (device.name_by_user or device.name or node) if device else node
 
     def _require(self, node: str, action: str) -> None:
         if not self.hass.services.has_service("esphome", f"{node}_{action}"):
@@ -424,11 +450,20 @@ class RfManager:
     # Sending ------------------------------------------------------------
 
     async def _send(self, transmitter: str, protocol: int, bits: str, pulse_us: int, repeats: int, wait_us: int) -> None:
+        """A press or a trial. A node that is away answers `transmitter_offline`, and an action Home Assistant
+        could not run `transmitter_failed`: codes of HomeManager's own, never Home Assistant's error."""
         self._require(transmitter, SEND_ACTION)
+        if self.node_offline(transmitter):
+            raise ModelError("transmitter_offline", f"{transmitter} is not connected")
         # One transmission at a time per transmitter: a second press waits
         # instead of interleaving its frames with the first one.
         async with self._locks.setdefault(transmitter, asyncio.Lock()):
-            await self._dispatch(transmitter, protocol, bits, pulse_us, repeats, wait_us)
+            try:
+                await self._dispatch(transmitter, protocol, bits, pulse_us, repeats, wait_us)
+            except HomeAssistantError:
+                if self.node_offline(transmitter):
+                    raise ModelError("transmitter_offline", f"{transmitter} is not connected") from None
+                raise ModelError("transmitter_failed", f"{transmitter} did not accept the transmission") from None
 
     async def _dispatch(self, transmitter: str, protocol: int, bits: str, pulse_us: int, repeats: int, wait_us: int) -> None:
         await self.hass.services.async_call(
@@ -503,7 +538,7 @@ class RfManager:
     async def _listen_for(self, code: str) -> _Echo:
         """Opens a short receive window on every receiver with the package and
         listens for `code`. Receivers already learning keep their own window."""
-        nodes = [item["id"] for item in self.transmitters() if item["can_capture"]]
+        nodes = [item["id"] for item in self.transmitters() if item["can_capture"] and item["online"]]
         devices = {node: self._device(node) for node in nodes}
         echo = _Echo(self, code, {device.id: (device.name_by_user or device.name or node) for node, device in devices.items() if device})
 

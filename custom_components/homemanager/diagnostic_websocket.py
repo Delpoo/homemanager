@@ -109,7 +109,11 @@ async def ws_rf_test(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     try:
         result = await _manager(hass).async_rf_test(msg["remote_id"], msg["button_id"])
     except ModelError as error:
-        connection.send_error(msg["id"], error.code, str(error))
+        if error.code in ("transmitter_offline", "transmitter_failed"):
+            # rf.py names these now; this command keeps answering as it did.
+            connection.send_error(msg["id"], "diagnostic_send_failed", "the transmitter did not accept the request")
+        else:
+            connection.send_error(msg["id"], error.code, str(error))
     except HomeAssistantError:
         connection.send_error(msg["id"], "diagnostic_send_failed", "the transmitter did not accept the request")
     else:
