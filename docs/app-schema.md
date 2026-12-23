@@ -8,8 +8,8 @@ port of the v24 mockup.
   `SYMBOL_TYPES`, `FIELD_DEFAULTS`, `TYPE_KEYS`, `FULL_KEYS`, `withDefaults`, `normalizeHome`,
   `validateHome`, `resolveKey`).
 - **The same checks on the server:** `custom_components/homemanager/app_validation.py`
-  (`FIELD_DEFAULTS`, `TYPE_KEYS`, `with_defaults`, `normalize_home`, `validate_home`). No websocket command uses it yet;
-  `app/home/save` will (stage 3).
+  (`FIELD_DEFAULTS`, `TYPE_KEYS`, `with_defaults`, `normalize_home`, `validate_home`). `app/home/save`
+  uses it ([app-home.md](app-home.md): the commands, the revision, the version check and the images).
 - **Fixtures both run over:** `tests/fixtures/app-schema/`, `tests/fixtures/world-demo.json` and,
   for the demo's Home Assistant, `tests/fixtures/world-demo-ha.json` (see
   [Fixtures and tests](#fixtures-and-tests)).
@@ -134,10 +134,11 @@ home saved today must load tomorrow.
 - **A new value of a list** (a hero scene, a block type, a symbol type) needs no default: old
   homes simply do not use it.
 - **A tab older than the program.** A tab left open across an update runs the old program.
-  `app/home/save` (stage 3) sends the program's version with the home and the server refuses a
-  save from another version: the interface says «Recargá la página» and nothing is lost. A browser
-  that receives a home its own `validateHome` rejects (a newer home it does not know) offers to
-  reload instead of showing an error.
+  `app/home/save`, `delete` and `move` send the program's version (`app_version`, the release)
+  and the server refuses a write from another one with `version_mismatch`
+  ([app-home.md](app-home.md#a-tab-older-than-the-program)): the interface says «Recargá la
+  página» and nothing is lost. A browser that receives a home its own `validateHome` rejects (a
+  newer home it does not know) offers to reload instead of showing an error.
 - **Only a change that cannot be filled** (a field that changes meaning or shape) bumps
   `schemaVersion`, with an upgrade step from the previous version in both languages. («Sin
   migraciones» is about the old app's homes, not about this format.)
@@ -284,7 +285,8 @@ rule): the main entity's object id (`climate.lounge_ac` → `lounge_ac`), else t
 with the id cut to leave room for it (64 in all). It never changes afterwards, even when the
 entity does.
 
-**A portable symbol's space.** `app/home/move` (stage 3) sends only positions; for a portable
+**A portable symbol's space.** `app/home/move`
+([app-home.md](app-home.md#moving-a-portable-symbol)) sends only positions; for a portable
 symbol the server sets `space` to the space whose zone holds the new position. A symbol outside
 every zone keeps the space it had, as «Revisar espacios» allows (m:9367). Where zones overlap (a
 closet inside a bedroom) the smallest zone wins; with equal areas, the later space in `spaces`.

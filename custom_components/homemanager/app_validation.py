@@ -1,8 +1,8 @@
 """Home document of the new program (schemaVersion 1), checked the same way as the browser.
 
 docs/app-schema.md explains every field. src/hm-ui/model/schema.ts holds the same rules; both run
-over tests/fixtures/app-schema/ and must return the same problems (path and code). Stage 3 uses
-``validate_home`` for ``app/home/save``; no websocket command uses it yet.
+over tests/fixtures/app-schema/ and must return the same problems (path and code). ``app/home/save``
+uses it (app_homes.py, docs/app-home.md).
 """
 
 from __future__ import annotations
