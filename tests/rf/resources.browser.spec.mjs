@@ -3,6 +3,11 @@ import path from 'node:path';
 import { test, expect } from '../browser/local-test.mjs';
 import { learnFromEdit } from '../browser/rf-helpers.mjs';
 
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
+
 async function open(page) {
   await page.goto('/tests/browser/fixtures/remotes-demo.html');
   const app = page.locator('homemanager-app');
@@ -139,69 +144,72 @@ test('a template previews on the named control, and a partial catalog import rea
   await shot(page, info, 'historial-senal');
 });
 
-test('a late recorder response cannot draw on a different sensor or time range', async ({ page }) => {
-  await page.goto('/tests/browser/fixtures/remotes-demo.html');
-  await page.waitForFunction(() => window.testHarnessReady && customElements.get('homemanager-rf-remote'));
-  const result = await page.evaluate(async () => {
-    const player = document.createElement('homemanager-rf-remote');
-    const requests = new Map();
-    player.history = (id, period) => new Promise(resolve => requests.set(id + period, resolve));
-    document.body.append(player);
-    const set = (reading, period) => {
-      player.remote = {
-        id: 'demo',
-        buttons: [],
-        parts: [],
-        layout: [
-          {
-            id: 'chart',
-            type: 'graph',
-            x: 0,
-            y: 0,
-            w: 4,
-            h: 2,
-            buttons: [],
-            label: 'Lectura',
-            icon: null,
-            reading,
-            period,
-          },
-        ],
+test.describe('the published card', () => {
+  test.use({ cardBuild: 'published' });
+  test('a late recorder response cannot draw on a different sensor or time range', async ({ page }) => {
+    await page.goto('/tests/browser/fixtures/remotes-demo.html');
+    await page.waitForFunction(() => window.testHarnessReady && customElements.get('homemanager-rf-remote'));
+    const result = await page.evaluate(async () => {
+      const player = document.createElement('homemanager-rf-remote');
+      const requests = new Map();
+      player.history = (id, period) => new Promise(resolve => requests.set(id + period, resolve));
+      document.body.append(player);
+      const set = (reading, period) => {
+        player.remote = {
+          id: 'demo',
+          buttons: [],
+          parts: [],
+          layout: [
+            {
+              id: 'chart',
+              type: 'graph',
+              x: 0,
+              y: 0,
+              w: 4,
+              h: 2,
+              buttons: [],
+              label: 'Lectura',
+              icon: null,
+              reading,
+              period,
+            },
+          ],
+        };
       };
-    };
-    set('sensor.synthetic_a', '24h');
-    set('sensor.synthetic_b', '1h');
-    const from = Date.now() - 2_000,
-      to = Date.now();
-    requests.get('sensor.synthetic_b1h')({
-      from,
-      to,
-      samples: [
-        { at: from, value: 20 },
-        { at: to, value: 24 },
-      ],
+      set('sensor.synthetic_a', '24h');
+      set('sensor.synthetic_b', '1h');
+      const from = Date.now() - 2_000,
+        to = Date.now();
+      requests.get('sensor.synthetic_b1h')({
+        from,
+        to,
+        samples: [
+          { at: from, value: 20 },
+          { at: to, value: 24 },
+        ],
+      });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const line = () => player.shadowRoot.querySelector('[data-spark=chart] .line').getAttribute('d');
+      const before = line();
+      requests.get('sensor.synthetic_a24h')({
+        from,
+        to,
+        samples: [
+          { at: from, value: 80 },
+          { at: to, value: 5 },
+        ],
+      });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const after = line();
+      set('sensor.synthetic_flat', '1h');
+      const boundary = Date.now() - 3_600_010;
+      requests.get('sensor.synthetic_flat1h')({ from: boundary, to, samples: [{ at: boundary, value: 42 }] });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return { before, after, flat: line() };
     });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const line = () => player.shadowRoot.querySelector('[data-spark=chart] .line').getAttribute('d');
-    const before = line();
-    requests.get('sensor.synthetic_a24h')({
-      from,
-      to,
-      samples: [
-        { at: from, value: 80 },
-        { at: to, value: 5 },
-      ],
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    const after = line();
-    set('sensor.synthetic_flat', '1h');
-    const boundary = Date.now() - 3_600_010;
-    requests.get('sensor.synthetic_flat1h')({ from: boundary, to, samples: [{ at: boundary, value: 42 }] });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    return { before, after, flat: line() };
+    expect(result.after).toBe(result.before);
+    expect(result.flat).toBe('M0.00 15.00L100.00 15.00');
   });
-  expect(result.after).toBe(result.before);
-  expect(result.flat).toBe('M0.00 15.00L100.00 15.00');
 });
 
 test('the demo captures the current RF and IR learning flows', async ({ page }, info) => {

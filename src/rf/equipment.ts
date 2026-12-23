@@ -21,7 +21,7 @@ export interface Equipment {
   group: 'remote' | 'other' | 'offline';
 }
 
-/** "Athom A · IR Proxy Receiver" → "Athom A". */
+/** "Emisor 1 · IR Proxy Receiver" → "Emisor 1". */
 const boardOf = (device: IrDevice): string => device.device_name ?? device.name.split(' · ')[0];
 
 export function equipmentOf(

@@ -26,8 +26,21 @@ async def test_setup_registers_panel_and_bundle(hass: HomeAssistant, setup_integ
     assert panel.sidebar_title == "HomeManager"
     assert panel.require_admin is False
     module_url = panel.config["_panel_custom"]["module_url"]
-    assert module_url.startswith("/homemanager_files/homemanager.js?v=")
+    # The sidebar panel runs the app bundle; the card bundle stays for dashboards.
+    assert module_url.startswith("/homemanager_files/homemanager-app.js?v=")
     assert module_url not in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert hass.data["homemanager_module_url"].startswith("/homemanager_files/homemanager.js?v=")
+
+
+async def test_without_the_panel_bundle_there_is_no_blank_panel(hass: HomeAssistant, bundle_dir, caplog) -> None:
+    # The card bundle no longer defines the panel's element: falling back to it would leave the sidebar panel blank.
+    (bundle_dir / "homemanager-app.js").unlink()
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert "homemanager" not in hass.data.get(DATA_PANELS, {})
+    assert hass.data["homemanager_module_url"].startswith("/homemanager_files/homemanager.js?v=")
+    assert "Panel bundle" in caplog.text
 
 
 async def test_missing_bundle_keeps_storage_working(hass: HomeAssistant, tmp_path, monkeypatch, hass_ws_client) -> None:
@@ -150,7 +163,7 @@ async def test_config_flow_allows_a_single_instance(hass: HomeAssistant) -> None
 
 
 async def test_global_frontend_loading_is_explicit_and_revocable(hass, setup_integration) -> None:
-    url = hass.data[DATA_PANELS]["homemanager"].config["_panel_custom"]["module_url"]
+    url = hass.data["homemanager_module_url"]
     hass.config_entries.async_update_entry(setup_integration, options={CONF_GLOBAL_FRONTEND: True})
     await hass.async_block_till_done()
     assert url in hass.data[DATA_EXTRA_MODULE_URL].urls
@@ -256,3 +269,14 @@ async def test_a_settled_version_survives_saves_and_restarts_without_a_new_revis
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
     assert (await _linked(client))["result"]["seen_sha256"] == digest
+
+
+async def test_a_seen_digest_is_exactly_64_hex_characters(hass: HomeAssistant, setup_integration, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)
+    await _save(client)
+    # A trailing newline, upper case or a short digest is refused; the digest is compared whole.
+    for digest in ("a" * 64 + "\n", "A" * 64, "a" * 63, "a" * 65):
+        await client.send_json_auto_id({"type": "homemanager/plan/linked/seen", "home_id": "home", "sha256": digest})
+        assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id({"type": "homemanager/plan/linked/seen", "home_id": "home", "sha256": "0f" * 32})
+    assert (await client.receive_json())["success"]

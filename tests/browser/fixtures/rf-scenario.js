@@ -15,12 +15,12 @@ export async function mountScenario(version = '0.0.0-test', { mount = !window.sh
   hass.callWS = async message => {
     switch (message.type) {
       case 'homemanager/rf/transmitters':
-        return { transmitters: [{ id: 'athom_a', name: 'Athom A', device_id: 'dev_a', can_capture: true }] };
+        return { transmitters: [{ id: 'athom_a', name: 'Emisor 1', device_id: 'dev_a', can_capture: true }] };
       case 'homemanager/rf/devices':
         return {
           devices: [
-            device('athom_a', 'Athom A', 'dev_a', { has_package: true, can_capture: true }),
-            device('athom_b', 'Athom B', 'dev_b'),
+            device('athom_a', 'Emisor 1', 'dev_a', { has_package: true, can_capture: true }),
+            device('athom_b', 'Emisor 2', 'dev_b'),
             device('energy_meter', 'Medidor de energía', 'dev_c', { manufacturer: 'Athom', model: 'Energy Monitor' }),
             device('old_board', 'Placa vieja', 'dev_d', { online: false, manufacturer: 'Espressif', model: 'ESP8266' }),
           ],
@@ -33,12 +33,12 @@ export async function mountScenario(version = '0.0.0-test', { mount = !window.sh
       case 'homemanager/remotes/ir/devices':
         return {
           receivers: [
-            { id: 'esphome:a-rx', name: 'Athom A · IR Proxy Receiver' },
-            { id: 'esphome:b-rx', name: 'Athom B · IR Proxy Receiver' },
+            { id: 'esphome:a-rx', name: 'Emisor 1 · IR Proxy Receiver' },
+            { id: 'esphome:b-rx', name: 'Emisor 2 · IR Proxy Receiver' },
           ],
           emitters: [
-            { id: 'esphome:a-tx', name: 'Athom A · IR Proxy Transmitter' },
-            { id: 'esphome:b-tx', name: 'Athom B · IR Proxy Transmitter' },
+            { id: 'esphome:a-tx', name: 'Emisor 1 · IR Proxy Transmitter' },
+            { id: 'esphome:b-tx', name: 'Emisor 2 · IR Proxy Transmitter' },
           ],
         };
       default:

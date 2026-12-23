@@ -1,11 +1,14 @@
 """HomeManager: spatial floor-plan interface for Home Assistant.
 
 The integration stores homes (spaces, devices, bindings and the SVG plan) in
-.storage, exposes them over the authenticated websocket, serves the frontend
+.storage, and the homes of the new program in stores of their own (app_homes.py),
+exposes them over the authenticated websocket, serves the frontend
 bundle and registers the HomeManager sidebar panel. Entity commands run in the
-user's HA session. Two parts call services themselves: the RF remote manager
-(rf.py) sends stored codes through ESPHome transmitters, and timers (timers.py)
-run one action at a set moment with the context of the person who started it.
+user's HA session. Three parts call services themselves: the RF remote manager
+(rf.py) sends stored codes through ESPHome transmitters, timers (timers.py)
+run one action at a set moment with the context of the person who started it,
+and a button of a Home Assistant control (controls.py) runs its action with the
+context of the person who pressed it.
 """
 
 from __future__ import annotations
@@ -20,8 +23,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
+from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .app_websocket import async_register as async_register_app
+from .controls import DATA_CONTROLS, HmControls
+from .controls_websocket import async_register as async_register_controls
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
 from .diagnostic_websocket import async_register as async_register_diagnostics
 from .diagnostics import DATA_DIAGNOSTICS, Diagnostics
@@ -60,6 +66,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     absolute = AbsoluteRemotes(hass, remotes, ir)
     await absolute.async_load()
     hass.data[DATA_ABSOLUTE] = absolute
+    controls = HmControls(hass, rf, remotes, ir)
+    await controls.async_load()
+    hass.data[DATA_CONTROLS] = controls
     libraries = IrLibraries(hass)
     await libraries.async_load()
     hass.data[DATA_IR_LIBRARIES] = libraries
@@ -76,6 +85,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_diagnostics(hass)
     async_register_resources(hass)
     async_register_timers(hass)
+    async_register_controls(hass)
+    async_register_app(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
@@ -97,6 +108,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if absolute := hass.data.pop(DATA_ABSOLUTE, None):
         await absolute.async_close()
     hass.data.pop(DATA_REMOTES, None)
+    if controls := hass.data.pop(DATA_CONTROLS, None):
+        controls.listeners.clear()
     if diagnostics := hass.data.pop(DATA_DIAGNOSTICS, None):
         await diagnostics.async_close()
     if ir := hass.data.pop(DATA_IR, None):
@@ -135,14 +148,20 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         hass.data[DATA_STATIC] = True
     version = await hass.async_add_executor_job(_bundle_version, bundle)
     url = f"{FRONTEND_URL_BASE}/{FRONTEND_FILENAME}?v={version}"
-    # The panel loads its own module. Loading on every dashboard/session is an
-    # explicit integration option; existing installs also default to private.
+    # Dashboards load the card bundle only when the integration option asks for it.
     hass.data[f"{DOMAIN}_module_url"] = url
+    # The sidebar panel has a bundle of its own (the app). The card bundle does not define the panel's element, so an
+    # install without the app bundle keeps the card for dashboards and creates no panel instead of a blank one.
+    panel_bundle = FRONTEND_DIR / PANEL_FILENAME
+    if not await hass.async_add_executor_job(panel_bundle.is_file):
+        _LOGGER.error("Panel bundle %s is missing; build it with `npm run build` or install a release package", panel_bundle)
+        return
+    panel_url = f"{FRONTEND_URL_BASE}/{PANEL_FILENAME}?v={await hass.async_add_executor_job(_bundle_version, panel_bundle)}"
     await panel_custom.async_register_panel(
         hass,
         webcomponent_name=PANEL_ELEMENT,
         frontend_url_path=PANEL_URL_PATH,
-        module_url=url,
+        module_url=panel_url,
         sidebar_title=PANEL_TITLE,
         sidebar_icon=PANEL_ICON,
         require_admin=False,

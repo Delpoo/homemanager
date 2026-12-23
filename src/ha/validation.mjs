@@ -1233,7 +1233,12 @@ export function pieceInputs(p, fallback) {
   const count = pieceLevelCount(p);
   return count === null ? [2, MAX_LEVELS] : [count, count];
 }
-/** 0.14 · buttons a control waits for: {id, name, icon?}, ids unique. */
+/**
+ * The shape of a button's function (`temp.up`, `cBrand.youtube`, `temp.24.5`); Home Assistant also checks it
+ * against the schema's catalogue (isButtonFunction in src/hm-ui/model/schema.ts).
+ */
+const FUNCTION_SHAPE = /^[a-z][A-Za-z0-9]{0,23}(?:\.[a-z0-9_]{1,24}(?:\.[0-9]{1,2})?)?$/;
+/** 0.14 · buttons a control waits for: {id, name, icon?, fn?}, ids unique. */
 function wantedOk(value) {
   return (
     Array.isArray(value) &&
@@ -1243,7 +1248,8 @@ function wantedOk(value) {
         item &&
         typeof item === 'object' &&
         !Array.isArray(item) &&
-        Object.keys(item).every(key => ['id', 'name', 'icon'].includes(key)) &&
+        Object.keys(item).every(key => ['id', 'name', 'icon', 'fn'].includes(key)) &&
+        (item.fn === undefined || (typeof item.fn === 'string' && FUNCTION_SHAPE.test(item.fn))) &&
         typeof item.id === 'string' &&
         /^[a-z0-9][a-z0-9_-]{0,63}$/.test(item.id) &&
         typeof item.name === 'string' &&

@@ -67,7 +67,7 @@ async def test_storage_status_breaks_down_by_kind(hass):
     await put_image(store, "example", _image())
     status = await store.async_storage_status()
     breakdown = status["breakdown"]
-    assert set(breakdown) == {"homes", "plans", "images", "retained", "rf"}
+    assert set(breakdown) == {"homes", "plans", "images", "retained", "rf", "app_homes"}
     assert breakdown["homes"] > 0 and breakdown["plans"] > 0 and breakdown["images"] > 0
     assert status["limit"] == 64 * 1024 * 1024
 

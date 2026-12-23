@@ -67,18 +67,21 @@ test('custom color previews in both themes and automatic removes the optional va
     .poll(() => card.evaluate(c => c.getDraftConfiguration().catalog.devices.find(d => d.id === 'fan').display.color))
     .toBeUndefined();
 });
-test('RF uses the same full picker and saves exact identifiers without transmitting', async ({ page }) => {
-  const rf = await setup(page, { remotes: [ceiling()] });
-  // 0.13: a new remote takes its icon from its kind; any icon is chosen in its settings.
-  await rf.locator('[data-open=techo]').click();
-  await rf.getByRole('button', { name: 'Emisor y ajustes', exact: true }).click();
-  const picker = rf.locator('homemanager-icon-picker[data-rf-icon=remote]');
-  await picker.locator('.trigger').click();
-  await picker.getByRole('searchbox').fill('rocket-launch');
-  await picker.getByRole('option', { name: 'rocket-launch', exact: true }).click();
-  await expect(picker).toHaveAttribute('value', 'mdi:rocket-launch');
-  expect(await calls(page, 'homemanager/rf/press')).toEqual([]);
-  await expect
-    .poll(async () => (await calls(page, 'homemanager/rf/remote/save')).at(-1)?.remote.icon)
-    .toBe('mdi:rocket-launch');
+test.describe('the panel before stage 1 (on the test build)', () => {
+  test.use({ cardBuild: 'old-panel' });
+  test('RF uses the same full picker and saves exact identifiers without transmitting', async ({ page }) => {
+    const rf = await setup(page, { remotes: [ceiling()] });
+    // 0.13: a new remote takes its icon from its kind; any icon is chosen in its settings.
+    await rf.locator('[data-open=techo]').click();
+    await rf.getByRole('button', { name: 'Emisor y ajustes', exact: true }).click();
+    const picker = rf.locator('homemanager-icon-picker[data-rf-icon=remote]');
+    await picker.locator('.trigger').click();
+    await picker.getByRole('searchbox').fill('rocket-launch');
+    await picker.getByRole('option', { name: 'rocket-launch', exact: true }).click();
+    await expect(picker).toHaveAttribute('value', 'mdi:rocket-launch');
+    expect(await calls(page, 'homemanager/rf/press')).toEqual([]);
+    await expect
+      .poll(async () => (await calls(page, 'homemanager/rf/remote/save')).at(-1)?.remote.icon)
+      .toBe('mdi:rocket-launch');
+  });
 });

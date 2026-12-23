@@ -53,14 +53,14 @@ async def _press(hass: HomeAssistant, client) -> dict:
 
 
 async def test_the_transmitter_hearing_its_own_code_reports_it_on_air(hass: HomeAssistant, setup_integration, hass_ws_client) -> None:
-    calls = _node(hass, "athom_a", "Athom A", echo=CODE)
+    calls = _node(hass, "athom_a", "Emisor 1", echo=CODE)
     client = await hass_ws_client(hass)
     await _remote(client)
     await hass.async_block_till_done()
     assert "homemanager_on_air" not in hass.states.get("button.techo_1h").attributes
 
     on_air = await _press(hass, client)
-    assert on_air["result"] == "heard" and on_air["by"] == "Athom A" and on_air["at"]
+    assert on_air["result"] == "heard" and on_air["by"] == "Emisor 1" and on_air["at"]
     # The receive window opens before the transmission, so the echo is not missed.
     assert calls == [{"capture": 3}, {"send": CODE}]
     # Evidence of emission only: the button keeps its own state, and nothing is confirmed.
@@ -70,8 +70,8 @@ async def test_the_transmitter_hearing_its_own_code_reports_it_on_air(hass: Home
 async def test_another_receiver_or_another_code_and_no_receivers(hass: HomeAssistant, setup_integration, hass_ws_client, monkeypatch) -> None:
     monkeypatch.setattr("custom_components.homemanager.rf.ECHO_WAIT_SECONDS", 0.05)
     # The transmitter hears something else; a second node with the package hears nothing.
-    _node(hass, "athom_a", "Athom A", echo=OTHER)
-    other = _node(hass, "athom_b", "Athom B")
+    _node(hass, "athom_a", "Emisor 1", echo=OTHER)
+    other = _node(hass, "athom_b", "Emisor 2")
     client = await hass_ws_client(hass)
     await _remote(client)
     first = await _press(hass, client)
@@ -90,7 +90,7 @@ async def test_another_receiver_or_another_code_and_no_receivers(hass: HomeAssis
 
 async def test_an_echo_never_shortens_a_learning_window_or_fails_a_press(hass: HomeAssistant, setup_integration, hass_ws_client, monkeypatch) -> None:
     monkeypatch.setattr("custom_components.homemanager.rf.ECHO_WAIT_SECONDS", 0.05)
-    calls = _node(hass, "athom_a", "Athom A")
+    calls = _node(hass, "athom_a", "Emisor 1")
     client = await hass_ws_client(hass)
     await _remote(client)
     learning = await _hass_ws_capture(hass, hass_ws_client)

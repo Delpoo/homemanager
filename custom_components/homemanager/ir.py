@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
+from .control_revision import NOT_SENT
 from .errors import ModelError
 from .ir_model import IrSignal
 from .ir_proxy import IrProxy
@@ -170,20 +171,48 @@ class IrManager:
             saved_id = await self._library.async_add_ir_button(
                 remote_id=remote_id, remote_name=remote_name, button_name=msg["button_name"],
                 emitter_id=emitter_id, signal=signal, replace_button=msg.get("button_id"),
+                **({"fn": msg["fn"]} if "fn" in msg else {}),
                 capture={"node": candidate.receiver_id, "at": candidate.at, "trials": list(candidate.trials),
                          "graphic": {"version": graphic["version"], "levels": graphic["levels"]}},
             )
             self._forget_candidate(candidate_id)
             return {"id": saved_id}
 
-    async def async_edit(self, remote_id: str, button_id: str | None, changes: dict[str, Any] | None) -> dict[str, Any] | None:
+    async def async_create_from(self, owner: object, remote_id: str, base: dict[str, Any], button_id: str,
+                                button: dict[str, Any], learned: dict[str, Any]) -> None:
+        """Stage 3 · a control without signals becomes infrared: a new remote with this id, the button just
+        learned (`learned`: candidate, emitter and carrier, as `remotes/ir/save` takes them) and the rest of
+        the control (`base`: name, icon, description and design)."""
+        async def commit() -> None:
+            async with self._save_lock:
+                if self._hass.is_stopping:
+                    raise ModelError("ir_save_failed", "Home Assistant is shutting down")
+                candidate_id = learned["candidate_id"]
+                candidate = self._candidate(owner, candidate_id)
+                signal = self._signal(owner, candidate_id, learned["carrier_hz"], learned["carrier_source"])
+                emitter_id = learned["emitter_id"]
+                if not any(device["id"] == emitter_id for device in self.devices()["emitters"]):
+                    raise ModelError("ir_emitter_unavailable", "the selected infrared transmitter is unavailable")
+                graphic = thumbnail(list(candidate.timings))
+                capture = {"node": candidate.receiver_id, "at": candidate.at, "trials": list(candidate.trials),
+                           "graphic": {"version": graphic["version"], "levels": graphic["levels"]}}
+                await self._library.async_create_ir_remote(remote_id, {
+                    **base, "emitter": emitter_id,
+                    "buttons": {button_id: {**button, "signal": signal.as_dict(), "capture": capture}},
+                })
+                self._forget_candidate(candidate_id)
+
+        await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR learn"))
+
+    async def async_edit(self, remote_id: str, button_id: str | None, changes: dict[str, Any] | None,
+                         expected: Any = NOT_SENT) -> dict[str, Any] | None:
         async def commit() -> dict[str, Any] | None:
             async with self._save_lock:
                 if self._hass.is_stopping:
                     raise ModelError("ir_save_failed", "Home Assistant is shutting down")
                 if button_id is not None:
-                    return await self._library.async_edit_ir_button(remote_id, button_id, changes)
-                return await self._library.async_edit_ir_remote(remote_id, changes)
+                    return await self._library.async_edit_ir_button(remote_id, button_id, changes, expected)
+                return await self._library.async_edit_ir_remote(remote_id, changes, expected)
 
         return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR edit"))
 

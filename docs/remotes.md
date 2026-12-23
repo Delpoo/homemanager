@@ -56,6 +56,41 @@ En **Pruebas → Comprobar con la cámara del teléfono**, comprobá primero el 
 
 El almacén privado `.storage/homemanager.signals` conserva originales RF aprendidos, hasta ocho pruebas u observaciones por botón y los datos para volver a dibujar una comparación guardada. Los originales IR están en `.storage/homemanager.ir`. La miniatura se deriva de los tiempos y tiene versión. Los botones anteriores al analizador siguen disponibles, con el original indicado como desconocido cuando sólo quedan el código o la forma guardada. El archivo de diagnóstico tiene una cuota de 12 MiB de datos serializados y **Limpiar historial** permite liberar pruebas conservando el botón y su captura. Un problema de almacenamiento del diagnóstico se informa aparte de la emisión.
 
+## Controles del programa nuevo
+
+El programa nuevo ve todos los controles en una sola lista. Cada control tiene un identificador `rf:<id>`, `ir:<id>` o `hm:<id>` y una forma de enviar (`how`):
+
+- `learn`: los controles RF e IR de siempre, cargados tal como están, sin conversión.
+- `ha`: cada botón ejecuta una acción de Home Assistant (`service`, `target`, `data`). Al guardar se comprueba que la acción exista, que lo nombrado en el objetivo exista y que la acción acepte el objetivo y los datos. Los datos no admiten plantillas. La acción se ejecuta con el contexto de quien pulsa, así que Home Assistant aplica los permisos de esa persona.
+- `none`: botones de una plantilla todavía sin señal. Aprender uno por IR o RF convierte el control en un control IR o RF con su mismo `hm:<id>`. Los demás botones esperan en el lienzo del diseño (`wanted`).
+
+Estos controles propios se guardan en `.storage/homemanager.controls`. Todo control lleva `updated_at`. Al guardar se puede enviar `expected_updated_at` con el valor leído. Si el control cambió mientras tanto, la respuesta es `revision_conflict` y no se guarda nada. Sin ese campo, cada guardado se comporta como antes. También lo aceptan `rf/remote/save`, `rf/parts/save`, `rf/layout/save`, `remotes/ir/remote/edit`, `remotes/ir/button/edit` y `remotes/absolute`, que entonces devuelven el `updated_at` nuevo.
+
+| Comando | Permiso | Resultado |
+| --- | --- | --- |
+| `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones (`{id, name, icon, fn, part, part_kind, part_entity, has_signal}`, abajo), diseño, nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
+| `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control o la entidad de una parte RF (al crearse o al cambiar de id). Deja de avisar a quien deja de ser lector |
+| `homemanager/remotes/press` `{control_id, button_id}` | Administrador o lector seleccionado | `{result: "sent", via: "rf" \| "ir" \| "ha", emitter}`. Un botón sin señal responde `no_signal` |
+| `homemanager/remotes/control/get` `{control_id}` | **Administrador** | El control con la acción, el objetivo y los datos de cada botón |
+| `homemanager/remotes/control/save` `{control_id?, control, expected_updated_at?}` | **Administrador** | Crea (sin `control_id`) o cambia un control `ha` o `none` |
+| `homemanager/remotes/control/delete` `{control_id, expected_updated_at?}` | **Administrador** | Borra un control `ha` o `none`. Su identificador no se reutiliza |
+| `homemanager/remotes/control/learn` `{control_id, button_id, ir \| rf, expected_updated_at?}` | **Administrador** | Primer botón aprendido de un control `none`, con una captura de `remotes/ir/capture` o `rf/capture` |
+| `homemanager/remotes/absolute/send` `{control_id, command, fields?}` | Administrador o lector seleccionado | Aire de estado completo: `send`, `run-program`, `resend`, `preset` o `powerful`. Responde como `absolute/state` |
+| `homemanager/remotes/absolute/state` | Administrador o lector seleccionado | `{controls}`: estado, programas, diseño, nombre del emisor y `updated_at`. Sin señales ni configuración |
+| `homemanager/remotes/absolute/state/subscribe` | Administrador o lector seleccionado | El mismo `{controls}` al suscribirse y después de cada cambio |
+
+### Función de cada botón
+
+Cada botón dice qué hace (`fn`), con un nombre del catálogo del esquema (`docs/app-schema.md`, «A function and its parts»): `power`, `power.on`, `temp.up`, `acMode.cool`, `coverPad.open`, `speed.3`… Así las teclas del programa nuevo encuentran el botón por lo que hace y no por su identificador.
+
+- Los botones IR, los de los controles `hm:` y los botones RF sin rol guardan su propia función. Un botón RF con rol en una parte toma la del rol (`on` → `power.on`, `off` → `power.off`, `toggle` → `power`, `speed_<n>` → `speed.<n>`, `speed_up` → `speed.up`, `speed_down` → `speed.down`, `direction` → `direction`). Si además tiene una función propia, gana la propia.
+- Se pone al guardar o aprender el botón: en cada botón de `remotes/control/save`, en `button` de `rf/button/save`, en `remotes/ir/save` y en `changes` de `remotes/ir/button/edit`. Si no se envía, el botón conserva la que tenía. `null` o `""` la quita. Una función que el catálogo no tiene responde `invalid_function` y no se guarda nada.
+- Un botón que el diseño espera guarda en el lienzo la función que tendrá (`wanted[].fn`). Al aprender el primer botón de un control `none`, el aprendido conserva su función y los demás la conservan en el lienzo. Un botón aprendido para uno que se esperaba toma su función.
+
+En la lista, cada botón es `{id, name, icon, fn, part, part_kind, part_entity, has_signal}`. `fn` es la función propia, si no la del rol, si no `""`. `part`, `part_kind` (`fan` o `light`) y `part_entity` (la entidad de esa parte en Home Assistant) dicen a qué parte RF pertenece. En un botón suelto los tres son `""`. Un botón RF con dos roles aparece una vez por rol, con el mismo `id`. `has_signal` es `true` sólo si el botón se puede enviar. Es `false` en un botón que el diseño espera, en un botón `hm:` sin acción y en un botón IR cuya portadora todavía es desconocida.
+
+`homemanager/remotes/absolute` sigue siendo el comando del administrador para crear, configurar y diseñar. Los botones de los controles `ha` con acción también son entidades `button`. Los errores de una acción de Home Assistant se distinguen de la regla de lectores: `ha_unauthorized`, `unknown_service`, `invalid_target`, `invalid_ha_command` y `ha_command_failed`.
+
 ## Comprobación
 
 Las pruebas cubren las dos versiones de almacenamiento RF, los permisos, la privacidad y el envío RF por su API histórica. Las pruebas IR usan señales sintéticas para verificar selección, guardado, recarga y envío con la portadora y las pausas originales. La prueba de la entrega es un único recorrido desde aprender hasta volver a pulsar desde el plano, con diagnóstico optativo. La validación física y los hallazgos del reproductor de Athom están registrados por separado. [Evidencia de investigación](remotes-evidence.md)

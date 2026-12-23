@@ -522,7 +522,7 @@ const PAGES = {
   root: { title: 'Configuración', groups: [
     ['Mi casa', [ROW('plano', 'Plano y espacios', 'mdiFloorPlan', '6 espacios'), ROW('hogares', 'Hogares', 'mdiHomeOutline', '2 casas')]],
     ['Pantallas', [ROW('ahora', 'Panel Ahora', 'mdiViewDashboardOutline'), ROW('apariencia', 'Apariencia', 'mdiPaletteOutline'), ROW('tamano', 'Tamaño y vista', 'mdiMagnifyExpand')]],
-    ['Controles', [ROW('controles', 'Controles', 'mdiRemote', '3 controles'), ROW('equipos', 'Equipos', 'mdiChip', 'Athom A · Athom B')]],
+    ['Controles', [ROW('controles', 'Controles', 'mdiRemote', '3 controles'), ROW('equipos', 'Equipos', 'mdiChip', 'Emisor 1 · Emisor 2')]],
     ['Avisos', [ROW('alertas', 'Alertas', 'mdiBellOutline', '2 activas'), ROW('auto', 'Automatizaciones', 'mdiRobotOutline', '', true)]],
     ['Mantenimiento', [ROW('estado', 'Estado de la casa', 'mdiClipboardCheckOutline'), ROW('copias', 'Almacenamiento y copias', 'mdiDatabaseOutline')]],
     ['Avanzado', [ROW('acciones', 'Acciones y paneles', 'mdiCodeBraces'), ROW('ayuda', 'Ayuda', 'mdiHelpCircleOutline')]],
@@ -1626,7 +1626,7 @@ function brandsPop() {
 }
 function dupHtml() {
   const r = DS.r[DS.dup];
-  return `<div class="veil" data-veil><div class="sheet" role="dialog" aria-label="Duplicar control"><h3>${ic('mdiContentDuplicate')}Duplicar «${esc(r.name)}»</h3><input class="tin" type="text" id="dupname" value="${esc(r.name.replace(/living/i, 'dormitorio'))}" aria-label="Nombre"><div class="irow" title="Emisor">${ic('mdiAccessPoint', 'sm')}<div class="chips"><button type="button" class="chip" aria-pressed="false" data-emit>Athom A</button><button type="button" class="chip" aria-pressed="true" data-emit>Athom B</button></div></div><div class="irow" title="Qué se copia">${ic('mdiContentCopy', 'sm')}<div class="seg"><button type="button" aria-pressed="true" data-copy>Diseño y botones</button><button type="button" aria-pressed="false" data-copy>Solo el diseño</button></div></div><div class="acts"><button type="button" class="btn" data-dupact="cancel">Cancelar</button><button type="button" class="btn primary" data-dupact="ok">Duplicar</button></div></div></div>`;
+  return `<div class="veil" data-veil><div class="sheet" role="dialog" aria-label="Duplicar control"><h3>${ic('mdiContentDuplicate')}Duplicar «${esc(r.name)}»</h3><input class="tin" type="text" id="dupname" value="${esc(r.name.replace(/living/i, 'dormitorio'))}" aria-label="Nombre"><div class="irow" title="Emisor">${ic('mdiAccessPoint', 'sm')}<div class="chips"><button type="button" class="chip" aria-pressed="false" data-emit>Emisor 1</button><button type="button" class="chip" aria-pressed="true" data-emit>Emisor 2</button></div></div><div class="irow" title="Qué se copia">${ic('mdiContentCopy', 'sm')}<div class="seg"><button type="button" aria-pressed="true" data-copy>Diseño y botones</button><button type="button" aria-pressed="false" data-copy>Solo el diseño</button></div></div><div class="acts"><button type="button" class="btn" data-dupact="cancel">Cancelar</button><button type="button" class="btn primary" data-dupact="ok">Duplicar</button></div></div></div>`;
 }
 
 /* — lugar en la grilla — */

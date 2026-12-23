@@ -50,7 +50,7 @@ const PAGES = {
   root: { title: 'Configuración', groups: [
     ['Mi casa', [ROW('plano', 'Plano y espacios', 'mdiFloorPlan', '6 espacios'), ROW('hogares', 'Hogares', 'mdiHomeOutline', '2 casas')]],
     ['Pantallas', [ROW('ahora', 'Panel Ahora', 'mdiViewDashboardOutline'), ROW('apariencia', 'Apariencia', 'mdiPaletteOutline'), ROW('tamano', 'Tamaño y vista', 'mdiMagnifyExpand')]],
-    ['Controles', [ROW('controles', 'Controles', 'mdiRemote', '3 controles'), ROW('equipos', 'Equipos', 'mdiChip', 'Athom A · Athom B')]],
+    ['Controles', [ROW('controles', 'Controles', 'mdiRemote', '3 controles'), ROW('equipos', 'Equipos', 'mdiChip', 'Emisor 1 · Emisor 2')]],
     ['Avisos', [ROW('alertas', 'Alertas', 'mdiBellOutline', '2 activas'), ROW('auto', 'Automatizaciones', 'mdiRobotOutline', '', true)]],
     ['Mantenimiento', [ROW('estado', 'Estado de la casa', 'mdiClipboardCheckOutline'), ROW('copias', 'Almacenamiento y copias', 'mdiDatabaseOutline')]],
     ['Avanzado', [ROW('acciones', 'Acciones y paneles', 'mdiCodeBraces'), ROW('ayuda', 'Ayuda', 'mdiHelpCircleOutline')]],

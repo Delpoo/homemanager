@@ -1,0 +1,1088 @@
+{
+  "schemaVersion": 1,
+  "limits": {
+    "homeBytes": 3145728,
+    "images": 48,
+    "imagePixels": 16384,
+    "imageArea": 40000000,
+    "planSizeMin": 100,
+    "planSizeMax": 20000,
+    "backgrounds": 24,
+    "fitScaleMin": 50,
+    "fitScaleMax": 200,
+    "spaces": 100,
+    "zoneRings": 8,
+    "zoneRingPointsMin": 3,
+    "zoneRingPoints": 64,
+    "symbols": 200,
+    "symbolEntities": 32,
+    "symbolHaDevices": 8,
+    "symbolControls": 8,
+    "symbolReadings": 32,
+    "symbolScaleMin": 50,
+    "symbolScaleMax": 250,
+    "dataItems": 12,
+    "dataRanges": 8,
+    "dataStates": 32,
+    "dataLabel": 16,
+    "sidePieces": 4,
+    "pieceOffset": 2000,
+    "pieceWidthMin": 24,
+    "pieceWidthMax": 260,
+    "pieceHeightMin": 24,
+    "pieceHeightMax": 240,
+    "pieceOpacityMin": 30,
+    "zoomAtMin": 110,
+    "zoomAtMax": 300,
+    "chooseOptionsMin": 2,
+    "chooseOptionsMax": 4,
+    "thresholdMax": 100000,
+    "ownPanels": 60,
+    "blocks": 30,
+    "blockItems": 12,
+    "tileItems": 48,
+    "blockKeys": 24,
+    "alertsMax": 10,
+    "rules": 300,
+    "phones": 10,
+    "minutesMax": 1440,
+    "automationsInNow": 100,
+    "timerShortcuts": 12,
+    "actionData": 2,
+    "actionText": 40,
+    "service": 64,
+    "palette": 24,
+    "zoomMin": 0.6,
+    "zoomMax": 3,
+    "name": 80,
+    "shortName": 60,
+    "itemName": 40,
+    "path": 512,
+    "url": 2048,
+    "entity": 255,
+    "stateKey": 64,
+    "ruleText": 64,
+    "numberMax": 1000000000
+  },
+  "vocabularies": {
+    "SYMBOL_TYPE_IDS": [
+      "ac",
+      "tv",
+      "light",
+      "fan",
+      "robot",
+      "cover",
+      "purifier",
+      "plant",
+      "energy",
+      "fridge",
+      "door",
+      "climate",
+      "custom"
+    ],
+    "STYLE_IDS": [
+      "normal",
+      "digital",
+      "retro",
+      "color",
+      "glass"
+    ],
+    "POS9": [
+      "nw",
+      "n",
+      "ne",
+      "w",
+      "c",
+      "e",
+      "sw",
+      "s",
+      "se"
+    ],
+    "POS8": [
+      "nw",
+      "n",
+      "ne",
+      "w",
+      "e",
+      "sw",
+      "s",
+      "se"
+    ],
+    "MOBILITY": [
+      "fixed",
+      "editable",
+      "portable"
+    ],
+    "READING_TYPES": [
+      "reported",
+      "measured",
+      "sendOnly"
+    ],
+    "MODULES": [
+      "device",
+      "indicators",
+      "rules",
+      "gestures",
+      "anim",
+      "controls"
+    ],
+    "SHAPES": [
+      "",
+      "circle",
+      "pill",
+      "dot",
+      "icon"
+    ],
+    "SHOW_TYPES": [
+      "text",
+      "badge",
+      "ring",
+      "fill",
+      "border",
+      "led",
+      "iconColor"
+    ],
+    "SINGLE_SHOW": [
+      "ring",
+      "border",
+      "fill",
+      "iconColor"
+    ],
+    "COLOR_MODES": [
+      "fixed",
+      "state",
+      "ranges"
+    ],
+    "SIZES3": [
+      "s",
+      "m",
+      "l"
+    ],
+    "FILL_FROM": [
+      "b",
+      "t",
+      "l"
+    ],
+    "ANIM_ON": [
+      "none",
+      "flash",
+      "ripple",
+      "soft",
+      "pop"
+    ],
+    "ANIM_WHILE": [
+      "none",
+      "glow",
+      "breathe",
+      "spin",
+      "waves",
+      "blink"
+    ],
+    "ANIM_CHANGE": [
+      "pulse",
+      "none"
+    ],
+    "ANIM_SPEED": [
+      "s",
+      "n",
+      "f"
+    ],
+    "ALERT_ANIM": [
+      "halo",
+      "shake",
+      "blink",
+      "none"
+    ],
+    "ALERT_MARK": [
+      "none",
+      "number",
+      "icon"
+    ],
+    "SEVERITIES": [
+      "info",
+      "warn",
+      "crit"
+    ],
+    "GESTURE_DO": [
+      "",
+      "@screen",
+      "@more-info",
+      "@navigate",
+      "@url",
+      "@choose",
+      "@none",
+      "@piece"
+    ],
+    "CHOICE_DO": [
+      "",
+      "@screen",
+      "@more-info",
+      "@navigate",
+      "@url"
+    ],
+    "FALLBACKS": [
+      "",
+      "more-info",
+      "screen",
+      "panel"
+    ],
+    "PIECE_SIZES": [
+      "s",
+      "m",
+      "l",
+      "xl"
+    ],
+    "PIECE_SHOW": [
+      "iconValue",
+      "value",
+      "icon",
+      "name"
+    ],
+    "PIECE_VIS": [
+      "always",
+      "zoom",
+      "select"
+    ],
+    "CORNERS": [
+      "",
+      "square",
+      "round",
+      "pill"
+    ],
+    "RELIEF": [
+      "raised",
+      "flat",
+      "outline"
+    ],
+    "ORIENT": [
+      "h",
+      "v"
+    ],
+    "ROTATIONS": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "IMAGE_FORMATS": [
+      "svg",
+      "png",
+      "jpg"
+    ],
+    "BLOCK_TYPES": [
+      "hero",
+      "tiles",
+      "chart",
+      "energy",
+      "controls",
+      "switches",
+      "alerts",
+      "on",
+      "shortcuts",
+      "autos",
+      "timers",
+      "readings",
+      "log"
+    ],
+    "BLOCK_SIZES": [
+      "full",
+      "half"
+    ],
+    "SCENES": [
+      "window",
+      "fan",
+      "light",
+      "ac",
+      "purifier",
+      "plant",
+      "tv",
+      "robot"
+    ],
+    "WINDOWS": [
+      "roller",
+      "venetian",
+      "vertical",
+      "curtains",
+      "curtain"
+    ],
+    "WINDOW_SIDES": [
+      "l",
+      "r"
+    ],
+    "LANDS": [
+      "garden",
+      "sky",
+      "city"
+    ],
+    "SKIES": [
+      "auto",
+      "day",
+      "sunset",
+      "night"
+    ],
+    "PERIODS": [
+      "24h",
+      "7d",
+      "30d"
+    ],
+    "CHART_STYLES": [
+      "line",
+      "bars"
+    ],
+    "CONTROL_MODES": [
+      "full",
+      "keys",
+      "one"
+    ],
+    "ALERT_SCOPES": [
+      "all",
+      "warn",
+      "crit"
+    ],
+    "SHORTCUT_DO": [
+      "scene",
+      "automation",
+      "open",
+      "key",
+      "service"
+    ],
+    "DEVICE_DO": [
+      "key",
+      "service"
+    ],
+    "ACTION_DATA_KEYS": [
+      "brightness_pct",
+      "percentage",
+      "position",
+      "volume_level",
+      "temperature",
+      "hvac_mode"
+    ],
+    "RULE_OPS": [
+      ">",
+      "<",
+      "=",
+      "!="
+    ],
+    "WEB_SCHEMES": [
+      "http",
+      "javascript",
+      "data",
+      "vbscript",
+      "file",
+      "blob",
+      "about",
+      "filesystem",
+      "ftp",
+      "ws",
+      "wss",
+      "view-source",
+      "chrome",
+      "chrome-extension",
+      "edge",
+      "opera",
+      "brave",
+      "vivaldi",
+      "moz-extension",
+      "devtools",
+      "chrome-untrusted",
+      "chrome-search",
+      "edge-extension",
+      "resource",
+      "jar",
+      "safari-extension",
+      "safari-web-extension",
+      "ms-msdt",
+      "search-ms",
+      "search",
+      "ms-officecmd",
+      "ms-appinstaller",
+      "ms-its"
+    ]
+  },
+  "defaults": {
+    "ownPanel": {
+      "name": ""
+    },
+    "blocks": {
+      "hero": {
+        "win": "roller",
+        "winSide": "l",
+        "land": "garden",
+        "time": "auto",
+        "fabric": ""
+      }
+    }
+  },
+  "typeKeys": {
+    "ac": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "cool": [
+        "acMode.cool",
+        "oneMode"
+      ],
+      "heat": [
+        "acMode.heat"
+      ],
+      "dry": [
+        "acMode.dry"
+      ],
+      "fan_only": [
+        "acMode.fan"
+      ],
+      "temp_up": [
+        "temp.up",
+        "acTemp.up",
+        "acStep.up"
+      ],
+      "temp_down": [
+        "temp.down",
+        "acTemp.down",
+        "acStep.down"
+      ],
+      "turbo": [
+        "turbo"
+      ],
+      "eco": [
+        "eco"
+      ],
+      "swing": [
+        "swing",
+        "vane.swing"
+      ],
+      "resend": [
+        "sendState"
+      ]
+    },
+    "light": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "read": [
+        "scene.read"
+      ],
+      "relax": [
+        "scene.relax"
+      ],
+      "night": [
+        "scene.night"
+      ]
+    },
+    "fan": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "speed_1": [
+        "speed.1",
+        "fanSpeed6.1",
+        "fanSpeed5.1"
+      ],
+      "speed_3": [
+        "speed.3",
+        "fanSpeed6.3",
+        "fanSpeed5.3"
+      ],
+      "speed_6": [
+        "speed.6",
+        "fanSpeed6.6"
+      ],
+      "light": [
+        "lightOn",
+        "lightOn.on"
+      ],
+      "direction": [
+        "direction"
+      ]
+    },
+    "cover": {
+      "off": [
+        "coverPad.close",
+        "position.down"
+      ],
+      "open": [
+        "coverPad.open",
+        "position.up"
+      ],
+      "stop": [
+        "coverPad.stop"
+      ],
+      "close": [
+        "coverPad.close",
+        "position.down"
+      ],
+      "favorite": [
+        "favorite"
+      ]
+    },
+    "purifier": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "auto": [
+        "purMode.auto"
+      ],
+      "night": [
+        "purMode.sleep",
+        "fanMode.night"
+      ],
+      "favorite": [
+        "purMode.manual"
+      ]
+    },
+    "tv": {
+      "off": [
+        "power.off"
+      ],
+      "power": [
+        "power",
+        "power.on"
+      ],
+      "volume_up": [
+        "volume.up"
+      ],
+      "mute": [
+        "mute"
+      ],
+      "youtube": [
+        "cBrand.youtube"
+      ],
+      "home": [
+        "home"
+      ]
+    },
+    "robot": {
+      "off": [
+        "dock"
+      ],
+      "clean": [
+        "clean",
+        "clean.start"
+      ],
+      "pause": [
+        "clean.pause"
+      ],
+      "dock": [
+        "dock"
+      ],
+      "locate": [
+        "locate"
+      ]
+    }
+  },
+  "functions": {
+    "catalogue": {
+      "power": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "temp": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acTemp": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acStep": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "acMode": [
+        "options",
+        [
+          "cool",
+          "heat",
+          "dry",
+          "fan",
+          "auto"
+        ]
+      ],
+      "acFan": [
+        "options",
+        [
+          "auto",
+          "low",
+          "mid",
+          "high"
+        ]
+      ],
+      "vane": [
+        "options",
+        [
+          "auto",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "swing"
+        ]
+      ],
+      "swing": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "eco": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "turbo": [
+        "action",
+        []
+      ],
+      "sleep": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "timer": [
+        "options",
+        [
+          "0",
+          "1",
+          "2",
+          "4",
+          "8"
+        ]
+      ],
+      "acPresets": [
+        "pad",
+        []
+      ],
+      "sendState": [
+        "action",
+        []
+      ],
+      "smartSet": [
+        "action",
+        []
+      ],
+      "tmStop": [
+        "action",
+        []
+      ],
+      "tmStart": [
+        "action",
+        []
+      ],
+      "tmTime": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "oneMode": [
+        "action",
+        []
+      ],
+      "ambilight": [
+        "action",
+        []
+      ],
+      "sources": [
+        "action",
+        []
+      ],
+      "guide": [
+        "action",
+        []
+      ],
+      "tvInfo": [
+        "action",
+        []
+      ],
+      "volume": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "channel": [
+        "rel",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "mute": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "exit": [
+        "action",
+        []
+      ],
+      "dpad": [
+        "pad",
+        [
+          "up",
+          "down",
+          "left",
+          "right",
+          "ok"
+        ]
+      ],
+      "media": [
+        "pad",
+        [
+          "prev",
+          "rew",
+          "play_pause",
+          "ff",
+          "next"
+        ]
+      ],
+      "numpad": [
+        "pad",
+        [
+          "0_9"
+        ]
+      ],
+      "back": [
+        "action",
+        []
+      ],
+      "home": [
+        "action",
+        []
+      ],
+      "menu": [
+        "action",
+        []
+      ],
+      "colors": [
+        "pad",
+        [
+          "red",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      ],
+      "source": [
+        "options",
+        [
+          "tv",
+          "hdmi1",
+          "hdmi2",
+          "apps"
+        ]
+      ],
+      "cBrand": [
+        "brand",
+        [
+          "films",
+          "music",
+          "videos",
+          "news",
+          "netflix",
+          "youtube",
+          "prime",
+          "apps"
+        ]
+      ],
+      "bright": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "ct": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "color": [
+        "options",
+        []
+      ],
+      "scene": [
+        "options",
+        [
+          "read",
+          "relax",
+          "night",
+          "party"
+        ]
+      ],
+      "speed": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      ],
+      "fanSpeed6": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      ],
+      "fanSpeed5": [
+        "value",
+        [
+          "up",
+          "down",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ]
+      ],
+      "fanMode": [
+        "options",
+        [
+          "normal",
+          "natural",
+          "night"
+        ]
+      ],
+      "oscillate": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "direction": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "lightOn": [
+        "toggle",
+        [
+          "on",
+          "off"
+        ]
+      ],
+      "purMode": [
+        "options",
+        [
+          "auto",
+          "sleep",
+          "manual",
+          "level"
+        ]
+      ],
+      "clean": [
+        "toggle",
+        [
+          "start",
+          "pause"
+        ]
+      ],
+      "dock": [
+        "action",
+        []
+      ],
+      "programs": [
+        "pad",
+        []
+      ],
+      "rooms": [
+        "options",
+        [
+          "kitchen",
+          "living",
+          "bed",
+          "bath"
+        ]
+      ],
+      "cleanRooms": [
+        "action",
+        []
+      ],
+      "suction": [
+        "options",
+        [
+          "quiet",
+          "std",
+          "turbo",
+          "max"
+        ]
+      ],
+      "mopLevel": [
+        "options",
+        [
+          "0",
+          "low",
+          "mid",
+          "high"
+        ]
+      ],
+      "spot": [
+        "action",
+        []
+      ],
+      "locate": [
+        "action",
+        []
+      ],
+      "coverPad": [
+        "pad",
+        [
+          "open",
+          "stop",
+          "close"
+        ]
+      ],
+      "position": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "tilt": [
+        "value",
+        [
+          "up",
+          "down"
+        ]
+      ],
+      "favorite": [
+        "action",
+        []
+      ]
+    },
+    "rfRoles": {
+      "fan": {
+        "on": "power.on",
+        "off": "power.off",
+        "toggle": "power",
+        "speed_up": "speed.up",
+        "speed_down": "speed.down",
+        "direction": "direction",
+        "speed_1": "speed.1",
+        "speed_2": "speed.2",
+        "speed_3": "speed.3",
+        "speed_4": "speed.4",
+        "speed_5": "speed.5",
+        "speed_6": "speed.6",
+        "speed_7": "speed.7",
+        "speed_8": "speed.8",
+        "speed_9": "speed.9",
+        "speed_10": "speed.10",
+        "speed_11": "speed.11",
+        "speed_12": "speed.12"
+      },
+      "light": {
+        "on": "power.on",
+        "off": "power.off",
+        "toggle": "power"
+      }
+    },
+    "valid": [
+      "power",
+      "power.on",
+      "power.off",
+      "lightOn",
+      "lightOn.off",
+      "acMode.cool",
+      "oneMode",
+      "coverPad.open",
+      "dpad.ok",
+      "media.play_pause",
+      "numpad.0_9",
+      "temp.up",
+      "acStep.down",
+      "volume.up",
+      "fanSpeed6.3",
+      "speed.2",
+      "speed.12",
+      "temp.24.5",
+      "clean.start",
+      "cBrand.youtube",
+      "speed",
+      "fanMode",
+      "sendState",
+      "favorite"
+    ],
+    "invalid": [
+      "",
+      "light",
+      "light.on",
+      "fanMode.auto",
+      "fanMode.favorite",
+      "speed.x",
+      "acMode.cool.x",
+      "coverPad",
+      "acStep",
+      "volume",
+      "cBrand",
+      "power.",
+      ".on",
+      "Power",
+      "power.on\n",
+      "temp.-1",
+      "temp.24.555",
+      "toString",
+      "constructor",
+      "__proto__",
+      "power.on ",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    ]
+  }
+}

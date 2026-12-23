@@ -27,6 +27,12 @@ export default defineConfig({
       name: 'mobile',
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, defaultBrowserType: 'chromium' },
     },
+    // The sidebar panel's tests once more, on the panel as published (minified): tests/browser/local-test.mjs
+    {
+      name: 'published panel',
+      testMatch: 'hm-ui/**/*.browser.spec.mjs',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 1000 }, panelBuild: 'published' },
+    },
   ],
   webServer:
     process.env.HM_TEST_IN_PROCESS === '1'

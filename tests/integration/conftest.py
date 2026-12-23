@@ -8,6 +8,9 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.homemanager.const import DOMAIN
 
+# The test integrations of tests/ha_fake (hm_fake, fake ESPHome and Roborock).
+from .ha_fake_support import ha_fake, ha_fake_config, ha_fake_path  # noqa: F401
+
 PLAN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><rect id="room-studio" width="50" height="80"/></svg>'
 
 
@@ -35,6 +38,7 @@ def bundle_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory = tmp_path / "frontend"
     directory.mkdir()
     (directory / "homemanager.js").write_text("customElements.define('homemanager-test', class extends HTMLElement {});", encoding="utf-8")
+    (directory / "homemanager-app.js").write_text("customElements.define('homemanager-app', class extends HTMLElement {});", encoding="utf-8")
     monkeypatch.setattr("custom_components.homemanager.FRONTEND_DIR", directory)
     return directory
 

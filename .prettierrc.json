@@ -2,5 +2,11 @@
   "printWidth": 120,
   "singleQuote": true,
   "trailingComma": "all",
-  "arrowParens": "avoid"
+  "arrowParens": "avoid",
+  "overrides": [
+    {
+      "files": "src/hm-ui/**/*.js",
+      "options": { "embeddedLanguageFormatting": "off" }
+    }
+  ]
 }

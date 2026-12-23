@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HomeManager panel harness</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+      }
+      /* plays Home Assistant's sidebar: outside the panel */
+      #bar {
+        width: var(--bar, 0px);
+        flex: none;
+        background: #e1e4e8;
+      }
+      #slot {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #slot > * {
+        flex: 1;
+        min-height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="slot"></div>
+    <script type="module" src="./hm-ui-harness.js"></script>
+  </body>
+</html>

@@ -21,7 +21,8 @@ ALLOWED = frozenset({
     "__init__.py", "config_flow.py", "const.py", "errors.py", "manifest.json",
     "images.py", "model.py", "plan_link.py", "storage_policy.py", "store.py", "strings.json", "svg.py",
     "validation.py", "piece_look.py", "websocket.py", "translations/en.json", "translations/es.json",
-    "frontend/homemanager.js",
+    # The card bundle for dashboards and the sidebar panel's own bundle (scripts/build.mjs).
+    "frontend/homemanager.js", "frontend/homemanager-app.js",
     # RF remote manager (docs/rf-manager.md).
     "rf.py", "rf_codec.py", "rf_entity.py", "rf_model.py", "rf_websocket.py",
     "button.py", "fan.py", "light.py",
@@ -29,6 +30,10 @@ ALLOWED = frozenset({
     "diagnostics.py", "diagnostic_websocket.py",
     "absolute_profiles.py", "absolute_remotes.py", "remote_catalog.py", "remote_resources_websocket.py",
     "ir_libraries.py", "timers.py",
+    # Controls of the new panel: one list, press, Home Assistant controls (docs/remotes.md).
+    "controls.py", "controls_websocket.py", "control_revision.py",
+    # The home document of the new panel (docs/app-schema.md) and its commands (docs/app-home.md).
+    "app_validation.py", "app_homes.py", "app_websocket.py",
 })
 SENSITIVE = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b|\beyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b")
 

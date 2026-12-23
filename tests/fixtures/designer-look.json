@@ -28,7 +28,7 @@
       { "id": "keys", "type": "numpad", "x": 2, "y": 3, "w": 2, "h": 1, "buttons": [], "label": null, "icon": null, "form": "pop" }
     ],
     [
-      { "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-temp-up", "name": "Temperatura +", "icon": "mdi:plus" }, { "id": "w-turbo", "name": "Turbo" }] },
+      { "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-temp-up", "name": "Temperatura +", "icon": "mdi:plus", "fn": "temp.up" }, { "id": "w-turbo", "name": "Turbo" }] },
       { "id": "up", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "buttons": ["w-temp-up"], "label": null, "icon": null },
       { "id": "turbo", "type": "button", "x": 1, "y": 0, "w": 1, "h": 1, "buttons": ["w-turbo"], "label": null, "icon": null }
     ],
@@ -80,6 +80,8 @@
     [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-1", "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }] }],
     [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-1", "name": "Uno", "icon": "power" }] }],
     [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-1", "name": "Uno", "code": "101" }] }],
+    [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-1", "name": "Uno", "fn": "Temp up" }] }],
+    [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": [{ "id": "w-1", "name": "Uno", "fn": null }] }],
     [{ "id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": null, "icon": null, "wanted": { "id": "w-1", "name": "Uno" } }]
   ]
 }

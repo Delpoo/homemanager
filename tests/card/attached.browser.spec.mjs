@@ -1,6 +1,11 @@
 import { test, expect } from '../browser/local-test.mjs';
 import { setup, ceiling, calls } from '../browser/rf-helpers.mjs';
 
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
+
 // 0.13: a piece of the device's RF remote drawn next to its symbol on the plan.
 const speed = {
   id: 'speed',
