@@ -38,6 +38,7 @@ from .remotes import DATA_REMOTES, RemotesLibrary
 from .remote_resources_websocket import async_register as async_register_resources
 from .rf import RfManager
 from .rf_websocket import DATA_RF, async_register as async_register_rf
+from .state_source import DATA_STATE_SOURCE, StateSources, async_register as async_register_state
 from .store import HomeManagerStore
 from .timers import DATA_TIMERS, Timers, async_register as async_register_timers
 from .websocket import async_register
@@ -79,6 +80,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     timers = Timers(hass)
     await timers.async_load()
     hass.data[DATA_TIMERS] = timers
+    # The on/off state of each symbol of the new program's homes (state_source.py).
+    sources = StateSources(hass, store.app, controls)
+    await sources.async_load()
+    hass.data[DATA_STATE_SOURCE] = sources
     async_register(hass)
     async_register_rf(hass)
     async_register_ir(hass)
@@ -87,6 +92,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_timers(hass)
     async_register_controls(hass)
     async_register_app(hass)
+    async_register_state(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
@@ -116,6 +122,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await ir.async_close()
     if timers := hass.data.pop(DATA_TIMERS, None):
         await timers.async_close()
+    if sources := hass.data.pop(DATA_STATE_SOURCE, None):
+        await sources.async_close()
     # Websocket commands and the static route cannot be unregistered in HA; they
     # answer "not loaded" errors through the missing store until the next setup.
     return True
