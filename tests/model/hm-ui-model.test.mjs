@@ -429,6 +429,62 @@ test('SourceRefs as the mockup’s src text, both ways', () => {
 
 // —— Several devices and controls per symbol (v16-4, v11-7); Ficha and Editor on one control (v6-14) ——
 
+test('an entity a reading names stays in entities but is not a link; the way back keeps the order', () => {
+  const m = model();
+  const id = 'lounge-ac';
+  // The temperature reading names entities[1]; a link no reading names; a second reading entity after it.
+  m.linkEntity(id, 'binary_sensor.lounge_window');
+  m.updateSymbol(id, s => ({
+    ...s,
+    entities: [...s.entities, 'sensor.lounge_ac_power'],
+    readings: [...s.readings, { id: 'power', entity: 'sensor.lounge_ac_power', attribute: '' }],
+  }));
+  ok(m, 'with a reading entity at entities[1]');
+  const before = m.symbol(id);
+  assert.deepEqual(before.entities, [
+    'climate.lounge_ac',
+    'sensor.lounge_temperature',
+    'binary_sensor.lounge_window',
+    'sensor.lounge_ac_power',
+  ]);
+  const st = m.ficha(id);
+  assert.deepEqual(
+    st.links.map(l => l.id),
+    ['ha:binary_sensor.lounge_window'],
+    'only the entity no reading names is a link',
+  );
+  assert.deepEqual(fichaToSymbol(st), before, 'document → Ficha → document');
+  m.setFicha(id, {});
+  assert.equal(m.symbol(id), before, 'writing the Ficha back unchanged changes nothing');
+  // Unticking a reading takes its entity out (nothing else needs it); ticking it again puts it back, last.
+  m.setFicha(id, s => ({ readings: { ...s.readings, power: false } }));
+  assert.deepEqual(m.entitiesOf(id), ['climate.lounge_ac', 'sensor.lounge_temperature', 'binary_sensor.lounge_window']);
+  ok(m, 'with power unticked');
+  m.setFicha(id, s => ({ readings: { ...s.readings, power: true } }));
+  assert.deepEqual(m.entitiesOf(id), [
+    'climate.lounge_ac',
+    'sensor.lounge_temperature',
+    'binary_sensor.lounge_window',
+    'sensor.lounge_ac_power',
+  ]);
+  ok(m, 'with power ticked again');
+  // Taking the link away in the Ficha keeps the reading entities.
+  m.setFicha(id, s => ({ links: s.links.filter(l => l.id !== 'ha:binary_sensor.lounge_window') }));
+  assert.deepEqual(m.entitiesOf(id), ['climate.lounge_ac', 'sensor.lounge_temperature', 'sensor.lounge_ac_power']);
+  ok(m, 'without the link');
+  // A link the Ficha adds goes after the others.
+  m.setFicha(id, s => ({
+    links: [...s.links, { id: 'ha:sensor.lounge_door', kind: 'sensor', via: 'ha', name: ['', ''] }],
+  }));
+  assert.deepEqual(m.entitiesOf(id), [
+    'climate.lounge_ac',
+    'sensor.lounge_temperature',
+    'sensor.lounge_ac_power',
+    'sensor.lounge_door',
+  ]);
+  ok(m, 'with a new link');
+});
+
 test('a symbol with several devices and controls: links, the control the Ficha shows, unlinking', () => {
   const m = model();
   const id = 'ceiling-fan';
@@ -436,21 +492,20 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   assert.equal(st.device, 'fan.ceiling_fan');
   assert.equal(st.remote, 'rf:ceiling-fan');
   assert.equal(st.via, 'rf');
-  assert.deepEqual(
-    st.links.map(l => [l.id, l.kind, l.via]),
-    [['ha:light.ceiling_fan_light', 'light', 'ha']],
-  );
+  // The fan reads its light (`light` reading), so the light is a reading, not a link (as KINDS had it).
+  assert.deepEqual(st.links, []);
   // The side piece of the world's design (`speed`) is on in the Ficha: the template's piece ids are stable.
   const speed = st.controls.find(c => c.id === 'speed');
   assert.equal(speed.plan.on, true);
   assert.equal(speed.plan.id, 'side-speed');
   m.linkControl(id, 'rf:desk-light');
+  m.linkEntity(id, 'switch.ceiling_fan_timer');
   assert.deepEqual(m.controlsOf(id), ['rf:ceiling-fan', 'rf:desk-light']);
   assert.deepEqual(
     m.ficha(id).links.map(l => [l.id, l.via]),
     [
       ['rf:desk-light', 'rf'],
-      ['ha:light.ceiling_fan_light', 'ha'],
+      ['ha:switch.ceiling_fan_timer', 'ha'],
     ],
   );
   ok(m, 'with two controls');
@@ -467,7 +522,7 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   assert.deepEqual(m.controlsOf(id), ['rf:desk-light']);
   assert.deepEqual(m.symbol(id).pieces, [], 'its side pieces leave with the control');
   m.unlinkEntity(id, 'light.ceiling_fan_light');
-  assert.deepEqual(m.entitiesOf(id), ['fan.ceiling_fan']);
+  assert.deepEqual(m.entitiesOf(id), ['fan.ceiling_fan', 'switch.ceiling_fan_timer']);
   assert.deepEqual(
     m.symbol(id).readings.map(r => r.id),
     ['state'],
