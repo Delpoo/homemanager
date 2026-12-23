@@ -443,20 +443,27 @@ attribute to `EntityHint`.
   ([Keys](#readings-sources-and-keys-one-panel-for-many-symbols)); button ids are slugs of the
   names the owner gave (`Prender` → `prender`, `Temp +` → `temp`) and say nothing.
   The server keeps `fn` for the buttons of an IR and an `hm:` control and for the RF buttons
-  without a part role (in `rf_model.py`, the IR model of `remotes.py` and `controls.py`; every
-  button of an RF blind is loose), from the mockup's `FN` catalogue (m:3880, `newCtl` m:4728): the
-  creation guide fills it and the Editor's «Qué botón es» changes it (stage 5). An RF button with
-  a role takes it from the role (`rf_model.py` `ROLES`, see the parts below), unless the owner
-  chose another in «Qué botón es»: a stored function wins over the role. The controls list
-  returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (`ControlButton`):
+  without a part role (`fn` of `rf_model.py` `Button`, of `ir_model.py` `IrButton` and of the
+  buttons of `controls.py`; every button of an RF blind is loose), from the mockup's `FN` catalogue
+  (m:3880, `newCtl` m:4728; [the catalogue](#symbols-and-controls)): the creation guide fills it and
+  the Editor's «Qué botón es» changes it (stage 5). An RF button with a role takes it from the role
+  (`rf_model.py` `ROLES`, see the parts below), unless the owner chose another in «Qué botón es»: a
+  stored function wins over the role. It is set by the commands that save and learn buttons
+  (`remotes/control/save`, `rf/button/save`, `remotes/ir/save`, `remotes/ir/button/edit`, in
+  `docs/remotes.md`): left out it stays, `null` or `''` takes it away, and one the catalogue does
+  not have is refused (`invalid_function`). A button the design waits for keeps its function in
+  the canvas (`wanted[].fn`), so learning the first button of a control without signals keeps the
+  functions of the others, and a button learned for a waiting one takes its function. The controls
+  list returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (`ControlButton`):
   `fn` `''` while it has none; `part` the part it belongs to and `partKind` that part's kind
   (`fan`, `light`), both `''` for a loose button; `partEntity` the part's HA entity, `''` if it
-  has none; `hasSignal` false while it waits for its signal (a button the design wants,
-  `controls.py` l.309–312, and every button of a new `hm:` control; pressing one gives
-  `no_signal`). Only `hasSignal: true` counts as a signal: a button without the field has none. An
-  RF button with two roles (an «all off» that is the off of the fan part and of the light part) is
-  listed once per role, with the same id. The server writes these fields in snake_case
-  (`has_signal`, `part_kind`, `part_entity`); stage 3's adapter gives them the schema's names.
+  has none; `hasSignal` false while it cannot be sent: a button the design wants and every button
+  of a new `hm:` control (pressing one gives `no_signal`), and an IR button whose carrier is still
+  unknown (`ir_carrier_unknown`). Only `hasSignal: true` counts as a signal: a button without the
+  field has none. An RF button with two roles (an «all off» that is the off of the fan part and of
+  the light part) is listed once per role, with the same id. The server writes these fields in
+  snake_case and keeps the button's `name` and `icon`: `{ id, name, icon, fn, part, part_kind,
+  part_entity, has_signal }`; stage 3's adapter gives them the schema's names.
 - **A key presses only what its symbol may press** (`usableButtons` in `schema.ts`): never a
   button without its signal, so a new `hm:` control beside a `climate` leaves `off` to
   `climate.turn_off`; a loose button always, except on a light symbol when the control has a

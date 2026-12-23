@@ -46,6 +46,8 @@ BUTTON = {
     vol.Optional("service"): vol.Any(None, vol.All(str, vol.Length(max=160))),
     vol.Optional("target"): vol.Any(None, dict),
     vol.Optional("data"): vol.Any(None, dict),
+    # What the button does (docs/app-schema.md), from the schema's catalogue; null or "" for none.
+    vol.Optional("fn"): vol.Any(None, vol.All(str, vol.Length(max=64))),
 }
 CONTROL = {
     vol.Optional("name"): vol.All(str, vol.Length(max=MAX_NAME)),

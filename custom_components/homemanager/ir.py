@@ -171,6 +171,7 @@ class IrManager:
             saved_id = await self._library.async_add_ir_button(
                 remote_id=remote_id, remote_name=remote_name, button_name=msg["button_name"],
                 emitter_id=emitter_id, signal=signal, replace_button=msg.get("button_id"),
+                **({"fn": msg["fn"]} if "fn" in msg else {}),
                 capture={"node": candidate.receiver_id, "at": candidate.at, "trials": list(candidate.trials),
                          "graphic": {"version": graphic["version"], "levels": graphic["levels"]}},
             )

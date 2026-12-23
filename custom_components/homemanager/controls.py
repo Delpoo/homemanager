@@ -16,6 +16,13 @@ learned a button keeps its `hm:` id: its record then only says where its signals
 Readers (administrators and the viewers chosen in the options) list the controls and press their
 buttons; only administrators change them. The list carries no signal, no service configuration and
 no emitter settings: only the name of the emitter that sends.
+
+Each button of the list says what it does and whether it can be sent (docs/app-schema.md,
+«Symbols and controls»): `{id, name, icon, fn, part, part_kind, part_entity, has_signal}`. `fn` is the
+function stored with the button (IR, `hm:` and RF buttons), else the one of its RF role, else `''`; `part`,
+`part_kind` and `part_entity` name the RF part it has a role in (its fan or light entity in Home Assistant),
+all `''` for a loose button; an RF button with two roles is listed once per role. The browser's adapter
+gives these fields the schema's names (`partKind`, `partEntity`, `hasSignal`).
 """
 
 from __future__ import annotations
@@ -35,6 +42,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceNotFound, Unauth
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 from homeassistant.helpers import floor_registry as fr, label_registry as lr
 
+from .app_validation import RF_ROLE_FUNCTIONS
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
@@ -43,8 +51,8 @@ from .piece_look import ICON as PIECE_ICON, MAX_WANTED, wanted_ids
 from .remotes import RemotesLibrary, _IrStore, _retired
 from .rf import RfManager
 from .rf_model import (
-    COLUMNS, ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, MAX_ROWS, _icon, _optional_text, _text,
-    append_layout_button, remove_layout_button, slug, validate_layout,
+    COLUMNS, ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, MAX_ROWS, Remote, _function, _icon, _optional_text,
+    _stored_function, _text, append_layout_button, remove_layout_button, slug, validate_layout,
 )
 from .validation import EXECUTABLE, UNSAFE
 
@@ -146,10 +154,14 @@ def _command(raw: dict[str, Any]) -> dict[str, Any]:
     return {"service": service, "target": _target(raw.get("target")), "data": data}
 
 
-def _button(raw: Any, how: str) -> dict[str, Any]:
+def _button(raw: Any, how: str, *, stored: bool = False) -> dict[str, Any]:
+    """A button of a Home Assistant control or of one without signals. A stored function the catalogue does
+    not have is dropped (`stored`), so the control still loads; a new one is refused (`invalid_function`)."""
     if not isinstance(raw, dict):
         raise _invalid("a button must be an object")
     button = {"name": _text(raw.get("name"), "button name"), "icon": _icon(raw.get("icon"))}
+    if fn := (_stored_function if stored else _function)(raw.get("fn")):
+        button["fn"] = fn
     command = _command(raw)
     if command and how != "ha":
         raise _invalid("a control without signals has no actions; make it a Home Assistant control")
@@ -184,7 +196,7 @@ def _checked(control_id: str, raw: Any) -> dict[str, Any]:
     for button_id, button in buttons.items():
         if not isinstance(button_id, str) or not ID.fullmatch(button_id):
             raise _invalid("invalid button id")
-        checked[button_id] = _button(button, how)
+        checked[button_id] = _button(button, how, stored=True)
     return {
         "name": _text(raw.get("name"), "name"),
         "how": how,
@@ -210,7 +222,8 @@ def learned_layout(layout: list[dict[str, Any]] | None, buttons: dict[str, Any],
     """The design of a control without signals once `learned` has a signal: the other buttons wait in the
     canvas (`wanted`, created if there is none), and the learned one gets a piece if none uses it."""
     others = [{"id": key, "name": button["name"][:WANTED_NAME].strip(),
-               **({"icon": button["icon"]} if button.get("icon") and PIECE_ICON.fullmatch(button["icon"]) else {})}
+               **({"icon": button["icon"]} if button.get("icon") and PIECE_ICON.fullmatch(button["icon"]) else {}),
+               **({"fn": button["fn"]} if button.get("fn") else {})}
               for key, button in buttons.items() if key != learned]
     if layout is None and not others:
         return None
@@ -306,18 +319,45 @@ class HmControls:
         return next((row["name"] for row in self._ir.devices()["emitters"] if row["id"] == emitter), None)
 
     @staticmethod
-    def _wanted(layout: Any, learned: set[str]) -> list[dict[str, Any]]:
+    def _row(button_id: str, name: str, icon: str | None, fn: str | None, has_signal: bool,
+             part: tuple[str, str, str] = ("", "", "")) -> dict[str, Any]:
+        """A button as the list gives it: `part` is the part id, its kind and its Home Assistant entity."""
+        return {"id": button_id, "name": name, "icon": icon, "fn": fn or "", "part": part[0], "part_kind": part[1],
+                "part_entity": part[2], "has_signal": has_signal}
+
+    @classmethod
+    def _wanted(cls, layout: Any, learned: set[str]) -> list[dict[str, Any]]:
         canvas = next((piece for piece in layout or [] if piece.get("type") == "canvas"), None)
-        return [{"id": item["id"], "name": item["name"], "icon": item.get("icon"), "has_signal": False}
+        return [cls._row(item["id"], item["name"], item.get("icon"), item.get("fn"), False)
                 for item in (canvas or {}).get("wanted", []) if item["id"] not in learned]
+
+    def _rf_buttons(self, remote: Remote) -> list[dict[str, Any]]:
+        """The buttons of an RF remote: a loose button once, with its own function; a button with roles once
+        per role, with its own function or else the role's, and the part it belongs to."""
+        registry = er.async_get(self.hass)
+        roles: dict[str, list[tuple[str, str, str]]] = {}
+        for part_id, part in remote.parts.items():
+            for role, button_id in part.roles.items():
+                roles.setdefault(button_id, []).append((part_id, part.kind, role))
+        rows: list[dict[str, Any]] = []
+        for button in remote.buttons.values():
+            if button.button_id not in roles:
+                rows.append(self._row(button.button_id, button.name, button.icon, button.fn, True))
+                continue
+            for part_id, kind, role in roles[button.button_id]:
+                entity = registry.async_get_entity_id(kind, DOMAIN, f"rf_{remote.remote_id}_{part_id}") or ""
+                row = self._row(button.button_id, button.name, button.icon, button.fn or RF_ROLE_FUNCTIONS[kind][role],
+                                True, (part_id, kind, entity))
+                if row not in rows:
+                    rows.append(row)
+        return rows
 
     def _learned(self, key: str, source: str, remote_id: str) -> dict[str, Any] | None:
         if source == "rf":
             remote = self._rf.library.remotes.get(remote_id)
             if remote is None:
                 return None
-            buttons = [{"id": button.button_id, "name": button.name, "icon": button.icon, "has_signal": True}
-                       for button in remote.buttons.values()]
+            buttons = self._rf_buttons(remote)
             return {"id": key, "how": "learn", "signal": "rf", "remote_id": remote_id, "name": remote.name,
                     "icon": remote.icon, "description": remote.description,
                     "buttons": [*buttons, *self._wanted(remote.layout, set(remote.buttons))],
@@ -327,7 +367,8 @@ class HmControls:
             remote = self._library.ir_remote(remote_id)
         except ModelError:
             return None
-        buttons = [{"id": button.button_id, "name": button.name, "icon": button.icon, "has_signal": True}
+        # A signal whose carrier is still unknown cannot be sent yet (ir_proxy: `ir_carrier_unknown`).
+        buttons = [self._row(button.button_id, button.name, button.icon, button.fn, button.signal.carrier_hz is not None)
                    for button in remote.buttons.values()]
         return {"id": key, "how": "learn", "signal": "ir", "remote_id": remote_id, "name": remote.name,
                 "icon": remote.icon, "description": remote.description,
@@ -341,7 +382,7 @@ class HmControls:
             return self._learned(key, record["source"], record["remote_id"])
         buttons = []
         for button_id, button in record["buttons"].items():
-            row = {"id": button_id, "name": button["name"], "icon": button["icon"], "has_signal": "service" in button}
+            row = self._row(button_id, button["name"], button["icon"], button.get("fn"), "service" in button)
             if commands and "service" in button:
                 row.update(service=button["service"], target=deepcopy(button["target"]), data=deepcopy(button["data"]))
             buttons.append(row)
@@ -557,7 +598,7 @@ class HmControls:
                 raise ModelError("button_not_found", "unknown button")
             base = {"name": record["name"], "icon": record["icon"], "description": record["description"],
                     "layout": learned_layout(record["layout"], record["buttons"], button_id)}
-            learned = {"name": button["name"], "icon": button["icon"]}
+            learned = {"name": button["name"], "icon": button["icon"], **({"fn": button["fn"]} if button.get("fn") else {})}
             if ir is not None:
                 remote_id = ident if ident not in self._library.ir_ids_taken() else slug(ident, self._library.ir_ids_taken())
                 await self._ir.async_create_from(owner, remote_id, base, button_id, learned, ir)

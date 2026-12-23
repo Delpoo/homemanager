@@ -5,7 +5,10 @@ identical for all its buttons lives on the remote: which transmitter reaches
 the equipment, the RCSwitch protocol, the code length, the pulse length and how
 the burst is sent (repeats and the wait between frames).
 
-- A button is a name, an optional icon and its code. It has no fixed meaning.
+- A button is a name, an optional icon and its code, and optionally its function
+  (`fn`, docs/app-schema.md): what it does, so the new program's keys find it. A
+  button with a role in a part takes its function from the role unless it has
+  its own (controls.py lists both).
 - A part is what Home Assistant sees: a fan or a light built from some of the
   buttons, each with a role inside that part ("off" of the light is not "off"
   of the fan). Buttons outside every part become button entities.
@@ -24,9 +27,10 @@ import hashlib
 import re
 from typing import Any
 
+from .app_validation import is_button_function
 from .control_revision import stored
 from .model import ModelError
-from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_ids
+from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_function, wanted_ids
 from .rf_codec import MAX_BITS, MIN_BITS, PROTOCOLS
 
 # Always used with `fullmatch`: `match` with `$` would take a value with a newline at its end.
@@ -93,6 +97,21 @@ def _id(value: Any, name: str, error: str = "invalid_rf") -> str:
     return value
 
 
+def _function(value: Any) -> str | None:
+    """A button's function as given: None or '' is none, else one of the schema's catalogue
+    (app_validation.BUTTON_FUNCTIONS)."""
+    if value is None or value == "":
+        return None
+    if not is_button_function(value):
+        raise ModelError("invalid_function", "a button's function must be one of the schema's (docs/app-schema.md)")
+    return value
+
+
+def _stored_function(value: Any) -> str | None:
+    """A stored function: one the catalogue does not have is dropped, so the control still loads."""
+    return value if is_button_function(value) else None
+
+
 def _int(value: Any, name: str, low: int, high: int, error: str = "invalid_rf") -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
         raise ModelError(error, f"{name} must be an integer between {low} and {high}")
@@ -117,9 +136,14 @@ class Button:
     name: str
     code: str
     icon: str | None = None
+    # What the button does (docs/app-schema.md); None while it has no function of its own.
+    fn: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "code": self.code, "icon": self.icon}
+        data = {"name": self.name, "code": self.code, "icon": self.icon}
+        if self.fn is not None:
+            data["fn"] = self.fn
+        return data
 
     def public(self) -> dict[str, Any]:
         return {"id": self.button_id, "name": self.name, "icon": self.icon, "fingerprint": fingerprint(self.code)}
@@ -396,7 +420,8 @@ class Remote:
         return code
 
     def put_button(self, button_id: str | None, raw: dict[str, Any], code: str | None, role: dict[str, Any] | None = None) -> Button:
-        """Creates or edits a button; `role` optionally gives it a role in a part."""
+        """Creates or edits a button; `role` optionally gives it a role in a part. `fn` left out keeps the
+        button's function; a new button the canvas waited for takes the function it waited with."""
         previous = self.buttons.get(button_id) if button_id else None
         if button_id and previous is None:
             raise ModelError("button_not_found", "unknown button")
@@ -405,11 +430,17 @@ class Remote:
             raise ModelError("invalid_code", "a new button needs a captured code")
         if previous is None and len(self.buttons) >= MAX_BUTTONS:
             raise ModelError("too_many_buttons", f"a remote holds at most {MAX_BUTTONS} buttons")
+        new_id = button_id or slug(name, set(self.buttons))
+        if "fn" in raw:
+            fn = _function(raw["fn"])
+        else:
+            fn = previous.fn if previous else wanted_function(self.layout, new_id)
         button = Button(
-            button_id=button_id or slug(name, set(self.buttons)),
+            button_id=new_id,
             name=name,
             code=self.check_code(code) if code is not None else previous.code,  # type: ignore[union-attr]
             icon=_icon(raw["icon"]) if "icon" in raw else previous.icon if previous else None,
+            fn=fn,
         )
         part = None
         if role is not None:
@@ -491,7 +522,8 @@ class Remote:
             icon=_icon(raw.get("icon")),
             description=_optional_text(raw.get("description"), "description", MAX_DESCRIPTION),
             measured_pulse_us=raw.get("measured_pulse_us"),
-            buttons={_id(key, "button id"): Button(key, _text(item["name"], "name"), item["code"], _icon(item.get("icon"))) for key, item in raw.get("buttons", {}).items()},
+            buttons={_id(key, "button id"): Button(key, _text(item["name"], "name"), item["code"], _icon(item.get("icon")),
+                                                   _stored_function(item.get("fn"))) for key, item in raw.get("buttons", {}).items()},
             parts={key: Part.from_dict(key, item) for key, item in (raw.get("parts") or {}).items()},
             layout=raw.get("layout"),
             updated_at=stored(raw.get("updated_at")),
