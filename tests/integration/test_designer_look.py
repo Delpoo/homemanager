@@ -47,3 +47,13 @@ def test_deleting_a_learned_button_keeps_what_still_makes_sense():
     # A speed that only had that button cannot work any more.
     assert "speed" not in kept and "channel" not in kept
     assert "temp" in kept and "power" in kept
+
+
+def test_a_waiting_button_may_carry_only_a_function_of_the_schema():
+    """The browser checks the shape of a waiting button's `fn`; Home Assistant also checks the catalogue."""
+    canvas = {"id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": None, "icon": None,
+              "wanted": [{"id": "w-1", "name": "Uno", "fn": "acMode.cool"}]}
+    assert validate_layout([deepcopy(canvas)], BUTTONS)[0]["wanted"] == [{"id": "w-1", "name": "Uno", "fn": "acMode.cool"}]
+    for fn in ("light.on", "acMode.cool.x", "coverPad"):
+        with pytest.raises(ModelError):
+            validate_layout([{**canvas, "wanted": [{"id": "w-1", "name": "Uno", "fn": fn}]}], BUTTONS)

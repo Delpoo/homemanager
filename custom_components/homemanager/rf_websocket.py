@@ -24,6 +24,8 @@ from .rf_model import MAX_DESCRIPTION, MAX_NAME
 
 DATA_RF = f"{DOMAIN}_rf"
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
+# A button's function (docs/app-schema.md): checked against the schema's catalogue by the model.
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
 SETTINGS = {
     vol.Optional("transmitter"): vol.All(str, vol.Length(max=64)),
     vol.Optional("protocol"): int,
@@ -247,7 +249,9 @@ async def ws_layout_save(hass: HomeAssistant, connection: websocket_api.ActiveCo
         vol.Required("type"): "homemanager/rf/button/save",
         vol.Required("remote_id"): ITEM_ID,
         vol.Optional("button_id"): ITEM_ID,
-        vol.Required("button"): {vol.Required("name"): vol.All(str, vol.Length(max=MAX_NAME)), vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72)))},
+        # `fn` left out keeps the button's function; null or "" takes it away.
+        vol.Required("button"): {vol.Required("name"): vol.All(str, vol.Length(max=MAX_NAME)), vol.Optional("icon"): vol.Any(None, vol.All(str, vol.Length(max=72))),
+                                 vol.Optional("fn"): FUNCTION},
         # Optional: what the button does in a fan or light of this remote.
         vol.Optional("role"): {vol.Required("part"): ITEM_ID, vol.Required("role"): vol.All(str, vol.Length(max=32))},
         # A new code comes from a capture; `code` exists for importing an

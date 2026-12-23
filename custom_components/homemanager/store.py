@@ -2,6 +2,8 @@
 
 Current homes live in one store; each home's plan history lives in its own
 store so that replacing a plan never rewrites every other home's history.
+The homes of the new program (app_homes.py, `self.app`) have stores of their
+own; they share this lock, the storage quota and the plan images.
 """
 
 from __future__ import annotations
@@ -18,9 +20,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .app_homes import AppHomes
 from .const import MAX_HOMES, MAX_PLAN_HISTORY, MAX_PLAN_STORES, MAX_TOTAL_STORAGE_BYTES, MAX_SUBSCRIPTIONS_PER_CONNECTION, MAX_SUBSCRIPTIONS_TOTAL, PLAN_STORAGE_KEY_PREFIX, STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 from .model import Home, Homes, ModelError, PlanVersion, plan_digest, record_plan, validate_home_id
-from .storage_policy import check_quota, disk_sizes, encoded_size, image_bytes
+from .storage_policy import app_home_bytes, check_quota, disk_sizes, encoded_size, image_bytes
 from .svg import validate_svg
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +56,7 @@ class HomeManagerStore:
         self._sizes: dict[str, int] = {}
         self._quarantined: dict[str, Any] = {}
         self.viewer_user_ids: set[str] = set()
+        self.app = AppHomes(self)
 
     async def async_load(self) -> None:
         self._sizes = await self.hass.async_add_executor_job(disk_sizes, Path(self.hass.config.path(".storage")))
@@ -68,6 +72,7 @@ class HomeManagerStore:
                 # Never drop data silently: keep the file untouched and report.
                 self._quarantined[home_id] = raw
                 _LOGGER.error("An unreadable HomeManager home was quarantined; its stored data is preserved")
+        await self.app.async_load()
 
     def _plan_store(self, home_id: str) -> Store[dict[str, Any]]:
         validate_home_id(home_id)
@@ -143,12 +148,23 @@ class HomeManagerStore:
             self._notify(home_id, home.revision)
             return home
 
+    def _image_sources(self) -> list[Any] | None:
+        """What every saved home shows: the old homes' plan views, quarantined ones included, and the new homes'
+        backgrounds (app_homes.py). None when a new home's images are unknown: then no image may go."""
+        if self.app.blind:
+            return None
+        configurations = [home.configuration for home in self.state.homes.values()]
+        configurations += [raw.get("configuration") for raw in self._quarantined.values() if isinstance(raw, dict)]
+        return configurations + self.app.documents()
+
     async def _prune_images(self) -> None:
         """After a committed save or purge: drop images no current plan shows (#63).
         Best effort: a failure here never turns a committed save into an error."""
         from .images import prune_images
-        configurations = [home.configuration for home in self.state.homes.values()]
-        configurations += [raw.get("configuration") for raw in self._quarantined.values() if isinstance(raw, dict)]
+        configurations = self._image_sources()
+        if configurations is None:
+            _LOGGER.warning("A HomeManager home cannot be read; no plan image was removed")
+            return
         try:
             await prune_images(self, configurations)
         except Exception:
@@ -193,7 +209,10 @@ class HomeManagerStore:
             "bytes": sum(sizes.values()),
             "image_bytes": image_bytes(sizes),
             "retained_home_ids": retained[:MAX_PLAN_STORES],
-            "breakdown": {"homes": sizes.get(STORAGE_KEY, 0), "plans": plans, "images": image_bytes(sizes), "retained": retained_bytes, "rf": rf_bytes},
+            "breakdown": {"homes": sizes.get(STORAGE_KEY, 0), "plans": plans, "images": image_bytes(sizes), "retained": retained_bytes, "rf": rf_bytes,
+                          # The homes of the new program (app_homes.py); their images are in `images`, as every plan image.
+                          "app_homes": app_home_bytes(sizes)},
+            "app_homes": len(self.app.homes),
             "limit": MAX_TOTAL_STORAGE_BYTES,
         }
 
@@ -202,8 +221,9 @@ class HomeManagerStore:
         from datetime import timedelta
         from .images import UNSAVED_GRACE, prune_images
         async with self._lock:
-            configurations = [home.configuration for home in self.state.homes.values()]
-            configurations += [raw.get("configuration") for raw in self._quarantined.values() if isinstance(raw, dict)]
+            configurations = self._image_sources()
+            if configurations is None:
+                raise ModelError("storage_error", "a HomeManager home cannot be read; no image was removed, restore a backup first")
             return await prune_images(self, configurations, dt_util.utcnow() + UNSAVED_GRACE + timedelta(seconds=1))
 
     async def async_trim_history(self, home_id: str, keep: int) -> int:
@@ -269,6 +289,7 @@ class HomeManagerStore:
     def async_close(self) -> None:
         self._listeners.clear()
         self._connection_counts.clear()
+        self.app.async_close()
 
     @callback
     def _notify(self, home_id: str, revision: int | None) -> None:

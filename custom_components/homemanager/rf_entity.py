@@ -31,7 +31,7 @@ from .model import ModelError
 from .rf import RfManager
 from .rf_model import Part, Remote
 
-SPEED = re.compile(r"^speed_(\d+)$")
+SPEED = re.compile(r"speed_(\d+)")
 # Pause between presses when a speed is reached by repeated "faster/slower".
 STEP_DELAY_SECONDS = 0.4
 
@@ -45,7 +45,7 @@ class FanShape:
 
 
 def fan_shape(part: Part) -> FanShape:
-    levels = sorted(int(match.group(1)) for role in part.roles if (match := SPEED.match(role)))
+    levels = sorted(int(match.group(1)) for role in part.roles if (match := SPEED.fullmatch(role)))
     stepping = {"speed_up", "speed_down"} <= set(part.roles)
     speed_count = levels[-1] if levels else (part.speeds or 0) if stepping else 0
     return FanShape(speed_count, bool(levels))

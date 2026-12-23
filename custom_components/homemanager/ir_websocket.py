@@ -21,6 +21,9 @@ from .websocket import _read_allowed
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
 TARGET_ID = vol.All(str, vol.Length(min=1, max=255))
 NAME = vol.All(str, vol.Length(min=1, max=MAX_NAME))
+# A button's function (docs/app-schema.md): left out keeps it, null or "" takes it away; checked against
+# the schema's catalogue when saved.
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
 SIGNAL = {
     vol.Required("candidate_id"): ITEM_ID,
     vol.Required("emitter_id"): TARGET_ID,
@@ -43,6 +46,7 @@ BUTTON_EDIT = {
     vol.Optional("emitter"): vol.Any(None, TARGET_ID),
     vol.Optional("carrier_hz"): vol.All(int, vol.Range(min=0, max=MAX_CARRIER_HZ)),
     vol.Optional("carrier_source"): vol.In(("estimated", "known")),
+    vol.Optional("fn"): FUNCTION,
 }
 
 
@@ -114,6 +118,7 @@ def ws_test(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg
     vol.Optional("remote_id"): ITEM_ID,
     vol.Optional("remote_name"): NAME,
     vol.Optional("button_id"): ITEM_ID,
+    vol.Optional("fn"): FUNCTION,
 })
 @websocket_api.async_response
 async def ws_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:

@@ -218,7 +218,7 @@ async def ws_plan_linked(hass: HomeAssistant, connection: websocket_api.ActiveCo
     {
         vol.Required("type"): "homemanager/plan/linked/seen",
         vol.Required("home_id"): HOME_ID,
-        vol.Required("sha256"): vol.All(str, vol.Match(r"^[0-9a-f]{64}$")),
+        vol.Required("sha256"): vol.All(str, vol.Match(r"[0-9a-f]{64}\Z")),
     }
 )
 @websocket_api.async_response

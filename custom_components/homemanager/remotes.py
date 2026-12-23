@@ -17,13 +17,16 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .ir_model import IrRemote, IrSignal
 from .model import ModelError
+from .piece_look import wanted_function
 from .rf import RfManager
-from .rf_model import MAX_BUTTONS, MAX_REMOTES, _text, append_layout_button, remove_layout_button, slug
+from .rf_model import MAX_BUTTONS, MAX_REMOTES, _function, _text, append_layout_button, remove_layout_button, slug
 
 DATA_REMOTES = f"{DOMAIN}_remotes"
 IR_STORAGE_KEY = "homemanager.ir"
 IR_STORAGE_VERSION = 1
 MAX_IR_TIMINGS = 1_000_000
+# A button's function left out of a save: the button keeps the one it has.
+KEEP = object()
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +38,13 @@ def _content(raw: dict[str, Any]) -> dict[str, Any]:
 
 def _retired(raw: Any) -> list[str]:
     return [key for key in raw[-4096:] if isinstance(key, str)] if isinstance(raw, list) else []
+
+
+def _set_function(button: dict[str, Any], fn: str | None) -> None:
+    if fn:
+        button["fn"] = fn
+    else:
+        button.pop("fn", None)
 
 
 class _IrStore(Store[dict[str, Any]]):
@@ -151,9 +161,13 @@ class RemotesLibrary:
         signal: IrSignal,
         capture: dict[str, Any],
         replace_button: str | None = None,
+        fn: Any = KEEP,
     ) -> str:
+        """Learns a button (or learns it again). `fn` left out keeps a relearned button's function; a new
+        button the canvas waited for takes the function it waited with."""
         if not self._ir_writable:
             raise ModelError("ir_save_failed", "the infrared library is unavailable for editing")
+        function = KEEP if fn is KEEP else _function(fn)
         timings = sum(len(button.signal.timings_us) for remote in self._ir.values() for button in remote.buttons.values())
         stored = self._ir_data["remotes"]
         if remote_id is None:
@@ -185,6 +199,10 @@ class RemotesLibrary:
         if isinstance(previous_capture, dict) and isinstance(previous_capture.get("trials"), list):
             capture = {**capture, "trials": [*capture.get("trials", []), *previous_capture["trials"]][:6]}
         button = {**previous_raw, "name": name, "signal": signal.as_dict(), "capture": capture}
+        if function is not KEEP:
+            _set_function(button, function)
+        elif replace_button is None:
+            _set_function(button, wanted_function(raw.get("layout"), button_id))
         button.pop("emitter", None)
         if emitter_id != raw["emitter"]:
             button["emitter"] = emitter_id
@@ -290,8 +308,11 @@ class RemotesLibrary:
                 patch["layout"] = remove_layout_button(remote.layout, button_id)
         else:
             fields = dict(changes)
+            function = _function(fields.pop("fn")) if "fn" in fields else KEEP
             signal = {**buttons[button_id]["signal"], **{key: fields.pop(key) for key in ("carrier_hz", "carrier_source") if key in fields}}
             buttons[button_id] = {**buttons[button_id], **fields, "signal": signal}
+            if function is not KEEP:
+                _set_function(buttons[button_id], function)
         updated = await self._replace_ir(remote_id, {**raw, **patch}, expected)
         assert updated is not None
         return updated.public()

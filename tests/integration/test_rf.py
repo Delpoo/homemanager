@@ -6,10 +6,15 @@ Codes and timings are synthetic; no household remote appears here.
 import random
 
 from homeassistant.core import HomeAssistant, ServiceCall
+import pytest
 
 from custom_components.homemanager.const import CONF_VIEWER_USER_IDS
+from custom_components.homemanager.controls import split_key
+from custom_components.homemanager.model import ModelError
 from custom_components.homemanager.rf import RAW_EVENT
 from custom_components.homemanager.rf_codec import decode, encode_timings, is_static, summarize
+from custom_components.homemanager.rf_entity import SPEED
+from custom_components.homemanager.rf_model import ID, Library, Remote
 
 CODE = "101101011001011001110101"
 OTHER = "101101011001011001110110"
@@ -364,3 +369,27 @@ async def test_remotes_from_0_4_are_migrated_with_the_same_entities(hass: HomeAs
     assert hass.states.get("fan.techo").attributes["percentage_step"] == 50
     assert hass.states.get("light.techo_light") is not None
     assert hass.states.get("button.techo_1h") is not None
+
+
+def test_ids_codes_icons_and_transmitters_refuse_a_newline_at_their_end() -> None:
+    """`match` with `$` took `demo\\n`; every pattern of the RF model is now matched whole."""
+    raw = {"name": "Demo", "transmitter": "demo_tx", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5,
+           "wait_us": 0, "buttons": {"power": {"name": "Power", "code": CODE, "icon": "mdi:power"}}, "parts": {}, "layout": None}
+    assert Remote.from_dict("demo", raw).remote_id == "demo"
+    assert ID.fullmatch("demo") and not ID.fullmatch("demo\n")
+    for remote_id, changed in (
+        ("demo\n", {}),
+        ("demo", {"buttons": {"power\n": raw["buttons"]["power"]}}),
+        ("demo", {"buttons": {"power": {**raw["buttons"]["power"], "icon": "mdi:power\n"}}}),
+        ("demo", {"buttons": {"power": {**raw["buttons"]["power"], "code": CODE[:-1] + "\n"}}}),
+        ("demo", {"transmitter": "demo_tx\n"}),
+        ("demo", {"parts": {"fan\n": {"name": "Fan", "kind": "fan", "roles": {}}}}),
+    ):
+        with pytest.raises(ModelError):
+            Remote.from_dict(remote_id, {**raw, **changed})
+    with pytest.raises(ModelError):
+        Library().set_default_receiver("demo_rx\n")
+    with pytest.raises(ModelError, match="unknown control"):
+        split_key("rf:demo\n")
+    assert split_key("rf:demo") == ("rf", "demo")
+    assert SPEED.fullmatch("speed_3") and not SPEED.fullmatch("speed_3\n")

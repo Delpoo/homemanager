@@ -16,13 +16,14 @@ import voluptuous as vol
 
 from custom_components.homemanager.const import CONF_VIEWER_USER_IDS, DOMAIN
 from custom_components.homemanager.control_revision import STAMP
-from custom_components.homemanager.controls import DATA_CONTROLS, learned_layout
+from custom_components.homemanager.controls import DATA_CONTROLS, _record, learned_layout
 from custom_components.homemanager.errors import ModelError
-from custom_components.homemanager.ir_model import IrSignal
+from custom_components.homemanager.ir_model import IrButton, IrSignal
 from custom_components.homemanager.ir_proxy import IrProxy
 from custom_components.homemanager.rf import RAW_EVENT
 from custom_components.homemanager.rf_websocket import DATA_RF
 from custom_components.homemanager.rf_codec import encode_timings
+from custom_components.homemanager.rf_model import Remote
 
 RF_CODE = "010110010011101001010110"
 TX = "esphome:22222222222222222222222222222222"
@@ -30,7 +31,8 @@ RX = "esphome:11111111111111111111111111111111"
 TIMINGS = (1350, -479, 610, -32_100, 505, -8_040)
 SIGNAL = {"carrier_hz": 38_000, "carrier_source": "known", "timings_us": list(TIMINGS)}
 CANVAS = {"id": "canvas", "type": "canvas", "x": 0, "y": 0, "w": 4, "h": 4, "buttons": [], "label": None, "icon": None,
-          "wanted": [{"id": "mute", "name": "Mute"}]}
+          "wanted": [{"id": "mute", "name": "Mute", "fn": "mute"}]}
+UNKNOWN_CARRIER = {"carrier_hz": None, "carrier_source": "unknown", "timings_us": list(TIMINGS)}
 LIST_KEYS = {"id", "how", "signal", "remote_id", "name", "icon", "description", "buttons", "layout", "emitter", "updated_at"}
 DEVICES = {"receivers": [{"id": RX, "name": "Demo receiver"}], "emitters": [{"id": TX, "name": "Demo emitter"}]}
 
@@ -41,8 +43,16 @@ def _storage() -> tuple[dict, dict]:
         "buttons": {"power": {"name": "Power", "code": RF_CODE, "icon": "mdi:power"}}, "parts": {}, "layout": None}}}}
     ir = {"version": 1, "minor_version": 1, "key": "homemanager.ir", "data": {"remotes": {"demo-fan": {
         "name": "Demo TV", "emitter": TX, "icon": None, "description": None, "layout": [deepcopy(CANVAS)],
-        "buttons": {"power": {"name": "Power", "icon": None, "signal": deepcopy(SIGNAL)}}}}}}
+        "buttons": {"power": {"name": "Power", "icon": None, "signal": deepcopy(SIGNAL)},
+                    "input": {"name": "Input", "icon": None, "signal": deepcopy(UNKNOWN_CARRIER)}}}}}}
     return rf, ir
+
+
+def _row(button_id: str, name: str, icon: str | None = None, fn: str = "", has_signal: bool = True,
+         part: tuple[str, str, str] = ("", "", "")) -> dict:
+    """A button as the controls list gives it."""
+    return {"id": button_id, "name": name, "icon": icon, "fn": fn, "part": part[0], "part_kind": part[1],
+            "part_entity": part[2], "has_signal": has_signal}
 
 
 async def _call(client, message_type: str, **fields) -> dict:
@@ -105,7 +115,8 @@ HA_CONTROL = {"name": "Demo HA", "how": "ha", "icon": "mdi:remote", "buttons": [
     {"id": "level", "name": "Level", "service": "test.record", "data": {"level": 3}},
     {"id": "later", "name": "Not yet"},
 ]}
-NONE_CONTROL = {"name": "Template", "how": "none", "buttons": [{"id": "power", "name": "Power"}, {"id": "input", "name": "Input"}]}
+NONE_CONTROL = {"name": "Template", "how": "none", "buttons": [{"id": "power", "name": "Power", "fn": "power"},
+                                                                {"id": "input", "name": "Input", "fn": "source.hdmi1"}]}
 
 
 async def test_one_list_of_every_kind_with_the_emitter_name_and_no_configuration(hass, world) -> None:
@@ -115,7 +126,7 @@ async def test_one_list_of_every_kind_with_the_emitter_name_and_no_configuration
     assert (ha["id"], template["id"]) == ("hm:demo-ha", "hm:template")
     assert STAMP.fullmatch(ha["updated_at"])
     # The administrator's answer carries what each Home Assistant button does.
-    assert ha["buttons"][0] == {"id": "on", "name": "On", "icon": "mdi:power", "has_signal": True, "service": "input_boolean.turn_on",
+    assert ha["buttons"][0] == {**_row("on", "On", "mdi:power"), "service": "input_boolean.turn_on",
                                 "target": {"entity_id": "input_boolean.demo"}, "data": {}}
 
     listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
@@ -123,11 +134,11 @@ async def test_one_list_of_every_kind_with_the_emitter_name_and_no_configuration
     assert all(set(item) == LIST_KEYS for item in listed)
     rf, ir, own, empty = listed
     assert (rf["how"], rf["signal"], rf["remote_id"], rf["emitter"], rf["updated_at"]) == ("learn", "rf", "demo-fan", "Demo transmitter", None)
-    assert rf["buttons"] == [{"id": "power", "name": "Power", "icon": "mdi:power", "has_signal": True}]
+    assert rf["buttons"] == [_row("power", "Power", "mdi:power")]
     assert (ir["how"], ir["signal"], ir["emitter"]) == ("learn", "ir", "Demo emitter")
-    # A button the design waits for is listed without a signal.
-    assert ir["buttons"] == [{"id": "power", "name": "Power", "icon": None, "has_signal": True},
-                             {"id": "mute", "name": "Mute", "icon": None, "has_signal": False}]
+    # A button the design waits for is listed without a signal, and so is one whose carrier is unknown.
+    assert ir["buttons"] == [_row("power", "Power"), _row("input", "Input", has_signal=False),
+                             _row("mute", "Mute", fn="mute", has_signal=False)]
     assert (own["how"], own["signal"], own["emitter"]) == ("ha", None, None)
     assert [(button["id"], button["has_signal"]) for button in own["buttons"]] == [("on", True), ("level", True), ("later", False)]
     assert (empty["how"], [button["has_signal"] for button in empty["buttons"]]) == ("none", [False, False])
@@ -302,10 +313,11 @@ async def test_buttons_of_home_assistant_controls_are_button_entities(hass, worl
 
 
 def test_a_learned_template_keeps_its_other_buttons_waiting_in_the_design() -> None:
-    buttons = {"power": {"name": "Power", "icon": "mdi:power"}, "input": {"name": "Input", "icon": None}}
+    buttons = {"power": {"name": "Power", "icon": "mdi:power"}, "input": {"name": "Input", "icon": None, "fn": "source.hdmi1"}}
     pieces = [{"id": "p", "type": "button", "x": 0, "y": 0, "w": 1, "h": 1, "buttons": ["power"], "label": None, "icon": None}]
     layout = learned_layout(pieces, buttons, "power")
-    assert layout[0]["type"] == "canvas" and layout[0]["wanted"] == [{"id": "input", "name": "Input"}]
+    # A waiting button keeps the function it will have once learned.
+    assert layout[0]["type"] == "canvas" and layout[0]["wanted"] == [{"id": "input", "name": "Input", "fn": "source.hdmi1"}]
     assert layout[1] == pieces[0]
     # A learned button no piece uses gets one; with nothing else to wait for, no canvas is added.
     assert learned_layout(None, {"power": buttons["power"]}, "power") is None
@@ -328,11 +340,15 @@ async def test_learning_a_button_of_a_control_without_signals_makes_it_infrared(
     # Same id, now a learned infrared control; the other button waits in its design.
     assert (control["id"], control["how"], control["signal"], control["remote_id"], control["emitter"]) == ("hm:template", "learn", "ir", "template", "Demo emitter")
     assert [(button["id"], button["has_signal"]) for button in control["buttons"]] == [("power", True), ("input", False)]
+    # Each button keeps its function: the learned one on the infrared button, the other while it waits.
+    assert [(button["id"], button["fn"]) for button in control["buttons"]] == [("power", "power"), ("input", "source.hdmi1")]
     listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
     assert [item["id"] for item in listed] == ["rf:demo-fan", "ir:demo-fan", "hm:template"]
     await hass.async_block_till_done()
     stored = hass_storage["homemanager.ir"]["data"]["remotes"]["template"]
     assert stored["buttons"]["power"]["signal"]["timings_us"] == list(TIMINGS)
+    assert stored["buttons"]["power"]["fn"] == "power"
+    assert stored["layout"][0]["wanted"] == [{"id": "input", "name": "Input", "fn": "source.hdmi1"}]
     assert hass_storage["homemanager.controls"]["data"]["controls"]["template"] == {"how": "learn", "source": "ir", "remote_id": "template"}
     # Pressing it by its id sends the learned signal; the other button still has none.
     world["ir_send"].reset_mock()
@@ -387,7 +403,182 @@ async def test_learning_a_button_of_a_control_without_signals_makes_it_rf(hass, 
     control = learned["result"]
     assert (control["id"], control["how"], control["signal"], control["emitter"]) == ("hm:template", "learn", "rf", "Demo transmitter")
     assert [(button["id"], button["has_signal"]) for button in control["buttons"]] == [("power", True), ("input", False)]
+    assert [(button["id"], button["fn"]) for button in control["buttons"]] == [("power", "power"), ("input", "source.hdmi1")]
+    assert hass.data[DATA_RF].library.remotes["template"].buttons["power"].fn == "power"
     assert RF_CODE not in str(control)
     pressed = await _call(world["reader"], "homemanager/remotes/press", control_id="hm:template", button_id="power")
     assert pressed["result"] == {"result": "sent", "via": "rf", "emitter": "Demo transmitter"}
     assert world["rf_sent"][-1] == {"code": RF_CODE, "protocol": 1, "pulse_length": 400, "repeats": 6, "wait_us": 0}
+
+
+async def test_rf_buttons_take_their_function_from_their_role_unless_they_have_their_own(hass, world, hass_storage) -> None:
+    """An RF remote with a fan part and a light part: a button with a role is listed once per role, with the
+    role's function and its part's entity; a function stored with the button wins over the role; a loose
+    button has only its own."""
+    admin, reader = world["admin"], world["reader"]
+    codes = {"Light": "010110010011101001010001", "All off": "010110010011101001010010", "Speed 3": "010110010011101001010011"}
+    for name, code in codes.items():
+        assert (await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button={"name": name}, code=code))["success"]
+    timer = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button={"name": "Timer", "fn": "timer.2"},
+                        code="010110010011101001010100")
+    assert timer["result"]["id"] == "timer" and "fn" not in timer["result"]
+    parts = [{"name": "Demo fan", "kind": "fan", "roles": {"toggle": "power", "off": "all-off", "speed_3": "speed-3"}},
+             {"name": "Lamp", "kind": "light", "roles": {"toggle": "light", "off": "all-off"}}]
+    assert (await _call(admin, "homemanager/rf/parts/save", remote_id="demo-fan", parts=parts))["success"]
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    fan = registry.async_get_entity_id("fan", DOMAIN, "rf_demo-fan_demo-fan")
+    light = registry.async_get_entity_id("light", DOMAIN, "rf_demo-fan_lamp")
+    assert fan and light
+    in_fan, in_light = ("demo-fan", "fan", fan), ("lamp", "light", light)
+
+    async def rows(client=reader) -> list[dict]:
+        listed = (await _call(client, "homemanager/remotes/controls"))["result"]["controls"]
+        return next(item for item in listed if item["id"] == "rf:demo-fan")["buttons"]
+
+    assert await rows() == [
+        _row("power", "Power", "mdi:power", "power", part=in_fan),
+        _row("light", "Light", fn="power", part=in_light),
+        # «All off» is the off of both parts: one row per role, with the same id.
+        _row("all-off", "All off", fn="power.off", part=in_fan),
+        _row("all-off", "All off", fn="power.off", part=in_light),
+        _row("speed-3", "Speed 3", fn="speed.3", part=in_fan),
+        _row("timer", "Timer", fn="timer.2"),
+    ]
+    # A function the owner chose wins over the role; taking it away gives the role's back.
+    renamed = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="speed-3",
+                          button={"name": "Speed 3", "fn": "fanSpeed6.3"})
+    assert renamed["success"]
+    assert [row for row in await rows() if row["id"] == "speed-3"] == [_row("speed-3", "Speed 3", fn="fanSpeed6.3", part=in_fan)]
+    # Saving the button without `fn` keeps it.
+    assert (await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="speed-3", button={"name": "Third"}))["success"]
+    assert [row["fn"] for row in await rows() if row["id"] == "speed-3"] == ["fanSpeed6.3"]
+    await hass.async_block_till_done()
+    stored = hass_storage["homemanager.rf"]["data"]["remotes"]["demo-fan"]["buttons"]
+    assert (stored["speed-3"]["fn"], stored["timer"]["fn"]) == ("fanSpeed6.3", "timer.2") and "fn" not in stored["power"]
+    assert (await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="speed-3",
+                        button={"name": "Speed 3", "fn": None}))["success"]
+    assert [row["fn"] for row in await rows() if row["id"] == "speed-3"] == ["speed.3"]
+    # A function the schema does not have is refused, and nothing changes.
+    before = await rows(admin)
+    for fn in ("light.on", "speed.x", "Power", "power.on\n"):
+        refused = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="timer", button={"name": "Timer", "fn": fn})
+        assert refused["error"]["code"] == "invalid_function", fn
+    refused = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button={"name": "Other", "fn": "coverPad"},
+                          code="010110010011101001010101")
+    assert refused["error"]["code"] == "invalid_function"
+    assert await rows(admin) == before
+    # Readers see the same rows and still no code or transmitter.
+    assert await rows() == before
+    text = str((await _call(reader, "homemanager/remotes/controls"))["result"])
+    assert all(code not in text for code in (RF_CODE, *codes.values())) and "demo_tx" not in text
+
+
+async def test_home_assistant_and_infrared_buttons_keep_their_function(hass, world, hass_storage) -> None:
+    admin, reader = world["admin"], world["reader"]
+    functions = {"on": "power.on", "level": "bright.up", "later": "power.off"}
+    control = {**HA_CONTROL, "buttons": [{**button, "fn": functions[button["id"]]} for button in HA_CONTROL["buttons"]]}
+    saved = (await _call(admin, "homemanager/remotes/control/save", control=control))["result"]
+    assert [(button["id"], button["fn"], button["has_signal"]) for button in saved["buttons"]] == [
+        ("on", "power.on", True), ("level", "bright.up", True), ("later", "power.off", False)]
+    listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+    own = next(item for item in listed if item["id"] == "hm:demo-ha")
+    assert own["buttons"] == [_row("on", "On", "mdi:power", "power.on"), _row("level", "Level", fn="bright.up"),
+                              _row("later", "Not yet", fn="power.off", has_signal=False)]
+    await hass.async_block_till_done()
+    assert hass_storage["homemanager.controls"]["data"]["controls"]["demo-ha"]["buttons"]["on"]["fn"] == "power.on"
+    # The buttons are a whole list: a button sent without `fn` has none; an unknown one is refused.
+    plain = await _call(admin, "homemanager/remotes/control/save", control_id="hm:demo-ha",
+                        control={"buttons": [{"id": "later", "name": "Not yet", "fn": ""}]})
+    assert plain["result"]["buttons"] == [_row("later", "Not yet", has_signal=False)]
+    refused = await _call(admin, "homemanager/remotes/control/save", control_id="hm:demo-ha",
+                          control={"buttons": [{"id": "later", "name": "Not yet", "fn": "light"}]})
+    assert refused["error"]["code"] == "invalid_function"
+    refused = await _call(admin, "homemanager/remotes/control/save", control={**NONE_CONTROL, "buttons": [{"name": "X", "fn": "acMode.cool.x"}]})
+    assert refused["error"]["code"] == "invalid_function" and "template" not in hass.data[DATA_CONTROLS].records()
+
+    async def ir_rows() -> list[dict]:
+        listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+        return next(item for item in listed if item["id"] == "ir:demo-fan")["buttons"]
+
+    # Infrared: «Editar control» sets it; null takes it away; an unknown one is refused.
+    assert (await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"fn": "power"}))["success"]
+    assert (await ir_rows())[0] == _row("power", "Power", fn="power")
+    refused = await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"fn": "toggle"})
+    assert refused["error"]["code"] == "invalid_function" and (await ir_rows())[0]["fn"] == "power"
+    assert (await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"name": "On/off"}))["success"]
+    assert (await ir_rows())[0] == _row("power", "On/off", fn="power")
+    assert (await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"fn": None}))["success"]
+    assert (await ir_rows())[0] == _row("power", "On/off")
+
+    async def candidate() -> str:
+        capture = await _call(admin, "homemanager/remotes/ir/capture", receiver_id=RX)
+        found = (await admin.receive_json())["event"]["candidate_id"]
+        await _call(admin, "unsubscribe_events", subscription=capture["id"])
+        return found
+
+    signal = {"emitter_id": TX, "carrier_hz": 38_000, "carrier_source": "known"}
+    # Learning the button the design waits for gives it the function it waited with.
+    learned = await _call(admin, "homemanager/remotes/ir/save", candidate_id=await candidate(), remote_id="demo-fan", button_name="Mute", **signal)
+    assert learned["result"] == {"id": "demo-fan"}
+    # Learning a button again may set its function; its carrier is known now, so it can be sent.
+    again = await _call(admin, "homemanager/remotes/ir/save", candidate_id=await candidate(), remote_id="demo-fan", button_name="Input",
+                        button_id="input", fn="source.hdmi1", **signal)
+    assert again["success"]
+    assert await ir_rows() == [_row("power", "On/off"), _row("input", "Input", fn="source.hdmi1"), _row("mute", "Mute", fn="mute")]
+    refused = await _call(admin, "homemanager/remotes/ir/save", candidate_id=await candidate(), remote_id="demo-fan", button_name="Other",
+                          fn="volume", **signal)
+    assert refused["error"]["code"] == "invalid_function" and len(await ir_rows()) == 3
+    await hass.async_block_till_done()
+    stored = hass_storage["homemanager.ir"]["data"]["remotes"]["demo-fan"]["buttons"]
+    assert (stored["mute"]["fn"], stored["input"]["fn"]) == ("mute", "source.hdmi1") and "fn" not in stored["power"]
+    assert world["ir_send"].call_count == 0
+
+
+def test_a_stored_function_the_catalogue_does_not_have_is_dropped_and_the_control_still_loads() -> None:
+    raw = {"name": "Demo", "transmitter": "demo_tx", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5, "wait_us": 0,
+           "buttons": {"a": {"name": "A", "code": RF_CODE, "fn": "light.on"}, "b": {"name": "B", "code": RF_CODE, "fn": "power"}},
+           "parts": {}, "layout": None}
+    remote = Remote.from_dict("demo", raw)
+    assert (remote.buttons["a"].fn, remote.buttons["b"].fn) == (None, "power")
+    assert remote.as_dict()["buttons"]["b"]["fn"] == "power" and "fn" not in remote.as_dict()["buttons"]["a"]
+    with pytest.raises(ModelError, match="function"):
+        remote.put_button("a", {"name": "A", "fn": "light.on"}, None)
+    assert IrButton.from_dict("a", {"name": "A", "signal": SIGNAL, "fn": "light.on"}).fn is None
+    assert IrButton.from_dict("a", {"name": "A", "signal": SIGNAL, "fn": "power"}).as_dict()["fn"] == "power"
+    record = _record("demo", {"name": "Demo", "how": "none", "buttons": {"a": {"name": "A", "fn": "light.on"}, "b": {"name": "B", "fn": "power"}}})
+    assert record["buttons"] == {"a": {"name": "A", "icon": None}, "b": {"name": "B", "icon": None, "fn": "power"}}
+
+
+async def test_the_list_follows_the_entity_of_an_rf_part(hass, world) -> None:
+    """A part's entity is added after its part is saved, and its id may change in Home Assistant: an open
+    subscription hears both, and nothing about other entities."""
+    admin, reader = world["admin"], world["reader"]
+    subscription = await _call(reader, "homemanager/remotes/controls/subscribe")
+    assert subscription["success"]
+
+    async def events() -> int:
+        await hass.async_block_till_done()
+        heard = 0
+        while True:
+            try:
+                async with asyncio.timeout(0.2):
+                    assert (await reader.receive_json())["event"] == {}
+            except TimeoutError:
+                return heard
+            heard += 1
+
+    async def entity() -> str:
+        listed = (await _call(reader, "homemanager/remotes/controls"))["result"]["controls"]
+        return next(item for item in listed if item["id"] == "rf:demo-fan")["buttons"][0]["part_entity"]
+
+    parts = [{"name": "Demo fan", "kind": "fan", "roles": {"toggle": "power"}}]
+    assert (await _call(admin, "homemanager/rf/parts/save", remote_id="demo-fan", parts=parts))["success"]
+    assert await events() >= 2
+    registry = er.async_get(hass)
+    fan = registry.async_get_entity_id("fan", DOMAIN, "rf_demo-fan_demo-fan")
+    assert fan and await entity() == fan
+    registry.async_update_entity(fan, new_entity_id="fan.renamed_demo")
+    assert await events() == 1 and await entity() == "fan.renamed_demo"
+    registry.async_update_entity("input_boolean.demo", new_entity_id="input_boolean.other")
+    assert await events() == 0

@@ -2,3 +2,6 @@
 # Bump together with the version used in the CI matrix and docs.
 pytest-homeassistant-custom-component==0.13.375
 home-assistant-frontend==20260930.5
+# Home Assistant 2026.10.4 asks for this exact version; pip would otherwise take a newer one whose
+# test helpers no longer match (habluetooth 10 has no util.recover_adapter).
+habluetooth==7.1.2

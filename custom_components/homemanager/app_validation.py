@@ -1,8 +1,8 @@
 """Home document of the new program (schemaVersion 1), checked the same way as the browser.
 
 docs/app-schema.md explains every field. src/hm-ui/model/schema.ts holds the same rules; both run
-over tests/fixtures/app-schema/ and must return the same problems (path and code). Stage 3 uses
-``validate_home`` for ``app/home/save``; no websocket command uses it yet.
+over tests/fixtures/app-schema/ and must return the same problems (path and code). ``app/home/save``
+uses it (app_homes.py, docs/app-home.md).
 """
 
 from __future__ import annotations
@@ -251,6 +251,70 @@ TYPE_KEYS = {
         "locate": ["locate"],
     },
 }
+
+
+def _levels(count: int) -> list[str]:
+    return [str(level) for level in range(1, count + 1)]
+
+
+_ACT = ["action", []]
+_ONOFF = ["toggle", ["on", "off"]]
+_UPDOWN = ["value", ["up", "down"]]
+# What each button of a control does: the mockup's FN catalogue for the seven types with keys, each function's
+# kind and the parts a button of it may be (docs/app-schema.md, «A function and its parts»). The same object as
+# BUTTON_FUNCTIONS in schema.ts and "functions.catalogue" in the shared limits.json; the controls (controls.py,
+# rf_model.py, ir_model.py) store only functions it allows.
+BUTTON_FUNCTIONS = {
+    "power": _ONOFF, "temp": _UPDOWN, "acTemp": _UPDOWN, "acStep": ["rel", ["up", "down"]],
+    "acMode": ["options", ["cool", "heat", "dry", "fan", "auto"]], "acFan": ["options", ["auto", "low", "mid", "high"]],
+    "vane": ["options", ["auto", *_levels(5), "swing"]], "swing": _ONOFF, "eco": _ONOFF, "turbo": _ACT, "sleep": _ONOFF,
+    "timer": ["options", ["0", "1", "2", "4", "8"]], "acPresets": ["pad", []], "sendState": _ACT, "smartSet": _ACT,
+    "tmStop": _ACT, "tmStart": _ACT, "tmTime": ["rel", ["up", "down"]], "oneMode": _ACT, "ambilight": _ACT,
+    "sources": _ACT, "guide": _ACT, "tvInfo": _ACT, "volume": ["rel", ["up", "down"]],
+    "channel": ["rel", ["up", "down"]], "mute": _ONOFF, "exit": _ACT,
+    "dpad": ["pad", ["up", "down", "left", "right", "ok"]], "media": ["pad", ["prev", "rew", "play_pause", "ff", "next"]],
+    "numpad": ["pad", ["0_9"]], "back": _ACT, "home": _ACT, "menu": _ACT,
+    "colors": ["pad", ["red", "green", "yellow", "blue"]], "source": ["options", ["tv", "hdmi1", "hdmi2", "apps"]],
+    "cBrand": ["brand", ["films", "music", "videos", "news", "netflix", "youtube", "prime", "apps"]],
+    "bright": _UPDOWN, "ct": _UPDOWN, "color": ["options", []], "scene": ["options", ["read", "relax", "night", "party"]],
+    "speed": ["value", ["up", "down", *_levels(5)]], "fanSpeed6": ["value", ["up", "down", *_levels(6)]],
+    "fanSpeed5": ["value", ["up", "down", *_levels(5)]], "fanMode": ["options", ["normal", "natural", "night"]],
+    "oscillate": _ONOFF, "direction": _ONOFF, "lightOn": _ONOFF, "purMode": ["options", ["auto", "sleep", "manual", "level"]],
+    "clean": ["toggle", ["start", "pause"]], "dock": _ACT, "programs": ["pad", []],
+    "rooms": ["options", ["kitchen", "living", "bed", "bath"]], "cleanRooms": _ACT,
+    "suction": ["options", ["quiet", "std", "turbo", "max"]], "mopLevel": ["options", ["0", "low", "mid", "high"]],
+    "spot": _ACT, "locate": _ACT, "coverPad": ["pad", ["open", "stop", "close"]], "position": _UPDOWN, "tilt": _UPDOWN,
+    "favorite": _ACT,
+}
+# What the roles of an RF part become (rf_model.py ROLES): RF_ROLE_FUNCTIONS in schema.ts and
+# "functions.rfRoles" in limits.json. A light part's buttons keep these names; the browser reads them as
+# lightOn… on a symbol that is not a light.
+RF_ROLE_FUNCTIONS = {
+    "fan": {"on": "power.on", "off": "power.off", "toggle": "power", "speed_up": "speed.up", "speed_down": "speed.down",
+            "direction": "direction", **{f"speed_{level}": f"speed.{level}" for level in range(1, 13)}},
+    "light": {"on": "power.on", "off": "power.off", "toggle": "power"},
+}
+_ROLE_NAMES = frozenset(name for roles in RF_ROLE_FUNCTIONS.values() for name in roles.values())
+# A level of a value sent by level: a number, a decimal one keeping its dot (temp.24.5).
+FUNCTION_LEVEL = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,2})?")
+
+
+def is_button_function(name: Any) -> bool:
+    """Whether a button may have this function (isButtonFunction in schema.ts): the function's id is before
+    the first dot and its part after it. A bare id is a toggle, an action, or a value or options sent by one
+    button that advances; a part is one of the function's, or a level of a value; an RF role's name always is.
+    '' is no function."""
+    if not isinstance(name, str) or len(name) > 64:
+        return False
+    if name in _ROLE_NAMES:
+        return True
+    ident, dot, part = name.partition(".")
+    if ident not in BUTTON_FUNCTIONS:
+        return False
+    kind, parts = BUTTON_FUNCTIONS[ident]
+    if not dot:
+        return kind in ("toggle", "action", "value", "options")
+    return part in parts or (kind == "value" and FUNCTION_LEVEL.fullmatch(part) is not None)
 
 
 # Fields that may be missing from a stored home, with the value they take then: a field added after

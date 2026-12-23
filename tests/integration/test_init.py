@@ -269,3 +269,14 @@ async def test_a_settled_version_survives_saves_and_restarts_without_a_new_revis
     await hass.async_block_till_done()
     client = await hass_ws_client(hass)
     assert (await _linked(client))["result"]["seen_sha256"] == digest
+
+
+async def test_a_seen_digest_is_exactly_64_hex_characters(hass: HomeAssistant, setup_integration, hass_ws_client) -> None:
+    client = await hass_ws_client(hass)
+    await _save(client)
+    # A trailing newline, upper case or a short digest is refused; the digest is compared whole.
+    for digest in ("a" * 64 + "\n", "A" * 64, "a" * 63, "a" * 65):
+        await client.send_json_auto_id({"type": "homemanager/plan/linked/seen", "home_id": "home", "sha256": digest})
+        assert (await client.receive_json())["success"] is False
+    await client.send_json_auto_id({"type": "homemanager/plan/linked/seen", "home_id": "home", "sha256": "0f" * 32})
+    assert (await client.receive_json())["success"]
