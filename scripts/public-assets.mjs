@@ -1,6 +1,22 @@
 import { createHash } from 'node:crypto';
 /** Exact, reviewed fictional screenshots only. Every byte change requires review. */
 export function reviewedScreenshot(relative, bytes, manifest) {
+  // The demo home's plan images: drawn by a script from the demo's invented spaces, a PNG or an SVG.
+  if (/^tests\/fixtures\/plan-images\/(?:ground-floor-(?:light|dark)\.png|sketch-light\.svg)$/.test(relative)) {
+    const entry =
+      manifest?.schemaVersion === 1 && Array.isArray(manifest.assets)
+        ? manifest.assets.find(asset => asset.path === relative)
+        : undefined;
+    const kind = relative.endsWith('.svg')
+      ? bytes.subarray(0, 5).toString('latin1') === '<svg '
+      : bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    return (
+      entry?.source === 'tests/fixtures/plan-images/make.mjs' &&
+      entry?.review === 'fictional-only' &&
+      entry?.sha256 === createHash('sha256').update(bytes).digest('hex') &&
+      kind
+    );
+  }
   const legacy =
     /^docs\/evidence\/0\.7\/(?:desktop|mobile)-(?:plan|room|alert|activity|menu|review|reference)\.png$/.test(relative);
   const picker =

@@ -57,3 +57,25 @@ test('only exact reviewed fictional PNG bytes are admitted; changes and other me
   pickerManifest.assets[0].path = 'docs/evidence/0.9-cp4/mobile-dark-reference-categories.png';
   assert.equal(reviewedScreenshot(pickerManifest.assets[0].path, bytes, pickerManifest), true);
 });
+
+test('the demo plan images are admitted only as reviewed, exact bytes, from their script', () => {
+  const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+  const entry = (path, bytes) => ({
+    path,
+    source: 'tests/fixtures/plan-images/make.mjs',
+    review: 'fictional-only',
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  });
+  const svgPath = 'tests/fixtures/plan-images/sketch-light.svg';
+  const pngPath = 'tests/fixtures/plan-images/ground-floor-dark.png';
+  const manifest = { schemaVersion: 1, assets: [entry(svgPath, svg), entry(pngPath, png)] };
+  assert.equal(reviewedScreenshot(svgPath, svg, manifest), true);
+  assert.equal(reviewedScreenshot(pngPath, png, manifest), true);
+  assert.equal(reviewedScreenshot(svgPath, Buffer.concat([svg, Buffer.of(10)]), manifest), false);
+  assert.equal(reviewedScreenshot(pngPath, svg, { schemaVersion: 1, assets: [entry(pngPath, svg)] }), false);
+  assert.equal(reviewedScreenshot('tests/fixtures/plan-images/other.png', png, manifest), false);
+  const moved = structuredClone(manifest);
+  moved.assets[0].source = 'docs/vision-mockup.html';
+  assert.equal(reviewedScreenshot(svgPath, svg, moved), false);
+});

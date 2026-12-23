@@ -30,9 +30,12 @@ class TestPanel extends HomeManagerPanel {
 }
 customElements.define('homemanager-test', TestPanel);
 
-/** Mounts a panel the way Home Assistant does: element, then hass, then narrow. Returns its index. */
-hm.open = ({ lang = 'en', dark = false, user = 'u1', narrow = false } = {}) => {
+/** Mounts a panel the way Home Assistant does: element, then hass, then narrow. Returns its index.
+ * `world`: the home the interface receives (env.world: `{ home, ha, images }`, tests/hm-ui/demo-world.mjs); none,
+ * an empty home. */
+hm.open = ({ lang = 'en', dark = false, user = 'u1', narrow = false, world } = {}) => {
   const el = document.createElement('homemanager-test');
+  if (world) el.mountOptions = { ...el.mountOptions, world };
   document.getElementById('slot').append(el);
   el.hass = { language: lang, locale: { language: lang }, themes: { darkMode: dark }, user: { id: user } };
   el.narrow = narrow;

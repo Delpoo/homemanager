@@ -13,14 +13,14 @@
         "name": "Ground floor",
         "light": {
           "scope": "plan",
-          "sha256": "6e5c14505c7391f6c440c79e5fe9a866f09095bd321e77e95d2d77fa03e85879",
+          "sha256": "3ceb167af888351023d0560389544332a77d6d54171631c64f3ead6881c33c11",
           "format": "png",
           "w": 2400,
           "h": 1600
         },
         "dark": {
           "scope": "plan",
-          "sha256": "dda0e7b96b5a0bdec39d112b880d3a19696bc78dfc147043fe1ac734fddcef4b",
+          "sha256": "6aec3f7c7eaa246ba6d325fe83d69eebffabb3e52f381ed4f5aebb2c94269126",
           "format": "png",
           "w": 2400,
           "h": 1600
@@ -38,7 +38,7 @@
         "name": "Sketch",
         "light": {
           "scope": "plan",
-          "sha256": "901692a773a06e5d1a8e5bda2240bf9b111f381e2dbea5fa708d0f36d507bcc9",
+          "sha256": "04372da0a0909892a7d5741297228483f4e91db26eed56c08f718e3c944577d3",
           "format": "svg",
           "w": 1200,
           "h": 800
@@ -176,11 +176,11 @@
         [
           [
             0.42,
-            0.47
+            0.55
           ],
           [
             0.74,
-            0.47
+            0.55
           ],
           [
             0.74,
@@ -2106,7 +2106,7 @@
       "space": "hall",
       "position": {
         "x": 0.6,
-        "y": 0.55
+        "y": 0.62
       },
       "mobility": "fixed",
       "infra": true,
