@@ -11,6 +11,7 @@ import {
   backgroundInUse,
   backgroundRect,
   bareControlId,
+  buttonLabel,
   backgroundTransform,
   blockIds,
   checkEquipment,
@@ -1019,4 +1020,29 @@ test("the parts' tables by control use the id without its kind", () => {
   assert.equal(bareControlId('rf:porch-gate'), 'porch-gate');
   assert.equal(bareControlId('hm:desk'), 'desk');
   assert.equal(bareControlId('study-ac'), 'study-ac');
+});
+
+test('a control button’s label is kept as the world gives it, and only a set label replaces the function’s name', () => {
+  const ha = structuredClone(HA);
+  const id = 'ir:lounge-ac';
+  const plain = structuredClone(ha.controls[id].buttons);
+  const labelled = { id: 'temp-up', label: 'Temp +', fn: '', part: '', partKind: '', partEntity: '', hasSignal: true };
+  ha.controls[id].buttons = [...plain, labelled];
+  const given = structuredClone(ha.controls[id].buttons);
+  const m = createModel({ home: structuredClone(DEMO), ha }, { product: PRODUCT, random: seeded() });
+  // What the model does with controls leaves their buttons as they came: a label kept, none added.
+  assert.equal(m.symbolsUsingControl(id)[0].id, 'lounge-ac');
+  m.setFicha('lounge-ac', { name: 'Renamed' });
+  m.setDesign(id, d => ({ canvas: { ...d.canvas, gap: 10 } }));
+  m.copyDesign(id, 'hm:copy');
+  m.linkControl('ceiling-fan', id);
+  m.unlinkControl('ceiling-fan', id);
+  assert.deepEqual(m.ha().controls[id].buttons, given);
+  for (const b of m.ha().controls[id].buttons.slice(0, -1)) assert.equal('label' in b, false, `${b.id} gets no label`);
+  // The name shown: the label when set, else the function's name.
+  const fnName = fn => `<${fn}>`;
+  assert.equal(buttonLabel(labelled, fnName), 'Temp +');
+  assert.equal(buttonLabel({ fn: 'power' }, fnName), '<power>');
+  assert.equal(buttonLabel({ label: '', fn: 'power' }, fnName), '<power>');
+  assert.equal(buttonLabel({ fn: '' }, fnName), '');
 });

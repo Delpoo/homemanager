@@ -676,6 +676,16 @@ test('a key presses only buttons of its own part, and only buttons that have the
     resolveKey(make('ac', ['ir:z']), 'power', () => [{ ...b('p', 'power'), hasSignal: 0 }]),
     null,
   );
+  // a label is only the name a button shows: it never changes what a key presses, and a button with a label and
+  // no function yet («Temp +» before «Qué botón es») is pressed by no key
+  assert.deepEqual(
+    resolveKey(make('ac', ['ir:z']), 'power', () => [{ ...b('p', 'power'), label: 'On / off' }]),
+    { control: 'ir:z', button: 'p' },
+  );
+  assert.equal(
+    resolveKey(make('ac', ['ir:z']), 'power', () => [{ ...b('t', ''), label: 'Temp +' }]),
+    null,
+  );
   // a fan with a light and no parts: on a light symbol its loose power buttons are the fan's, and its lightOn
   // ones are the light's power; the fan symbol keeps both as they are
   const irLight = { ...make('light', ['ir:fan-light']), stateSource: { ...known, readingType: 'sendOnly' } };
@@ -730,7 +740,14 @@ test('every function a key looks for is one the FN catalogue or an RF role gives
   for (const [id, control] of Object.entries(HA.controls))
     for (const b of control.buttons) {
       assert.ok(isButtonFunction(b.fn), `${id} ${b.id} ${b.fn}`);
-      assert.deepEqual(Object.keys(b), ['id', 'fn', 'part', 'partKind', 'partEntity', 'hasSignal'], `${id} ${b.id}`);
+      // `label` is optional: when there, a text, right after the id (ControlButton)
+      const label = 'label' in b ? ['label'] : [];
+      assert.deepEqual(
+        Object.keys(b),
+        ['id', ...label, 'fn', 'part', 'partKind', 'partEntity', 'hasSignal'],
+        `${id} ${b.id}`,
+      );
+      if (label.length) assert.equal(typeof b.label, 'string', `${id} ${b.id} label`);
     }
   // the names the first table had, which no button can have
   for (const fn of ['light', 'light.on', 'fanMode.auto', 'fanMode.favorite', 'speed.x', 'acMode.cool.x', 'coverPad'])
