@@ -208,6 +208,12 @@ document»).
   `sensor.x#attribute` for an attribute).
 - `remote` and `links` hold document ids: `ir:…`, `rf:…`, `hm:…` for controls, `ha:<entity>` for
   extra devices.
+- An entity in `entities[1…]` that a reading names (an air conditioner's power sensor) is shown
+  as that reading, not as a link, as `KINDS` had it. On the way back `entities` keeps the main
+  device, the `ha:` links and the entity of every ticked reading, in the order the document had
+  them (`entityOrder`); a new one goes last. Unticking a reading takes its entity out unless a
+  link or another ticked reading names it. An entity that was a link and then gets a ticked
+  reading is shown as the reading from then on.
 - `controls`, `canvas` and `tmpl` are the design of the control in `ctl`
   ([Designs by control](#designs-by-control)). A piece's `plan` is where it sits beside this
   symbol: the same control on two symbols has one design and two placements.
@@ -233,10 +239,10 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `panel` | symbol | `panel` |
 | `device` | symbol | `entities[0]` |
 | `remote` | symbol | `controls[0]` |
-| `links` | symbol | `controls[1…]` (id `rf:`, `ir:`, `hm:`), `entities[1…]` (id `ha:<entity>`) |
+| `links` | symbol | `controls[1…]` (id `rf:`, `ir:`, `hm:`), the `entities[1…]` that no reading names (id `ha:<entity>`) |
 | `haDevices` | symbol | `haDevices` |
 | `standalone` | symbol | `standalone` |
-| `readings` | symbol | `readings` (the ids ticked; entity and attribute from `readingRefs`) |
+| `readings` | symbol | `readings` (the ids ticked; entity and attribute from `readingRefs`); their entities stay in `entities` |
 | `stateEntity` | symbol | `stateSource.entity` |
 | `stateAttr` | symbol | `stateSource.attribute` |
 | `feedback` | symbol | `stateSource.readingType` (optimistic ↔ reported, transmitter ↔ sendOnly) |
@@ -264,6 +270,7 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `canvas` | design | the design's canvas |
 | `tmpl` | design | the design's template |
 | `via` | derived | from `controls[0]`: `ir`, `rf`, else `ha` |
+| `entityOrder` | derived | `entities`, in the document's order (the way back keeps it) |
 | `ctl` | interface | the control whose design the Ficha shows (`controls[0]` by default) |
 | `readingRefs` | interface | every reading the Ficha knows, ticked or not |
 | `ctlVal` | interface | the value each piece shows now (the product's `valsFor`) |
@@ -293,7 +300,7 @@ each symbol and the world's Home Assistant.
 | `via` | world | derived from `symbol.controls[0]` |
 | `remote` | world | `symbol.controls[0]` |
 | `others` | world | the other symbols on the same control: `symbolsUsingControl` |
-| `links` | world | `symbol.controls[1…]`, `symbol.entities[1…]` |
+| `links` | world | `symbol.controls[1…]`, the `symbol.entities[1…]` that no reading names |
 | `alerts` | world | `home.alerts.rules` of the symbol |
 | `read.<key>.n` (name), `.u` (unit), `.kind`, `.min`, `.max`, `.opts`, `.icon` | product | `product.kinds[type].read[readingId]` |
 | `read.<key>.src` | world | `symbol.readings[readingId]` (entity and attribute) |
@@ -465,9 +472,9 @@ product, a seeded random and an invented equipment list:
    controls. Saving them needs an `hm:` control of its own (stage 3 or 5).
 2. **Lookups by the mockup's remote ids** (`REMOTES[s.remote]`, `CONFIRM`, `REMOTE_KIND`,
    `REMOTE_AREA`, `LEARNED22`, `missOf`) now get document control ids (`ir:study-ac`). The world
-   keeps those tables by the id without its kind, so the parts look them up with
-   `bareControlId(id)`. The other tables by control (`REMOTES`, `LEARNED22`) follow the same rule
-   or move to `ha.controls`.
+   keeps every one of those tables by the id without its kind, `REMOTES` and `LEARNED22`
+   included, so the parts look them all up with `bareControlId(id)`. They stay world tables in
+   stage 2; none moves to `ha.controls`.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
 4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until

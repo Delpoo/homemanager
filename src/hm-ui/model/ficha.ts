@@ -170,10 +170,16 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   panel: { home: 'symbol', path: 'panel' },
   device: { home: 'symbol', path: 'entities[0]' },
   remote: { home: 'symbol', path: 'controls[0]' },
-  links: { home: 'symbol', path: 'controls[1…] (id `rf:`/`ir:`/`hm:`), entities[1…] (id `ha:<entity>`)' },
+  links: {
+    home: 'symbol',
+    path: 'controls[1…] (id `rf:`/`ir:`/`hm:`), entities[1…] that no reading names (id `ha:<entity>`)',
+  },
   haDevices: { home: 'symbol', path: 'haDevices' },
   standalone: { home: 'symbol', path: 'standalone' },
-  readings: { home: 'symbol', path: 'readings (the ids ticked; entity and attribute from readingRefs)' },
+  readings: {
+    home: 'symbol',
+    path: 'readings (the ids ticked; entity and attribute from readingRefs); their entities stay in entities',
+  },
   stateEntity: { home: 'symbol', path: 'stateSource.entity' },
   stateAttr: { home: 'symbol', path: 'stateSource.attribute' },
   feedback: { home: 'symbol', path: 'stateSource.readingType (optimistic ↔ reported, transmitter ↔ sendOnly)' },
@@ -210,6 +216,7 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   canvas: { home: 'design', path: 'the design’s canvas' },
   tmpl: { home: 'design', path: 'the design’s template' },
   via: { home: 'derived', path: 'from controls[0]: `ir`, `rf`, else `ha`' },
+  entityOrder: { home: 'derived', path: 'entities, in the document’s order (the way back keeps it)' },
   ctl: { home: 'interface', path: 'the control whose design the Ficha shows (controls[0] by default)' },
   readingRefs: { home: 'interface', path: 'every reading the Ficha knows, ticked or not' },
   ctlVal: { home: 'interface', path: 'the live value of each piece (product `valsFor`)' },
@@ -579,6 +586,8 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
   const rows = (ui.rowOpen || {}) as Record<string, boolean>;
   const known = Array.isArray(ui.readingRefs) ? (ui.readingRefs as SymbolReading[]) : [];
   const refs = [...sym.readings.map(r => ({ ...r })), ...known.filter(k => !sym.readings.some(r => r.id === k.id))];
+  /** The entities a reading names: the Ficha shows them as readings, not as links (they stay in `entities`). */
+  const read = new Set(sym.readings.map(r => r.entity));
   const [tap, tapX] = gestureState(sym.gestures.tap);
   const [hold, holdX] = gestureState(sym.gestures.hold);
   const controls = mergePlans(ctx.design.controls, sym.pieces, ctl);
@@ -600,15 +609,19 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
     via: viaOf(sym.controls[0] || ''),
     links: [
       ...sym.controls.slice(1).map(id => ({ id, kind: sym.type, via: viaOf(id), name: [nameOf(id), nameOf(id)] })),
-      ...sym.entities.slice(1).map(e => ({
-        id: `ha:${e}`,
-        kind: DOMAIN_KIND[e.split('.')[0]] || sym.type,
-        via: 'ha',
-        name: [nameOf(e), nameOf(e)],
-      })),
+      ...sym.entities
+        .slice(1)
+        .filter(e => !read.has(e))
+        .map(e => ({
+          id: `ha:${e}`,
+          kind: DOMAIN_KIND[e.split('.')[0]] || sym.type,
+          via: 'ha',
+          name: [nameOf(e), nameOf(e)],
+        })),
     ],
     haDevices: [...sym.haDevices],
     standalone: sym.standalone,
+    entityOrder: [...sym.entities],
     readings: Object.fromEntries(refs.map(r => [r.id, sym.readings.some(x => x.id === r.id)])),
     readingRefs: refs,
     stateEntity: sym.stateSource.entity,
@@ -661,11 +674,22 @@ export function fichaToSymbol(
   const controls = [st.remote, ...links.filter(l => !l.id.startsWith('ha:')).map(l => l.id)].filter(
     (id): id is string => typeof id === 'string' && id !== '',
   );
-  const entities = [st.device, ...links.filter(l => l.id.startsWith('ha:')).map(l => l.id.slice(3))].filter(
-    (id): id is string => typeof id === 'string' && id !== '',
-  );
   const refs: SymbolReading[] = Array.isArray(st.readingRefs) ? st.readingRefs : [];
   const ticked = (st.readings || {}) as Record<string, boolean>;
+  // The main device, the HA links and the entity of every ticked reading, in the order the document had them;
+  // what is new goes after it (links first, then readings).
+  const wanted = [
+    ...links.filter(l => l.id.startsWith('ha:')).map(l => l.id.slice(3)),
+    ...refs.filter(r => ticked[r.id]).map(r => r.entity),
+  ];
+  const order: string[] = Array.isArray(st.entityOrder) ? st.entityOrder : [];
+  const entities = [
+    ...new Set(
+      [st.device, ...order.filter(e => wanted.includes(e)), ...wanted].filter(
+        (id): id is string => typeof id === 'string' && id !== '',
+      ),
+    ),
+  ];
   const ctl = typeof st.ctl === 'string' && controls.includes(st.ctl) ? st.ctl : '';
   return {
     id: st.id,
