@@ -314,6 +314,33 @@ button {
   overflow: hidden;
   background: #f4f5f0;
 }
+.u2 .stage {
+  overflow: clip;
+}
+.hm-plan-bg {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.hm-plan-bg.d {
+  display: none;
+}
+:root[data-theme='dark'] .hm-plan-bg.l {
+  display: none;
+}
+:root[data-theme='dark'] .hm-plan-bg.d {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .hm-plan-bg.l {
+    display: none;
+  }
+  :root:not([data-theme='light']) .hm-plan-bg.d {
+    display: block;
+  }
+}
 :is(.f2, .u2, .v15) .floor {
   position: absolute;
   border: 8px solid #55665b;

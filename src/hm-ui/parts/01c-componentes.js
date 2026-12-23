@@ -2372,7 +2372,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
     const top = b.top === 'all' ? use : use.slice(0, b.top || 3);
     const big =
       total >= 1000 ? [(total / 1000).toFixed(2).replace('.', LANG === 'es' ? ',' : '.'), 'kW'] : [String(total), 'W'];
-    return html`<button type="button" className="nbig" onClick=${() => go('meter')}><b>${big[0]}</b><span className="sub">${big[1]} ${T('ahora', 'now')}</span></button>
+    return html`<button type="button" className="nbig" onClick=${() => go(symbolOfType('energy'))}><b>${big[0]}</b><span className="sub">${big[1]} ${T('ahora', 'now')}</span></button>
       <${NSpark} data=${b.period === '7d' ? [18, 22, 25, 21, 24, 26, 25] : [0.6, 0.7, 0.65, 0.9, 1.4, 1.2, 0.8, 0.95, 1.1, 1.14]} />
       ${top.map(([id, w]) => row(id, w + ' W'))}`;
   }
@@ -2400,14 +2400,16 @@ function NowBody({ b, st, room, onOpen, toast }) {
       : empty(T('Elegí qué lecturas mostrar', 'Choose which readings to show'));
   }
   if (b.type === 'control') {
-    const d = udev(b.dev || 'ac');
+    const d = udev(b.dev || symbolOfType('ac'));
+    if (!d) return null;
+    const L = st.of(d.id);
     const val = {
-      ac: st.ac.on ? `${st.ac.set}°` : T('Apagado', 'Off'),
-      lamp: st.light.on ? `${st.light.bri} %` : T('Apagada', 'Off'),
-      curtain: `${st.cur.pos} %`,
-      tv: st.tv.on ? T('Prendida', 'On') : T('Apagada', 'Off'),
-      robot: st.robot.cleaning ? T('Limpiando', 'Cleaning') : T('En la base', 'Docked'),
-    }[d.id];
+      ac: () => (L.on ? `${L.set}°` : T('Apagado', 'Off')),
+      light: () => (L.on ? `${L.bri} %` : T('Apagada', 'Off')),
+      cover: () => `${L.pos} %`,
+      tv: () => (L.on ? T('Prendida', 'On') : T('Apagada', 'Off')),
+      robot: () => (L.cleaning ? T('Limpiando', 'Cleaning') : T('En la base', 'Docked')),
+    }[d.kind]?.();
     return html`<div className="nctl">${row(d.id, val)}<button type="button" className="ib" title=${T('Prender / apagar', 'Turn on / off')} aria-label=${T('Prender / apagar', 'Turn on / off')} onClick=${() => say(T('Prende o apaga', 'Turns on or off') + ' ' + T(...d.name))}><${Ic} n="power" s=${17} /></button></div>`;
   }
   return null;

@@ -419,6 +419,12 @@ panel being shown. They become one bag per symbol id: `live(id, init)` returns i
 `init` the first time) and `setLive(id, patch | fn)` changes it. Two symbols of the same type
 never share it. It is never saved; in stage 4 it comes from Home Assistant.
 
+Uso keeps it this way (`liveOf(id)`, `setLiveOf(id)`, `useLives(ids)` in `03-uso.js`): each symbol's tag,
+ring, animation, screen and plan piece read their own bag, by the symbol's type, and the Control tab shows for a
+symbol that has a control and a type with a remote in Uso (`ctlOf`). The Now panel's blocks get `st.of(id)` for a
+symbol's bag; the mockup's figures that stay until stage 4 (`NowBody.use`, `NowBody.on`) read `st.ac`, `st.light`,
+`st.cur`, `st.tv` and `st.robot`, the bags of the first symbol of each of those types.
+
 ## Ids
 
 Every id is unique in its home, and the same rule makes it every time.
@@ -499,6 +505,17 @@ shares into its own pixels.
   model's `background(dark)` as a pure function.
 - `symbolAt(id, view)`: a symbol's place in a view.
 
+### The plan in the interface
+
+`PlanBg` (`parts/01d-plano.js`) draws the home's background inside a screen's plan layer, whose numbers
+are plan pixels (Uso's `.uplan`, moved and scaled by the zoom): one `<img data-hm-plan-bg>` at
+`background(dark).rect` (left = cx − w ÷ 2, top = cy − h ÷ 2, turned by `rotate`). When the light and dark
+pictures differ it draws both, `.l` and `.d`, and the panel's theme (`:host([data-theme])` or the browser's)
+shows one, so a theme change needs no new drawing. No background, nothing. Symbols and pieces go in the same
+layer at `planPx(position)` (`uDev`), so they keep their place on the picture at any width and zoom. Uso's
+stage is `overflow: clip`: the plan moves only with its zoom, never by the browser's scrolling (a focused symbol
+does not shift it). Uso is the first screen with it; the Ficha, Controles and Ajustes move to it in their lines.
+
 ## Tests
 
 `tests/model/hm-ui-model.test.mjs` runs over the demo home and its Home Assistant, with a stub
@@ -517,6 +534,10 @@ product, a seeded random and an invented equipment list:
 - shares → view → shares, and the views against the mockup's own transforms;
 - the background in use and its image for each theme, from the world's images;
 - `FICHA_FIELDS` covers every field of the mockup's `makeInit` and of a symbol.
+
+`tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
+middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its
+own picture; and focusing every symbol leaves the stage unscrolled.
 
 ## Open questions
 
