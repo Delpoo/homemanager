@@ -8,6 +8,8 @@ saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remote
 - `remotes/controls` (+ `/subscribe`): every control, as readers see it, each button with its function and part;
 - `remotes/press`: a button of any control; a Home Assistant button runs with the presser's context;
 - `remotes/control/get|save|delete|learn`: HomeManager's own controls (`ha`, `none`), administrators;
+- `remotes/control/parts/save` (stage 5): the fans and lights of any learned control, IR or RF, for Home Assistant
+  (`rf/parts/save` generalized; that one keeps working for RF remotes as it was), administrators;
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
   save the favourite, POWERFUL); `remotes/absolute` stays the administrator's command;
 - `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control.
@@ -32,7 +34,7 @@ from .controls import DATA_CONTROLS, HmControls
 from .errors import ModelError
 from .ir_model import MAX_CARRIER_HZ
 from .remotes import DATA_REMOTES
-from .rf_model import MAX_DESCRIPTION, MAX_NAME, MAX_WIDGETS
+from .rf_model import MAX_DESCRIPTION, MAX_NAME, MAX_PARTS, MAX_WIDGETS
 from .rf_websocket import DATA_RF
 from .websocket import _read_allowed
 
@@ -95,7 +97,7 @@ def _still_reader(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 @callback
 def async_register(hass: HomeAssistant) -> None:
     for command in (ws_controls, ws_controls_subscribe, ws_press, ws_control_get, ws_control_save, ws_control_delete,
-                    ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe):
+                    ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe, ws_control_parts_save):
         websocket_api.async_register_command(hass, command)
 
 
@@ -320,3 +322,25 @@ def ws_absolute_state_subscribe(hass: HomeAssistant, connection: websocket_api.A
     _subscribe(hass, connection, msg_id, [manager.subscribe], push)
     if msg_id in connection.subscriptions:
         push()
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/control/parts/save",
+    vol.Required("control_id"): CONTROL_ID,
+    # The whole list, as `rf/parts/save` takes it: [{id?, name, kind: fan|light, speeds?, roles: {role: button_id}}].
+    vol.Required("parts"): vol.All([dict], vol.Length(max=MAX_PARTS)),
+    vol.Optional("expected_updated_at"): REVISION,
+})
+@websocket_api.async_response
+async def ws_control_parts_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Stage 5 · the parts of a learned control (`rf:`, `ir:`, or an `hm:` control that learned its signals), IR
+    or RF: each fan or light becomes a Home Assistant entity. Answers the control as `remotes/control/get`."""
+    async def work() -> dict[str, Any]:
+        controls = _controls(hass)
+        task = hass.async_create_task(controls.async_put_parts(msg["control_id"], msg["parts"],
+                                                               msg.get("expected_updated_at", NOT_SENT)),
+                                      "HomeManager control parts")
+        return await asyncio.shield(task)
+
+    await _send(connection, msg["id"], work())

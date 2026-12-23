@@ -45,6 +45,9 @@ MAX_PARTS = 8
 MAX_NAME = 80
 MAX_DESCRIPTION = 200
 MAX_SPEEDS = 12
+# Stage 5 · a stepping fan saved through `remotes/control/parts/save` has 2 to 12 speeds (`check_speed_counts`);
+# `rf/parts/save` and the stored remotes keep 1 to 12, as before.
+MIN_SPEEDS = 2
 SPEED_ROLES = tuple(f"speed_{level}" for level in range(1, MAX_SPEEDS + 1))
 ROLES = {
     "fan": frozenset({"on", "off", "toggle", "speed_up", "speed_down", "direction", *SPEED_ROLES}),
@@ -128,6 +131,13 @@ def slug(name: str, taken: set[str]) -> str:
     while candidate in taken:
         candidate, index = f"{base}-{index}", index + 1
     return candidate
+
+
+def check_speed_counts(raw: Any, error: str = "invalid_rf") -> None:
+    """Stage 5 · the parts a save sends: a fan's `speeds`, when given, is 2 to 12."""
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict) and item.get("kind") == "fan" and item.get("speeds") is not None:
+            _int(item["speeds"], "speeds", MIN_SPEEDS, MAX_SPEEDS, error)
 
 
 @dataclass

@@ -19,10 +19,14 @@ no emitter settings: only the name of the emitter that sends.
 
 Each button of the list says what it does and whether it can be sent (docs/app-schema.md,
 «Symbols and controls»): `{id, name, icon, fn, part, part_kind, part_entity, has_signal}`. `fn` is the
-function stored with the button (IR, `hm:` and RF buttons), else the one of its RF role, else `''`; `part`,
-`part_kind` and `part_entity` name the RF part it has a role in (its fan or light entity in Home Assistant),
-all `''` for a loose button; an RF button with two roles is listed once per role. The browser's adapter
-gives these fields the schema's names (`partKind`, `partEntity`, `hasSignal`).
+function stored with the button (IR, `hm:` and RF buttons), else the one of its role, else `''`; `part`,
+`part_kind` and `part_entity` name the part it has a role in (its fan or light entity in Home Assistant),
+all `''` for a loose button; a button with two roles is listed once per role. IR remotes have parts too
+(stage 5, named as RF parts): their buttons are listed the same way. The browser's adapter gives these fields
+the schema's names (`partKind`, `partEntity`, `hasSignal`).
+
+Stage 5 · `async_put_parts` saves the parts of any learned control, IR or RF (`remotes/control/parts/save`);
+a Home Assistant control has none: it is made of Home Assistant entities already.
 """
 
 from __future__ import annotations
@@ -47,12 +51,13 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
 from .ir import IrManager
+from .ir_model import IrRemote
 from .piece_look import ICON as PIECE_ICON, MAX_WANTED, wanted_ids
 from .remotes import RemotesLibrary, _IrStore, _retired
 from .rf import RfManager
 from .rf_model import (
     COLUMNS, ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, MAX_ROWS, Remote, _function, _icon, _optional_text,
-    _stored_function, _text, append_layout_button, remove_layout_button, slug, validate_layout,
+    _stored_function, _text, append_layout_button, check_speed_counts, remove_layout_button, slug, validate_layout,
 )
 from .validation import EXECUTABLE, UNSAFE
 
@@ -331,9 +336,11 @@ class HmControls:
         return [cls._row(item["id"], item["name"], item.get("icon"), item.get("fn"), False)
                 for item in (canvas or {}).get("wanted", []) if item["id"] not in learned]
 
-    def _rf_buttons(self, remote: Remote) -> list[dict[str, Any]]:
-        """The buttons of an RF remote: a loose button once, with its own function; a button with roles once
-        per role, with its own function or else the role's, and the part it belongs to."""
+    def _part_buttons(self, source: str, remote: Remote | IrRemote,
+                      has_signal: Callable[[Any], bool] = lambda button: True) -> list[dict[str, Any]]:
+        """The buttons of a learned remote: a loose button once, with its own function; a button with roles once
+        per role, with its own function or else the role's, and the part it belongs to. Part entities are
+        `rf_<remote>_<part>` (RF) and `ir_<remote>_<part>` (IR) in Home Assistant (rf_entity.py)."""
         registry = er.async_get(self.hass)
         roles: dict[str, list[tuple[str, str, str]]] = {}
         for part_id, part in remote.parts.items():
@@ -342,15 +349,18 @@ class HmControls:
         rows: list[dict[str, Any]] = []
         for button in remote.buttons.values():
             if button.button_id not in roles:
-                rows.append(self._row(button.button_id, button.name, button.icon, button.fn, True))
+                rows.append(self._row(button.button_id, button.name, button.icon, button.fn, has_signal(button)))
                 continue
             for part_id, kind, role in roles[button.button_id]:
-                entity = registry.async_get_entity_id(kind, DOMAIN, f"rf_{remote.remote_id}_{part_id}") or ""
+                entity = registry.async_get_entity_id(kind, DOMAIN, f"{source}_{remote.remote_id}_{part_id}") or ""
                 row = self._row(button.button_id, button.name, button.icon, button.fn or RF_ROLE_FUNCTIONS[kind][role],
-                                True, (part_id, kind, entity))
+                                has_signal(button), (part_id, kind, entity))
                 if row not in rows:
                     rows.append(row)
         return rows
+
+    def _rf_buttons(self, remote: Remote) -> list[dict[str, Any]]:
+        return self._part_buttons("rf", remote)
 
     def _learned(self, key: str, source: str, remote_id: str) -> dict[str, Any] | None:
         if source == "rf":
@@ -368,8 +378,7 @@ class HmControls:
         except ModelError:
             return None
         # A signal whose carrier is still unknown cannot be sent yet (ir_proxy: `ir_carrier_unknown`).
-        buttons = [self._row(button.button_id, button.name, button.icon, button.fn, button.signal.carrier_hz is not None)
-                   for button in remote.buttons.values()]
+        buttons = self._part_buttons("ir", remote, lambda button: button.signal.carrier_hz is not None)
         return {"id": key, "how": "learn", "signal": "ir", "remote_id": remote_id, "name": remote.name,
                 "icon": remote.icon, "description": remote.description,
                 "buttons": [*buttons, *self._wanted(remote.layout, set(remote.buttons))],
@@ -579,6 +588,23 @@ class HmControls:
             check(expected, record.get("updated_at"))
             controls = {key: value for key, value in self._data["controls"].items() if key != ident}
             await self._save(controls, [*_retired(self._data.get("retired"))[-4095:], ident])
+
+    async def async_put_parts(self, control_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
+        """Stage 5 · the fans and lights a learned control gives Home Assistant, IR or RF: the whole list, as
+        `rf/parts/save` takes it (entries without an id are new parts; each role names a button of the control).
+        A fan has 2 to 12 speeds and a control at most 8 parts. A control of Home Assistant (`ha`) or without
+        signals has none (`control_has_no_parts`). Answers the control as the list gives it."""
+        source, ident, _record = self._backing(control_id)
+        if source == "rf":
+            check_speed_counts(parts)
+            await self._rf.async_put_parts(ident, parts, expected)
+        elif source == "ir":
+            check_speed_counts(parts, "invalid_ir")
+            await self._ir.async_put_parts(ident, parts, expected)
+        else:
+            raise ModelError("control_has_no_parts", "only a learned control (IR or RF) has parts; a Home Assistant "
+                                                     "control is made of Home Assistant entities already")
+        return self.control(control_id)
 
     async def async_learn(self, owner: object, control_id: str, button_id: str, ir: dict[str, Any] | None,
                           rf: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:

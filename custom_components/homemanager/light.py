@@ -1,4 +1,4 @@
-"""Lights built from the light parts of RF remotes (see rf_entity.py)."""
+"""Lights built from the light parts of learned remotes, RF and IR (see rf_entity.py)."""
 
 from __future__ import annotations
 
@@ -10,22 +10,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .rf_entity import PartEntity, async_setup_platform_entities, parts_of, role
-from .rf_websocket import DATA_RF
+from .rf_entity import PartEntity, assumed, async_setup_part_entities, role, toggle_needed
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    manager = hass.data[DATA_RF]
-    entry.async_on_unload(
-        async_setup_platform_entities(
-            hass,
-            manager,
-            "light",
-            lambda remote: parts_of(remote, "light"),
-            lambda remote_id, key: RemoteLight(manager, remote_id, key),
-            async_add_entities,
-        )
-    )
+    for stop in async_setup_part_entities(hass, "light", RemoteLight, async_add_entities):
+        entry.async_on_unload(stop)
 
 
 class RemoteLight(PartEntity, LightEntity, RestoreEntity):
@@ -34,12 +24,13 @@ class RemoteLight(PartEntity, LightEntity, RestoreEntity):
 
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
-        self._attr_is_on = None
+        # Assumed: what was last sent (rf_entity.assumed); a new light is off.
+        self._attr_is_on = False
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         if (last := await self.async_get_last_state()) is not None:
-            self._attr_is_on = {"on": True, "off": False}.get(last.state)
+            self._attr_is_on = assumed(last.state)
 
     async def _switch(self, on: bool) -> None:
         part = self.part
@@ -48,9 +39,7 @@ class RemoteLight(PartEntity, LightEntity, RestoreEntity):
         direct = role(part, "on" if on else "off")
         if direct is not None:
             await self.press(direct)
-        elif self._attr_is_on is not on:
-            # A toggle code is only sent when the assumed state differs; sending
-            # it anyway would switch the light the wrong way.
+        elif toggle_needed(bool(self._attr_is_on), on):
             await self.press(role(part, "toggle"))
         self._attr_is_on = on
         self.async_write_ha_state()

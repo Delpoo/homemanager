@@ -1,4 +1,4 @@
-"""Fans built from the fan parts of RF remotes (see rf_entity.py)."""
+"""Fans built from the fan parts of learned remotes, RF and IR (see rf_entity.py)."""
 
 from __future__ import annotations
 
@@ -12,28 +12,19 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util.percentage import percentage_to_ranged_value, ranged_value_to_percentage
 
-from .rf_entity import FanShape, PartEntity, async_setup_platform_entities, fan_shape, parts_of, role
-from .rf_websocket import DATA_RF
+from .rf_entity import FanShape, PartEntity, assumed, async_setup_part_entities, fan_shape, role, toggle_needed
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
-    manager = hass.data[DATA_RF]
-    entry.async_on_unload(
-        async_setup_platform_entities(
-            hass,
-            manager,
-            "fan",
-            lambda remote: parts_of(remote, "fan"),
-            lambda remote_id, key: RemoteFan(manager, remote_id, key),
-            async_add_entities,
-        )
-    )
+    for stop in async_setup_part_entities(hass, "fan", RemoteFan, async_add_entities):
+        entry.async_on_unload(stop)
 
 
 class RemoteFan(PartEntity, FanEntity, RestoreEntity):
     def __init__(self, *args: Any) -> None:
         super().__init__(*args)
-        self._is_on: bool | None = None
+        # Assumed: what was last sent (rf_entity.assumed); a new fan is off.
+        self._is_on = False
         self._level = 0
         self._last_level = 0
         self._direction: str | None = None
@@ -64,15 +55,15 @@ class RemoteFan(PartEntity, FanEntity, RestoreEntity):
         return shape.speed_count if shape and shape.speed_count else 100
 
     @property
-    def is_on(self) -> bool | None:
+    def is_on(self) -> bool:
         return self._is_on
 
     @property
     def percentage(self) -> int | None:
         shape = self._shape
-        if self._is_on is False:
+        if not self._is_on:
             return 0
-        if self._is_on is None or not shape or not shape.speed_count or not self._level:
+        if not shape or not shape.speed_count or not self._level:
             return None
         return ranged_value_to_percentage((1, shape.speed_count), self._level)
 
@@ -84,7 +75,7 @@ class RemoteFan(PartEntity, FanEntity, RestoreEntity):
         await super().async_added_to_hass()
         if (last := await self.async_get_last_state()) is None:
             return
-        self._is_on = {"on": True, "off": False}.get(last.state)
+        self._is_on = assumed(last.state)
         percentage = last.attributes.get("percentage")
         shape = self._shape
         if shape and shape.speed_count and isinstance(percentage, int) and percentage > 0:
@@ -126,7 +117,7 @@ class RemoteFan(PartEntity, FanEntity, RestoreEntity):
             level = self._last_level or 1
             await self.press(role(part, f"speed_{level}"))
             self._level = self._last_level = level
-        elif self._is_on is not True:
+        elif toggle_needed(self._is_on, True):
             await self.press(role(part, "toggle"))
         self._is_on = True
         self.async_write_ha_state()
@@ -137,8 +128,7 @@ class RemoteFan(PartEntity, FanEntity, RestoreEntity):
             return
         if (off := role(part, "off")) is not None:
             await self.press(off)
-        elif self._is_on is not False:
-            # A toggle is only sent when the fan is not already off by assumption.
+        elif toggle_needed(self._is_on, False):
             await self.press(role(part, "toggle"))
         self._is_on, self._level = False, 0
         self.async_write_ha_state()
