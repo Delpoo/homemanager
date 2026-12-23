@@ -1,0 +1,476 @@
+# The interface's model of a home
+
+The v24 mockup knew one example device per type: one air conditioner, one TV, one light. Its
+screens kept that device's state in globals (`STORE`, `USO_S`, `RDES23`, `PANS23`…) and built it
+again from `KINDS` with `makeInit(kind)`. The program shows many symbols of the same type, each
+with its own name, place, data, panel and control design. `createModel(world)` is that state for
+a whole home, by id. It is the second piece of stage 2, after the home document
+([app-schema.md](app-schema.md)).
+
+- **Code:** `src/hm-ui/model/model.ts` (`createModel`, `HmModel`, `KEYS`, `emptyHome`), with
+  `ficha.ts` (the Ficha state ↔ the document), `panels.ts` (type panels and own panels),
+  `ids.ts`, `coords.ts` and `equipment.ts`. `model.ts` re-exports all of them.
+- **Pure:** no DOM, no React, no Home Assistant connection. It runs in Node for the tests and is
+  bundled with the interface by esbuild.
+- **Tests:** `tests/model/hm-ui-model.test.mjs`, over `tests/fixtures/world-demo.json` and
+  `tests/fixtures/world-demo-ha.json`.
+
+The mockup is the only source. Its names are written as it writes them (`makeInit`, `RDES23`);
+«Source» notes give the mockup function and, where the home document's schema already gives it,
+its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is invented.
+
+## Contents
+
+1. [Creating the model](#creating-the-model)
+2. [What it replaces](#what-it-replaces)
+3. [API](#api)
+4. [Subscriptions](#subscriptions)
+5. [The Ficha state](#the-ficha-state)
+6. [The split of KINDS](#the-split-of-kinds)
+7. [Designs by control](#designs-by-control)
+8. [Panels](#panels)
+9. [Live state](#live-state)
+10. [Ids](#ids)
+11. [Equipment](#equipment)
+12. [Coordinates](#coordinates)
+13. [Tests](#tests)
+14. [Open questions](#open-questions)
+
+## Creating the model
+
+```ts
+import { createModel } from './model/model.js';
+
+const model = createModel(world, { product, random });
+```
+
+- **`world`** is what the program's start gets (contract C1, `env.world`):
+  `{ home: HomeDocument, ha: { states, controls, registry, equipment }, images }`. Every part may
+  be missing. With no world (or no `home`) the model holds `emptyHome()`: the minimal home of
+  [app-schema.md](app-schema.md), no spaces, no symbols, a 1200 × 800 plan.
+- **`home`** is taken as it comes, with `withDefaults` filling the fields the schema lets be
+  missing. Check it with `validateHome` before; the model never repairs a home.
+- **`ha`**:
+
+  | Field | Shape | What the model uses it for |
+  | --- | --- | --- |
+  | `states` | `{ [entity]: { state, attributes } }` | The value of each reading (`readTable`), an entity's name (`friendly_name`). |
+  | `controls` | `{ [controlId]: { buttons, pieces, name?, design? } }` | The program's one list of controls (`rf:…`, `ir:…`, `hm:…`). `name` is the owner's name of the control (else the id after its prefix); `design` is its Editor design (`MockDesign`), else the type's template. |
+  | `registry` | `{ [entity]: { translation_key?, … } }` | Kept for the parts; the model does not read it yet. |
+  | `equipment` | `Equipment[]` | The one list of emitters, receivers and microphones ([Equipment](#equipment)). |
+
+  `name` and `design` of a control are new in this contract and optional: a world without them
+  works.
+- **`images`** is `{ [sha256]: url }`: the address of each image the home's backgrounds name
+  (`data:` addresses in the tests and the demo; from the server's `image/get` from stage 3).
+- **`product`** holds the tables that ship with the program and are the same for every home:
+  `KINDS` without its example device, `SHOW_DEFAULT`, `STATE_COLORS`, `ANIM_DEF`, `KIND_COLOR`,
+  `fromTemplate`, `valsFor` and the template panels. The interface passes the parts' tables; the
+  tests pass a small stub. Missing tables are empty (`EMPTY_PRODUCT`), so the model also runs
+  without the parts.
+- **`random`** gives the random part of new ids; `Math.random` when missing. The tests pass a
+  seeded one.
+
+## What it replaces
+
+| Mockup | Model | Notes |
+| --- | --- | --- |
+| `STORE.kind`, `STORE.sel` | `selected()`, `select(id)`, `selectType(type)` | The selection is a symbol id. `selectType` picks the first symbol of a type, as the type bar and the test hook `kind(k)` did. |
+| `STORE.s`, `storeKind` | `ficha(id)`, `setFicha(id, patch)`, `resetFicha(id)` | One Ficha state per symbol. |
+| `makeInit(kind)` | `ficha(id)` (built from the document), `addSymbol(type, init)` (a new symbol) | [The Ficha state](#the-ficha-state). |
+| `KINDS[kind]` | `product.kinds[type]` and the symbol | [The split of KINDS](#the-split-of-kinds). |
+| `READ = KINDS[kind].read` | `readTable(id)` | By the document's reading ids, with each value from `ha.states`. |
+| `USO_S` | `ficha(id)` | What Uso showed of «the» device of a type. |
+| `CTL_KIND` | `symbol(id).type` | |
+| Uso's `useState` per type, Paneles' `st` | `live(id)`, `setLive(id, patch)` | [Live state](#live-state). |
+| `RDES23`, `designOf23`, `openRemote23` | `designKey(symbolId)`, `design(key)`, `setDesign(key, patch)` | [Designs by control](#designs-by-control). |
+| `dupRemote20` | `copyDesign(from, to)` | |
+| `PANS23`, `template19`, `SYMS22`, the list of uses | `panel(ref)`, `panelOf(symbolId)`, `setPanelBlocks`, `symbolsWithPanel`, `symbolsFreeFor`, `giveOwnPanel`, `useOn`, `resetPanel` | [Panels](#panels). |
+| `BID`, `nb` | `newBlockId(type, from, ref)`, `newId(prefix)` | [Ids](#ids). |
+| `EMIT19`, `em19`, `MICS20`, `MICS` | `equipment()`, `emitters()`, `microphones()`, `equipmentById`, `equipmentSpace` | [Equipment](#equipment). |
+| `LAYER_OF` | `layerOf(id)` | `infra` is a symbol's property (v19-9). |
+| `U_DEV`, `U_PLAN`, `U_PLAN_AT` | `symbols()`, `symbol(id).position`, `symbol(id).pieces` | Many devices and controls per symbol (v16-4, v11-7). |
+| Uso's `S`, `TX`, `TY`; Ajustes › Fondo's preview | `coords.ts` | [Coordinates](#coordinates). |
+
+## API
+
+`createModel(world?, options?)` returns an `HmModel`. Reads return the current value; writes make
+a new home (the old one is never edited) and tell the subscribers.
+
+**Home and world**
+
+- `home()`: the home document now. `ha()`: the world's Home Assistant part. `product`: the tables.
+- `planSize()`: the plan's size in plan pixels.
+
+**Symbols by id**
+
+- `symbols()`, `symbol(id)`, `symbolsOfType(type)`, `firstOfType(type)`.
+- `updateSymbol(id, patch | fn)`: any change of the symbol's document.
+- `moveSymbol(id, share, grid?)`: a new place in shares, rounded to 5 decimals, kept inside the
+  plan and snapped to the grid of Ajustes if one is given.
+- `addSymbol(type, init)`: a new symbol of a type with the product's defaults; returns its id.
+  `init` gives at least `name`; it may give `space`, `position`, `entities`, `controls`,
+  `readings` and `haDevices`. The product's starting data items are kept only where the symbol
+  offers their reading.
+- `newSymbolId(entity, name)`: the id `addSymbol` would give (from the entity, else the name,
+  made unique with `-2`, `-3`…).
+- `layerOf(id)`: `devices` or `infra`.
+
+**Devices and controls of a symbol**
+
+- `entitiesOf(id)`, `controlsOf(id)`: in order, the first being the main one.
+- `linkEntity(id, entity)`, `unlinkEntity(id, entity)`: unlinking also unticks the readings that
+  read from the entity, drops the data items and the symbol's alert rules that use them, and
+  clears `stateSource` if it pointed there.
+- `linkControl(id, controlId)`, `unlinkControl(id, controlId)`: unlinking also drops that
+  control's side pieces and the gestures that pressed one of its pieces.
+- `symbolsUsingControl(controlId)`: the symbols that list a control.
+- `nameOf(id)`: a control's or an entity's name for the Ficha, else the id.
+
+**The Ficha**
+
+- `ficha(id)`: the Ficha state of a symbol ([The Ficha state](#the-ficha-state)). The same object
+  is returned until something it is built from changes.
+- `setFicha(id, patch | fn)`: writes the state back; each field goes where it lives (the symbol,
+  the home's alert rules, the palette, the control's design or the interface).
+- `resetFicha(id)`: forgets the symbol's interface state.
+- `readTable(id)`: the readings the Ficha lists, by reading id: the product's name, unit, kind and
+  range, plus `src` (where it reads from) and `v` (the value now, a number where it reads as one).
+
+**Designs**
+
+- `designKey(symbolId)`, `design(key)`, `setDesign(key, patch | fn)`, `copyDesign(from, to)`
+  ([Designs by control](#designs-by-control)).
+
+**Live state**
+
+- `live(id, init?)`, `setLive(id, patch | fn)` ([Live state](#live-state)).
+
+**Panels**
+
+- `panel(ref)`, `panelOf(symbolId)`, `setPanelBlocks(ref, blocks | fn)`,
+  `symbolsWithPanel(ref)`, `symbolsFreeFor(ref)`, `giveOwnPanel(symbolId)`, `useOn(symbolId,
+  ref)`, `resetPanel(ref)` ([Panels](#panels)).
+
+**Ids**
+
+- `newBlockId(type, from?, ref?)`, `newId(prefix, taken?)` ([Ids](#ids)).
+
+**Equipment**
+
+- `equipment()`, `emitters()`, `microphones()`, `equipmentById(id, kind?)`,
+  `equipmentSpace(e)` ([Equipment](#equipment)).
+
+**Coordinates and the background**
+
+- `symbolAt(id, view)`: where a symbol is drawn in a view, in view pixels, or null
+  ([Coordinates](#coordinates)).
+- `images()`: the world's images by sha256.
+- `background(dark?)`: the background in use (`plan.active`) for the theme: `{ background, image,
+  url, rect }`, or null when the home has none. `image` is the dark image in a dark theme if there
+  is one, else the light one (and the other way); `url` is its address, `''` while the world has
+  none; `rect` is where it sits over the plan.
+
+**Subscriptions**
+
+- `subscribe(key, fn)`: returns the function that stops it ([Subscriptions](#subscriptions)).
+
+## Subscriptions
+
+A screen listens only to what it shows. `KEYS` names what can change:
+
+| Key | Changes when |
+| --- | --- |
+| `KEYS.home` (`home`) | Anything in the home document. |
+| `KEYS.select` (`select`) | The selected symbol. |
+| `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
+| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol). |
+| `KEYS.control(id)` (`control:<id>`) | A control's design (also told to every symbol that uses it). |
+| `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
+
+One change calls each subscriber once, after the new state is in place. A write to the document
+or a design that changes nothing tells no one; a Ficha write always tells its symbol, since its
+interface state may have changed. `setLive` always tells.
+
+## The Ficha state
+
+`ficha(id)` is what `makeInit(kind)` gave the Ficha, for one symbol: the same field names, so the
+parts read it as before, with its values from the symbol, the home and the control's design.
+`setFicha` writes it back field by field. The round trip is exact: a home read into every Ficha
+and written back is the same home (`tests/model/hm-ui-model.test.mjs`, «document → Ficha →
+document»).
+
+- Readings are keyed by the document's reading ids (`temperature`, `state`, `volume_level`…), the
+  same on every symbol of a type, so one type panel finds the same reading on every symbol
+  ([app-schema.md](app-schema.md), «Readings»). `READING_IDS` maps the mockup's keys
+  (`temp`, `hvac`, `vol`…) to them.
+- A data item's or an alert's `src` is a reading id (no dot) or an entity (`sensor.x`, or
+  `sensor.x#attribute` for an attribute).
+- `remote` and `links` hold document ids: `ir:…`, `rf:…`, `hm:…` for controls, `ha:<entity>` for
+  extra devices.
+- `controls`, `canvas` and `tmpl` are the design of the control in `ctl`
+  ([Designs by control](#designs-by-control)). A piece's `plan` is where it sits beside this
+  symbol: the same control on two symbols has one design and two placements.
+- Changing `ctl` only changes which design the Ficha shows; the write that changes it does not
+  touch any design.
+
+### Every field of makeInit
+
+`FICHA_FIELDS` (in `ficha.ts`) says where each field of the state lives. A test checks it covers
+every field of the mockup's `makeInit` and every field of a symbol.
+
+| Field | Lives in | Path |
+| --- | --- | --- |
+| `id` | symbol | `id` |
+| `kind` | symbol | `type` |
+| `name` | symbol | `name` |
+| `icon` | symbol | `icon` |
+| `room` | symbol | `space` |
+| `posX` | symbol | `position.x` |
+| `posY` | symbol | `position.y` |
+| `mobility` | symbol | `mobility` |
+| `infra` | symbol | `infra` |
+| `panel` | symbol | `panel` |
+| `device` | symbol | `entities[0]` |
+| `remote` | symbol | `controls[0]` |
+| `links` | symbol | `controls[1…]` (id `rf:`, `ir:`, `hm:`), `entities[1…]` (id `ha:<entity>`) |
+| `haDevices` | symbol | `haDevices` |
+| `standalone` | symbol | `standalone` |
+| `readings` | symbol | `readings` (the ids ticked; entity and attribute from `readingRefs`) |
+| `stateEntity` | symbol | `stateSource.entity` |
+| `stateAttr` | symbol | `stateSource.attribute` |
+| `feedback` | symbol | `stateSource.readingType` (optimistic ↔ reported, transmitter ↔ sendOnly) |
+| `stateSensor` | symbol | `stateSource.sensor` |
+| `stateThreshold` | symbol | `stateSource.threshold` |
+| `mods` | symbol | `modules` |
+| `scale` | symbol | `look.scale` |
+| `roomScale` | symbol | `look.roomScale` |
+| `opacity` | symbol | `look.opacity` |
+| `shape` | symbol | `look.shape` |
+| `color` | symbol | `look.color` |
+| `symStyle` | symbol | `look.style` |
+| `data` | symbol | `data` (`src` ↔ `source`, `decimals` text ↔ number; `open` is interface state) |
+| `anim` | symbol | `anim` |
+| `alertLook` | symbol | `alertLook.anim`, `.border`, `.mark`, `.pos` (`halo` comes from `anim`) |
+| `sevColors` | symbol | `alertLook.colors` |
+| `tap` | symbol | `gestures.tap.do` (a piece id ↔ `@piece` plus `piece`) |
+| `tapX` | symbol | `gestures.tap.path`, `url`, `mobile`, `fallback`, `control`, `piece`, `options` (`fbPath` is dropped) |
+| `hold` | symbol | `gestures.hold.do` |
+| `holdX` | symbol | `gestures.hold.*`, as `tapX` |
+| `pieces` | symbol | `pieces` (the side pieces of every control of the symbol) |
+| `alerts` | home | `alerts.rules` where `symbol` is the id (`src` ↔ `source.reading`, `dur` ↔ `minutes`, `sev` ↔ `severity`, `≠` ↔ `!=`) |
+| `mine` | home | `settings.palette` («Mi paleta», shared by every symbol) |
+| `controls` | design | the pieces of the design of `ctl`; each `plan` ↔ the symbol's side pieces of that control |
+| `canvas` | design | the design's canvas |
+| `tmpl` | design | the design's template |
+| `via` | derived | from `controls[0]`: `ir`, `rf`, else `ha` |
+| `ctl` | interface | the control whose design the Ficha shows (`controls[0]` by default) |
+| `readingRefs` | interface | every reading the Ficha knows, ticked or not |
+| `ctlVal` | interface | the value each piece shows now (the product's `valsFor`) |
+| `palette` | interface | the palette tab |
+| `devOn` | interface | the device's live state (from Home Assistant in stage 4) |
+
+The rest of the state is interface only and starts as the mockup's `makeInit` starts it (`'…'`
+being an empty text, `false` or `null`): `use`, `symSel`, `toast`, `help`, `flash`, `open`,
+`colOpen`, `undo`, `picking`, `addingData`, `test`, `simulate`, `gPick`, `ctlUndo`, `adding`,
+`ask`, `useView`, `dsel`, `dtab`, `dmode`, `dundo`, `dredo`, `cpview`, `cpRemote`, `fixedOk`.
+Unknown fields a part adds are kept with the interface state of the symbol. Interface state is
+never saved ([app-schema.md](app-schema.md), «Interface state, never saved»).
+
+## The split of KINDS
+
+The mockup's `KINDS` mixed what the program ships with what one home has. The model splits them:
+the **product** part is `product.kinds[type]`, the same for every home; the **world** part is
+each symbol and the world's Home Assistant.
+
+| Field of `KINDS[kind]` | Part | Where it is now |
+| --- | --- | --- |
+| `name` | world | `symbol.name` (one text, as the owner wrote it) |
+| `icon` | product | `product.kinds[type].icon`, then `symbol.icon` |
+| `entity` | world | `symbol.entities[0]` |
+| `room` | world | `symbol.space` |
+| `at` | world | `symbol.position` |
+| `via` | world | derived from `symbol.controls[0]` |
+| `remote` | world | `symbol.controls[0]` |
+| `others` | world | the other symbols on the same control: `symbolsUsingControl` |
+| `links` | world | `symbol.controls[1…]`, `symbol.entities[1…]` |
+| `alerts` | world | `home.alerts.rules` of the symbol |
+| `read.<key>.n` (name), `.u` (unit), `.kind`, `.min`, `.max`, `.opts`, `.icon` | product | `product.kinds[type].read[readingId]` |
+| `read.<key>.src` | world | `symbol.readings[readingId]` (entity and attribute) |
+| `read.<key>.v` | world | `ha.states[entity]` (`readTable(id)[readingId].v`) |
+| `data` | product | the data items a new symbol of the type starts with (`addSymbol`); then `symbol.data` |
+
+The robot's cleaning time (`rTime`), which the mockup added to `KINDS.robot.read` apart, is a
+product reading like the others (`cleaning_time`), with its `src` and `v` from the world.
+
+## Designs by control
+
+The mockup kept one design per remote in `RDES23`, and the Ficha and the Editor edited the same
+one (v6-14). The model keeps one design per control id:
+
+- `designKey(symbolId)`: the key of the design the symbol's Ficha shows: the id of its `ctl`
+  (`controls[0]` by default), or `@<symbol id>` for a symbol with no control.
+- `design(key)`: the design (`{ controls, canvas, tmpl }`). The first time, it comes from
+  `ha.controls[key].design`, else the template of the type of the first symbol using it
+  (`product.fromTemplate`), with stable piece ids (`acMode` → `ac-mode`).
+- `setDesign(key, patch | fn)`: what the Editor writes. Every symbol whose Ficha shows that
+  control sees it (`KEYS.control(key)` and their `KEYS.symbol(id)`).
+- `copyDesign(from, to)`: «Duplicar control»: the copy keeps the piece ids.
+- Where a piece sits beside a symbol is not in the design but in that symbol's `pieces`
+  (`SidePiece`, keyed by control and piece). Two symbols on one control share the design and keep
+  their own placements.
+
+Designs stay in the interface until the controls list saves them (stage 3); the world can give
+them as `ha.controls[id].design`.
+
+## Panels
+
+A symbol opens its type's panel unless it has chosen an own panel (`symbol.panel`). A panel is
+named by a `PanelRef`:
+
+| Ref | Panel |
+| --- | --- |
+| `now` | Now |
+| `type:<type>` | The panel of every symbol of the type whose `panel` is `''`. A type with no entry in `panels.types` shows the type's template. |
+| `own:<id>` | An own panel: only the symbols whose `panel` is its id. |
+
+- `panel(ref)`, `panelOf(symbolId)`: `{ ref, kind, type, name, blocks, template }`; `template` is
+  true while a type's panel is still its template.
+- `setPanelBlocks(ref, blocks | fn)`: writing a type's template makes its entry.
+- `symbolsWithPanel(ref)`: «Símbolos con este panel» (m:8958).
+- `symbolsFreeFor(ref)`: «Usar en otro símbolo»: the symbols of the same type that open another
+  panel.
+- `giveOwnPanel(symbolId)`: «Que tenga su propio panel» (m:8959): a copy of the panel the symbol
+  opens now, named `''` (the symbol's name), that only this symbol opens. The copy keeps the
+  template's block ids (`t-…`); blocks added from the catalogue get new ids (`b-…`). Returns the
+  own panel's id, made from the symbol's id.
+- `useOn(symbolId, ref)`: the symbol opens this panel. An own panel serves one type (m:8960):
+  false for a symbol of another type.
+- `resetPanel(ref)`: «Volver a como venía» (m:8963): a type's panel goes back to its template
+  (its entry leaves `panels.types`); an own panel gets the type's template; Now gets its template.
+
+Template panels come from `product.panelTemplate(type)` as document blocks; `[]` until stage 3
+writes the templates.
+
+## Live state
+
+Uso kept a `useState` per type (the air's mode, the TV's volume…) and Paneles one `st` for the
+panel being shown. They become one bag per symbol id: `live(id, init)` returns it (making it from
+`init` the first time) and `setLive(id, patch | fn)` changes it. Two symbols of the same type
+never share it. It is never saved; in stage 4 it comes from Home Assistant.
+
+## Ids
+
+Every id is unique in its home, and the same rule makes it every time.
+
+| What | Form | Made by |
+| --- | --- | --- |
+| A symbol | `^[a-z0-9][a-z0-9_-]{0,63}$`, from the entity's object id, else the name (`light.desk_lamp` → `desk_lamp`, `Desk lamp` → `desk-lamp`), then `-2`, `-3`… | `newSymbolId`, `symbolIdFor` |
+| A template's block | `t-<type>`, then `t-<type>-2`… unique within its panel | `newBlockId(type, 'template', ref)` |
+| A catalogue block (`BID`) | `b-<6 random>`, unique in the home | `newBlockId(type)` |
+| An own panel | the symbol's id, made unique | `giveOwnPanel` |
+| A data item, an alert rule, a side piece | `<prefix>-<6 random>` | `newId(prefix, taken)` |
+| A design's piece | its `fn` as an id (`acMode` → `ac-mode`), made unique | `pieceIdFor` |
+| A control, for the parts' tables | the id without its kind (`ir:study-ac` → `study-ac`) | `bareControlId` |
+
+Ids are written in plain letters (`é` → `e`, `ß` → `ss`). A symbol's id keeps `_` and drops the
+other characters; every other id turns anything but letters and digits into `-`.
+
+## Equipment
+
+One list replaces the mockup's three (`EMIT19` for emitters and receivers, `MICS20` and `MICS`,
+the same microphones twice). It comes with the world as `ha.equipment` until its real source
+(stage 5).
+
+```ts
+interface Equipment {
+  id: string; // ^[a-z0-9][a-z0-9_-]{0,63}$
+  kind: 'emitter' | 'mic';
+  name: string; // as Home Assistant names the device, one text
+  model: string; // shown under the name, e.g. 'ESPHome · IR + RF'
+  area: string; // the Home Assistant area, or ''
+  tx: ('IR' | 'RF')[]; // signals it sends ([] for a receiver alone; [] for a microphone)
+  rx: ('IR' | 'RF')[]; // signals it learns ([] for a microphone)
+  on: boolean; // online (an emitter) or listening (a microphone)
+}
+```
+
+- `emitters()`, `microphones()`; `emittersFor(list, 'tx' | 'rx', signal)` for the pickers.
+- `equipmentById(id, kind?)`: the one with that id, else the first of its kind (as `em19` did),
+  else `NO_EQUIPMENT`.
+- `equipmentSpace(e)`: the name of the home's space with the same area, or `''`. The equipment
+  keeps Home Assistant's area, not a name in two languages as the mockup did.
+- `checkEquipment(list)`: the list's problems as `equipment[i].field: code` (`unknown`,
+  `required`, `pattern`, `duplicate`, `enum`, `length`, `type`, `rule` for a microphone that
+  sends or learns).
+
+An invented example:
+
+```json
+[
+  { "id": "hall-node", "kind": "emitter", "name": "Hall node", "model": "ESPHome · IR + RF", "area": "hall", "tx": ["IR", "RF"], "rx": ["IR", "RF"], "on": true },
+  { "id": "office-mic", "kind": "mic", "name": "Office microphone", "model": "ESPHome · mic", "area": "office", "tx": [], "rx": [], "on": true }
+]
+```
+
+## Coordinates
+
+There is one coordinate system ([app-schema.md](app-schema.md), «One coordinate system»): a place
+on the plan is a share of the plan's width and height, 0 to 1, with 5 decimals. Every view turns
+shares into its own pixels.
+
+- **Plan pixels:** `toPlanPx(share, size)`, `fromPlanPx(px, size)`, with `size` the plan's size.
+- **A view** is `{ size, scale, tx, ty }`: view x = share x × size.w × scale + tx (and y alike).
+  `toView(share, view)` and `fromView(px, view)` go each way; `viewTransform(view)` is the plan
+  layer's CSS transform, written as Uso writes it.
+- `makeView(size, box, scale, center)`: a view at a scale with a share at the middle of the box.
+- `wholeView(size, box, k, base)`: the whole house at zoom `k` (`ZOOM`: 0.6 to 3,
+  `clampZoom`). `base` is the scale at zoom 1: the contain scale by default; 1 for Uso, whose plan
+  is drawn at its own size.
+- `focusView(size, box, zoneBox(space.zone), k)`: one space up close, as Uso's room zoom: scale
+  min(box.w ÷ (zone w + 140), box.h ÷ (zone h + 140), 2.4) × `k`, the zone's middle at the
+  middle.
+- **Placing:** `placeShare(share, grid)` rounds, snaps to the grid of Ajustes (`GRID`: fine 0.5 %,
+  normal 1 %, coarse 2.5 %) and keeps the place inside the plan. `moveSymbol` uses it.
+- **Backgrounds:** `backgroundRect(bg, size, dark)` is where a background image sits over the plan
+  in plan pixels: fitted inside the plan, `fit.scale` %, moved by `fit.x`, `fit.y` shares, turned
+  by `fit.rotate`. `backgroundTransform(fit, box)` and `fitFromPreview(px, box)` are Ajustes ›
+  Fondo's preview transform and its way back. `backgroundInUse(home, images, dark)` is the
+  model's `background(dark)` as a pure function.
+- `symbolAt(id, view)`: a symbol's place in a view.
+
+## Tests
+
+`tests/model/hm-ui-model.test.mjs` runs over the demo home and its Home Assistant, with a stub
+product, a seeded random and an invented equipment list:
+
+- the empty world (no world, `{}`, a world with only `ha`);
+- two symbols of the same type never share name, place, data, panel state, live state or control
+  design;
+- a type panel serves every symbol of its type, an own panel only its own; own panel, use on
+  another symbol, back to the template;
+- document → Ficha → document for every symbol of the demo; writes of single fields land where
+  `FICHA_FIELDS` says, and the home stays valid;
+- several devices and controls per symbol; one control's design shared by the Ficha and the
+  Editor;
+- subscriptions; ids; equipment;
+- shares → view → shares, and the views against the mockup's own transforms;
+- the background in use and its image for each theme, from the world's images;
+- `FICHA_FIELDS` covers every field of the mockup's `makeInit` and of a symbol.
+
+## Open questions
+
+1. **A symbol with no control** shows a design under the key `@<symbol id>`, kept in the interface
+   only: its side pieces cannot be saved, because a side piece names one of the symbol's
+   controls. Saving them needs an `hm:` control of its own (stage 3 or 5).
+2. **Lookups by the mockup's remote ids** (`REMOTES[s.remote]`, `CONFIRM`, `REMOTE_KIND`,
+   `REMOTE_AREA`, `LEARNED22`, `missOf`) now get document control ids (`ir:study-ac`). The world
+   keeps those tables by the id without its kind, so the parts look them up with
+   `bareControlId(id)`. The other tables by control (`REMOTES`, `LEARNED22`) follow the same rule
+   or move to `ha.controls`.
+3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
+   panels to go back with; the other choice would be a copy of the type's panel as it is now.
+4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
+   Home Assistant gives them (stage 4).
+5. **Template panels** are `[]` until stage 3 writes them as document blocks.
+6. **No change to the home document's schema** was needed.
