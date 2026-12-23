@@ -223,7 +223,7 @@ function storeSet(p) {
 
 let HM_MODEL = null;
 function homeModel() {
-  if (!HM_MODEL)
+  if (!HM_MODEL) {
     HM_MODEL = env.createModel(env.world, {
       product: {
         kinds: Object.fromEntries(
@@ -250,8 +250,58 @@ function homeModel() {
         panelTemplate: () => [],
       },
     });
+    loadRemotes(HM_MODEL);
+  }
   return HM_MODEL;
 }
+
+function fnCmd(fn) {
+  const [f, part] = String(fn || '').split('.');
+  const F = FN[f];
+  const cmds = (F && F.cmd) || [];
+  if (!F) return '';
+  if (part === undefined) return cmds.length === 1 ? cmds[0] : '';
+  if (F.k === 'options') {
+    const i = (F.opts || []).findIndex(o => (Array.isArray(o) ? o[0] : o.id) === part);
+    return i < 0 ? '' : cmds[i] || '';
+  }
+  if (F.k === 'pad')
+    return (
+      cmds.find(
+        c =>
+          c
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '') === part,
+      ) || ''
+    );
+  const i = { up: 0, down: 1, on: 0, off: 1, start: 0, pause: 1 }[part];
+  return i === undefined ? '' : cmds[i] || '';
+}
+
+const buttonCmd = b => (typeof b.label === 'string' && b.label ? b.label : fnCmd(b.fn));
+
+const kindOfButtons = buttons => {
+  const fns = buttons.map(b => String(b.fn || '').split('.')[0]);
+  const score = k => fns.filter(f => f !== 'power' && f !== 'timer' && (FN_CAT[k] || []).includes(f)).length;
+  return KIND_LIST.reduce((best, k) => (score(k) > score(best) ? k : best), KIND_LIST[0]);
+};
+
+function loadRemotes(m) {
+  for (const [cid, c] of Object.entries(m.ha().controls || {})) {
+    const via = cid.slice(0, cid.indexOf(':'));
+    if (via !== 'ir' && via !== 'rf') continue;
+    const id = cid.slice(via.length + 1);
+    const buttons = c.buttons || [];
+    REMOTES[id] = [via, [c.name || id, c.name || id], buttons.filter(b => b.hasSignal === true).map(buttonCmd)];
+    const user = m.symbols().find(s => (s.controls || []).includes(cid));
+    REMOTE_KIND[id] = (user && user.type) || (c.design && c.design.tmpl) || kindOfButtons(buttons);
+  }
+}
+
+const firstRemote = () => Object.keys(REMOTES)[0] || '';
+
+const firstMic = () => (homeModel().microphones()[0] || {}).id || '';
 
 function symbolOfType(type) {
   const s = homeModel().firstOfType(type);
@@ -1045,7 +1095,8 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         ? c.info.chips.filter(k => READ[k])
         : Object.keys(READ).filter(k => READ[k].kind === 'num' && k !== src)
     ).slice(0, compact ? 1 : 2);
-    const num = x => String(x).replace('.', LANG === 'es' ? ',' : '.');
+    const num = x =>
+      x === null || x === undefined || x === '' ? '—' : String(x).replace('.', LANG === 'es' ? ',' : '.');
     const big = r.kind === 'num' ? num(r.v) : T(...(STATE_NAME[r.v] || ['—', '—']));
     const lbl = src === 'temp' ? T('Adentro', 'Inside') : T(...(r.n || ['', '']));
     const stName = stV ? T(...(STATE_ACT[stV] || STATE_NAME[stV] || ['—', '—'])) : '';
@@ -1858,7 +1909,20 @@ function classicize(fn, extra) {
   return ex;
 }
 
-function buildDesign(kind, id, half) {
+function buildDesign(kind, id, half, entities) {
+  const ents = entities || (homeModel().symbol(symbolFor(kind)) || {}).entities || [];
+  return withOwnLight(kind, templateOf(kind, id, half), ents);
+}
+
+const withOwnLight = (kind, ctls, entities) => {
+  const light = kind !== 'light' && entities.find(e => e.startsWith('light.'));
+  if (!light) return ctls;
+  return ctls.map(c =>
+    !c.src && String((FN[c.fn] || {}).ha || '').startsWith('light.') ? { ...c, src: 'ha:' + light } : c,
+  );
+};
+
+function templateOf(kind, id, half) {
   const cols0 = (((typeof DESIGN_CANVAS !== 'undefined' && DESIGN_CANVAS[kind]) || {})[id] || {}).cols || 4;
   if (id === 'classic' && TEMPLATE_D[kind].classic)
     return packGrid(
@@ -2495,7 +2559,7 @@ function SendBar19({ last, setLast }) {
 
 function guessHa(kind, cm) {
   const n = String(cmdLabel(cm) + ' ' + cm).toLowerCase();
-  const pick = list => list.find(a => HA_ACT19[kind].includes(a)) || '';
+  const pick = list => list.find(a => (HA_ACT19[kind] || []).includes(a)) || '';
   if (/abrir|open/.test(n)) return pick(['open_cover', 'turn_on']);
   if (/cerrar|close/.test(n)) return pick(['close_cover', 'turn_off']);
   if (/parar|stop/.test(n)) return pick(['stop_cover', 'pause']);

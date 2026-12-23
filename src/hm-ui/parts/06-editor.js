@@ -1184,7 +1184,7 @@ const micOpts22 = () =>
 function Confirm22({ s, c, up, viaHA }) {
   const cf = CONFIRM[s.remote] || {
     method: 'none',
-    mic: W('Controles.mic', ''),
+    mic: firstMic(),
     sensor: '',
     delta: 40,
     wait: 4,
@@ -1216,7 +1216,7 @@ function Confirm22({ s, c, up, viaHA }) {
     return html`<div className="cf22"><${Row} icon="confirmIc" label=${T('¿Respondió?', 'Did it answer?')} wide><span className="cf-ha"><i className="led ha"></i>${T('Lo confirma Home Assistant', 'Home Assistant confirms it')}</span><//></div>`;
   const autoName = T(...(CONF22.find(x => x[0] === cf.method) || CONF22[0])[2]);
   const meter = k.meter || W('Confirm22.meter', '');
-  const mic = k.mic || cf.mic || W('Controles.mic', '');
+  const mic = k.mic || cf.mic || firstMic();
   const beep = k.beep !== undefined ? k.beep : cf.beep;
   const usesPower = eff === 'power' || eff === 'both',
     usesSound = eff === 'sound' || eff === 'both';

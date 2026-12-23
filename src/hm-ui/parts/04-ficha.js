@@ -167,7 +167,17 @@ const TAG_TF = {
 
 const TAG_GAP = { n: [0, -5], s: [0, 5], e: [5, 0], w: [-5, 0], ne: [3, -3], nw: [-3, -3], se: [3, 3], sw: [-3, 3] };
 
-function Sym({ s, size, onPart, drag, dragId, showTargets, fx }) {
+function Sym(props) {
+  const shared = READ;
+  READ = readOf(props.s.kind, props.s.id);
+  try {
+    return SymBody(props);
+  } finally {
+    READ = shared;
+  }
+}
+
+function SymBody({ s, size, onPart, drag, dragId, showTargets, fx }) {
   const k = s.scale / 100;
   let h = Math.round(size * k),
     w = h;
@@ -1261,7 +1271,9 @@ function symParts(s, S0) {
     const r = READ[key];
     return r.kind === 'enum'
       ? T(...(STATE_NAME[r.v] || ['—', '—']))
-      : `${String(r.v).replace('.', LANG === 'es' ? ',' : '.')} ${r.u || ''}`;
+      : r.v === null || r.v === undefined
+        ? '—'
+        : `${String(r.v).replace('.', LANG === 'es' ? ',' : '.')} ${r.u || ''}`;
   };
   items.forEach(d => {
     const r = READ[d.src],
@@ -1675,7 +1687,7 @@ function Devices19({ s, set, K, nRead, toast }) {
         set({ dsel: '', dtab: 'ctl' });
         if (typeof go === 'function') go('disenador');
       }}><${Ic} n="design" s=${14} />${T('Editar', 'Edit')}</button><button type="button" className="ib sm" onClick=${() => {
-        set({ cpview: 'remote', cpRemote: s.remote || W('Controles.remote', ''), cpLearn: false });
+        set({ cpview: 'remote', cpRemote: s.remote || firstRemote(), cpLearn: false });
         if (typeof go === 'function') go('controles');
       }} title=${T('Abrir en Controles', 'Open in Controls')} aria-label=${T('Abrir en Controles', 'Open in Controls')}><${Ic} n="chevRight" s=${16} w=${2} /></button></div>`
     }

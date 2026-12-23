@@ -72,8 +72,12 @@ export interface Product {
   animDefault: Partial<Record<string, Partial<SymbolAnim>>>;
   /** `KIND_COLOR`: a design canvas's accent by type. */
   kindColor: Partial<Record<string, string>>;
-  /** `fromTemplate(kind, half)`: the pieces of the type's full template design (`buildDesign(kind, 'full')`). */
-  fromTemplate(kind: string, half: [number, number]): MockPiece[];
+  /**
+   * `fromTemplate(kind, half, entities)`: the pieces of the type's full template design (`buildDesign(kind, 'full')`).
+   * `entities`: the symbol's; a light key of another type (the fan's light) drives the symbol's own `light.*`
+   * entity when it has one. Without them, those of the symbol the interface is on.
+   */
+  fromTemplate(kind: string, half: [number, number], entities?: string[]): MockPiece[];
   /** `valsFor(pieces)`: the starting values of the pieces (the Ficha's `ctlVal`). */
   valsFor(pieces: MockPiece[]): Record<string, unknown>;
   /** The type's template panel as document blocks (`t-` ids), `now` for Now; `[]` until stage 3 writes them. */
@@ -1023,7 +1027,7 @@ export function templateDesign(type: string, product: Product, sym?: HomeSymbol)
   const taken: string[] = [];
   let raw: MockPiece[] = [];
   try {
-    raw = type ? product.fromTemplate(type, [half, half]) : [];
+    raw = type ? product.fromTemplate(type, [half, half], sym?.entities || []) : [];
   } catch {
     raw = [];
   }

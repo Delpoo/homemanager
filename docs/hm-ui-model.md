@@ -102,7 +102,8 @@ const model = createModel(world, { product, random });
   have comes after its own, also empty, since the Ficha reads every reading of its type. A data item
   or an alert whose source is an entity (`climate.x`, `sensor.x#attribute`) has its own row, read
   from `ha.states` (`entityRead`). A state that `STATE_NAME` does not know is shown as its own
-  text (`stateName`).
+  text (`stateName`). `READ` is shared by the screens, which all stay drawn, so a symbol (`Sym`)
+  draws with its own table and gives the shared one back; a reading with no value shows «—».
 - **Everything else it showed of the example device** comes from the home: the position on the plan
   from the Ficha's `posX`/`posY` and `planSize()`; the picker of entities from every entity of
   `ha.states` in the type's domains (`DEVICE_DOMAINS`), the symbol's own first; a remote's design from
@@ -111,6 +112,31 @@ const model = createModel(world, { product, random });
   `home().spaces` and `layerOf`; emitters and microphones from `emitters()` and `microphones()`.
   `KINDS` keeps only the product: names, icons, reading tables without source or value, data,
   templates.
+
+### Controles
+
+- **The learned controls** (`REMOTES`, `REMOTE_KIND`) are filled once from `ha.controls`, when
+  the model is built (`loadRemotes`): only `ir:` and `rf:` ones, as v24's list had (HomeManager's
+  own `hm:` controls stay in their symbol's Ficha), under the bare id the Ficha uses (`living-ac`).
+  A control's buttons with a signal are its learned buttons, named as the mockup named them: the
+  button's `label`, else the text of its function (`fnCmd`: `temp.up` → «Temp +»). Its type is
+  the type of the first symbol that uses it, else its design's `tmpl`, else the type whose
+  catalogue (`FN_CAT`) holds most of its buttons. What the wizard creates and duplicates is added
+  to the same lists.
+- **The control on show** with none chosen is the first of the list (`firstRemote`); the
+  microphone a new confirmation starts with is the first one (`firstMic`).
+- **The plan** is the home's background (`PlanBg`), the spaces' names (`rooms3`) and the symbols
+  that have a learned control, at their position (`planPx`), each opening its first learned
+  control. The stage clips (`overflow: clip`), as Uso's, so a focused symbol never scrolls it.
+- **The create wizard**: its «Home Assistant device» list is every entity of `ha.states` in the
+  types' domains (`DEVICE_DOMAINS`), with its name, its integration (`registry[entity].platform`)
+  and its area; with none, the wizard still works (Home Assistant commands then have no device).
+  A template's light key of another type (the fan's light) drives the symbol's own `light.*`
+  entity when it has one ([Designs by control](#designs-by-control)).
+- **Not from the home yet** (stages 3 and 4): which emitter learns and which sends a control, its
+  signal's protocol, whether it sends its whole state, the «Did it respond?» settings and readings
+  (`CONFIRM`, `Confirm22.*`), the history, the libraries and the protocols. The app shows them
+  empty; the private comparison keeps the mockup's values.
 
 ## What it replaces
 
@@ -373,7 +399,11 @@ one (v6-14). The model keeps one design per control id:
   (`controls[0]` by default), or `@<symbol id>` for a symbol with no control.
 - `design(key)`: the design (`{ controls, canvas, tmpl }`). The first time, it comes from
   `ha.controls[key].design`, else the template of the type of the first symbol using it
-  (`product.fromTemplate`), with stable piece ids (`acMode` → `ac-mode`).
+  (`product.fromTemplate`), with stable piece ids (`acMode` → `ac-mode`). A light key in another
+  type's template (the fan's «Light» and «Brightness») drives that symbol's own `light.*` entity
+  (`src: 'ha:light.…'`) when it has one, as v24's ceiling fan did with a fixed one; without it, the
+  key waits for a learned button (dimmed, with «!»). The create wizard and the Editor's «Design»
+  build the same way for the symbol they are on (`buildDesign(kind, id, half, entities)`).
 - `setDesign(key, patch | fn)`: what the Editor writes. Every symbol whose Ficha shows that
   control sees it (`KEYS.control(key)` and their `KEYS.symbol(id)`).
 - `copyDesign(from, to)`: «Duplicar control»: the copy keeps the piece ids.

@@ -497,7 +497,7 @@ const FN = {
   cScene: { k: 'action', n: ['Escena o rutina', 'Scene or routine'], ic: 'sparkle', custom: true, cmd: [''] },
 };
 
-const REMOTES = W('REMOTES', {});
+const REMOTES = {};
 
 const HA_ACTIONS = W('HA_ACTIONS', []);
 
@@ -677,7 +677,7 @@ const UNIT8 = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0], ne: [1, -1], nw: [
 
 const G = (x, y, w, h) => ({ grid: { x, y, w, h } });
 
-const fromTemplate = (kind, half) => buildDesign(kind, 'full', half);
+const fromTemplate = (kind, half, entities) => buildDesign(kind, 'full', half, entities);
 
 const valsFor = ctls =>
   Object.fromEntries(
@@ -2270,7 +2270,7 @@ const rowsOf = (s, extra = 0) => {
 
 const ctlStyle = s => pickStyle(canvasOf(s).style, s.symStyle);
 
-const REMOTE_KIND = W('REMOTE_KIND', {});
+const REMOTE_KIND = {};
 
 const HOURS = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}h`);
 

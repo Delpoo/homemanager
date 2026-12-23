@@ -314,7 +314,8 @@ button {
   overflow: hidden;
   background: #f4f5f0;
 }
-.u2 .stage {
+.u2 .stage,
+.cp2 .stage {
   overflow: clip;
 }
 .hm-plan-bg {

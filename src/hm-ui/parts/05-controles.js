@@ -39,7 +39,7 @@ function Controles() {
   const s = S.s,
     set = storeSet;
   const view = s.cpview || '',
-    rid = s.cpRemote || W('Controles.remote', '');
+    rid = s.cpRemote || firstRemote();
   const rem = REMOTES[rid];
   const rkind = REMOTE_KIND[rid] || 'ac';
   const [L, setL] = useState({
@@ -69,7 +69,7 @@ function Controles() {
   useEffect(() => {
     if (!L.ilearn) return;
     const t = setTimeout(() => {
-      const r = REMOTES[s.cpRemote || W('Controles.remote', '')];
+      const r = REMOTES[s.cpRemote || firstRemote()];
       if (r && !r[2].includes(L.ilearn)) r[2].push(L.ilearn);
       setToast(T('Aprendido: ', 'Learned: ') + cmdLabel(L.ilearn));
       l({ ilearn: null });
@@ -103,7 +103,7 @@ function Controles() {
       CONFIRM[rid] ||
       (CONFIRM[rid] = {
         method: 'none',
-        mic: W('Controles.mic', ''),
+        mic: firstMic(),
         beep: null,
         sens: 'm',
         sensor: '',
@@ -267,14 +267,20 @@ function Controles() {
     create,
     confirm,
   };
-  const stageDev = W('Controles.stageDev', []);
+  const stageDev = homeModel()
+    .symbols()
+    .flatMap(x => {
+      const c = (x.controls || []).find(c => /^(ir|rf):/.test(c));
+      const r = c && c.slice(3);
+      if (!r || !REMOTES[r] || !x.position) return [];
+      const p = planPx(x.position);
+      return [[x.id, x.type, p.x, p.y, r]];
+    });
   return html`<div className="f2 cp2">
     <div className="stage">
-      <div className="floor" style=${{ left: 60, top: 70, width: 820, height: 760 }}></div>
-      <div className="wall" style=${{ left: 520, top: 70, width: 8, height: 760 }}></div>
-      <div className="wall" style=${{ left: 520, top: 380, width: 360, height: 8 }}></div>
-      <span className="room" style=${{ left: 84, top: 92 }}>${T('Living', 'Living room')}</span><span className="room" style=${{ left: 548, top: 92 }}>${T('Cocina', 'Kitchen')}</span><span className="room" style=${{ left: 548, top: 404 }}>${T('Dormitorio', 'Bedroom')}</span>
-      ${stageDev.map(([k, x, y, r]) => html`<button key=${k} type="button" className=${cx('psym btnsym', (view === 'remote' || view === 'history' || view === 'confirm') && rid === r && 'picked')} style=${{ left: x, top: y }} onClick=${() => go2('remote', { cpRemote: r })} title=${T(...REMOTES[r][1])}><${Ic} n=${KINDS[k].icon} s=${20} /></button>`)}
+      <${PlanBg} />
+      ${rooms3().map(([id, n, , at]) => html`<span key=${id} className="room" style=${{ left: at[0], top: at[1] }}>${T(...n)}</span>`)}
+      ${stageDev.map(([id, k, x, y, r]) => html`<button key=${id} type="button" className=${cx('psym btnsym', (view === 'remote' || view === 'history' || view === 'confirm') && rid === r && 'picked')} style=${{ left: x, top: y }} onClick=${() => go2('remote', { cpRemote: r })} title=${T(...REMOTES[r][1])}><${Ic} n=${KINDS[k].icon} s=${20} /></button>`)}
       <span className="stage-hint">${T('Tocá un aparato para abrir su control aprendido', 'Tap a device to open its learned remote')}</span>
       ${toastMsg && html`<div className="toast">${toastMsg}</div>`}
     </div>
@@ -282,7 +288,18 @@ function Controles() {
   </div>`;
 }
 
-const HA19 = W('HA19', []);
+const haDevices19 = () => {
+  const m = homeModel();
+  const reg = m.ha().registry || {};
+  return Object.keys(m.ha().states || {}).flatMap(id => {
+    const kind = Object.keys(DEVICE_DOMAINS).find(k => DEVICE_DOMAINS[k].includes(id.split('.')[0]));
+    if (!kind) return [];
+    const r = reg[id] || {};
+    const name = devName(id);
+    const area = m.areaName(r.area_id || '');
+    return [{ id, kind, name: [name, name], via: r.platform || '', area: [area, area] }];
+  });
+};
 
 function CreateWizard({ onCancel, toast, sub }) {
   const [w, setW] = useState({
@@ -317,6 +334,7 @@ function CreateWizard({ onCancel, toast, sub }) {
     () => (w.kind && !custom ? Object.fromEntries(DESIGN_DEF.map(([id]) => [id, buildDesign(w.kind, id)])) : {}),
     [w.kind],
   );
+  const HA19 = useMemo(haDevices19, []);
   const ctls = custom ? [] : designs[w.design] || [];
   const cmds = designCmds(ctls);
   const cur = cmds[w.idx];
@@ -324,7 +342,7 @@ function CreateWizard({ onCancel, toast, sub }) {
   const skippedN = cmds.filter(cm => w.status[cm] === 'skip').length;
   const haEnt = HA19.find(d => d.id === w.entity) ||
     HA19.find(d => d.kind === kind) ||
-    HA19[0] || { id: '', kind: '', name: ['', ''], via: '', area: ['', ''] };
+    HA19[0] || { id: '', kind, name: ['', ''], via: '', area: ['', ''] };
   const haCmd = cm => (cm in w.ha ? w.ha[cm] : guessHa(haEnt.kind, cm));
   const haN = cmds.filter(cm => haCmd(cm)).length;
   useEffect(() => {
@@ -521,7 +539,7 @@ function CreateWizard({ onCancel, toast, sub }) {
           w.how === 'ha' &&
           html`<div className="card pad col" style=${{ gap: 8 }}>
           <span className="mini">${T('Aparato de Home Assistant', 'Home Assistant device')}</span>
-          <div className="halist">${HA19.map(d => html`<button key=${d.id} type="button" className=${cx('harow', haEnt.id === d.id && 'on')} onClick=${() => u({ entity: d.id, ha: {} })}><span className="tile"><${Ic} n=${KINDS[d.kind].icon} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...d.name)}</b><span className="sub ell">${d.via} · ${T(...d.area)}</span></span><span className="radio"><i></i></span></button>`)}</div>
+          <div className="halist">${HA19.map(d => html`<button key=${d.id} type="button" className=${cx('harow', haEnt.id === d.id && 'on')} onClick=${() => u({ entity: d.id, ha: {} })}><span className="tile"><${Ic} n=${KINDS[d.kind].icon} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...d.name)}</b><span className="sub ell">${withPlace(d.via, d.area)}</span></span><span className="radio"><i></i></span></button>`)}</div>
         </div>`
         }
         ${w.kind && w.how === 'none' && html`<div className="note"><${Ic} n="info" s=${15} /><span>${T('Los botones de la plantilla quedan atenuados con «!» hasta que les pongas una señal o un comando.', 'The template’s buttons stay dimmed with «!» until you give them a signal or a command.')}</span><span></span></div>`}
@@ -556,7 +574,7 @@ function CreateWizard({ onCancel, toast, sub }) {
           return html`<div key=${cm} className=${cx('li hacmd', !a && 'miss')}>
           <i className=${cx('led', a ? 'ha' : 'off')}></i>
           <span className="col" style=${{ minWidth: 0 }}><span className="ell">${cmdLabel(cm)}</span>${!a && html`<span className="sub">${T('Sin comando: queda atenuado', 'No command: it stays dimmed')}</span>`}</span>
-          <span className="row" style=${{ gap: 4 }}><select className="sel sm" value=${a} onChange=${e => u(o => ({ ha: { ...o.ha, [cm]: e.target.value } }))} aria-label=${T('Comando de', 'Command of') + ' ' + cmdLabel(cm)}><option value="">${T('Ninguno', 'None')}</option>${HA_ACT19[haEnt.kind].map(x => html`<option key=${x} value=${x}>${x}</option>`)}</select><button type="button" className="ib sm" disabled=${!a} onClick=${() => send(cmdLabel(cm), '', { ha: DOMAIN19[haEnt.kind] + '.' + a })} title=${T('Probar', 'Try')} aria-label=${T('Probar', 'Try')}><${Ic} n="send" s=${15} /></button></span>
+          <span className="row" style=${{ gap: 4 }}><select className="sel sm" value=${a} onChange=${e => u(o => ({ ha: { ...o.ha, [cm]: e.target.value } }))} aria-label=${T('Comando de', 'Command of') + ' ' + cmdLabel(cm)}><option value="">${T('Ninguno', 'None')}</option>${(HA_ACT19[haEnt.kind] || []).map(x => html`<option key=${x} value=${x}>${x}</option>`)}</select><button type="button" className="ib sm" disabled=${!a} onClick=${() => send(cmdLabel(cm), '', { ha: DOMAIN19[haEnt.kind] + '.' + a })} title=${T('Probar', 'Try')} aria-label=${T('Probar', 'Try')}><${Ic} n="send" s=${15} /></button></span>
         </div>`;
         })}<//>
       </div>`
@@ -639,7 +657,7 @@ function CreateWizard({ onCancel, toast, sub }) {
               null,
             )
           }
-          ${w.how === 'ha' && html`<div className="row" style=${{ gap: 6 }}><select className="sel" value=${w.xha} onChange=${e => u({ xha: e.target.value })} aria-label=${T('Comando', 'Command')}><option value="">${T('Sin comando', 'No command')}</option>${HA_ACT19[haEnt.kind].map(x => html`<option key=${x} value=${x}>${x}</option>`)}</select><button type="button" className="btn pri" disabled=${!w.xname} onClick=${() => u(o => ({ extras: [...o.extras, { name: o.xname, ha: o.xha }], xname: '', xha: '' }))}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar', 'Add')}</button></div>`}
+          ${w.how === 'ha' && html`<div className="row" style=${{ gap: 6 }}><select className="sel" value=${w.xha} onChange=${e => u({ xha: e.target.value })} aria-label=${T('Comando', 'Command')}><option value="">${T('Sin comando', 'No command')}</option>${(HA_ACT19[haEnt.kind] || []).map(x => html`<option key=${x} value=${x}>${x}</option>`)}</select><button type="button" className="btn pri" disabled=${!w.xname} onClick=${() => u(o => ({ extras: [...o.extras, { name: o.xname, ha: o.xha }], xname: '', xha: '' }))}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar', 'Add')}</button></div>`}
           ${w.how === 'none' && html`<button type="button" className="btn pri" disabled=${!w.xname} onClick=${() => u(o => ({ extras: [...o.extras, { name: o.xname }], xname: '' }))}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar botón sin señal', 'Add button with no signal')}</button>`}
           <${SBox24} cls="card" max="min(32vh, 260px)">${w.extras.length ? w.extras.map(x => html`<div key=${x.name} className="li lrow"><i className=${cx('led', x.ok ? 'ok' : x.ha ? 'ha' : 'off')}></i><span className="col" style=${{ minWidth: 0 }}><span className="ell">${x.name}</span><span className="sub ell">${x.ok ? T('Señal guardada', 'Signal saved') : x.ha ? DOMAIN19[haEnt.kind] + '.' + x.ha : T('Sin señal: atenuado con «!»', 'No signal: dimmed with «!»')}</span></span><button type="button" className="ib sm danger" onClick=${() => u(o => ({ extras: o.extras.filter(q => q !== x) }))} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>`) : html`<div className="li"><span></span><span className="sub">${T('Ninguno todavía', 'None yet')}</span><span></span></div>`}<//>`
         }
@@ -651,7 +669,7 @@ function CreateWizard({ onCancel, toast, sub }) {
         <${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${w.name} placeholder=${T('Control de ', 'Remote of ') + T(KIND_NAME[kind][0], KIND_NAME[kind][1]).toLowerCase()} onInput=${e => u({ name: e.target.value })} /><//>
         <div className="sumgrid">
           <span><${Ic} n=${KIND_NAME[kind][2]} s=${16} /><b>${custom ? T('Sin plantilla', 'No template') : T(KIND_NAME[kind][0], KIND_NAME[kind][1]) + ' · ' + T(...DESIGN_DEF.find(d => d[0] === w.design)[1])}</b></span>
-          <span><${Ic} n=${w.how === 'ha' ? 'cmd' : w.how === 'none' ? 'tune' : w.sig} s=${16} /><b>${w.how === 'ha' ? T(...haEnt.name) + ' · ' + haEnt.via : w.how === 'none' ? T('Sin señales', 'No signals') : sigName}</b></span>
+          <span><${Ic} n=${w.how === 'ha' ? 'cmd' : w.how === 'none' ? 'tune' : w.sig} s=${16} /><b>${w.how === 'ha' ? withPlace(T(...haEnt.name), [haEnt.via, haEnt.via]) : w.how === 'none' ? T('Sin señales', 'No signals') : sigName}</b></span>
           ${w.how === 'learn' && html`<span><${Ic} n="ear" s=${16} /><b>${T(...em19(w.rxEm).name)}</b></span><span><${Ic} n="send" s=${16} /><b>${T(...em19(w.txEm).name)}</b></span>`}
           <span><i className="led ok"></i><b>${w.how === 'learn' ? learnedN + w.extras.filter(x => x.ok).length : w.how === 'ha' ? haN + w.extras.filter(x => x.ha).length : 0} ${T('con señal', 'with a signal')}</b></span>
           <span><i className="led off"></i><b>${w.how === 'learn' ? cmds.length - learnedN + w.extras.filter(x => !x.ok).length : w.how === 'ha' ? cmds.length - haN + w.extras.filter(x => !x.ha).length : cmds.length + w.extras.length} ${T('sin señal', 'without a signal')}</b></span>
