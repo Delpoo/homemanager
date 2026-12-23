@@ -932,6 +932,25 @@ test('one list of equipment: emitters, receivers and microphones', () => {
   assert.equal(m.equipmentById('gone', 'mic').id, 'office-mic');
   assert.equal(m.equipmentSpace(EQUIPMENT[0]), 'Lounge');
   assert.equal(m.equipmentSpace(EQUIPMENT[1]), '');
+  // Home Assistant's areas name the place of what has no space: equipment in an area that is no space, a symbol
+  // with no space whose entity is in an area (the mockup's «Office» emitter and the meter on the «Panel»)
+  const home = structuredClone(DEMO);
+  const loose = home.symbols[0];
+  loose.space = '';
+  const areas = { garage: { name: 'Garage' }, lounge: { name: 'Lounge (HA)' } };
+  const registry = { ...structuredClone(HA.registry || {}), [loose.entities[0]]: { area_id: 'garage' } };
+  const a = createModel({ home, ha: { ...structuredClone(HA), registry, equipment: EQUIPMENT, areas } });
+  assert.equal(a.areaName('garage'), 'Garage');
+  assert.equal(a.areaName('nowhere'), '');
+  assert.equal(a.areaName(''), '');
+  assert.equal(a.equipmentSpace({ ...EQUIPMENT[0], area: 'garage' }), 'Garage');
+  assert.equal(a.equipmentSpace(EQUIPMENT[0]), 'Lounge', "a space with the area wins over the area's name");
+  assert.equal(a.equipmentSpace(EQUIPMENT[1]), '');
+  assert.equal(a.placeOf(loose.id), 'Garage');
+  const placed = home.symbols.find(s => s.space);
+  assert.equal(a.placeOf(placed.id), home.spaces.find(s => s.id === placed.space).name);
+  assert.equal(a.placeOf('nobody'), '');
+  assert.equal(m.placeOf(DEMO.symbols[0].id), DEMO.spaces.find(s => s.id === DEMO.symbols[0].space).name);
   assert.deepEqual(
     emittersFor(EQUIPMENT, 'rx', 'IR').map(e => e.id),
     ['hall-node', 'ir-eye'],
@@ -946,7 +965,7 @@ test('one list of equipment: emitters, receivers and microphones', () => {
 
 // —— The table of FICHA_FIELDS covers the Ficha's start and the symbol ————————————————————————————————
 
-test('FICHA_FIELDS names every field of the Ficha\'s start (productInit) and every field of a symbol', t => {
+test("FICHA_FIELDS names every field of the Ficha's start (productInit) and every field of a symbol", t => {
   const src = readFileSync(new URL('../../src/hm-ui/parts/01c-componentes.js', import.meta.url), 'utf8').replace(
     /\r\n/g,
     '\n',

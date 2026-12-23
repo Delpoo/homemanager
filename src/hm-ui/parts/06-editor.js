@@ -1177,7 +1177,7 @@ const micOpts22 = () =>
     m.id,
     'mic',
     T(...m.name),
-    `${m.model} · ${T(...m.room)}`,
+    withPlace(m.model, m.room),
     m.on ? false : T('Sin conexión', 'Offline'),
   ]);
 

@@ -2429,7 +2429,7 @@ function EmitterPick({ value, onChange, sig, mode, label, icon }) {
     <span className="ep-lab"><${Ic} n=${icon} s=${15} />${label}</span>
     <button type="button" className=${cx('ep-cur', open && 'on')} onClick=${() => setOpen(!open)} aria-expanded=${open}>
       <span className="ep-ic"><${Ic} n="router" s=${18} /><i className=${cx('led', cur.on ? 'ok' : 'off')}></i></span>
-      <span className="col ep-tx"><b className="ell">${T(...cur.name)}</b><span className="sub ell">${cur.model} · ${T(...cur.room)}</span></span>
+      <span className="col ep-tx"><b className="ell">${T(...cur.name)}</b><span className="sub ell">${withPlace(cur.model, cur.room)}</span></span>
       <${Ic} n=${open ? 'chevUp' : 'chevDown'} s=${16} w=${2} />
     </button>
     ${
@@ -2443,7 +2443,7 @@ function EmitterPick({ value, onChange, sig, mode, label, icon }) {
           setQ('');
         }}>
         <span className="ep-ic"><${Ic} n="router" s=${17} /><i className=${cx('led', e.on ? 'ok' : 'off')}></i></span>
-        <span className="col ep-tx"><b className="ell">${T(...e.name)}</b><span className="sub ell">${e.model} · ${T(...e.room)}</span></span>
+        <span className="col ep-tx"><b className="ell">${T(...e.name)}</b><span className="sub ell">${withPlace(e.model, e.room)}</span></span>
         <span className=${cx('ep-st', !e.on && 'off')}>${e.on ? T('En línea', 'Online') : T('Sin conexión', 'Offline')}</span>
       </button>`,
       )}

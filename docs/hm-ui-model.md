@@ -46,7 +46,7 @@ const model = createModel(world, { product, random });
 ```
 
 - **`world`** is what the program's start gets (contract C1, `env.world`):
-  `{ home: HomeDocument, ha: { states, controls, registry, equipment }, images }`. Every part may
+  `{ home: HomeDocument, ha: { states, controls, registry, equipment, areas }, images }`. Every part may
   be missing. With no world (or no `home`) the model holds `emptyHome()`: the minimal home of
   [app-schema.md](app-schema.md), no spaces, no symbols, a 1200 × 800 plan.
 - **`home`** is taken as it comes, with `withDefaults` filling the fields the schema lets be
@@ -57,8 +57,9 @@ const model = createModel(world, { product, random });
   | --- | --- | --- |
   | `states` | `{ [entity]: { state, attributes } }` | The value of each reading (`readTable`), an entity's name (`friendly_name`). |
   | `controls` | `{ [controlId]: { buttons, pieces, name?, design? } }` | The program's one list of controls (`rf:…`, `ir:…`, `hm:…`). `name` is the owner's name of the control (else the id after its prefix); `design` is its Editor design (`MockDesign`), else the type's template. |
-  | `registry` | `{ [entity]: { translation_key?, … } }` | Kept for the parts; the model does not read it yet. |
+  | `registry` | `{ [entity]: { translation_key?, area_id?, … } }` | An entity's Home Assistant area (`area_id`), for `placeOf`; the rest is kept for the parts. |
   | `equipment` | `Equipment[]` | The one list of emitters, receivers and microphones ([Equipment](#equipment)). |
+  | `areas` | `{ [area]: { name } }` | Home Assistant's areas: the place shown where a symbol or equipment has no space (`areaName`, `placeOf`, `equipmentSpace`). |
 
   `name` and `design` of a control are new in this contract and optional: a world without them
   works. Each button is a `ControlButton` ([app-schema.md](app-schema.md), «Symbols and
@@ -464,8 +465,12 @@ interface Equipment {
 - `emitters()`, `microphones()`; `emittersFor(list, 'tx' | 'rx', signal)` for the pickers.
 - `equipmentById(id, kind?)`: the one with that id, else the first of its kind (as `em19` did),
   else `NO_EQUIPMENT`.
-- `equipmentSpace(e)`: the name of the home's space with the same area, or `''`. The equipment
-  keeps Home Assistant's area, not a name in two languages as the mockup did.
+- `equipmentSpace(e)`: the name of the home's space with the same area, else the area's own name
+  (`ha.areas`), else `''`. The equipment keeps Home Assistant's area, not a name in two languages as
+  the mockup did.
+- `placeOf(id)`: where a symbol is, as Uso's sheet says it: its space's name, else the area of the
+  first of its entities that has one (`ha.registry[entity].area_id`, `ha.areas`), else `''` (the
+  meter on the electrical panel). `areaName(area)`: an area's name, `''` when unknown.
 - `checkEquipment(list)`: the list's problems as `equipment[i].field: code` (`unknown`,
   `required`, `pattern`, `duplicate`, `enum`, `length`, `type`, `rule` for a microphone that
   sends or learns).

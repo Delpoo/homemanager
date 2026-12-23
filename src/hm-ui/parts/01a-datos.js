@@ -1229,6 +1229,8 @@ const eqMock = e => {
 
 const mics19 = () => homeModel().microphones().map(eqMock);
 
+const withPlace = (what, room) => [what, T(...room)].filter(Boolean).join(' · ');
+
 const CONFIRM = W('CONFIRM', {});
 
 Object.assign(FN, {
@@ -2293,18 +2295,11 @@ const ROBOT_CTLS = {
 
 const px2 = v => Math.round(v * 100) / 100;
 
-const spaceName = id =>
-  (
-    homeModel()
-      .home()
-      .spaces.find(x => x.id === id) || {}
-  ).name || '';
-
 const uDev = () => {
   const m = homeModel(),
     { w, h } = m.planSize();
   return m.symbols().map(s => {
-    const room = spaceName(s.space);
+    const room = m.placeOf(s.id);
     return {
       id: s.id,
       kind: s.type,

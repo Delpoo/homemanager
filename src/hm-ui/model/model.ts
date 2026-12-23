@@ -89,6 +89,8 @@ export interface WorldHa {
   registry: Record<string, Record<string, unknown>>;
   /** The one list of equipment (docs/hm-ui-model.md, «Equipment»). */
   equipment: Equipment[];
+  /** Home Assistant's areas by id (its area registry): the place shown where a device or equipment has no space. */
+  areas: Record<string, { name: string }>;
 }
 export interface World {
   home?: HomeDocument;
@@ -178,6 +180,10 @@ export interface HmModel {
   linkEntity(id: string, entity: string): void;
   unlinkEntity(id: string, entity: string): void;
   nameOf(id: string): string;
+  /** The name of a Home Assistant area, '' when the world does not have it. */
+  areaName(area: string): string;
+  /** Where a symbol is: its space's name, else the area of the first of its entities that has one, else ''. */
+  placeOf(id: string): string;
 
   // Selection (STORE.kind → STORE.sel)
   selected(): string;
@@ -254,6 +260,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     controls: world?.ha?.controls || {},
     registry: world?.ha?.registry || {},
     equipment: world?.ha?.equipment || [],
+    areas: world?.ha?.areas || {},
   };
   const images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
   let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome();
@@ -302,6 +309,18 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   const using = (controlId: string) => home.symbols.filter(s => s.controls.includes(controlId));
   const template = (type: string) => product.panelTemplate(type);
 
+  const areaName = (area: string): string => (area && ha.areas[area]?.name) || '';
+  const placeOf = (id: string): string => {
+    const s = home.symbols.find(x => x.id === id);
+    if (!s) return '';
+    const space = s.space ? home.spaces.find(x => x.id === s.space) : undefined;
+    if (space) return space.name;
+    for (const entity of s.entities) {
+      const area = ha.registry[entity]?.area_id;
+      if (typeof area === 'string' && areaName(area)) return areaName(area);
+    }
+    return '';
+  };
   const nameOf = (id: string): string => {
     if (/^(rf|ir|hm):/.test(id)) return ha.controls[id]?.name || id.slice(3);
     const fn = ha.states[id]?.attributes?.friendly_name;
@@ -496,6 +515,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       commit({ ...replaceSymbol(next), alerts: { ...home.alerts, rules } });
     },
     nameOf,
+    areaName,
+    placeOf,
 
     selected: () => sel,
     select: id => {
@@ -585,7 +606,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     emitters: () => emitters(ha.equipment),
     microphones: () => microphones(ha.equipment),
     equipmentById: (id, kind = 'emitter') => equipmentById(ha.equipment, id, kind),
-    equipmentSpace: e => equipmentSpace(home, e)?.name || '',
+    equipmentSpace: e => equipmentSpace(home, e)?.name || areaName(e.area),
 
     planSize: () => home.plan.size,
     images: () => images,
