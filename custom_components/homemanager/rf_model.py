@@ -29,11 +29,12 @@ from .model import ModelError
 from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_ids
 from .rf_codec import MAX_BITS, MIN_BITS, PROTOCOLS
 
-ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-CODE = re.compile(r"^[01]+$")
-ICON = re.compile(r"^mdi:[a-z0-9-]{1,64}$")
+# Always used with `fullmatch`: `match` with `$` would take a value with a newline at its end.
+ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+CODE = re.compile(r"[01]+")
+ICON = re.compile(r"mdi:[a-z0-9-]{1,64}")
 # Node names of ESPHome devices (they prefix the device's action names).
-TRANSMITTER = re.compile(r"^[a-z0-9_]{1,64}$")
+TRANSMITTER = re.compile(r"[a-z0-9_]{1,64}")
 MAX_REMOTES = 64
 MAX_BUTTONS = 64
 MAX_PARTS = 8
@@ -81,13 +82,13 @@ def _optional_text(value: Any, name: str, limit: int) -> str | None:
 def _icon(value: Any) -> str | None:
     if value is None or value == "":
         return None
-    if not isinstance(value, str) or not ICON.match(value):
+    if not isinstance(value, str) or not ICON.fullmatch(value):
         raise ModelError("invalid_rf", "icon must look like mdi:name")
     return value
 
 
 def _id(value: Any, name: str, error: str = "invalid_rf") -> str:
-    if not isinstance(value, str) or not ID.match(value):
+    if not isinstance(value, str) or not ID.fullmatch(value):
         raise ModelError(error, f"{name} must be lowercase letters, digits, '-' or '_'")
     return value
 
@@ -368,7 +369,7 @@ class Remote:
         return remote
 
     def validate(self) -> None:
-        if not isinstance(self.transmitter, str) or not TRANSMITTER.match(self.transmitter):
+        if not isinstance(self.transmitter, str) or not TRANSMITTER.fullmatch(self.transmitter):
             raise ModelError("invalid_rf", "transmitter must be an ESPHome device name")
         if self.protocol not in PROTOCOLS:
             raise ModelError("invalid_rf", f"protocol must be one of {sorted(PROTOCOLS)}")
@@ -389,7 +390,7 @@ class Remote:
         self.layout = validate_layout(self.layout, self.buttons)
 
     def check_code(self, code: Any) -> str:
-        if not isinstance(code, str) or not CODE.match(code) or len(code) != self.nbits:
+        if not isinstance(code, str) or not CODE.fullmatch(code) or len(code) != self.nbits:
             # Changing the code length of a remote with buttons lands here too.
             raise ModelError("invalid_code", f"codes of this remote are {self.nbits} bits")
         return code
@@ -532,7 +533,7 @@ class Library:
         raw = source.as_dict()
         raw["name"] = name
         if transmitter is not None:
-            if not isinstance(transmitter, str) or not TRANSMITTER.match(transmitter):
+            if not isinstance(transmitter, str) or not TRANSMITTER.fullmatch(transmitter):
                 raise ModelError("invalid_rf", "transmitter must be an ESPHome device name")
             raw["transmitter"] = transmitter
         remote = Remote.from_dict(new_id, raw)
@@ -540,7 +541,7 @@ class Library:
         return remote
 
     def set_default_receiver(self, node: str | None) -> None:
-        if node is not None and (not isinstance(node, str) or not TRANSMITTER.match(node)):
+        if node is not None and (not isinstance(node, str) or not TRANSMITTER.fullmatch(node)):
             raise ModelError("invalid_rf", "receiver must be an ESPHome device name")
         self.default_receiver = node
 

@@ -69,7 +69,7 @@ def control_key(source: str, ident: str) -> str:
 def split_key(control_id: Any) -> tuple[str, str]:
     if isinstance(control_id, str) and ":" in control_id:
         source, ident = control_id.split(":", 1)
-        if source in ("rf", "ir", "hm") and ID.match(ident):
+        if source in ("rf", "ir", "hm") and ID.fullmatch(ident):
             return source, ident
     raise ModelError("control_not_found", "unknown control")
 
@@ -167,12 +167,12 @@ def _record(control_id: str, raw: Any) -> dict[str, Any]:
 
 
 def _checked(control_id: str, raw: Any) -> dict[str, Any]:
-    if not ID.match(control_id) or not isinstance(raw, dict):
+    if not ID.fullmatch(control_id) or not isinstance(raw, dict):
         raise _invalid("invalid control")
     how = raw.get("how")
     if how == "learn":
         source, remote_id = raw.get("source"), raw.get("remote_id")
-        if source not in ("ir", "rf") or not isinstance(remote_id, str) or not ID.match(remote_id):
+        if source not in ("ir", "rf") or not isinstance(remote_id, str) or not ID.fullmatch(remote_id):
             raise _invalid("a learned control says where its signals are")
         return {"how": "learn", "source": source, "remote_id": remote_id}
     if how not in ("ha", "none"):
@@ -182,7 +182,7 @@ def _checked(control_id: str, raw: Any) -> dict[str, Any]:
         raise _invalid(f"a control holds at most {MAX_BUTTONS} buttons")
     checked = {}
     for button_id, button in buttons.items():
-        if not isinstance(button_id, str) or not ID.match(button_id):
+        if not isinstance(button_id, str) or not ID.fullmatch(button_id):
             raise _invalid("invalid button id")
         checked[button_id] = _button(button, how)
     return {
@@ -485,7 +485,7 @@ class HmControls:
             button_id = item.get("id")
             if button_id is None:
                 button_id = slug(_text(item.get("name"), "button name"), given | set(buttons))
-            if not isinstance(button_id, str) or not ID.match(button_id) or button_id in buttons:
+            if not isinstance(button_id, str) or not ID.fullmatch(button_id) or button_id in buttons:
                 raise _invalid("button ids are unique lowercase letters, digits, '-' or '_'")
             buttons[button_id] = _button(item, how)
         return buttons
