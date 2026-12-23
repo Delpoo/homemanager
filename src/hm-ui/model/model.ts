@@ -21,6 +21,8 @@ import {
 } from './coords.js';
 import {
   designKeyOf,
+  fichaAlerts,
+  fichaReadingKeys,
   fichaToDesign,
   fichaToSymbol,
   fichaToUi,
@@ -130,7 +132,10 @@ export const KEYS = {
 } as const;
 
 export interface ReadInfo extends ProductReading {
-  /** «Entity › attribute» as the Ficha shows where it reads from (one text, given twice for `T(...src)`). */
+  /** The entity it reads from, and its attribute ('' = the entity's state): the interface writes «where» from them. */
+  entity: string;
+  attribute: string;
+  /** «Entity › attribute» as a fallback for that text (one text, given twice for `T(...src)`). */
   src: [string, string];
   /** The value HA gives now (a number when it reads as one), or null. */
   v: unknown;
@@ -178,7 +183,7 @@ export interface HmModel {
   setFicha(id: string, patch: Partial<FichaState> | ((s: FichaState) => Partial<FichaState>)): void;
   /** Forgets a symbol's interface state (what `storeKind` did when a type was chosen again). */
   resetFicha(id: string): void;
-  /** The readings a symbol's Ficha lists (the mockup's `READ = KINDS[kind].read`), by reading id. */
+  /** The readings a symbol's Ficha lists (the mockup's `READ = KINDS[kind].read`), by the Ficha's reading key. */
   readTable(id: string): Record<string, ReadInfo>;
 
   // Designs by control id (RDES23); the Ficha and the Editor edit the same one (v6-14)
@@ -345,7 +350,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     const switched = next.ctl !== cur.ctl;
     let sym = fichaToSymbol(switched ? { ...next, ctl: cur.ctl } : next, sideId);
     if (same(sym, before)) sym = before;
-    let rules = mergeRules(home.alerts.rules, id, next.alerts || []);
+    let rules = mergeRules(home.alerts.rules, id, fichaAlerts(next));
     if (same(rules, home.alerts.rules)) rules = home.alerts.rules;
     let palette: string[] = Array.isArray(next.mine) ? [...next.mine] : home.settings.palette;
     if (same(palette, home.settings.palette)) palette = home.settings.palette;
@@ -372,6 +377,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     const sym = symbol(id);
     if (!st || !sym) return {};
     const out: Record<string, ReadInfo> = {};
+    const keys = fichaReadingKeys(st);
     for (const r of st.readingRefs as { id: string; entity: string; attribute: string }[]) {
       const p = productReading(product, sym.type, r.id);
       const s = ha.states[r.entity];
@@ -385,7 +391,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const unit =
         s && typeof s.attributes.unit_of_measurement === 'string' ? s.attributes.unit_of_measurement : undefined;
       const where = nameOf(r.entity) + (r.attribute ? ` › ${r.attribute}` : '');
-      out[r.id] = {
+      out[keys.key(r.id)] = {
         ...(p || {
           n: [r.id, r.id],
           kind: num === null && raw !== null ? 'enum' : 'num',
@@ -394,6 +400,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
           icon: 'gauge',
         }),
         ...(p ? {} : unit ? { u: unit } : {}),
+        entity: r.entity,
+        attribute: r.attribute,
         src: [where, where],
         v: num ?? raw ?? null,
       };
