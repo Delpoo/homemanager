@@ -297,11 +297,21 @@ export const SYMBOL_TYPES: Record<SymbolTypeId, SymbolTypeInfo> = {
   custom: { sheet: 'custom', panel: 'generic', stage4: true, controls: 'linked', icon: 'tune' },
 };
 
-/** What «Agregar aparato» knows of one entity of the HA device being added. */
+/**
+ * What «Agregar aparato» knows of one entity of the HA device being added: its id, its device class and, for a
+ * `fan`, its `preset_modes` attribute (a purifier is a `fan` whose modes are a purifier's).
+ */
 export interface EntityHint {
   entity_id: string;
   device_class?: string | null;
+  preset_modes?: readonly string[] | null;
 }
+
+/**
+ * Preset modes only an air purifier has (case ignored): Xiaomi's «Favorite», Philips' «Allergen», «Bacteria»,
+ * «Pollution», «Pollen», Levoit's «Pet». A fan's own modes (`normal`, `nature`, `sleep`, `auto`…) say nothing.
+ */
+export const PURIFIER_PRESETS = ['favorite', 'allergen', 'bacteria', 'pollution', 'pollen', 'pet'] as const;
 
 /** Domains that turn on and off but have no type of their own: they give «A medida». */
 export const ON_OFF_DOMAINS = ['switch', 'input_boolean', 'humidifier', 'water_heater', 'siren', 'valve'] as const;
@@ -314,7 +324,15 @@ export function proposeSymbolType(entities: readonly EntityHint[]): SymbolTypeId
   const dom = (e: EntityHint) => e.entity_id.split('.')[0];
   const cls = (e: EntityHint) => e.device_class || '';
   const any = (f: (e: EntityHint) => boolean) => entities.some(f);
-  const purifierSign = any(e => dom(e) === 'air_quality' || (dom(e) === 'sensor' && cls(e) === 'pm25'));
+  const purifierModes = (e: EntityHint) =>
+    Array.isArray(e.preset_modes) &&
+    e.preset_modes.some(
+      mode => typeof mode === 'string' && (PURIFIER_PRESETS as readonly string[]).includes(mode.trim().toLowerCase()),
+    );
+  const purifierSign = any(
+    e =>
+      dom(e) === 'air_quality' || (dom(e) === 'sensor' && cls(e) === 'pm25') || (dom(e) === 'fan' && purifierModes(e)),
+  );
   const controlled: [(e: EntityHint) => boolean, SymbolTypeId][] = [
     [e => dom(e) === 'climate', 'ac'],
     [e => dom(e) === 'vacuum', 'robot'],

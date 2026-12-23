@@ -14,6 +14,7 @@ import {
   FIELD_DEFAULTS,
   KEY_SERVICES,
   KEY_VALUE_SERVICES,
+  PURIFIER_PRESETS,
   RF_ROLE_FUNCTIONS,
   TIMER_KEYS,
   TOGGLE_FUNCTIONS,
@@ -186,6 +187,30 @@ test('Agregar aparato proposes a type from the entities, controlled ones first',
   assert.equal(proposeSymbolType([e('sensor.e', 'energy')]), 'energy');
   assert.equal(proposeSymbolType([e('sensor.x')]), 'custom');
   assert.equal(proposeSymbolType([]), 'custom');
+});
+
+test('a fan whose preset modes are a purifier’s is proposed as a purifier', () => {
+  const fan = preset_modes => ({ entity_id: 'fan.unit', device_class: null, preset_modes });
+  // Xiaomi's modes, Philips', Levoit's (case and spaces ignored)
+  assert.equal(proposeSymbolType([fan(['Auto', 'Silent', 'Favorite'])]), 'purifier');
+  assert.equal(proposeSymbolType([fan(['auto', ' Allergen ', 'sleep'])]), 'purifier');
+  assert.equal(proposeSymbolType([fan(['bacteria'])]), 'purifier');
+  assert.equal(proposeSymbolType([fan(['auto', 'sleep', 'pet', 'turbo'])]), 'purifier');
+  // a fan's own modes say nothing
+  assert.equal(proposeSymbolType([fan(['normal', 'nature', 'sleep', 'auto'])]), 'fan');
+  assert.equal(proposeSymbolType([fan([])]), 'fan');
+  assert.equal(proposeSymbolType([fan(null)]), 'fan');
+  assert.equal(proposeSymbolType([fan('favorite')]), 'fan');
+  assert.equal(proposeSymbolType([fan([3, null])]), 'fan');
+  // only the fan's own modes count; an air or a humidifier with such a mode is no purifier sign
+  assert.equal(
+    proposeSymbolType([fan(['normal']), { entity_id: 'humidifier.unit', preset_modes: ['favorite'] }]),
+    'fan',
+  );
+  assert.equal(proposeSymbolType([{ entity_id: 'climate.unit', preset_modes: ['favorite'] }, fan(['favorite'])]), 'ac');
+  // the sensors still say it on their own
+  assert.equal(proposeSymbolType([fan(['normal']), { entity_id: 'sensor.pm', device_class: 'pm25' }]), 'purifier');
+  assert.deepEqual([...PURIFIER_PRESETS], ['favorite', 'allergen', 'bacteria', 'pollution', 'pollen', 'pet']);
 });
 
 test('a control design names its buttons once each', () => {

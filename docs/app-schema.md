@@ -411,7 +411,7 @@ control is linked from the start.
 | `fan` | `fan` without an air sign | full | `fan` | yes |
 | `robot` | `vacuum` | full | `robot` (stage 4) | yes |
 | `cover` | `cover` | full | `cover` | yes |
-| `purifier` | `fan` plus `air_quality` or a `pm25` sensor | fan's | `purifier` | yes |
+| `purifier` | `fan` plus `air_quality` or a `pm25` sensor, or a `fan` with a purifier's `preset_modes` | fan's | `purifier` | yes |
 | `plant` | `plant`, or a `moisture` sensor | custom | `plant` | no |
 | `energy` | a `power` or `energy` sensor | custom | `energy` (stage 4) | no |
 | `fridge` | (chosen by hand) | custom | `fridge` (stage 4) | no |
@@ -420,10 +420,11 @@ control is linked from the start.
 | `custom` | anything else (`switch`, `input_boolean`, a `media_player` that is no TV…) | custom («A medida») | generic (stage 4) | when the user links one |
 
 `proposeSymbolType(entities)` applies the table: what is controlled decides first (in the order
-above), then what is only read. The user can always change the type. PLAN §4.5 also proposes a
-purifier by its `preset_modes`; `EntityHint` carries only the entity id and device class, so
-today only `air_quality` or a `pm25` sensor says purifier: stage 3 adds the `preset_modes`
-attribute to `EntityHint`.
+above), then what is only read. The user can always change the type. A purifier is also a `fan`
+whose own `preset_modes` (PLAN §4.5; `EntityHint` carries the attribute) include a mode only a
+purifier has, case and spaces ignored: `favorite` (Xiaomi), `allergen`, `bacteria`, `pollution`,
+`pollen` (Philips) or `pet` (Levoit) (`PURIFIER_PRESETS`). A fan's own modes (`normal`, `nature`,
+`sleep`, `auto`…) say nothing, nor do the modes of another entity (an air's, a humidifier's).
 
 ## Symbols and controls
 
@@ -979,13 +980,14 @@ Only what needs the interface of stage 3 to answer:
   and «Umbral» when «Medido» is chosen; minimum, maximum and whole numbers in every minute stepper
   (`Step19` m:9491 takes any typed value; timers and «deja de responder» 1–1440); the phone picker
   of Ajustes › Alertas; the `readings` and `log` blocks in the block catalogue; a name left empty
-  (block title, key, tile, switch, shortcut, option label) shows its default name; the controls list
-  returns each button as `{ id, fn, part, partKind, partEntity, hasSignal }` (a stored function,
-  else an RF role's, else `''`), its fields renamed from the server's snake_case (`has_signal` →
-  `hasSignal`, `part_kind`, `part_entity`); adding a `plant.*` entity adds its attribute readings
-  by itself (`moisture`, `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names
-  its attributes, those it has); `preset_modes` in
-  `EntityHint`; Dispositivos lets the user change what a reading
+  (block title, key, tile, switch, shortcut, option label) shows its default name; the adapter
+  reads the controls list's buttons as `{ id, fn, part, partKind, partEntity, hasSignal }` (the
+  server already gives `fn` and the part: a stored function, else an RF role's, else `''`), its
+  fields renamed from the server's snake_case (`has_signal` → `hasSignal`, `part_kind`,
+  `part_entity`); adding a `plant.*` entity adds its attribute readings by itself (`moisture`,
+  `conductivity`, `brightness` in lux, `temperature`, as HA's `plant` names its attributes, those it
+  has); «Agregar aparato» passes each entity's `preset_modes` to `proposeSymbolType` (`EntityHint`
+  has the field); Dispositivos lets the user change what a reading
   is; a type's panel offers only «Este aparato» in its control block; template blocks with fixed
   `t-` ids and added blocks with `b-` ids; a new timers block with the product's list in a type's
   panel and empty in Now and own panels; automatic shortcut names cut to 40 with «…»; a zone
