@@ -221,8 +221,57 @@ function storeSet(p) {
   STORE.subs.forEach(f => f());
 }
 
+let HM_MODEL = null;
+function homeModel() {
+  if (!HM_MODEL)
+    HM_MODEL = env.createModel(env.world, {
+      product: {
+        kinds: Object.fromEntries(
+          Object.entries(KINDS).map(([k, K]) => [
+            k,
+            {
+              icon: K.icon,
+              read: Object.fromEntries(
+                Object.entries(K.read).map(([r, R]) => [
+                  r,
+                  { n: R.n, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon },
+                ]),
+              ),
+              data: K.data,
+            },
+          ]),
+        ),
+        showDefault: SHOW_DEFAULT,
+        stateColors: STATE_COLORS,
+        animDefault: ANIM_DEF,
+        kindColor: KIND_COLOR,
+        fromTemplate,
+        valsFor,
+        panelTemplate: () => [],
+      },
+    });
+  return HM_MODEL;
+}
+
+function symbolOfType(type) {
+  const s = homeModel().firstOfType(type);
+  return s ? s.id : '';
+}
+
+function storeSymbol(id) {
+  const sym = id ? homeModel().symbol(id) : null;
+  if (sym) homeModel().select(sym.id);
+  STORE.sel = sym ? sym.id : '';
+  if (sym && KINDS[sym.type]) STORE.kind = sym.type;
+  STORE.s = makeInit(STORE.kind);
+  STORE.subs.forEach(f => f());
+}
+
 function storeKind(kind) {
+  const id = symbolOfType(kind);
+  if (id) return storeSymbol(id);
   STORE.kind = kind;
+  STORE.sel = '';
   STORE.s = makeInit(kind);
   STORE.subs.forEach(f => f());
 }
@@ -3145,7 +3194,7 @@ function draw() {
     $(id).title = lang === 'es' ? es : en;
     $(id).setAttribute('aria-label', $(id).title);
   }
-  $('#home-name').textContent = W('homeName', '');
+  $('#home-name').textContent = env.world ? homeModel().home().name : '';
   root.render(
     h(
       React.Fragment,

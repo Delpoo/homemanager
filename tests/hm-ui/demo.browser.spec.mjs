@@ -40,7 +40,6 @@ for (const [lang, dark] of [
   });
 
 test('the top bar names the home the interface received', async ({ page }) => {
-  test.fixme(true, 'stage 2, line N1: the host passes env.world to the interface');
   await openDemo(page);
   await expect
     .poll(() => page.evaluate(() => window.hm.root().querySelector('#home-name').textContent))

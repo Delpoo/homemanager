@@ -22,6 +22,7 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 ## Contents
 
 1. [Creating the model](#creating-the-model)
+   - [How the interface gets it](#how-the-interface-gets-it)
 2. [What it replaces](#what-it-replaces)
 3. [API](#api)
 4. [Subscriptions](#subscriptions)
@@ -70,6 +71,22 @@ const model = createModel(world, { product, random });
   without the parts.
 - **`random`** gives the random part of new ids; `Math.random` when missing. The tests pass a
   seeded one.
+
+### How the interface gets it
+
+- **The host** (`src/hm-ui/host/host.ts`) takes the home as `mountOptions.world` and passes it to
+  `start(env)` as `env.world`, with `env.createModel`. The real panel passes no world in stage 2,
+  so it shows an empty home (its top bar shows no name); stage 3 passes the server's home.
+- **The parts** build the model the first time something asks for it (`homeModel()` in
+  `01c-componentes.js`), never while they load. They hand it the product tables they own: `KINDS`
+  without the example device, `SHOW_DEFAULT`, `STATE_COLORS`, `ANIM_DEF`, `KIND_COLOR`,
+  `fromTemplate` and `valsFor`.
+- **The symbol on show:** `STORE.sel` is the id of the symbol the Ficha, Uso's sheet and the Editor
+  show, and `STORE.kind` its type. `storeSymbol(id)` puts a symbol there; `symbolOfType(type)` gives
+  the first symbol of a type (`''` when the home has none); `storeKind(type)` is `storeSymbol` of
+  that first symbol, or the type's own start when there is none.
+- **Tests and the private comparison** use `storeSymbol(symbolOfType(type))` where the mockup picked
+  a type's example device, and `storeSymbol(id)` for any symbol.
 
 ## What it replaces
 

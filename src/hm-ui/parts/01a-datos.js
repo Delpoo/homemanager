@@ -100,7 +100,7 @@ const SYM_SKIN = {
 
 const GS = { style: 'normal', anim: 'all', layers: true };
 
-const STORE = { kind: 'ac', s: null, subs: new Set() };
+const STORE = { kind: 'ac', sel: '', s: null, subs: new Set() };
 
 const pickStyle = (...ids) => ids.find(Boolean) || GS.style;
 

@@ -4,6 +4,7 @@ import { createPortal, flushSync } from 'react-dom';
 import htm from 'htm';
 import { start as builtStart, CSS, FRAME, MAXW, type HmApi, type HmEnv } from 'hm-ui:app';
 import fontUrl from '@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2';
+import { createModel, type World } from '../model/model.js';
 
 /** Runs the interface (src/hm-ui) inside the panel's shadow root, as if it were the whole page.
  * The interface was written for a page of its own: it looks things up in `document`, listens on
@@ -14,6 +15,8 @@ export interface MountOptions {
   lang: 'es' | 'en';
   /** The Home Assistant user: what is kept «in this browser» is kept per user. */
   userId: string;
+  /** The home the interface shows, with its Home Assistant (contract C1, docs/hm-ui-model.md). Missing: an empty home. */
+  world?: World;
   /** Tests: another build of the interface. */
   start?: (env: HmEnv) => HmApi;
   /** A screen that failed to draw (default: the console). */
@@ -350,6 +353,8 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     history: hist,
     localStorage: prefixedStorage(`hm-app:${opts.userId}:`),
     lang,
+    world: opts.world,
+    createModel,
     onError:
       opts.onError ?? ((screen, error) => console.error('HomeManager: the screen', screen, 'could not draw', error)),
     expose: opts.expose,

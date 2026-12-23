@@ -25,6 +25,10 @@ declare module 'hm-ui:app' {
     history: unknown;
     localStorage: Storage | undefined;
     lang: 'es' | 'en';
+    /** The home the interface shows (contract C1); missing: an empty home. */
+    world?: import('../model/model.js').World;
+    /** Builds the interface's model of the home, once the product tables are known. */
+    createModel: typeof import('../model/model.js').createModel;
     /** A screen that failed to draw: the others go on. */
     onError?(screen: string, error: unknown): void;
     /** Tests only: receives the program's product lists. */
