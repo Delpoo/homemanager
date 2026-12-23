@@ -141,7 +141,7 @@ function AjFondo19({ toast }) {
     <${Row} icon="rotate" label=${T('Girar', 'Rotate')}><span className="row" style=${{ gap: 4 }}><button type="button" className="btn sm" onClick=${() => updE(o => ({ fit: { ...o.fit, r: (o.fit.r + 270) % 360 } }))} aria-label=${T('Girar a la izquierda', 'Turn left')}><${Ic} n="undo" s=${14} /></button><button type="button" className="btn sm" onClick=${() => updE(o => ({ fit: { ...o.fit, r: (o.fit.r + 90) % 360 } }))} aria-label=${T('Girar a la derecha', 'Turn right')}><${Ic} n="rotate" s=${14} /></button><span className="sub">${edit.fit.r}°</span></span><//>
     <${Row} icon="move" label=${T('Posición', 'Position')}><span className="sub">${edit.fit.x}, ${edit.fit.y}</span><button type="button" className="lnk" onClick=${() => updE({ fit: { k: 100, x: 0, y: 0, r: 0 } })}>${T('Centrar', 'Centre')}</button><//>
     <${Row} icon="palette" label=${T('Color de fondo', 'Background colour')}><${ColorBtn} value=${edit.bg} onChange=${v => updE({ bg: v })} label=${T('Color de fondo', 'Background colour')} align="right" /><//>
-    <div className="foot19 sticky"><button type="button" className="btn" onClick=${() => setEdit(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
+    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setEdit(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
       setSets(l => (edit.isNew ? [...l, { ...edit, isNew: false }] : l.map(x => (x.id === edit.id ? { ...edit } : x))));
       setEdit(null);
       toast(T('Listo: se guarda con «Guardar» arriba.', 'Done: it is saved with «Save» on top.'));
@@ -153,7 +153,7 @@ function AjFondo19({ toast }) {
     <div className="revhero"><${PlanThumb19} w=${150} h=${100} />${W('AjFondo19.outsideMarks', null)}</div>
     <div className="note warn"><${Ic} n="warn" s=${15} /><span>${T('Dos símbolos quedaron fuera de los espacios dibujados. Elegí en qué espacio va cada uno.', 'Two symbols ended up outside the drawn spaces. Choose the space for each one.')}</span><span></span></div>
     <div className="card">${W('AjFondo19.outside', []).map(([id, ic, n]) => html`<div key=${id} className="li rvrow"><i className="led warn"></i><span className="col" style=${{ minWidth: 0 }}><b className="ell"><${Ic} n=${ic} s=${14} /> ${T(...n)}</b><span className="sub">${T('Fuera de todos los espacios', 'Outside every space')}</span></span><select className="sel sm" value=${moveTo[id]} onChange=${e => setMoveTo(o => ({ ...o, [id]: e.target.value }))} aria-label=${T('Espacio', 'Space')}>${spaces.map(r => html`<option key=${r.id} value=${r.id}>${T(...r.name)}</option>`)}<option value="">${T('Sin espacio', 'No space')}</option></select></div>`)}</div>
-    <div className="foot19 sticky"><button type="button" className="btn" onClick=${() => setReview(false)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
+    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setReview(false)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
       setReview(false);
       toast(T('Espacios aplicados.', 'Spaces applied.'));
     }}><${Ic} n="check" s=${15} w=${2.4} />${T('Aplicar', 'Apply')}</button></div>
@@ -177,7 +177,7 @@ function AjFondo19({ toast }) {
       }} title=${T('Editar', 'Edit')} aria-label=${T('Editar', 'Edit') + ' ' + tname(x.name)}><${Ic} n="pencil" s=${15} /></button>
     </div>`,
     )}
-      <button type="button" className="set19 add" onClick=${() => setEdit({ id: 'set' + Date.now(), isNew: true, name: T('Fondo nuevo', 'New background'), light: false, dark: false, furn: false, bg: '#FFFFFF', fit: { k: 100, x: 0, y: 0, r: 0 } })}><${Ic} n="plus" s=${20} w=${2.2} /><span>${T('Fondo nuevo', 'New background')}</span></button>
+      <button type="button" className="set19 add" data-nav="" onClick=${() => setEdit({ id: 'set' + Date.now(), isNew: true, name: T('Fondo nuevo', 'New background'), light: false, dark: false, furn: false, bg: '#FFFFFF', fit: { k: 100, x: 0, y: 0, r: 0 } })}><${Ic} n="plus" s=${20} w=${2.2} /><span>${T('Fondo nuevo', 'New background')}</span></button>
     </div>
     <div className="sec"><span>${T('Espacios', 'Spaces')} · ${spaces.length}</span>${hq('sp')}</div>
     ${help === 'sp' && html`<${HelpBox} text=${T('Cada espacio es una zona dibujada sobre el plano. Los símbolos que caen adentro pertenecen a ese espacio.', 'Each space is an area drawn on the plan. Symbols inside it belong to that space.')} onClose=${() => setHelp('')} />`}
@@ -226,7 +226,7 @@ function AjHomes19({ toast }) {
       )}</div>`
     }
     ${nw.step === 3 && html`<div className="card pad col" style=${{ gap: 6 }}><b>${nw.name || T('Hogar nuevo', 'New home')}</b><span className="sub">${nw.plan || T('Sin plano todavía', 'No plan yet')}</span><span className="sub">${T('Las áreas de Home Assistant se vinculan en Plano y espacios.', 'Home Assistant areas are linked in Plan and spaces.')}</span></div>`}
-    <div className="foot19 sticky"><button type="button" className="btn" onClick=${() => setNw(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" disabled=${nw.step === 1 && !nw.name} onClick=${() => {
+    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setNw(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" disabled=${nw.step === 1 && !nw.name} onClick=${() => {
       if (nw.step < 3) setNw({ ...nw, step: nw.step + 1 });
       else {
         setHomes(l => [...l, { id: 'h' + Date.now(), name: nw.name, spaces: 0, syms: 0, active: false }]);
@@ -262,7 +262,7 @@ function AjHomes19({ toast }) {
       }
     </div>`,
     )}
-      <button type="button" className="home19 add" onClick=${() => setNw({ step: 1, name: '', plan: '' })}><${Ic} n="plus" s=${24} w=${2} /><b>${T('Hogar nuevo', 'New home')}</b></button>
+      <button type="button" className="home19 add" data-nav="" onClick=${() => setNw({ step: 1, name: '', plan: '' })}><${Ic} n="plus" s=${24} w=${2} /><b>${T('Hogar nuevo', 'New home')}</b></button>
     </div>
   </div>`;
 }

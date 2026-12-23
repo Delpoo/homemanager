@@ -1693,12 +1693,12 @@ function Devices19({ s, set, K, nRead, toast }) {
       ]} onChange=${setTab} label=${T('Mostrar', 'Show')} />
       ${areas.map(a => html`<div key=${a} className="dp-grp"><span className="mini">${a}</span><div className="card">${rows.filter(r => T(...r.area) === a).map(r => html`<button key=${r.id} type="button" className="li dprow" disabled=${linked(r.id)} onClick=${() => add(r)}><span className="tile"><${Ic} n=${r.icon} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...r.name)}</b><span className="sub ell">${T(...r.det)}</span></span>${linked(r.id) ? html`<span className="cfchip b">${T('Ya está', 'Linked')}</span>` : html`<${Ic} n="plus" s=${16} w=${2.2} />`}</button>`)}</div></div>`)}
       ${!rows.length && html`<span className="sub">${T('No hay nada que coincida.', 'Nothing matches.')}</span>`}
-      <div className="foot19"><button type="button" className="lnk" onClick=${() => setQ('.')}>${T('Cualquier entidad', 'Any entity')}</button><button type="button" className="btn" onClick=${() => {
+      <div className="foot19"><button type="button" className="lnk" data-nav="" onClick=${() => setQ('.')}>${T('Cualquier entidad', 'Any entity')}</button><button type="button" className="btn" data-nav="" onClick=${() => {
         setPick(false);
         setQ('');
       }}>${T('Cancelar', 'Cancel')}</button></div>
     </div>`
-        : html`<button type="button" className="btn w" onClick=${() => setPick(true)} disabled=${s.standalone}><${Ic} n="plus" s=${16} w=${2.2} />${T('Vincular otro dispositivo o control', 'Link another device or remote')}</button>`
+        : html`<button type="button" className="btn w" data-nav="" onClick=${() => setPick(true)} disabled=${s.standalone}><${Ic} n="plus" s=${16} w=${2.2} />${T('Vincular otro dispositivo o control', 'Link another device or remote')}</button>`
     }
     <div className="r2"><${Ic} n="linkOff" s=${17} c="#5F6E66" /><span>${T('No necesita vínculo', 'Needs no link')}</span><${Tog} on=${s.standalone} onChange=${v => set({ standalone: v })} label=${T('No necesita vínculo', 'Needs no link')} /><span></span></div>
   </div>`;

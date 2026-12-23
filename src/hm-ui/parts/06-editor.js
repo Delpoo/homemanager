@@ -382,7 +382,10 @@ function Disenador() {
   const startNew = plan =>
     leave(() => {
       NEW19.was = dirtyHere19();
-      set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null });
+      set(o => {
+        NEW19.snap = JSON.stringify(o.controls);
+        return { dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null };
+      });
     });
 
   const pickFn = (fn, extra = {}, keep) => {
@@ -467,7 +470,7 @@ function Disenador() {
         dsnap: null,
         dleave: null,
       }));
-      if (!NEW19.was) undirtyHere19();
+      if (!NEW19.was && JSON.stringify(s.controls.filter(x => x.id !== s.dnew)) === NEW19.snap) undirtyHere19();
     } else set({ dnew: '', dstep: '', dsnap: null, dleave: null });
   };
 
@@ -882,18 +885,6 @@ function Disenador() {
             ${id === 'form' && html`<button type="button" className=${cx('hq', (s.dhelp || {}).form && 'on')} aria-expanded=${!!(s.dhelp || {}).form} style=${{ alignSelf: 'flex-end' }} onClick=${() => set(o => ({ dhelp: { ...(o.dhelp || {}), form: !(o.dhelp || {}).form } }))} aria-label=${T('Ayuda', 'Help')} title=${T('Ayuda', 'Help')}><${Ic} n="help" s=${16} w=${2} /></button>`}
             ${id === 'form' && (s.dhelp || {}).form && html`<${HelpBox} text=${T('Las formas que aparecen dependen de qué clase de dato maneja el control:\n• Prender / apagar (dos estados): interruptor, botón que se ilumina, botón redondo o píldora.\n• Un número entre un mínimo y un máximo (temperatura, brillo, posición): píldora para deslizar, barras, − valor +, perilla y, si son 8 valores o menos, escalones.\n• Subir / bajar sin saber el número exacto (volumen o canal por infrarrojo): tecla doble, píldora, − valor + o dos botones.\n• Una lista de opciones (modo, entrada, escena): botones, un botón que pasa al siguiente, lista o desplegable.\n• Una sola orden (volver, inicio, turbo): botón redondo, cuadrado, píldora o sólo ícono.\n• Un bloque de teclas (flechas, números, reproducción, colores) o información (valor, gráfica): sus propias formas.\nEso sale de cómo Home Assistant describe el dato, así funciona igual con cualquier aparato.', 'The forms offered depend on what kind of data the control handles:\n• On / off (two states): switch, button that lights up, round button or pill.\n• A number between a minimum and a maximum (temperature, brightness, position): swipe pill, bars, − value +, knob and, with 8 values or fewer, steps.\n• Up / down without knowing the exact number (infrared volume or channel): rocker, pill, − value + or two buttons.\n• A list of options (mode, input, scene): buttons, one button that cycles, list or dropdown.\n• A single order (back, home, turbo): round, square, pill or icon only.\n• A block of keys (arrows, numbers, playback, colours) or information (value, chart): their own forms.\nThis comes from how Home Assistant describes the data, so it works the same with any device.')} onClose=${() => set(o => ({ dhelp: { ...(o.dhelp || {}), form: false } }))} />`}
             ${stepBody(c, id) || (id === 'what' && catalogue(null))}
-            ${
-              false &&
-              html`<div className="leavebar" ref=${askInView19}><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T('Hay cambios sin aceptar en este paso.', 'This step has unaccepted changes.')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T('Seguir', 'Keep editing')}</button><button type="button" className="btn" onClick=${() => {
-                const n = s.dleave;
-                revert();
-                n();
-              }}>${T('Descartar', 'Discard')}</button><button type="button" className="btn pri" onClick=${() => {
-                const n = s.dleave;
-                set({ dsnap: null, dleave: null });
-                n();
-              }}>${T('Aceptar', 'Accept')}</button></div>`
-            }
             ${
               c && base0 && base0.fn !== c.fn && dirtySteps.some(x => x !== id)
                 ? html`<div className="casc22"><${Ic} n="link" s=${14} /><span>${T('También cambió', 'Also changed')}: ${dirtySteps

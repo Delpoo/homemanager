@@ -729,7 +729,7 @@ test('what a question’s answer does is a change: Delete a device, Remove a mod
 });
 
 test('what really changes something counts, and what only opens or goes back does not', async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(300000);
   // round 4 took the taps that only open, accept or go back out of the count; four real changes went with them
   const changes = () =>
     page.evaluate(() => {
@@ -822,6 +822,64 @@ test('what really changes something counts, and what only opens or goes back doe
       'paneles',
       [['.blk-b'], ['button', 'Remove'], ['.confirm .btn.danger']],
       true,
+    ],
+    // round 6: cancelling a new button undid the count of another piece moved while it was open
+    [
+      'Editor: New button › a kind › drag another piece › Cancel',
+      'disenador',
+      [
+        ['.grid2 > button.btn', 'New button'],
+        ['.gtiles .gtile.cat'],
+        drag('.dstage .cel.edit'),
+        ['.step-f button', 'Cancel'],
+      ],
+      true,
+    ],
+    [
+      'Editor: drag a piece › New button › Cancel',
+      'disenador',
+      [drag('.dstage .cel.edit'), ['.grid2 > button.btn', 'New button'], ['.step-f button', 'Cancel']],
+      true,
+    ],
+    // round 6: a Cancel that only closes, and a button that only opens, counted as a change (a background's pencil
+    // needs a background: the walk in the disposable HA has it)
+    [
+      'Settings: Review spaces › Cancel',
+      'ajustes',
+      [
+        ['button, .li', 'Plan and spaces'],
+        ['button.btn', 'Review spaces'],
+        ['.foot19 .btn', 'Cancel'],
+      ],
+      false,
+    ],
+    [
+      'Settings: Review spaces › Apply',
+      'ajustes',
+      [['button, .li', 'Plan and spaces'], ['button.btn', 'Review spaces'], ['.foot19 .btn.pri']],
+      true,
+    ],
+    [
+      'Settings: New background › Cancel',
+      'ajustes',
+      [['button, .li', 'Plan and spaces'], ['.set19.add'], ['.foot19 .btn', 'Cancel']],
+      false,
+    ],
+    [
+      'Settings: New home › Cancel',
+      'ajustes',
+      [['button, .li', 'Homes'], ['.home19.add'], ['.foot19 .btn', 'Cancel']],
+      false,
+    ],
+    [
+      'Sheet: Devices › Link another device or remote › Cancel',
+      'ficha',
+      [
+        ['.mhb', 'Devices'],
+        ['button', 'Link another device or remote'],
+        ['.foot19 .btn', 'Cancel'],
+      ],
+      false,
     ],
   ]) {
     await openPanel(page);
@@ -1072,6 +1130,80 @@ test('a list near the bottom of what scrolls opens upward and stays inside the p
     };
   });
   expect(placed).toEqual({ outside: true, windowRoom: true, up: true, inside: true, above: true });
+});
+
+test('a list of When → Do opened at the bottom of what is seen stays whole in sight', async ({ page }) => {
+  // round 6: the comparison's routes for «Which device» and «To whom» reached a state where the list fit anyway, so they
+  // passed also without fitDrop19. Here a new automation's «Add an action» opens with its button at the bottom of the box
+  // that scrolls (this bench has no devices nor people, so those two lists are empty here; the walk in the disposable HA
+  // opens them the same way, with the test home)
+  await openPanel(page);
+  await page.evaluate(() => window.hm.api().go('ajustes'));
+  await page.waitForTimeout(300);
+  for (const [sel, name] of [
+    ['.nbrow', 'When → Do'],
+    ['button', 'New automation'],
+  ]) {
+    await page.evaluate(
+      ([sel, name]) =>
+        [...window.hm.root().querySelectorAll('#root ' + sel)]
+          .find(e => e.getClientRects().length && (e.textContent + ' ' + (e.title || '')).includes(name))
+          .click(),
+      [sel, name],
+    );
+    await page.waitForTimeout(400);
+  }
+  // a short screen (a phone turned, a small window): the list opens down by its own rule, with under 340 px on both
+  // sides, and only fitDrop19 keeps it whole
+  await page.setViewportSize({ width: page.viewportSize().width, height: 360 });
+  await page.waitForTimeout(300);
+  const got = await page.evaluate(async () => {
+    const R = window.hm.root();
+    const cur = () =>
+      [...R.querySelectorAll('#root .dd-cur')].find(
+        e => e.getClientRects().length && e.textContent.includes('Add an action'),
+      );
+    // what is seen of an element: the screen, cut by every box around it that cuts what leaves it
+    const clip = el => {
+      let top = 0,
+        bottom = innerHeight;
+      for (let n = el.parentElement || el.parentNode.host; n; n = n.parentElement || n.parentNode?.host) {
+        const cs = getComputedStyle(n);
+        if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
+          const b = n.getBoundingClientRect();
+          top = Math.max(top, b.top);
+          bottom = Math.min(bottom, b.bottom);
+        }
+      }
+      return { top, bottom };
+    };
+    // a long automation (16 times «At a time»), so «Add an action» can sit at the bottom of what is seen
+    for (let i = 0; i < 16; i++) {
+      [...R.querySelectorAll('#root .dd-cur')].find(e => e.textContent.includes('Add a when')).click();
+      await new Promise(r => setTimeout(r, 60));
+      [...R.querySelectorAll('#root .dd-row')].find(e => e.textContent.includes('At a time')).click();
+      await new Promise(r => setTimeout(r, 60));
+    }
+    cur().scrollIntoView({ block: 'end' });
+    await new Promise(r => requestAnimationFrame(r));
+    const c = cur();
+    const low = clip(c).bottom - c.getBoundingClientRect().bottom;
+    c.click();
+    await new Promise(r => setTimeout(r, 250));
+    const el = c.parentElement.querySelector('.dd-list');
+    const v = clip(el);
+    const r = el.getBoundingClientRect();
+    return {
+      low: low >= -1 && low <= 60,
+      rows: el.querySelectorAll('.dd-row').length,
+      seen:
+        r.top >= v.top - 1 && r.bottom <= v.bottom + 1
+          ? 'whole'
+          : `${Math.round(r.top)}–${Math.round(r.bottom)} in ${Math.round(v.top)}–${Math.round(v.bottom)}`,
+    };
+  });
+  expect(got).toEqual({ low: true, rows: 5, seen: 'whole' });
+  expect(await caught(page)).toEqual([]);
 });
 
 test('what a panel puts on window stays in that panel', async ({ page }) => {

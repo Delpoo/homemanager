@@ -362,10 +362,52 @@ export const ARREGLOS = [
     to: '${s.dleave && html`<div className="leavebar" ref=${leaveInView19}>',
     why: '«Este botón tiene cambios sin aceptar» queda a la vista',
   },
+  // The step bar «This step has unaccepted changes» is switched off in the mockup (`false && …`): dead code goes (round 6).
   {
-    from: '<div className="leavebar"><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T(\'Hay cambios sin aceptar en este paso.\'',
-    to: '<div className="leavebar" ref=${askInView19}><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T(\'Hay cambios sin aceptar en este paso.\'',
-    why: '«Este paso tiene cambios sin aceptar» queda a la vista',
+    from: '            ${false && html`<div className="leavebar"><${Ic} n="warn" s=${16} w=${2} c="#9A5B0C" /><span>${T(\'Hay cambios sin aceptar en este paso.\', \'This step has unaccepted changes.\')}</span><button type="button" className="btn" onClick=${() => set({ dleave: null })}>${T(\'Seguir\', \'Keep editing\')}</button><button type="button" className="btn" onClick=${() => { const n = s.dleave; revert(); n(); }}>${T(\'Descartar\', \'Discard\')}</button><button type="button" className="btn pri" onClick=${() => { const n = s.dleave; set({ dsnap: null, dleave: null }); n(); }}>${T(\'Aceptar\', \'Accept\')}</button></div>`}\n',
+    to: '',
+    why: 'la barra «Este paso tiene cambios sin aceptar» estaba apagada (false &&) en la maqueta: se va, como el resto del código muerto',
+  },
+  // Cancel in four views of Ajustes (edit a background, review spaces, a new background, a new home) and in the Ficha's «Link another device or remote», and the buttons that only open them, counted as a change (round 6).
+  {
+    from: '<button type="button" className="btn" onClick=${() => setEdit(null)}>${T(\'Cancelar\', \'Cancel\')}',
+    to: '<button type="button" className="btn" data-nav="" onClick=${() => setEdit(null)}>${T(\'Cancelar\', \'Cancel\')}',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="btn" onClick=${() => setReview(false)}>${T(\'Cancelar\', \'Cancel\')}',
+    to: '<button type="button" className="btn" data-nav="" onClick=${() => setReview(false)}>${T(\'Cancelar\', \'Cancel\')}',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="btn" onClick=${() => setNw(null)}>${T(\'Cancelar\', \'Cancel\')}',
+    to: '<button type="button" className="btn" data-nav="" onClick=${() => setNw(null)}>${T(\'Cancelar\', \'Cancel\')}',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="set19 add" onClick=${() => setEdit({',
+    to: '<button type="button" className="set19 add" data-nav="" onClick=${() => setEdit({',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="home19 add" onClick=${() => setNw({',
+    to: '<button type="button" className="home19 add" data-nav="" onClick=${() => setNw({',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="btn w" onClick=${() => setPick(true)} disabled=${s.standalone}>',
+    to: '<button type="button" className="btn w" data-nav="" onClick=${() => setPick(true)} disabled=${s.standalone}>',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: '<button type="button" className="lnk" onClick=${() => setQ(\'.\')}>',
+    to: '<button type="button" className="lnk" data-nav="" onClick=${() => setQ(\'.\')}>',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
+  },
+  {
+    from: "<button type=\"button\" className=\"btn\" onClick=${() => { setPick(false); setQ(''); }}>${T('Cancelar', 'Cancel')}",
+    to: '<button type="button" className="btn" data-nav="" onClick=${() => { setPick(false); setQ(\'\'); }}>${T(\'Cancelar\', \'Cancel\')}',
+    why: 'abrir o cancelar sin hacer nada no es un cambio',
   },
   {
     from: 'const leave = next => { if (dirty) set({ dleave: next }); else next(); };',
@@ -404,12 +446,12 @@ export const ARREGLOS = [
   },
   {
     from: "const startNew = plan => leave(() => set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }));",
-    to: "const startNew = plan => leave(() => { NEW19.was = dirtyHere19(); set({ dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }); });",
-    why: 'cancelar un botón nuevo deja el lugar como estaba',
+    to: "const startNew = plan => leave(() => { NEW19.was = dirtyHere19(); set(o => { NEW19.snap = JSON.stringify(o.controls); return { dsel: '', dnew: 'pending', dstep: 'what', ddone: [], dnewPlan: !!plan, dmode: 'edit', dsnap: null }; }); });",
+    why: 'cancelar un botón nuevo deja el lugar como estaba (sólo si nada más cambió mientras estaba abierto)',
   },
   {
     from: "if (sel && s.dnew === sel.id) set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null }));",
-    to: "if (sel && s.dnew === sel.id) { set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null })); if (!NEW19.was) undirtyHere19(); }",
+    to: "if (sel && s.dnew === sel.id) { set(o => ({ controls: o.controls.filter(x => x.id !== o.dnew), dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null })); if (!NEW19.was && JSON.stringify(s.controls.filter(x => x.id !== s.dnew)) === NEW19.snap) undirtyHere19(); }",
     why: 'cancelar un botón nuevo deja el lugar como estaba',
   },
   {
