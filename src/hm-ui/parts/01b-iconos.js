@@ -418,7 +418,7 @@ Object.assign(ICONS, {
             'danger pri',
             () => {
               discardCtx19(c);
-              out();
+              leaveNow19(out);
             },
           ],
         ],

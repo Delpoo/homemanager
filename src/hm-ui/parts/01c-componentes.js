@@ -2794,7 +2794,7 @@ function hmDialog19({ icon = 'warn', title, text, list, buttons }) {
   const key = e => {
     if (e.key === 'Escape') dismiss();
   };
-  back.innerHTML = `<div class="dlg19" role="alertdialog" aria-modal="true" aria-labelledby="dlg19-t"><span class="dlg-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span><b id="dlg19-t">${esc(title)}</b><p>${esc(text)}</p>${list && list.length ? `<ul class="dlg-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns">${buttons.map(([l, k], i) => `<button type="button" class="dbtn ${k}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
+  back.innerHTML = `<div class="dlg19" role="alertdialog" aria-modal="true" aria-labelledby="dlg19-t"><span class="dlg-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span><b id="dlg19-t">${esc(title)}</b>${text === null ? '' : `<p>${esc(text)}</p>`}${list && list.length ? `<ul class="dlg-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns">${buttons.map(([l, k], i) => `<button type="button" class="dbtn ${k}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
   back.addEventListener('pointerdown', e => {
     if (e.target === back) dismiss();
   });
@@ -2833,20 +2833,74 @@ function saveCtx19(c = ctxNow(), then) {
   if (then) then();
 }
 
-async function saveHome19(c, then) {
+async function saveHome19(c, then, anyway) {
   const session = homeSession();
   if (!session || session.state().saving) return;
   const at = screen;
   panelsToHome22();
   const what = ctxWhat(c);
-  const saved = await session.save();
+  const saved = await (anyway ? session.keepMine() : session.save());
+  if (!document.querySelector('.top')) return;
   paintEdit19();
   if (!saved) {
-    ptoast(L19('No se pudo guardar', 'It could not be saved'));
+    cannotSave19(c, then);
     return;
   }
   ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + what);
   if (then && screen === at && !session.dirty()) then();
+}
+
+const placeOf19 = path => {
+  const home = homeModel().home();
+  const [, list, i] = /^(symbols|spaces|alerts\.rules|panels\.own)\[(\d+)\]/.exec(path) || [];
+  const item = list && list.split('.').reduce((o, k) => o[k], home)[+i];
+  const part = { symbols: 'symbol', spaces: 'space', 'alerts.rules': 'alert', 'panels.own': 'panel' }[list];
+  if (item) return changeName19({ part, id: item.id, name: item.name });
+  const top = path.split(/[.[]/)[0];
+  const id = (/^panels\.types\.([a-z_]+)/.exec(path) || [])[1] || 'now';
+  return changeName19({ part: { plan: 'plan', panels: 'panel', alerts: 'alert' }[top] || 'settings', id, name: '' });
+};
+
+const refused19 = code =>
+  ({
+    unauthorized: L19('Sólo un administrador puede guardar', 'Only an administrator can save'),
+    configuration_too_large: L19('El hogar es demasiado grande', 'The home is too big'),
+    storage_quota: L19('No queda lugar para guardar', 'There is no room left to save'),
+  })[code] || L19('Home Assistant no lo guardó', 'Home Assistant did not save it');
+
+function cannotSave19(c, then) {
+  const session = homeSession();
+  const problem = session.state().problem;
+  if (!problem) return;
+  const keep = [L19('Seguir editando', 'Keep editing'), '', null];
+  const anyway = [L19('Guardar igual', 'Save anyway'), 'pri', () => saveHome19(c, then, true)];
+  const [icon, title, buttons] = {
+    conflict: () => [
+      'warn',
+      L19('Otro equipo guardó antes', 'Another device saved first'),
+      [[L19('Ver lo nuevo', 'See the new one'), 'danger', () => session.takeTheirs()], anyway],
+    ],
+    deleted: () => ['trash', L19('Otro equipo borró este hogar', 'Another device deleted this home'), [keep, anyway]],
+    reload: () => ['reset', L19('Recargá la página', 'Reload the page'), [keep]],
+    invalid: () => [
+      'warn',
+      L19('Falta revisar: ', 'Needs a look: ') + placeOf19(problem.problems[0].path),
+      [keep],
+    ],
+    refused: () => ['warn', refused19(problem.code), [keep]],
+    offline: () => ['wifi', L19('Sin conexión', 'No connection'), [keep]],
+  }[problem.kind]();
+  hmDialog19({ icon, title, text: null, buttons });
+}
+
+let LEAVING = false;
+function leaveNow19(leave) {
+  LEAVING = true;
+  try {
+    leave();
+  } finally {
+    LEAVING = false;
+  }
 }
 
 function discardCtx19(c = ctxNow()) {
@@ -2946,6 +3000,7 @@ function paintEdit19() {
 }
 
 const asks19 = (from, to) =>
+  !LEAVING &&
   from !== to &&
   isDirty(from) &&
   (from !== 'plan' || !to) &&

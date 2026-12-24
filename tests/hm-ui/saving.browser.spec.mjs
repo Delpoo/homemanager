@@ -286,3 +286,118 @@ test('a symbol given its own panel has it on the server, and undone by hand it i
   expect((await server(page)).document.panels.own.find(p => p.id === panel)?.type).toBe('fan');
   expect(errors).toEqual([]);
 });
+
+const answer = (root, name) => dialog(root).getByRole('button', { name }).click();
+const says = (root, line) => expect(dialog(root).locator('b')).toHaveText(line);
+/** An edit here, saved while another device's save (or whatever `before` does on the server) came first. */
+async function failedSave(page, before, options) {
+  const { root, errors } = await open(page, options);
+  const field = await openFicha(root);
+  await field.fill('Reading corner AC');
+  await expect(bar(root).save).toHaveClass(/dirty/);
+  await before();
+  await bar(root).save.click();
+  await expect(dialog(root)).toBeVisible();
+  // one short line, and the change is still here, unsaved
+  await expect(dialog(root).locator('p, li')).toHaveCount(0);
+  await expect(field).toHaveValue('Reading corner AC');
+  await expect(bar(root).save).toHaveClass(/dirty/);
+  await expect(bar(root).save).toBeEnabled();
+  return { root, errors, field };
+}
+const editElsewhere = page =>
+  page.evaluate(id => window.hm.server.edit(d => (d.symbols.find(s => s.id === id).name = 'From the tablet')), AC.id);
+
+test('two devices: closing the question loses nothing; «Save anyway» stores this one', async ({ page }) => {
+  const { root, errors, field } = await failedSave(page, () => editElsewhere(page));
+  await says(root, 'Another device saved first');
+  await page.keyboard.press('Escape');
+  await expect(dialog(root)).toHaveCount(0);
+  await expect(field).toHaveValue('Reading corner AC');
+  expect((await symbolAt(page, AC.id)).name).toBe('From the tablet');
+  await bar(root).save.click();
+  await answer(root, 'Save anyway');
+  await expect.poll(() => screen(page)).toBe('uso');
+  expect((await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+  expect((await server(page)).revision).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test('two devices: «See the new one» shows the other home and stores nothing', async ({ page }) => {
+  const { root, errors, field } = await failedSave(page, () => editElsewhere(page));
+  await answer(root, 'See the new one');
+  await expect(field).toHaveValue('From the tablet');
+  await expect(bar(root).changes).toBeHidden();
+  await expect(bar(root).save).not.toHaveClass(/dirty/);
+  expect((await server(page)).revision).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('a home deleted elsewhere is created again only when it is asked', async ({ page }) => {
+  const { root, errors } = await failedSave(page, () => page.evaluate(() => window.hm.server.remove()));
+  await says(root, 'Another device deleted this home');
+  await answer(root, 'Keep editing');
+  expect(await server(page)).toBeUndefined();
+  // «Discard» leaves, without asking the same again
+  await bar(root).discard.click();
+  await answer(root, 'Discard');
+  await expect.poll(() => screen(page)).toBe('uso');
+  await expect(dialog(root)).toHaveCount(0);
+  await page.evaluate(() => window.hm.api().go('ficha'));
+  await bar(root).save.click();
+  await answer(root, 'Save anyway');
+  await expect.poll(async () => (await symbolAt(page, AC.id).catch(() => null))?.name).toBe('Reading corner AC');
+  expect(errors).toEqual([]);
+});
+
+test('a page of another release asks to be loaded again', async ({ page }) => {
+  const { root, errors } = await failedSave(page, () => {}, { appVersion: '1.2.2' });
+  await says(root, 'Reload the page');
+  await answer(root, 'Keep editing');
+  expect((await server(page)).revision).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+for (const [code, line] of [
+  ['storage_quota', 'There is no room left to save'],
+  ['unauthorized', 'Only an administrator can save'],
+  ['storage_error', 'Home Assistant did not save it'],
+])
+  test(`a refusal says why, and the next save goes through: ${code}`, async ({ page }) => {
+    const refuse = () => page.evaluate(c => void window.hm.server.next.push(c), code);
+    const { root, errors } = await failedSave(page, refuse);
+    await says(root, line);
+    await answer(root, 'Keep editing');
+    expect((await server(page)).revision).toBe(1);
+    await bar(root).save.click();
+    await expect.poll(async () => (await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+    expect(errors).toEqual([]);
+  });
+
+test('a document with a problem is not sent, and the line says where to look', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const field = await openFicha(root);
+  await field.fill('');
+  await bar(root).save.click();
+  await says(root, 'Needs a look: Sheet');
+  await answer(root, 'Keep editing');
+  expect(await saves(page)).toBe(0);
+  await field.fill('Reading corner AC');
+  await bar(root).save.click();
+  await expect.poll(async () => (await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+  expect(errors).toEqual([]);
+});
+
+for (const fate of ['cut', 'lost'])
+  test(`with no connection the changes stay, and the next save stores them once: ${fate}`, async ({ page }) => {
+    const lose = () => page.evaluate(f => void window.hm.server.next.push(f), fate);
+    const { root, errors } = await failedSave(page, lose);
+    await says(root, 'No connection');
+    await answer(root, 'Keep editing');
+    await page.evaluate(() => window.hm.devices[0].connection.restore());
+    await bar(root).save.click();
+    await expect.poll(() => screen(page)).toBe('uso');
+    expect((await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+    expect((await server(page)).revision).toBe(2);
+    expect(errors).toEqual([]);
+  });
