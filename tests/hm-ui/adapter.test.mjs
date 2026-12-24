@@ -312,6 +312,7 @@ test('each button gets the schema’s names; a button with two roles stays once 
       },
       { id: 'timer', label: 'Timer', fn: '', ...loose, hasSignal: false },
     ],
+    updatedAt: '2026-01-01T10:00:00+00:00',
   });
   assert.deepEqual(controls['hm:scene'].buttons, [{ id: 'go', label: 'Go', fn: '', ...loose, hasSignal: true }]);
 });

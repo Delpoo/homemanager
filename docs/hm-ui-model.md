@@ -268,6 +268,7 @@ a new home (the old one is never edited) and tell the subscribers.
 - `home()`: the home document now. `ha()`: the world's Home Assistant part. `product`: the tables.
 - `replaceHome(next)`: another version of the home in its place (see [Saving](#saving)). What the interface kept of
   each Ficha goes with the old one; the symbol on show stays if the new home has it.
+- `replaceWorld(world)`: what Home Assistant has now ([Home Assistant's changes](#home-assistants-changes)).
 - `planSize()`: the plan's size in plan pixels.
 
 **Symbols by id**
@@ -357,13 +358,30 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.home` (`home`) | Anything in the home document. |
 | `KEYS.select` (`select`) | The selected symbol. |
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
-| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol). |
-| `KEYS.control(id)` (`control:<id>`) | A control's design (also told to every symbol that uses it). |
+| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place. |
+| `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
 | `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
+| `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
+| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
 or a design that changes nothing tells no one; a Ficha write always tells its symbol, since its
 interface state may have changed. `setLive` always tells.
+
+### Home Assistant's changes
+
+`replaceWorld(world)` is the way in for what changes while the interface is open: states, controls, registry,
+equipment, areas and images. It takes the adapter's `world()` whole ([hm-ui-adapter.md](hm-ui-adapter.md)), compares it
+part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
+
+- **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
+  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and the live state stay too.
+- **Designs:** one that nobody edited here follows its control; an edited one stays. Edited means different to save:
+  opening a piece in the Editor is not an edit (`sameDesign`, `design.ts`).
+- **A state written again** with a new time and nothing else is no change.
+- **Images:** those the home on show names stay, even when the server's newer home does not name them any more.
+
+`src/hm-ui/host/` does not call it yet: the panel still opens with the world it is given.
 
 ## The Ficha state
 
@@ -730,6 +748,9 @@ by user and home) with the revision it started from. The next visit offers it (`
 `forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
 
 ## Tests
+
+`tests/model/hm-ui-world.test.mjs` changes each part of Home Assistant's world and checks exactly who is told and that
+nothing edited here is lost.
 
 `tests/model/hm-ui-session.test.mjs` saves from several devices over a stand-in server that keeps the rules of
 app-home.md, all in memory: the round trip of the demo home, the smallest and a home at the size limits; simultaneous

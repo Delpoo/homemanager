@@ -13,6 +13,7 @@ const adapter = createAdapter(hass.connection, { states: hass.states, admin: has
 await adapter.ready;
 const model = createModel(adapter.world(), { product });
 adapter.setStates(hass.states); // on every new `hass`
+adapter.subscribe(WORLD_KEYS.states, () => model.replaceWorld(adapter.world())); // and the other keys
 adapter.close(); // when the panel goes away
 ```
 
@@ -66,7 +67,8 @@ The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `a
 - **Images:** the light and dark image of every background, those in use first, as `data:` addresses by sha256.
 - **Controls:** by whole id (`ir:lamp` and `rf:lamp` are two). Each button is a `ControlButton`: `name` → `label`,
   `part_kind` → `partKind`, `part_entity` → `partEntity`, `has_signal` → `hasSignal`. `pieces` are the ids of the
-  layout's pieces without the canvas.
+  layout's pieces without the canvas. `updatedAt` is the server's `updated_at`, which a save of the control sends back
+  as `expected_updated_at` ([app-home.md](app-home.md)); null for a control that has none yet.
 - **Registry:** `{ platform, area_id?, device_id?, translation_key?, entity_category?, hidden? }` by entity. An entity
   with no area of its own gets its device's.
 - **Equipment:** one row per ESPHome node that sends or learns, with its RF and its IR together (matched by Home
@@ -122,8 +124,8 @@ not carry it.
 
 ## What the world has no place for
 
-- **Of a control:** `updated_at` (which the commands that save a control take), `how`, `signal`, `emitter`, `icon`,
-  `description` and each button's `icon`. Its `layout` is not a `MockDesign`, so `design` is never filled.
+- **Of a control:** `how`, `signal`, `emitter`, `icon`, `description` and each button's `icon`. Its `layout` is not a
+  `MockDesign`, so `design` is never filled.
 - **Of the equipment:** the server's own ids. A row has one id, but RF uses the node's and IR uses one for the emitter
   and another for the receiver (`esphome:<hash>`, which is not a valid `Equipment.id`).
 - **Home Assistant's devices:** only their areas are used, so a symbol's `haDevices` have no names.
