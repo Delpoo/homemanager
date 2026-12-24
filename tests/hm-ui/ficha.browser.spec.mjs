@@ -120,3 +120,21 @@ test('a symbol with two controls lists both', async ({ page }) => {
   for (const c of s.controls) expect(names.join(' | ')).toContain(world.ha.controls[c].name || c.slice(3));
   expect(errors).toEqual([]);
 });
+
+// A light that comes only from Home Assistant has Uso's Control tab, as the mockup's lamp; the Ficha's «Open in
+// Controls» opens this symbol's own learned control (it opened the home's first one for any other)
+test("a Home Assistant light has a Control tab, and «Open in Controls» opens the symbol's own control", async ({
+  page,
+}, info) => {
+  test.skip(!!info.project.use.isMobile, PHONE);
+  const errors = await openUso(page, demoWorld());
+  const root = page.locator('homemanager-test');
+  await root.locator('.u2 .usym-body[aria-label="Reading lamp"]').click();
+  await expect(root.getByRole('tab', { name: 'Control' })).toBeVisible();
+  await root.getByRole('button', { name: 'Back to Now' }).click();
+  await openFicha(page, 'Office AC');
+  await section(root, 'Devices');
+  await root.getByRole('button', { name: 'Open in Controls' }).click();
+  await expect(root.locator('.cp2 .panel')).toContainText('Office AC');
+  expect(errors).toEqual([]);
+});

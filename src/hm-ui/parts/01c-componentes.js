@@ -295,7 +295,8 @@ function loadRemotes(m) {
     const buttons = c.buttons || [];
     REMOTES[id] = [via, [c.name || id, c.name || id], buttons.filter(b => b.hasSignal === true).map(buttonCmd)];
     const user = m.symbols().find(s => (s.controls || []).includes(cid));
-    REMOTE_KIND[id] = (user && user.type) || (c.design && c.design.tmpl) || kindOfButtons(buttons);
+    const tmpl = c.design && c.design.tmpl;
+    REMOTE_KIND[id] = user && KINDS[user.type] ? user.type : KINDS[tmpl] ? tmpl : kindOfButtons(buttons);
   }
 }
 

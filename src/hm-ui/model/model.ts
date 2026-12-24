@@ -336,7 +336,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   };
   const template = (type: string) => product.panelTemplate(type);
 
-  const areaName = (area: string): string => (area && ha.areas[area]?.name) || '';
+  const areaName = (area: string): string => (area && Object.hasOwn(ha.areas, area) && ha.areas[area].name) || '';
   const placeOf = (id: string): string => {
     const s = home.symbols.find(x => x.id === id);
     if (!s) return '';

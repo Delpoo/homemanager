@@ -268,7 +268,7 @@ function SymBody({ s, size, onPart, drag, dragId, showTargets, fx }) {
     <div className=${cx('sym-ring', dragId === ring?.id && 'drag')} style=${{ width: W, height: H, padding: pad, borderRadius: s.shape === 'pill' ? 999 : rad, background: ringBg }} onClick=${ring ? part('data', ring.id) : undefined}>
       <button type="button" className="sym-body" onClick=${part('body')} aria-label=${s.name} title=${s.name} style=${{ width: w, height: h, borderRadius: rad, border, background: s.shape === 'icon' ? 'transparent' : auto ? sk.bg : hexA(base, s.opacity / 100), opacity: auto && s.shape !== 'icon' ? Math.max(0.35, s.opacity / 100) : undefined, color: fg, boxShadow: s.shape === 'icon' ? 'none' : auto ? sk.sh : '0 1px 4px rgba(0,0,0,.25)', overflow: fillEl ? 'hidden' : undefined, fontFamily: auto ? sk.font : undefined, backdropFilter: auto && sk.blur ? 'blur(6px)' : undefined }}>
         ${fillEl}
-        ${s.shape !== 'dot' && html`<${Ic} n=${KINDS[s.kind].icon} s=${iz} />`}
+        ${s.shape !== 'dot' && html`<${Ic} n=${kindIc(s.kind)} s=${iz} />`}
         ${centre && s.shape !== 'dot' && html`<span className="sym-c" onClick=${part('data', centre.id)} style=${{ fontSize: Math.max(9, Math.round(h * { s: 0.18, m: 0.22, l: 0.27 }[centre.size])), color: itemColor(centre, readValue(s, centre)) === '#1F2A24' ? (auto ? sk.fg : isDark(base) ? '#FFFFFF' : '#1F2A24') : itemColor(centre, readValue(s, centre)) }}>${itemText(centre, readValue(s, centre))}</span>`}
       </button>
     </div>
@@ -1442,7 +1442,7 @@ function symParts(s, S0) {
   parts.push({
     id: 'body',
     n: T('Ícono y fondo', 'Icon and background'),
-    icon: KINDS[s.kind].icon,
+    icon: kindIc(s.kind),
     color: '#5F6E66',
     what: T(
       `El ícono dice qué aparato es. Estilo ${T(...STYLES[pickStyle(s.symStyle)].n)}${s.color ? ', color ' + s.color : ''}.`,
@@ -1532,7 +1532,7 @@ function SymbolMap({ s, fx, onClose, onEdit }) {
   }} role="dialog" aria-modal="true" aria-label=${T('Partes del símbolo', 'Parts of the symbol')}>
     <div className="smap">
       <div className="smap-h">
-        <span className="tile g"><${Ic} n=${KINDS[s.kind].icon} s=${18} /></span>
+        <span className="tile g"><${Ic} n=${kindIc(s.kind)} s=${18} /></span>
         <div className="col" style=${{ minWidth: 0 }}><b>${T('Partes del símbolo', 'Parts of the symbol')}</b><span className="sub ell">${s.name} · ${parts.length} ${T('partes', 'parts')} · ${T('tocá un número', 'tap a number')}</span></div>
         <button type="button" className="ib" onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${18} w=${2} /></button>
       </div>
@@ -1621,7 +1621,7 @@ function Devices19({ s, set, K, nRead, toast }) {
   const remRows = Object.keys(REMOTES).map(k => ({
     id: k,
     kind: REMOTE_KIND[k] || 'fan',
-    icon: KINDS[REMOTE_KIND[k] || 'fan'].icon,
+    icon: kindIc(REMOTE_KIND[k] || 'fan'),
     name: REMOTES[k][1],
     area: placeOrNone(homeModel().controlPlace(REMOTES[k][0] + ':' + k)),
     det: [
@@ -1633,7 +1633,7 @@ function Devices19({ s, set, K, nRead, toast }) {
   const devRows = haDevices19().map(d => ({
     id: 'ha:' + d.id,
     kind: d.kind,
-    icon: KINDS[d.kind].icon,
+    icon: kindIc(d.kind),
     name: d.name,
     area: placeOrNone(d.area[0]),
     det: readingsText(d.id, KIND_NAME[d.kind]),
@@ -1698,10 +1698,13 @@ function Devices19({ s, set, K, nRead, toast }) {
       html`<div className="fullrow"><span className="tile g"><${Ic} n="remote" s=${17} /></span><span className="col" style=${{ minWidth: 0 }}><b>${T('Control completo', 'Full control')}</b><span className="sub ell">${s.controls.filter(c => c.panel.on).length} ${T('controles', 'controls')} · ${T('junta los botones de todos', 'joins the buttons of all of them')}</span></span><button type="button" className="btn sm pri" data-nav="1" onClick=${() => {
         set({ dsel: '', dtab: 'ctl' });
         if (typeof go === 'function') go('disenador');
-      }}><${Ic} n="design" s=${14} />${T('Editar', 'Edit')}</button><button type="button" className="ib sm" onClick=${() => {
-        set({ cpview: 'remote', cpRemote: s.remote || firstRemote(), cpLearn: false });
-        if (typeof go === 'function') go('controles');
-      }} title=${T('Abrir en Controles', 'Open in Controls')} aria-label=${T('Abrir en Controles', 'Open in Controls')}><${Ic} n="chevRight" s=${16} w=${2} /></button></div>`
+      }}><${Ic} n="design" s=${14} />${T('Editar', 'Edit')}</button>${
+        REMOTES[s.remote] &&
+        html`<button type="button" className="ib sm" onClick=${() => {
+          set({ cpview: 'remote', cpRemote: s.remote, cpLearn: false });
+          if (typeof go === 'function') go('controles');
+        }} title=${T('Abrir en Controles', 'Open in Controls')} aria-label=${T('Abrir en Controles', 'Open in Controls')}><${Ic} n="chevRight" s=${16} w=${2} /></button>`
+      }</div>`
     }
     ${s.picking && html`<div className="card pad col" style=${{ gap: 6 }}>${devOthers(s.kind, s.device).map(([id, n]) => html`<button key=${id} type="button" className=${cx('pickrow', s.device === id && 'on')} onClick=${() => set({ device: id, picking: false })}><span className="radio"><i></i></span><span className="col"><span>${n}</span><span className="sub">${id}</span></span></button>`)}</div>`}
     ${

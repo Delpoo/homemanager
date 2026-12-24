@@ -93,3 +93,39 @@ test('a Control block offers the keys its symbol can do', async ({ page }) => {
   await expect(keys).toHaveText(['Power']);
   expect(errors).toEqual([]);
 });
+
+// The panels are the home's (stage 2, audit round 1): Now and each type's panel show the blocks the home keeps,
+// a type with no entry its template; each shortcut shows its own action, and one the list cannot name shows its
+// entity, not the list's first.
+test("Now and a type's panel show the home's blocks, and each shortcut its own action", async ({ page }) => {
+  const world = demoWorld();
+  const { root, errors } = await openPaneles(page, world);
+  const blocks = root.locator('.pan19 .blk-b');
+  await expect(blocks).toHaveCount(world.home.panels.now.blocks.length);
+  await pickPanel(root, 'Fan');
+  await expect(blocks).toHaveCount(world.home.panels.types.fan.blocks.length);
+  await pickPanel(root, 'Now');
+  await blocks.filter({ hasText: 'Shortcuts' }).click();
+  const acts = root.locator('.pan19 .ep19 .ep-cur b');
+  await expect(acts).toHaveText([
+    'Scene · Evening',
+    'Automation · Morning blinds',
+    'Open Den TV',
+    'Fan off',
+    /Desk light/,
+  ]);
+  expect(errors).toEqual([]);
+});
+
+// A type's panel that no symbol uses draws no device's control (it fell back to the home's first device)
+test("a type's panel no symbol uses draws no other device's control", async ({ page }) => {
+  const world = demoWorld();
+  world.home.symbols = world.home.symbols.filter(s => s.type !== 'purifier');
+  const { root, errors } = await openPaneles(page, world);
+  await pickPanel(root, 'Purifier');
+  await expect(users(root)).toHaveCount(0);
+  await mode(root, 'Use');
+  await expect(root.locator('.pan19 .pf-body .ctl19')).toHaveCount(0);
+  await expect(root.locator('.pan19 .pf-body')).not.toContainText('Lounge AC');
+  expect(errors).toEqual([]);
+});

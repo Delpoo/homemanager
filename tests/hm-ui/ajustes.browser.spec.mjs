@@ -63,3 +63,22 @@ test('Spaces lists the home spaces with their Home Assistant area, and Backgroun
   await expect(root.locator('.aj19 .set19.on .set-th img.pthumb')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+// Alerts lists the home's rules, one list with the Fichas (docs/app-schema.md «Alerts»), and a new alert names a
+// symbol of the home that offers that reading: it named the mockup's `sensor`, and the list fell over on a home
+// without one.
+test("Alerts lists the home's rules, and a new alert names a symbol of the home", async ({ page }) => {
+  const world = demoWorld();
+  const { root, errors } = await openAjustes(page, world);
+  await root.locator('.nbrow', { hasText: 'Alerts' }).click();
+  const rows = root.locator('.alrow .tbtn b');
+  await expect(rows).toHaveText(
+    world.home.alerts.rules.map(r => r.name),
+    { useInnerText: true },
+  );
+  await root.getByRole('button', { name: 'New alert' }).click();
+  await root.locator('.gtiles .gtile', { hasText: 'Temperature' }).click();
+  await expect(rows).toHaveCount(world.home.alerts.rules.length + 1);
+  await expect(root.locator('.alrow.open select.sel').first()).toHaveValue('lounge-ac');
+  expect(errors).toEqual([]);
+});

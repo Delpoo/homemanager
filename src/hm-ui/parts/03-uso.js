@@ -233,7 +233,7 @@ const USO_CTL = ['ac', 'light', 'tv', 'cover', 'robot'];
 
 const ctlOf = id => {
   const s = homeModel().symbol(id);
-  return s && s.controls.length && USO_CTL.includes(s.type) ? s.type : '';
+  return s && (s.controls.length || s.entities.length) && USO_CTL.includes(s.type) ? s.type : '';
 };
 
 const USO_COLOR = { ...KIND_COLOR, energy: '#E89A2C', fridge: '#3FA3C9', door: '#9B6DFF', climate: '#2FB5A5' };
@@ -313,7 +313,7 @@ function ClimateScreen() {
   </div>`;
 }
 
-function DoorScreen({ toast }) {
+function DoorScreen({ id, toast }) {
   const opens = [
     [7.2, 7.4],
     [8.1, 8.15],
@@ -326,7 +326,7 @@ function DoorScreen({ toast }) {
     [18.5, 18.7],
   ];
   return html`<div className="dev">
-    <div className="hero alert"><div className="col"><span className="sub">${W('DoorScreen.name', '')}</span><b className="big">${T('Abierta', 'Open')}</b><span className="sub">${W('DoorScreen.since', '')}</span></div><span className="halo-mini"></span></div>
+    <div className="hero alert"><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big">${T('Abierta', 'Open')}</b><span className="sub">${W('DoorScreen.since', '')}</span></div><span className="halo-mini"></span></div>
     <div className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
       <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }}>${W('DoorScreen.alert', '')}</b><span className="chip-live" style=${{ background: '#D98B1F' }}>${T('Aviso', 'Warning')}</span></span>
       <div className="row" style=${{ gap: 6 }}><button type="button" className="btn" onClick=${() => toast(T('Silenciada por 1 hora.', 'Muted for 1 hour.'))}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button><button type="button" className="btn" onClick=${() => toast(T('Abre la alerta en la ficha.', 'Opens the alert in the sheet.'))}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
@@ -551,7 +551,7 @@ function Uso() {
         <span className="sym-icon-btn sm"><${Ic} n=${dev.icon} s=${22} /></span>
         <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${T(...dev.name)}</b>${T(...dev.room) && html`<span className="sub"><${Ic} n="marker" s=${13} /> ${T(...dev.room)}</span>`}</div>
         <button type="button" className="ib" onClick=${() => {
-          storeSymbol(dev.id);
+          if (STORE.sel !== dev.id) storeSymbol(dev.id);
           if (typeof go === 'function') go('ficha');
         }} title=${T('Editar símbolo', 'Edit symbol')} aria-label=${T('Editar símbolo', 'Edit symbol')}><${Ic} n="pencil" s=${17} /></button>
       </div>
@@ -575,7 +575,7 @@ function Uso() {
         ${dev.kind === 'light' && html`<${LightScreen} st=${devLive} set=${devSet} />`}
         ${dev.kind === 'cover' && html`<${CurtainScreen} st=${devLive} set=${devSet} />`}
         ${dev.kind === 'climate' && html`<${ClimateScreen} />`}
-        ${dev.kind === 'door' && html`<${DoorScreen} toast=${setToast} />`}
+        ${dev.kind === 'door' && html`<${DoorScreen} id=${dev.id} toast=${setToast} />`}
         ${dev.kind === 'fridge' && html`<${FridgeScreen} />`}
         ${dev.kind === 'tv' && html`<${TvScreen} st=${devLive} set=${devSet} />`}
         ${dev.kind === 'robot' && html`<${RobotScreen} st=${devLive} set=${devSet} toast=${setToast} />`}
@@ -633,7 +633,7 @@ function RoomBar19({ rooms, room, setRoom, alerts = {}, min, setMin }) {
       !min &&
       rooms.map(([id, n]) => {
         const al = alerts[id];
-        return html`<button key=${id} type="button" className=${cx('rb', room === id && 'on')} onClick=${() => setRoom(room === id ? '' : id)} title=${T(...n) + (al ? ' · ' + al.n + ' ' + T(al.n === 1 ? 'alerta' : 'alertas', al.n === 1 ? 'alert' : 'alerts') : '')} aria-label=${T(...n)} aria-pressed=${room === id}><${Ic} n=${ROOM_ICON20(id)} s=${17} />${al ? html`<i className=${cx('rcount', al.crit && 'crit')}>${al.n}</i>` : null}</button>`;
+        return html`<button key=${id} type="button" className=${cx('rb', room === id && 'on')} onClick=${() => setRoom(room === id ? '' : id)} title=${T(...n) + (al ? ' · ' + al.n + ' ' + T(al.n === 1 ? 'alerta' : 'alertas', al.n === 1 ? 'alert' : 'alerts') : '')} aria-label=${T(...n)} aria-pressed=${room === id}><${Ic} n=${spaceIcon20(id)} s=${17} />${al ? html`<i className=${cx('rcount', al.crit && 'crit')}>${al.n}</i>` : null}</button>`;
       })
     }
     <button type="button" className="rb fold" onClick=${() => setMin(!min)} title=${min ? T('Mostrar los espacios', 'Show the spaces') : T('Ocultar los espacios', 'Hide the spaces')} aria-label=${min ? T('Mostrar los espacios', 'Show the spaces') : T('Ocultar los espacios', 'Hide the spaces')}><${Ic} n=${min ? 'chevRight' : 'chevLeft'} s=${16} w=${2} /></button>

@@ -121,10 +121,13 @@ const model = createModel(world, { product, random });
   A control's buttons with a signal are its learned buttons, named as the mockup named them: the
   button's `label`, else the text of its function (`fnCmd`: `temp.up` → «Temp +»). Its type is
   the type of the first symbol that uses it, else its design's `tmpl`, else the type whose
-  catalogue (`FN_CAT`) holds most of its buttons. What the wizard creates and duplicates is added
+  catalogue (`FN_CAT`) holds most of its buttons: always one of the six types the Editor draws
+  (`KINDS`), so a purifier's or a custom symbol's control is drawn with one of them. Any other
+  type's icon falls back to a plain one (`kindIc`). What the wizard creates and duplicates is added
   to the same lists.
 - **The control on show** with none chosen is the first of the list (`firstRemote`); the
-  microphone a new confirmation starts with is the first one (`firstMic`).
+  microphone a new confirmation starts with is the first one (`firstMic`). A control's page, its
+  history or its confirmation with no such control shows the list instead.
 - **The plan** is the home's background (`PlanBg`), the spaces' names (`rooms3`) and the symbols
   that have a learned control, at their position (`planPx`), each opening its first learned
   control. The stage clips (`overflow: clip`), as Uso's, so a focused symbol never scrolls it.
@@ -156,9 +159,18 @@ const model = createModel(world, { product, random });
   (`entityReadings`), and the learned controls with their place (`controlPlace`). «Add device»
   lists the entities a symbol can show (`ADDABLE_DOMAINS`), by place: the home's spaces in their
   order, then other areas, then «No space»; one that a symbol already has says «On the plan».
+- **«Full control»** offers «Open in Controls» only for the symbol's own learned control (`ir:`
+  or `rf:`), and opens that one; HomeManager's own control (`hm:`) offers «Edit» only. Uso's
+  pencil keeps the Ficha being edited when it is the same symbol's.
 
 ### Paneles
 
+- **The blocks are the home's:** Now shows `panels.now.blocks` and a type's panel its entry in
+  `panels.types` (`panel(ref)`), read into the screen's block shape (`uiBlock22`: a title `''` takes
+  the template block's of the same type, else the catalogue's name; a source shows its entity or
+  reading; a shortcut's action its `scene:`, `auto:`, `open:` or `key:` choice). Now with no
+  blocks and a type with no entry show their template, as do own panels: Paneles, like the mockup,
+  has no place for an own panel, only «Give it its own panel» and «Use on another symbol».
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.
@@ -170,7 +182,8 @@ const model = createModel(world, { product, random });
   list and «Use on another symbol» offers the symbols of the type that open another panel. Both
   change the working copy only, like the blocks (saving them is stage 3: `giveOwnPanel`, `useOn`).
 - **The Control block names its symbol** (`ctl`: a symbol id); `''` is «Este aparato», the panel's
-  symbol, as in the type templates. A new one in Now takes the first light. «Which remote» lists
+  symbol, as in the type templates. A new one in Now takes the first light. A type's panel that no
+  symbol uses draws no control in it (`dev20` finds a symbol by its id or its type, never another one). «Which remote» lists
   «This device», then the symbols with a learned control (IR or RF), then the others.
 - **Its keys** are the type's (`DEVKEYS20`, with the document's ids) that the symbol can do
   (`symbolKeys`, resolveKey); a full block's extra keys leave out `fullKeys`. «Off» is offered only
@@ -178,10 +191,13 @@ const model = createModel(world, { product, random });
 - **«On now»** lists the symbols of the types with a power key whose main entity is on in Home
   Assistant and that were not turned off here, in the home's order, each with its state in words
   from its bag; a row opens the symbol's panel when it uses its type's panel.
-- **The space menus** («Space» of Alerts and On now) list the home's spaces.
+- **The space menus** («Space» of Alerts and On now) list the home's spaces, each with its icon
+  (`Space.icon`), as Uso's space bar does.
 - **A shortcut's actions** are Home Assistant's scenes (`scene.*`) and automations
   (`automation.*`), «Open» each symbol with keys, and the first two keys of each that it can do.
-- **Stays until later:** the type templates' sources (stage 3 writes the templates), the active
+  Each shortcut shows its own action; one the list does not name (a service) shows its entity.
+- **Stays until later:** the type templates' sources and saving the blocks (stage 3 writes the
+  templates and saves), the active
   alerts (`ALERTS_DEMO20`, stage 4: the server's alerts), and the Control block drawn as the
   mockup's simple control in «Full» (the real control with its design: stage 3).
 
@@ -195,8 +211,12 @@ const model = createModel(world, { product, random });
   `ha.areas`.
 - **Backgrounds** lists `home.plan.backgrounds`, the active one marked; a background with an image
   shows it in its thumbnail.
-- **Stays until later:** saving what Ajustes changes (stage 3) and the host reading the areas from
-  `hass` (stage 4).
+- **Alerts** lists `alerts.rules`, one list with the Fichas' (`docs/app-schema.md` «Alerts»), grouped
+  by reading (`temperature` and `humidity` keep the screen's `temp` and `hum`), and `alerts.general`.
+  A new alert names the home's first symbol that offers the chosen reading.
+- **Stays until later:** saving what Ajustes changes (stage 3), the units of a rule's value from the
+  symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
+  areas from `hass` (stage 4).
 
 ## What it replaces
 
@@ -515,7 +535,8 @@ never share it. It is never saved; in stage 4 it comes from Home Assistant.
 
 Uso keeps it this way (`liveOf(id)`, `setLiveOf(id)`, `useLives(ids)` in `03-uso.js`): each symbol's tag,
 ring, animation, screen and plan piece read their own bag, by the symbol's type, and the Control tab shows for a
-symbol that has a control and a type with a remote in Uso (`ctlOf`). The Now panel's blocks get `st.of(id)` for a
+symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light, TV, cover or robot
+that only Home Assistant drives has it too, as the mockup's lamp. The Now panel's blocks get `st.of(id)` for a
 symbol's bag; the mockup's figures that stay until stage 4 (`NowBody.use`, `NowBody.on`) read `st.ac`, `st.light`,
 `st.cur`, `st.tv` and `st.robot`, the bags of the first symbol of each of those types.
 

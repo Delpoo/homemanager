@@ -274,7 +274,7 @@ function Controles() {
       const r = c && c.slice(3);
       if (!r || !REMOTES[r] || !x.position) return [];
       const p = planPx(x.position);
-      return [[x.id, x.type, p.x, p.y, r]];
+      return [[x.id, KINDS[x.type] ? x.type : REMOTE_KIND[r], p.x, p.y, r]];
     });
   return html`<div className="f2 cp2">
     <div className="stage">
@@ -284,7 +284,7 @@ function Controles() {
       <span className="stage-hint">${T('Tocá un aparato para abrir su control aprendido', 'Tap a device to open its learned remote')}</span>
       ${toastMsg && html`<div className="toast">${toastMsg}</div>`}
     </div>
-    <aside className="panel">${(panes[view] || list)()}</aside>
+    <aside className="panel">${(panes[!rem && rid !== 'new' && ['remote', 'history', 'confirm'].includes(view) ? '' : view] || list)()}</aside>
   </div>`;
 }
 
@@ -539,7 +539,7 @@ function CreateWizard({ onCancel, toast, sub }) {
           w.how === 'ha' &&
           html`<div className="card pad col" style=${{ gap: 8 }}>
           <span className="mini">${T('Aparato de Home Assistant', 'Home Assistant device')}</span>
-          <div className="halist">${HA19.map(d => html`<button key=${d.id} type="button" className=${cx('harow', haEnt.id === d.id && 'on')} onClick=${() => u({ entity: d.id, ha: {} })}><span className="tile"><${Ic} n=${KINDS[d.kind].icon} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...d.name)}</b><span className="sub ell">${withPlace(d.via, d.area)}</span></span><span className="radio"><i></i></span></button>`)}</div>
+          <div className="halist">${HA19.map(d => html`<button key=${d.id} type="button" className=${cx('harow', haEnt.id === d.id && 'on')} onClick=${() => u({ entity: d.id, ha: {} })}><span className="tile"><${Ic} n=${kindIc(d.kind)} s=${16} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...d.name)}</b><span className="sub ell">${withPlace(d.via, d.area)}</span></span><span className="radio"><i></i></span></button>`)}</div>
         </div>`
         }
         ${w.kind && w.how === 'none' && html`<div className="note"><${Ic} n="info" s=${15} /><span>${T('Los botones de la plantilla quedan atenuados con «!» hasta que les pongas una señal o un comando.', 'The template’s buttons stay dimmed with «!» until you give them a signal or a command.')}</span><span></span></div>`}
@@ -567,7 +567,7 @@ function CreateWizard({ onCancel, toast, sub }) {
         w.step === 3 &&
         w.how === 'ha' &&
         html`<div className="col" style=${{ gap: 10 }}>
-        <div className="row" style=${{ gap: 10 }}><span className="tile g"><${Ic} n=${KINDS[haEnt.kind].icon} s=${17} /></span><span className="col" style=${{ minWidth: 0, flex: 1 }}><b className="ell">${T(...haEnt.name)}</b><span className="sub ell">${haEnt.id} · ${haEnt.via}</span></span><span className="kchip on">${haN} / ${cmds.length}</span></div>
+        <div className="row" style=${{ gap: 10 }}><span className="tile g"><${Ic} n=${kindIc(haEnt.kind)} s=${17} /></span><span className="col" style=${{ minWidth: 0, flex: 1 }}><b className="ell">${T(...haEnt.name)}</b><span className="sub ell">${haEnt.id} · ${haEnt.via}</span></span><span className="kchip on">${haN} / ${cmds.length}</span></div>
         <div className="learnprev"><span className="ctlmini-in"><${ControlBody} s=${fakeS} set=${() => {}} mode="use" dim=${noSignal} /></span></div>
         <${SBox24} cls="card hacmds" max="min(46vh, 380px)">${cmds.map(cm => {
           const a = haCmd(cm);

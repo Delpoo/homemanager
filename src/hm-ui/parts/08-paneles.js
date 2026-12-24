@@ -172,6 +172,86 @@ function template19(k) {
   ];
 }
 
+const srcOf22 = r => (r ? r.entity || r.reading || '' : '');
+
+const actOf22 = a =>
+  !a
+    ? ''
+    : a.do === 'scene'
+      ? 'scene:' + a.entity.replace(/^scene\./, '')
+      : a.do === 'automation'
+        ? 'auto:' + a.entity.replace(/^automation\./, '')
+        : a.do === 'open'
+          ? 'open:' + a.symbol
+          : a.do === 'key'
+            ? 'key:' + a.symbol + ':' + a.key
+            : a.do === 'service'
+              ? 'svc:' + a.entity + ':' + a.service
+              : '';
+
+function uiBlock22(d, tmpl) {
+  const t0 = tmpl.find(x => x.type === d.type);
+  const c0 = CATALOG19.find(c => c[0] === d.type);
+  const pair = s => [s, s];
+  const b = {
+    id: d.id,
+    type: d.type,
+    title: d.title ? pair(d.title) : t0 ? t0.title : c0 ? c0[2] : ['', ''],
+    size: d.size,
+    show: d.show,
+  };
+  if (d.type === 'hero')
+    return {
+      ...b,
+      scene: d.scene,
+      src: srcOf22(d.source),
+      read: srcOf22(d.read),
+      win: d.win,
+      winSide: d.winSide,
+      land: d.land,
+      time: d.time,
+      fabric: d.fabric,
+    };
+  if (d.type === 'tiles')
+    return { ...b, items: d.items.map(it => ({ name: pair(it.name), src: srcOf22(it.source), sub: srcOf22(it.sub) })) };
+  if (d.type === 'chart') return { ...b, src: srcOf22(d.source), period: d.period, style: d.style, color: d.color };
+  if (d.type === 'energy') return { ...b, src: srcOf22(d.source) };
+  if (d.type === 'controls')
+    return {
+      ...b,
+      ctl: d.symbol || d.control || '',
+      mode: d.mode,
+      keys: d.keys,
+      names: d.names,
+      icons: d.icons,
+      icon: d.icon,
+    };
+  if (d.type === 'switches')
+    return { ...b, items: d.items.map(it => ({ name: pair(it.name), src: srcOf22(it.source), icon: it.icon })) };
+  if (d.type === 'alerts') return { ...b, scope: d.scope, room: d.space, max: d.max };
+  if (d.type === 'on') return { ...b, room: d.space, allOff: d.allOff };
+  if (d.type === 'shortcuts')
+    return { ...b, items: d.items.map(it => ({ name: pair(it.name), icon: it.icon, act: actOf22(it.action) })) };
+  if (d.type === 'autos') return { ...b, sw: d.switches };
+  if (d.type === 'timers')
+    return {
+      ...b,
+      quick: d.shortcuts
+        .filter(q => q.action.do === 'key')
+        .map(q => ({ min: q.minutes, dev: q.action.symbol, key: q.action.key })),
+    };
+  if (d.type === 'readings') return { ...b, dev: d.symbol, openList: d.open };
+  if (d.type === 'log') return { ...b, dev: d.symbol };
+  return b;
+}
+
+function homePanel22(k) {
+  const tmpl = template19(k);
+  const v = homeModel().panel(k === 'now' ? 'now' : 'type:' + k);
+  const has = v && (k === 'now' ? v.blocks.length > 0 : !v.template);
+  return has ? v.blocks.map(d => uiBlock22(d, tmpl)) : tmpl;
+}
+
 const CATALOG19 = [
   ['hero', 'sparkle', ['Escena animada', 'Animated scene']],
   ['tiles', 'grid4', ['Valores', 'Values']],
@@ -282,10 +362,17 @@ const onNow20 = () =>
     .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && liveOf(s.id).on !== false)
     .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
+const actOther20 = v => {
+  const e = String(v || '').split(':')[1] || '';
+  const st = homeModel().ha().states[e];
+  const n = (st && st.attributes && st.attributes.friendly_name) || e;
+  return [v || '', 'star', [n, n]];
+};
+
 function ActPick20({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const acts = acts20();
-  const cur = acts.find(a => a[0] === value) || acts[0] || ['', '', ['', '']];
+  const cur = acts.find(a => a[0] === value) || actOther20(value);
   const groups = [
     [T('Escenas', 'Scenes'), 'scene:'],
     [T('Automatizaciones', 'Automations'), 'auto:'],
@@ -514,7 +601,7 @@ const PANS23 = {};
 function Paneles() {
   const [pk, setPk] = useState(() => PANS23.pk || 'now');
   const [panels, setPanels0] = useState(
-    () => PANS23.panels || Object.fromEntries(PANEL_KINDS.map(([k]) => [k, template19(k)])),
+    () => PANS23.panels || Object.fromEntries(PANEL_KINDS.map(([k]) => [k, homePanel22(k)])),
   );
   const [sel, setSel] = useState('');
   const [mode, setMode] = useState(() => PANS23.mode || 'edit');
@@ -1051,7 +1138,7 @@ const roomGroups23 = () => [
     T('Espacios', 'Spaces'),
     homeModel()
       .home()
-      .spaces.map(s => [s.id, ROOM_ICON20(s.id), s.name]),
+      .spaces.map(s => [s.id, s.icon || ROOM_ICON20(s.id), s.name]),
   ],
 ];
 

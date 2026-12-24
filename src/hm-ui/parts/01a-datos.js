@@ -2527,10 +2527,12 @@ const devs20 = () =>
 
 const dev20 = k => {
   const all = devs20();
-  return all.find(d => d[0] === k) || all.find(d => d[3] === k) || all[0] || ['', '', ['', ''], ''];
+  return (k && (all.find(d => d[0] === k) || all.find(d => d[3] === k))) || ['', '', ['', ''], ''];
 };
 
 const devType20 = k => dev20(k)[3] || k;
+
+const kindIc = k => (KINDS[k] || {}).icon || 'shape';
 
 const DEVKEYS20 = {
   ac: [
@@ -2660,6 +2662,13 @@ const ROOM_ICON20 = id =>
             : /ofic|office/.test(id)
               ? 'screen'
               : 'home';
+
+const spaceIcon20 = id => {
+  const s = homeModel()
+    .home()
+    .spaces.find(x => x.id === id);
+  return (s && s.icon) || ROOM_ICON20(id);
+};
 
 const NAV = [];
 

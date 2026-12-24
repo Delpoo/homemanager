@@ -45,7 +45,36 @@ const AL_READS = {
   ],
 };
 
-const ALS0 = W('ALS0', []);
+const AL_KEY19 = { temperature: 'temp', humidity: 'hum' };
+
+const AL_ID19 = { temp: 'temperature', hum: 'humidity' };
+
+const als19 = () =>
+  homeModel()
+    .home()
+    .alerts.rules.map(r => ({
+      id: r.id,
+      dev: r.symbol,
+      name: r.name,
+      read: AL_KEY19[r.source.reading] || r.source.reading,
+      op: r.op === '!=' ? '≠' : r.op,
+      val: r.value,
+      dur: r.minutes,
+      sev: r.severity,
+      phone: r.notify,
+      on: r.on,
+    }));
+
+const alGen19 = () => {
+  const g = homeModel().home().alerts.general;
+  return { off: g.offline.on, offMin: g.offline.minutes, bat: g.battery.on, batPct: g.battery.below };
+};
+
+const alDev19 = r => {
+  const all = homeModel().symbols();
+  const s = all.find(x => x.readings.some(y => y.id === (AL_ID19[r] || r))) || all[0];
+  return s ? s.id : '';
+};
 
 function PlanThumb19({ dark, furn, w = 96, h = 64, accent }) {
   const bg = dark ? '#1B221E' : '#FBFAF6',
@@ -331,15 +360,18 @@ const AL_TYPE19 = r =>
   })[r] || ['bell', ['Otras', 'Other']];
 
 function AjAlerts19({ toast }) {
-  const [al, setAl0] = useState(() => [...ALS0.map(a => ({ ...a })), ...W('AjAlerts19.5931', [])]);
-  const [gen, setGen] = useState({ off: true, offMin: 10, bat: true, batPct: 15, ...W('AjAlerts19.5932', {}) });
+  const [al, setAl0] = useState(als19);
+  const [gen, setGen] = useState(alGen19);
   const [open, setOpen] = useState('');
   const [ask, setAsk] = useState('');
   const [pick, setPick] = useState(false);
   const setAl = f => (markDirty19(), setAl0(f));
   const upd = (id, p) => setAl(l => l.map(a => (a.id === id ? { ...a, ...p } : a)));
   const types = [...new Set(al.map(a => a.read))];
-  const devName = a => T(...udev(a.dev).name);
+  const devName = a => {
+    const d = udev(a.dev);
+    return d ? T(...d.name) : '';
+  };
   return html`<div className="aj19 v15">
     <div className="sec"><span>${T('Para toda la casa', 'For the whole home')}</span></div>
     <div className="card">
@@ -398,7 +430,7 @@ function AjAlerts19({ toast }) {
                 ...l,
                 {
                   id,
-                  dev: 'sensor',
+                  dev: alDev19(r),
                   name: T('Alerta nueva', 'New alert'),
                   read: r,
                   op: '>',
