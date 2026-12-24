@@ -57,6 +57,14 @@ const SHOW = {
 
 const firstKey = kind => Object.keys(READ).find(k => READ[k].kind === kind) || Object.keys(READ)[0];
 
+const firstRule = () => {
+  const src = firstKey('num'),
+    r = READ[src];
+  return r.kind === 'enum'
+    ? { src, op: '=', value: r.opts[0] }
+    : { src, op: '>', value: Math.round((r.min + r.max) / 2) };
+};
+
 const SEV = { info: ['Info', 'Info'], warn: ['Aviso', 'Warning'], crit: ['Crítico', 'Critical'] };
 
 const PAL = {
@@ -173,9 +181,54 @@ const TAG_TF = {
 
 const TAG_GAP = { n: [0, -5], s: [0, 5], e: [5, 0], w: [-5, 0], ne: [3, -3], nw: [-3, -3], se: [3, 3], sw: [-3, 3] };
 
+function showState(s) {
+  const drawn = [s.kind, s.tmpl, REMOTE_KIND[s.remote]].find(k => KINDS[k]) || KIND_LIST[0];
+  STORE.kind = drawn;
+  STORE.sel = s.id || '';
+  STORE.s = KINDS[s.tmpl] ? s : { ...s, tmpl: drawn };
+  if (STORE.sel) homeModel().select(STORE.sel);
+  STORE.subs.forEach(f => f());
+}
+
+function showSymbol(id) {
+  if (STORE.sel === id && STORE.s && STORE.s.id === id) return;
+  const sym = homeModel().symbol(id);
+  if (sym) showState(makeInit(sym.type, id));
+}
+
+const symIc = s => (KINDS[s.kind] ? kindIc(s.kind) : s.icon || 'shape');
+
+const ON_OFF = /^(binary_sensor|switch|input_boolean|fan|light|humidifier|siren)\.[^#]*$/;
+
+function readSym(s) {
+  const K = KINDS[s.kind];
+  if (!s.id)
+    return Object.fromEntries(
+      Object.entries((K || KINDS.ac).read).map(([r, R]) => [r, { ...R, src: ['', ''], v: null }]),
+    );
+  const all = readOf(s.kind, s.id);
+  if (K) return all;
+  const own = homeModel().readTable(s.id);
+  const used = r => [
+    ...s.data.filter(d => d.src === r).flatMap(d => Object.keys(d.states || {})),
+    ...s.alerts.filter(a => a.src === r).map(a => String(a.value)),
+  ];
+  return Object.fromEntries(
+    Object.entries(all)
+      .filter(([r]) => r in own || r.includes('.'))
+      .map(([r, R]) => {
+        const onOff = ON_OFF.test(own[r] ? own[r].entity + (own[r].attribute ? '#' : '') : r);
+        const kind = onOff ? 'enum' : R.kind;
+        const now = R.v === null || R.v === undefined ? [] : [String(R.v)];
+        const opts = [...new Set([...(R.opts || []), ...(onOff ? ['on', 'off'] : []), ...now, ...used(r)])];
+        return [r, { ...R, u: R.u || '', kind, opts: kind === 'enum' ? opts : R.opts }];
+      }),
+  );
+}
+
 function Sym(props) {
   const shared = READ;
-  READ = readOf(props.s.kind, props.s.id);
+  READ = readSym(props.s);
   try {
     return SymBody(props);
   } finally {
@@ -306,7 +359,10 @@ function SymBody({ s, size, onPart, drag, dragId, showTargets, fx }) {
 function Ficha() {
   const S = useStore();
   if (!S.s) S.s = makeInit(S.kind);
-  READ = readOf(S.kind, S.s.id);
+  READ = readSym(S.s);
+  useEffect(() => {
+    READ = readSym(S.s);
+  });
   return html`<${FichaInner} key=${S.kind} kind=${S.kind} setKind=${storeKind} s=${S.s} />`;
 }
 
@@ -416,7 +472,7 @@ function FichaInner({ kind, setKind, s }) {
     else toast(GLABEL(s.tap));
   };
 
-  const K = KINDS[kind];
+  const noRead = Object.keys(READ).length ? '' : T('Este símbolo no tiene lecturas', 'This symbol has no readings');
   const { w: planW, h: planH } = homeModel().planSize();
   const [cxp, cyp] = [px2(s.posX * planW), px2(s.posY * planH)];
   const symSize = 46;
@@ -730,7 +786,7 @@ function FichaInner({ kind, setKind, s }) {
     <aside className="panel">
       ${s.addDev && html`<div className="adp-over"><${AddDevicePanel} onClose=${() => set({ addDev: false })} toast=${toast} /></div>`}
       <div className="sheet-head" style=${{ gridTemplateColumns: (NAV.length ? '32px ' : '') + '52px minmax(0, 1fr) auto' }}>${NAV.length ? html`<button type="button" className="ib" onClick=${() => navBack()} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>` : null}
-        <button type="button" className="sym-icon-btn" onClick=${() => toast(T('Abre el selector de íconos, igual que hoy.', 'Opens the icon picker, same as today.'))} title=${T('Ícono del dispositivo', 'Device icon')} aria-label=${T('Ícono del dispositivo', 'Device icon')}><${Ic} n=${K.icon} s=${26} /></button>
+        <button type="button" className="sym-icon-btn" onClick=${() => toast(T('Abre el selector de íconos, igual que hoy.', 'Opens the icon picker, same as today.'))} title=${T('Ícono del dispositivo', 'Device icon')} aria-label=${T('Ícono del dispositivo', 'Device icon')}><${Ic} n=${symIc(s)} s=${26} /></button>
         <div className="col" style=${{ gap: 4, minWidth: 0 }}>
           <input className="title-in" value=${s.name} onChange=${e => set({ name: e.target.value })} aria-label=${T('Nombre del dispositivo', 'Device name')} />
           <label className="space"><${Ic} n="marker" s=${15} /><select value=${s.room} onChange=${e => set({ room: e.target.value })} aria-label=${T('Espacio', 'Space')}>${homeModel()
@@ -780,7 +836,7 @@ function FichaInner({ kind, setKind, s }) {
         ${
           has('device') &&
           html`<${Mod} id="device" icon="link" title=${T('Dispositivos', 'Devices')} sum=${s.standalone ? T('No necesita vínculo', 'Needs no link') : `${1 + (s.links || []).filter(l => l.id !== 'ha:' + s.device).length} · ${nRead} ${T('lecturas', 'readings')}`} open=${s.open.device} onToggle=${() => toggleMod('device')} flash=${s.flash} ...${help('device')} helpText=${T('Une el símbolo con un dispositivo de Home Assistant y elige qué lecturas puede mostrar. Cambiar el dispositivo conserva los controles.\n«No necesita vínculo»: para símbolos que son sólo un dibujo o un recordatorio.', 'Connects the symbol to a Home Assistant device and chooses which readings it can show. Changing the device keeps the controls.\n«Needs no link»: for symbols that are only a drawing or a reminder.')} onRemove=${() => removeMod('device')}>
-          <${Devices19} s=${s} set=${set} K=${K} nRead=${nRead} toast=${toast} />
+          <${Devices19} s=${s} set=${set} nRead=${nRead} toast=${toast} />
         <//>`
         }
 
@@ -814,7 +870,7 @@ function FichaInner({ kind, setKind, s }) {
                 .join(' · ') || T('Nada', 'Nothing')
             } open=${true} onToggle=${() => toggleMod('indicators')} flash=${s.flash} ...${help('indicators')} helpText=${T('Todo lo que el símbolo muestra de sus lecturas, en una sola lista. Cada dato elige:\n• cómo se ve: texto, globo con número, anillo, borde, LED o color del ícono (se pueden usar varios a la vez);\n• dónde va: arrastralo en la vista previa a uno de los 8 puntos, o tocá el punto en la grilla;\n• sus colores: uno fijo, por rangos (sólo los rangos que quieras; fuera de ellos queda el color normal) o por estado.\nLa cantidad de alertas y su color se eligen en Alertas.', 'Everything the symbol shows from its readings, in one list. Each item chooses:\n• how it looks: text, number bubble, ring, border, LED or icon colour (several at once are fine);\n• where it goes: drag it in the preview to one of the 8 points, or tap the point in the grid;\n• its colours: fixed, by ranges (only the ranges you want; outside them it keeps its normal colour) or by state.\nThe number of alerts and its colour are chosen in Alerts.')} onRemove=${() => removeMod('indicators')}>
           <div className="sec" id="sec-data"><span>${T('Datos en el símbolo', 'Data on the symbol')} · ${s.data.length}</span><button type="button" className=${cx('ib sm', s.addingData && 'on')} onClick=${() => set(o => ({ addingData: !o.addingData }))} title=${T('Agregar un dato', 'Add an item')} aria-label=${T('Agregar un dato', 'Add an item')}><${Ic} n="plus" s=${16} w=${2} /></button></div>
-          ${s.addingData && html`<div className="addgrid">${Object.keys(SHOW).map(k => html`<button key=${k} type="button" className="addt" disabled=${SINGLE20.includes(k) && s.data.some(q => q.show === k)} title=${SINGLE20.includes(k) && s.data.some(q => q.show === k) ? T('Ya hay uno en este símbolo', 'There is one already on this symbol') : T(SHOW[k][0], SHOW[k][1])} onClick=${() => addData(k)}><${Ic} n=${SHOW[k][2]} s=${18} /><span>${T(SHOW[k][0], SHOW[k][1])}</span></button>`)}</div>`}
+          ${s.addingData && html`<div className="addgrid">${Object.keys(SHOW).map(k => html`<button key=${k} type="button" className="addt" disabled=${!!noRead || (SINGLE20.includes(k) && s.data.some(q => q.show === k))} title=${noRead ? noRead : SINGLE20.includes(k) && s.data.some(q => q.show === k) ? T('Ya hay uno en este símbolo', 'There is one already on this symbol') : T(SHOW[k][0], SHOW[k][1])} onClick=${() => addData(k)}><${Ic} n=${SHOW[k][2]} s=${18} /><span>${T(SHOW[k][0], SHOW[k][1])}</span></button>`)}</div>`}
           ${s.data.map((d, idx) => {
             const r = READ[d.src],
               v = readValue(s, d);
@@ -1014,7 +1070,7 @@ function FichaInner({ kind, setKind, s }) {
               return html`<div className="planadd">${
                 !s.controls.length
                   ? html`<div className="pa-empty"><b>${T('Este símbolo todavía no tiene un control', 'This symbol has no remote yet')}</b><span className="sub">${T('Los botones que van al lado del símbolo salen de un control. Asociá uno que ya tengas o creá uno nuevo.', 'The buttons next to the symbol come from a remote. Link one you already have or create a new one.')}</span><div className="grid2"><button type="button" className="btn pri" onClick=${() => set({ planAdd: false, devPick: true, open: { device: true } })}><${Ic} n="link" s=${15} />${T('Asociar un control', 'Link a remote')}</button><button type="button" className="btn" onClick=${() => {
-                      set({ planAdd: false, cpview: 'create' });
+                      set({ planAdd: false, cpview: 'create', cpFor: s.id });
                       go('controles');
                     }}><${Ic} n="plus" s=${15} />${T('Crear un control', 'Create a remote')}</button></div></div>`
                   : groups.map(
@@ -1145,7 +1201,7 @@ function FichaInner({ kind, setKind, s }) {
           ${s.alertLook.mark !== 'none' && html`<${Row} icon="move" label=${T('Lugar de la marca', 'Mark place')}><${Pos9} value=${s.alertLook.pos} onChange=${p => set(o => ({ alertLook: { ...o.alertLook, pos: p } }))} /><span className="sub">${T(...POS_NAME[s.alertLook.pos])}</span><//>`}
           <${Row} icon="sevIc" label=${T('Color por gravedad', 'Colour by severity')} wide><div className="row" style=${{ gap: 10 }}>${Object.keys(SEV).map(k => html`<label key=${k} className="sevpick" title=${T(...SEV[k])}><span className="swpick" style=${{ background: s.sevColors[k] }}><input type="color" value=${s.sevColors[k]} onChange=${e => set(o => ({ sevColors: { ...o.sevColors, [k]: e.target.value.toUpperCase() } }))} /></span><span>${T(...SEV[k])}</span></label>`)}</div><//>
           <${Row} icon="play" label=${T('Simular una alerta', 'Simulate an alert')}><span className="sub">${T('en el plano', 'on the plan')}</span><${Tog} on=${s.simulate} onChange=${v => set({ simulate: v })} label=${T('Simular', 'Simulate')} /><//>
-          <div className="sec" style=${{ marginTop: 8 }}><span>${T('Alertas de este símbolo', 'This symbol’s alerts')} · ${s.alerts.length}</span><button type="button" className="ib sm" onClick=${() => set(o => ({ alerts: [...o.alerts.map(a => ({ ...a, open: false })), { id: 'a' + Date.now(), name: T('Alerta nueva', 'New alert'), src: firstKey('num'), op: '>', value: Math.round((READ[firstKey('num')].min + READ[firstKey('num')].max) / 2), dur: 5, sev: 'warn', notify: true, on: true, open: true }] }))} title=${T('Nueva alerta para este símbolo', 'New alert for this symbol')}><${Ic} n="plus" s=${16} w=${2} /></button></div>
+          <div className="sec" style=${{ marginTop: 8 }}><span>${T('Alertas de este símbolo', 'This symbol’s alerts')} · ${s.alerts.length}</span><button type="button" className="ib sm" disabled=${!!noRead} onClick=${() => set(o => ({ alerts: [...o.alerts.map(a => ({ ...a, open: false })), { id: 'a' + Date.now(), name: T('Alerta nueva', 'New alert'), ...firstRule(), dur: 5, sev: 'warn', notify: true, on: true, open: true }] }))} title=${noRead || T('Nueva alerta para este símbolo', 'New alert for this symbol')}><${Ic} n="plus" s=${16} w=${2} /></button></div>
           ${s.alerts.map(a => {
             const r = READ[a.src];
             const live = al.list.some(x => x.id === a.id);
@@ -1220,7 +1276,7 @@ function FichaInner({ kind, setKind, s }) {
         ${ORDER.some(id => !has(id)) && html`<div className="col" style=${{ gap: 6 }}><div className="sec"><span>${T('Agregar', 'Add')}</span>${s.undo && html`<button type="button" className="ib sm" onClick=${() => set(o => ({ mods: o.undo, undo: null }))} title=${T('Deshacer cambio de módulo', 'Undo module change')}><${Ic} n="undo" s=${16} w=${2} /></button>`}</div><div className="addgrid">${ORDER.filter(id => !has(id)).map(id => html`<button key=${id} type="button" className="addt" onClick=${() => set(o => ({ mods: [...o.mods, id], undo: o.mods, open: { ...o.open, [id]: true } }))}><${Ic} n=${MOD_DEF[id][0]} s=${18} /><span>+ ${MOD_DEF[id][1]}</span></button>`)}</div></div>`}
 
         <${Mod} id="more" icon="dots" title=${T('Más opciones', 'More options')} sum=${T('ID, movilidad, posición, fuente de estado', 'ID, mobility, position, state source')} open=${s.open.more} onToggle=${() => toggleMod('more')} flash=${s.flash} ...${help('more')} helpText=${T('ID: su nombre interno, no cambia.\nMovilidad: Fijo bloquea su lugar en el plano, Editable deja moverlo, Portátil es un equipo que cambia de lugar.\nFuente de estado: de dónde lee HomeManager si está prendido. «Medido» sólo si un sensor aparte lo observa (por ejemplo un medidor de consumo).', 'ID: its internal name; it never changes.\nMobility: Fixed locks its place on the plan, Editable lets you move it, Portable is equipment that moves around.\nState source: where HomeManager reads whether it is on. «Measured» only if a separate sensor watches it (for example a power meter).')}>
-          <${Row} icon="idIc" label="ID" wide><input className="tx" value=${s.device.split('.')[1]} readOnly=${true} style=${{ background: '#F2F4EF', color: '#5F6E66' }} /><//>
+          <${Row} icon="idIc" label="ID" wide><input className="tx" value=${s.device.split('.')[1] || ''} readOnly=${true} style=${{ background: '#F2F4EF', color: '#5F6E66' }} /><//>
           <${Row} icon="truck" label=${T('Movilidad', 'Mobility')} wide><${Seg} value=${s.mobility} options=${[
             ['fixed', T('Fijo', 'Fixed')],
             ['editable', T('Editable', 'Editable')],
@@ -1502,7 +1558,7 @@ function symParts(s, S0) {
 }
 
 function SymbolMap({ s, fx, onClose, onEdit }) {
-  READ = readOf(s.kind, s.id);
+  READ = readSym(s);
   const S0 = 96;
   const { parts, W, H } = symParts(s, S0);
   const [pick, setPick] = useState(parts[0] ? parts[0].id : '');
@@ -1602,7 +1658,7 @@ function AddDevicePanel({ onClose, toast }) {
   </div>`;
 }
 
-function Devices19({ s, set, K, nRead, toast }) {
+function Devices19({ s, set, nRead, toast }) {
   const pick = !!s.devPick,
     setPick = v => set({ devPick: v });
   const [q, setQ] = useState('');
@@ -1679,7 +1735,7 @@ function Devices19({ s, set, K, nRead, toast }) {
           .slice(0, l.main ? 99 : 3)
           .map(
             k =>
-              html`<label key=${k} className="checkrow"><input type="checkbox" checked=${!!s.readings[k]} onChange=${e => set(o => ({ readings: { ...o.readings, [k]: e.target.checked } }))} /><span>${T(...READ[k].n)}</span><span className="sub">${READ[k].kind === 'enum' ? T(...STATE_NAME[READ[k].v]) : READ[k].v + ' ' + READ[k].u}</span></label>`,
+              html`<label key=${k} className="checkrow"><input type="checkbox" checked=${!!s.readings[k]} onChange=${e => set(o => ({ readings: { ...o.readings, [k]: e.target.checked } }))} /><span>${T(...READ[k].n)}</span><span className="sub">${READ[k].kind === 'enum' ? T(...stateName(READ[k].v)) : READ[k].v + ' ' + READ[k].u}</span></label>`,
           )}</div>`
       }
       ${
@@ -1788,12 +1844,12 @@ function PerifStage19({
   ];
   useEffect(() => {
     const h = H.current;
-    if (h.kind !== s.kind || h.sel !== STORE.sel) {
+    if (h.kind !== s.kind || h.sel !== s.id) {
       h.list = [];
       h.i = -1;
       h.first = null;
       h.kind = s.kind;
-      h.sel = STORE.sel;
+      h.sel = s.id;
     }
     if (h.applying) {
       h.applying = false;

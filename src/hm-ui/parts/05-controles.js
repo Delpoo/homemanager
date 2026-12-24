@@ -330,7 +330,13 @@ function CreateWizard({ onCancel, toast, sub }) {
   const kind = custom ? STORE.kind : w.kind || 'ac';
   if (w.kind) READ = readOf(kind);
   const designs = useMemo(
-    () => (w.kind && !custom ? Object.fromEntries(DESIGN_DEF.map(([id]) => [id, buildDesign(w.kind, id)])) : {}),
+    () => {
+      const own = STORE.s.id && STORE.s.cpFor === STORE.s.id ? homeModel().symbol(STORE.s.id) : null;
+      const ents = own ? own.entities : undefined;
+      return w.kind && !custom
+        ? Object.fromEntries(DESIGN_DEF.map(([id]) => [id, buildDesign(w.kind, id, undefined, ents)]))
+        : {};
+    },
     [w.kind],
   );
   const HA19 = useMemo(haDevices19, []);
@@ -409,13 +415,20 @@ function CreateWizard({ onCancel, toast, sub }) {
     REMOTES[id] = [via, [name, name], via === 'ha' ? cmds.filter(cm => haCmd(cm)) : learned];
     REMOTE_KIND[id] = kind;
     const all = packGrid([...ctls.map(c => ({ ...c })), ...w.extras.map(extraCtl)]);
-    if (STORE.kind !== kind) storeKind(kind);
+    const own = STORE.s.id && STORE.s.cpFor === STORE.s.id ? STORE.s : null;
+    const link = { id: via === 'ha' ? 'ha:' + haEnt.id : id, via };
+    const links = own
+      ? own.links && [{ ...link, kind, name: [name, name] }, ...own.links]
+      : kindLinks(kind) && !custom
+        ? [{ ...kindLinks(kind)[0], ...link }, ...kindLinks(kind).slice(1)]
+        : null;
+    if (!own) showState({ ...productInit(kind), id: '' });
     storeSet({
       controls: all,
       ctlVal: valsFor(all),
       via,
       remote: id,
-      name,
+      name: own ? own.name : name,
       tmpl: kind,
       design: custom ? 'custom' : w.design,
       dsel: '',
@@ -423,11 +436,9 @@ function CreateWizard({ onCancel, toast, sub }) {
       dstep: '',
       dsnap: null,
       cpview: '',
+      cpFor: '',
       cpFrom: '',
-      links:
-        kindLinks(kind) && !custom
-          ? [{ ...kindLinks(kind)[0], id: via === 'ha' ? 'ha:' + haEnt.id : id, via }, ...kindLinks(kind).slice(1)]
-          : null,
+      links,
       canvas: {
         rows: 0,
         radius: 26,
@@ -891,7 +902,7 @@ function Library19({ x }) {
                   'Creates a new remote with these buttons already loaded.',
                 ),
               );
-              go2('create');
+              go2('create', { cpFor: '' });
             }}>${T('Crear control', 'Create remote')}</button></div>`,
         )}</div>`
       }
@@ -951,7 +962,7 @@ function ControlesHome20({ x }) {
   return html`${head(T('Controles', 'Remotes'), T('Controles, equipos y bibliotecas', 'Remotes, devices and libraries'), NAV.length ? back2 : null, html`<button type="button" className="ib tour-btn" onClick=${() => tour20('controles')} title=${T('Guía', 'Guide')} aria-label=${T('Guía', 'Guide')}><${Ic} n="help" s=${18} /></button>`)}
     <div className="panel-body">
       <${Mod} id="c-learned" icon="remote" title=${T('Controles', 'Remotes')} sum=${ids.length + ' ' + T('controles', 'remotes')} open=${open === 'learned'} onToggle=${() => tog('learned')}>
-        <button type="button" className="btn pri w" onClick=${() => go2('create')}><${Ic} n="plus" s=${17} w=${2.2} />${T('Crear un control nuevo', 'Create a new remote')}</button>
+        <button type="button" className="btn pri w" onClick=${() => go2('create', { cpFor: '' })}><${Ic} n="plus" s=${17} w=${2.2} />${T('Crear un control nuevo', 'Create a new remote')}</button>
         <div className="card">${ids.map(
           id =>
             html`<button key=${id} type="button" className="li rli" onClick=${() => {
@@ -1007,14 +1018,23 @@ const designOf23 = (rid, rkind) => {
   return null;
 };
 
+const remoteState23 = (rid, rkind) => {
+  const blank = { ...productInit(rkind), id: '', name: T(...REMOTES[rid][1]), remote: rid };
+  const owner = homeModel()
+    .symbols()
+    .find(x => homeModel().controlsOf(x.id).includes(rid));
+  if (!owner) return blank;
+  const own = makeInit(owner.type, owner.id);
+  if (own.controls.length) return { ...own };
+  const { ctlVal, canvas, tmpl } = blank;
+  const controls = blank.controls.map(c => ({ ...c, plan: { ...c.plan, on: false } }));
+  return { ...own, controls, ctlVal, canvas, tmpl };
+};
+
 function openRemote23(rid, rkind) {
   if (STORE.s && STORE.s.remote && STORE.s.remote !== rid) RDES23[STORE.s.remote] = STORE.s;
   const d = designOf23(rid, rkind);
-  if (STORE.s !== d) {
-    STORE.kind = rkind;
-    STORE.s = d ? { ...d } : { ...makeInit(rkind), remote: rid };
-    STORE.subs.forEach(f => f());
-  }
+  if (STORE.s !== d) showState(d ? { ...d } : remoteState23(rid, rkind));
 }
 
 function dupRemote20(x) {
@@ -1040,6 +1060,10 @@ function dupRemote20(x) {
           if (d)
             RDES23[id] = {
               ...structuredClone({ ...d, cpStack: [] }),
+              id: '',
+              kind: rkind,
+              data: [],
+              alerts: [],
               remote: id,
               name: d.name + T(' (copia)', ' (copy)'),
             };

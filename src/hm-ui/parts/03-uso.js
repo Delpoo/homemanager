@@ -246,7 +246,7 @@ const colorOf = id => {
 function UsoControl({ id, kind, toast }) {
   const S = useStore();
   const [, force] = useState(0);
-  const mine = S.kind === kind && S.s && symbolFor(kind) === id;
+  const mine = !!S.s && S.s.id === id;
   if (!mine && !USO_S[id]) USO_S[id] = makeInit(kind, id);
   const st = mine ? S.s : USO_S[id];
   const set = mine
@@ -551,7 +551,7 @@ function Uso() {
         <span className="sym-icon-btn sm"><${Ic} n=${dev.icon} s=${22} /></span>
         <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }} className="ell">${T(...dev.name)}</b>${T(...dev.room) && html`<span className="sub"><${Ic} n="marker" s=${13} /> ${T(...dev.room)}</span>`}</div>
         <button type="button" className="ib" onClick=${() => {
-          if (STORE.sel !== dev.id) storeSymbol(dev.id);
+          showSymbol(dev.id);
           if (typeof go === 'function') go('ficha');
         }} title=${T('Editar símbolo', 'Edit symbol')} aria-label=${T('Editar símbolo', 'Edit symbol')}><${Ic} n="pencil" s=${17} /></button>
       </div>
