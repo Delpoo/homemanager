@@ -106,13 +106,14 @@ test("Now and a type's panel show the home's blocks, and each shortcut its own a
   await expect(blocks).toHaveCount(world.home.panels.types.fan.blocks.length);
   await pickPanel(root, 'Now');
   await blocks.filter({ hasText: 'Shortcuts' }).click();
-  const acts = root.locator('.pan19 .ep19 .ep-cur b');
+  // the demo's Home Assistant gives no friendly names, so a scene and an automation show their entity
+  const acts = root.locator('.pan19 .itemed .ep-cur', { hasText: 'What it does' }).locator('.ep-tx b');
   await expect(acts).toHaveText([
-    'Scene · Evening',
-    'Automation · Morning blinds',
+    'Scene · scene.evening',
+    'Automation · automation.morning_blinds',
     'Open Den TV',
-    'Fan off',
-    /Desk light/,
+    'Ceiling fan › Turn off',
+    'button.desk_light_rf_on',
   ]);
   expect(errors).toEqual([]);
 });

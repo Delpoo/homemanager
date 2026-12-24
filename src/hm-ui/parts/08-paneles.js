@@ -363,10 +363,16 @@ const onNow20 = () =>
     .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
 const actOther20 = v => {
-  const e = String(v || '').split(':')[1] || '';
+  const [kind, a = '', b = ''] = String(v || '').split(':');
+  if (kind === 'key' || kind === 'open') {
+    const [, ic, n] = dev20(a);
+    const k = kind === 'key' ? ' › ' + keyName20(a, b) : '';
+    return [v, ic || 'star', kind === 'key' ? [n[0] + k, n[1] + k] : ['Abrir ' + n[0], 'Open ' + n[1]]];
+  }
+  const e = kind === 'scene' ? 'scene.' + a : kind === 'auto' ? 'automation.' + a : a;
   const st = homeModel().ha().states[e];
-  const n = (st && st.attributes && st.attributes.friendly_name) || e;
-  return [v || '', 'star', [n, n]];
+  const nm = (st && st.attributes && st.attributes.friendly_name) || e;
+  return [v || '', 'star', [nm, nm]];
 };
 
 function ActPick20({ value, onChange }) {

@@ -127,14 +127,14 @@ test("a Home Assistant light has a Control tab, and «Open in Controls» opens t
   page,
 }, info) => {
   test.skip(!!info.project.use.isMobile, PHONE);
-  const errors = await openUso(page, demoWorld());
+  const world = demoWorld();
+  const errors = await openUso(page, world);
   const root = page.locator('homemanager-test');
   await root.locator('.u2 .usym-body[aria-label="Reading lamp"]').click();
   await expect(root.getByRole('tab', { name: 'Control' })).toBeVisible();
   await root.getByRole('button', { name: 'Back to Now' }).click();
   await openFicha(page, 'Office AC');
-  await section(root, 'Devices');
-  await root.getByRole('button', { name: 'Open in Controls' }).click();
-  await expect(root.locator('.cp2 .panel')).toContainText('Office AC');
+  await root.locator('.f2:not(.cp2)').getByRole('button', { name: 'Open in Controls' }).click();
+  await expect(root.locator('.cp2')).toContainText(world.ha.controls['ir:office-ac'].name || 'office-ac');
   expect(errors).toEqual([]);
 });

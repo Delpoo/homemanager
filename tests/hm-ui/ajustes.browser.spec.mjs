@@ -72,10 +72,9 @@ test("Alerts lists the home's rules, and a new alert names a symbol of the home"
   const { root, errors } = await openAjustes(page, world);
   await root.locator('.nbrow', { hasText: 'Alerts' }).click();
   const rows = root.locator('.alrow .tbtn b');
-  await expect(rows).toHaveText(
-    world.home.alerts.rules.map(r => r.name),
-    { useInnerText: true },
-  );
+  // grouped by what they watch, so in another order than the home's
+  const names = async () => (await rows.allTextContents()).sort();
+  await expect.poll(names).toEqual(world.home.alerts.rules.map(r => r.name).sort());
   await root.getByRole('button', { name: 'New alert' }).click();
   await root.locator('.gtiles .gtile', { hasText: 'Temperature' }).click();
   await expect(rows).toHaveCount(world.home.alerts.rules.length + 1);
