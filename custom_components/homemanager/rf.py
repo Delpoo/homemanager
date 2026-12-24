@@ -626,7 +626,8 @@ class RfManager:
     def _report_echo(self, remote_id: str, result: str, by: str | None) -> None:
         self.echoes[remote_id] = {"at": datetime.now(UTC).isoformat(timespec="milliseconds"), "result": result, "by": by}
         for entity in list(self.entities.values()):
-            if entity.remote_id == remote_id and entity.hass is not None:
+            # The parts of infrared remotes are here too (rf_entity.py), and one may have the same id.
+            if entity.source.kind == "rf" and entity.remote_id == remote_id and entity.hass is not None:
                 entity.async_write_ha_state()
 
     def assume(self, entity_id: str, is_on: bool) -> None:
