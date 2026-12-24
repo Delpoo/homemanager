@@ -134,6 +134,7 @@ test("a Home Assistant light has a Control tab, and «Open in Controls» opens t
   await expect(root.getByRole('tab', { name: 'Control' })).toBeVisible();
   await root.getByRole('button', { name: 'Back to Now' }).click();
   await openFicha(page, 'Office AC');
+  await section(root, 'Devices');
   await root.locator('.f2:not(.cp2)').getByRole('button', { name: 'Open in Controls' }).click();
   await expect(root.locator('.cp2')).toContainText(world.ha.controls['ir:office-ac'].name || 'office-ac');
   expect(errors).toEqual([]);
