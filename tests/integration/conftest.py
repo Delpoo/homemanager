@@ -1,9 +1,11 @@
 """Fixtures. All data is synthetic; no household plan or entity appears here."""
 
+import asyncio
 from pathlib import Path
 
 import pytest
 
+from homeassistant.helpers.storage import Store
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.homemanager.const import DOMAIN
@@ -50,3 +52,41 @@ async def setup_integration(hass, bundle_dir):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+class SlowDisk:
+    """Every storage write takes a moment, as on a real disk. `together` sends two requests at the same time, the
+    second one while the first is still being written: what a lock is for."""
+
+    def __init__(self) -> None:
+        self.writing = asyncio.Event()
+        self.fail_next: set[str] = set()
+
+    async def together(self, first, second):
+        """The answers to two `(client, message)` requests; the first one reaches the server first."""
+        self.writing.clear()
+
+        async def ask(client, message, wait: bool):
+            if wait:
+                await asyncio.wait_for(self.writing.wait(), 5)
+            await client.send_json_auto_id(message)
+            return await client.receive_json()
+
+        return await asyncio.gather(ask(*first, False), ask(*second, True))
+
+
+@pytest.fixture
+def slow_disk(monkeypatch: pytest.MonkeyPatch) -> SlowDisk:
+    disk = SlowDisk()
+    original = Store.async_save
+
+    async def async_save(self, data):
+        disk.writing.set()
+        await asyncio.sleep(0.02)
+        if self.key in disk.fail_next:
+            disk.fail_next.discard(self.key)
+            raise OSError("synthetic disk failure")
+        await original(self, data)
+
+    monkeypatch.setattr(Store, "async_save", async_save)
+    return disk

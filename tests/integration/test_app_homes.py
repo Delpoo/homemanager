@@ -209,6 +209,123 @@ async def test_a_stale_revision_never_overwrites(hass, setup_integration, hass_w
     assert [result["error"]["code"] for result in results if not result["success"]] == ["revision_conflict"]
 
 
+# Two people at the same time: the second request reaches the server while the first is still being written
+# (conftest.py `slow_disk`). Exactly one goes through, the other is told the stored revision, and the home is
+# wholly the winner's, in memory and on disk.
+
+
+def _by(name, home_id="demo"):
+    """A document whose every part says who saved it, so a mix of two shows."""
+    doc = {**_demo(home_id), "name": f"Home of {name}"}
+    for space in doc["spaces"]:
+        space["name"] = f"{space['name']} {name}"
+    for symbol in doc["symbols"]:
+        symbol["name"] = f"{symbol['name']} {name}"
+    return doc
+
+
+async def _stored(client, hass_storage, home_id="demo"):
+    """`(revision, document)` of a home, the same in memory and on disk."""
+    got = (await _ask(client, {"type": "homemanager/app/home/get", "home_id": home_id}))["result"]
+    kept = hass_storage[f"{APP_HOME_STORAGE_KEY_PREFIX}{home_id}"]["data"]
+    assert (kept["revision"], kept["document"]) == (got["revision"], got["document"])
+    return got["revision"], got["document"]
+
+
+async def test_two_administrators_saving_at_once_one_wins_whole(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    assert (await _ask(ana, _save()))["success"]
+    won, lost = await slow_disk.together((ana, _save(expected=1, document=_by("Ana"))), (bea, _save(expected=1, document=_by("Bea"))))
+    assert won["result"]["revision"] == 2 and won["result"]["name"] == "Home of Ana"
+    assert lost["error"] == {"code": "revision_conflict", "message": "revision:2"}
+    assert await _stored(bea, hass_storage) == (2, _by("Ana"))
+
+
+async def test_saves_sent_together_never_mix_nor_skip_a_revision(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    """Nobody waits for anybody here: whoever arrives first wins, round after round."""
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    documents = [_by("Ana"), _by("Bea")]
+    assert (await _ask(ana, _save()))["success"]
+    for revision in range(1, 7):
+        answers = await asyncio.gather(*(_ask(client, _save(expected=revision, document=document))
+                                         for client, document in zip((ana, bea), documents, strict=True)))
+        assert sorted(answer["success"] for answer in answers) == [False, True]
+        winner = next(number for number, answer in enumerate(answers) if answer["success"])
+        assert answers[1 - winner]["error"] == {"code": "revision_conflict", "message": f"revision:{revision + 1}"}
+        assert await _stored(ana, hass_storage) == (revision + 1, documents[winner])
+
+
+@pytest.mark.parametrize("save_first", [True, False])
+async def test_a_save_and_a_move_at_once(hass, hass_storage, setup_integration, hass_ws_client, slow_disk, save_first):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    assert (await _ask(ana, _save()))["success"]
+    save = (ana, _save(expected=1, document=_by("Ana")))
+    move = (bea, _move([{"symbol": "tower-fan", "x": 0.3, "y": 0.3}], 1))
+    won, lost = await slow_disk.together(*((save, move) if save_first else (move, save)))
+    assert won["success"] and won["result"]["revision"] == 2
+    assert lost["error"] == {"code": "revision_conflict", "message": "revision:2"}
+    if save_first:
+        # The saved document, its fan where the save left it.
+        expected = _by("Ana")
+    else:
+        # The moved home, nothing of the save in it.
+        expected = _demo()
+        next(symbol for symbol in expected["symbols"] if symbol["id"] == "tower-fan").update(position={"x": 0.3, "y": 0.3}, space="lounge")
+    assert await _stored(bea, hass_storage) == (2, expected)
+
+
+async def test_a_save_wins_over_a_delete_at_once(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    assert (await _ask(ana, _save()))["success"]
+    saved, deleted = await slow_disk.together((ana, _save(expected=1, document=_by("Ana"))), (bea, _delete(1)))
+    assert saved["result"]["revision"] == 2
+    assert deleted["error"] == {"code": "revision_conflict", "message": "revision:2"}
+    assert await _stored(bea, hass_storage) == (2, _by("Ana"))
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": ["demo"]}
+
+
+async def test_a_delete_wins_over_a_save_at_once(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    assert (await _ask(ana, _save()))["success"]
+    deleted, saved = await slow_disk.together((bea, _delete(1)), (ana, _save(expected=1, document=_by("Ana"))))
+    assert deleted["success"]
+    # The home does not come back; the message says that there is none to compare with.
+    assert saved["error"] == {"code": "revision_conflict", "message": "revision:None"}
+    assert (await _ask(ana, {"type": "homemanager/app/homes"}))["result"]["homes"] == []
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": []}
+    assert f"{APP_HOME_STORAGE_KEY_PREFIX}demo" not in hass_storage
+    # Saving it again on purpose creates it.
+    assert (await _ask(ana, _save(expected=None, document=_by("Ana"))))["result"]["revision"] == 1
+
+
+async def test_two_homes_created_at_once_with_one_id(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    won, lost = await slow_disk.together((bea, _save(document=_by("Bea"))), (ana, _save(document=_by("Ana"))))
+    assert won["result"]["revision"] == 1
+    assert lost["error"] == {"code": "revision_conflict", "message": "revision:1"}
+    assert await _stored(ana, hass_storage) == (1, _by("Bea"))
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": ["demo"]}
+
+
+async def test_two_different_homes_created_at_once_are_both_kept(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    answers = await slow_disk.together((ana, _save("north", document=_by("Ana", "north"))), (bea, _save("south", document=_by("Bea", "south"))))
+    assert [answer["result"]["revision"] for answer in answers] == [1, 1]
+    assert await _stored(ana, hass_storage, "north") == (1, _by("Ana", "north"))
+    assert await _stored(ana, hass_storage, "south") == (1, _by("Bea", "south"))
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": ["north", "south"]}
+
+
+async def test_after_a_write_that_failed_the_other_save_is_whole(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    ana, bea = await hass_ws_client(hass), await hass_ws_client(hass)
+    assert (await _ask(ana, _save()))["success"]
+    slow_disk.fail_next.add(f"{APP_HOME_STORAGE_KEY_PREFIX}demo")
+    failed, saved = await slow_disk.together((ana, _save(expected=1, document=_by("Ana"))), (bea, _save(expected=1, document=_by("Bea"))))
+    assert failed["error"]["code"] == "storage_error"
+    assert saved["result"]["revision"] == 2
+    assert await _stored(ana, hass_storage) == (2, _by("Bea"))
+
+
 async def test_each_home_fits_three_mebibytes(hass, setup_integration, hass_ws_client):
     assert LIMITS["homeBytes"] == MAX_CONFIGURATION_BYTES
     big = {**_minimal(), "padding": "x" * MAX_CONFIGURATION_BYTES}
