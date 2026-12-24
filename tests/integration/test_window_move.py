@@ -210,3 +210,86 @@ async def test_readers_move_windows(hass: HomeAssistant, setup_integration, ha_f
     await ok(reader, f"{WINDOW}/assume", control_id="rf:blind", position=100)
     assert (await ok(reader, f"{WINDOW}/move", control_id="rf:blind", position=100))["result"] == "unchanged"
     assert (await ws(reader, "homemanager/remotes/send_settings/get", control_id="rf:blind"))["error"]["code"] == "unauthorized"
+
+
+# Presses from anywhere else ---------------------------------------------------------------
+
+
+async def moved_by_hand(hass: HomeAssistant, admin, position: int) -> dict[str, Any]:
+    """The window's state once a press from elsewhere took it over (its task saves where it is)."""
+    await until(lambda: hass.data["homemanager_window"].state("rf:blind")[0]["position"] == position, hass)
+    return await state(admin)
+
+
+async def test_a_stop_pressed_elsewhere_takes_over_a_move(
+        hass: HomeAssistant, admin, hass_storage, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(window, "_now", lambda: clock[0])
+    await ok(admin, f"{WINDOW}/assume", control_id="rf:blind", position=0)
+    await ok(admin, f"{WINDOW}/move", control_id="rf:blind", position=80)
+    # 5 of its 16 s: an automation presses the remote's Stop button entity.
+    clock[0] += 5
+    await hass.services.async_call("button", "press", target={"entity_id": "button.blind_halt"}, blocking=True)
+    now = await moved_by_hand(hass, admin, 25)
+    assert now["moving"] is None
+    # The move's own Stop never comes.
+    later(hass, 30)
+    await hass.async_block_till_done()
+    assert await presses(hass) == ["Up", "Halt"]
+    assert (await state(admin))["position"] == 25
+    assert hass_storage["homemanager.send_settings"]["data"]["positions"]["rf:blind"]["position"] == 25
+    # A Stop of a window at rest changes nothing.
+    await ok(admin, "homemanager/rf/press", remote_id="blind", button_id="halt")
+    await hass.async_block_till_done()
+    assert (await state(admin))["position"] == 25
+
+
+async def test_open_or_close_pressed_elsewhere_runs_to_the_end(
+        hass: HomeAssistant, admin, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(window, "_now", lambda: clock[0])
+    await ok(admin, f"{WINDOW}/assume", control_id="rf:blind", position=100)
+    await ok(admin, f"{WINDOW}/move", control_id="rf:blind", position=20)
+    # 4 of its 16 s (at 80 %), the panel presses Open: it runs to 100 % over the rest of the travel.
+    clock[0] += 4
+    await ok(admin, "homemanager/rf/press", remote_id="blind", button_id="up")
+    await until(lambda: (hass.data["homemanager_window"].state("rf:blind")[0]["moving"] or {}).get("direction") == "open", hass)
+    assert (await state(admin))["moving"] == {"direction": "open", "to": 100, "position": 80, "seconds_left": 4.0}
+    clock[0] += 2
+    assert (await state(admin))["position"] == 90
+    later(hass, 30)
+    await until(lambda: hass.data["homemanager_window"].state("rf:blind")[0]["moving"] is None, hass)
+    # No Stop of the first move, none of the press.
+    assert await presses(hass) == ["Down", "Up"]
+    assert (await state(admin))["position"] == 100
+
+    # Close pressed by its entity at rest, then Stop through the controls 5 s later: frozen at 75 %.
+    await hass.services.async_call("button", "press", target={"entity_id": "button.blind_down"}, blocking=True)
+    await until(lambda: hass.data["homemanager_window"].state("rf:blind")[0]["moving"] is not None, hass)
+    clock[0] += 5
+    await ok(admin, "homemanager/remotes/press", control_id="rf:blind", button_id="halt")
+    now = await moved_by_hand(hass, admin, 75)
+    assert now["moving"] is None
+    later(hass, 30)
+    await hass.async_block_till_done()
+    assert await presses(hass) == ["Down", "Up", "Down", "Halt"]
+    assert (await state(admin))["position"] == 75
+
+
+async def test_a_press_elsewhere_follows_the_buttons_a_move_named(
+        hass: HomeAssistant, setup_integration, ha_fake, hass_ws_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(window, "_now", lambda: clock[0])
+    admin = await hass_ws_client(hass)
+    await rf_remote(admin, remote_id="curtain", buttons={"A": None, "B": None, "C": None}, codes={
+        "A": CODES["Up"], "B": CODES["Down"], "C": CODES["Halt"]})
+    await ok(admin, f"{WINDOW}/assume", control_id="rf:curtain", position=0)
+    await ok(admin, f"{WINDOW}/move", control_id="rf:curtain", position=50, open="a", close="b", stop="c")
+    clock[0] += 3
+    await ok(admin, "homemanager/rf/press", remote_id="curtain", button_id="c")
+    # 3 of 18 s: a sixth of the travel.
+    await until(lambda: hass.data["homemanager_window"].state("rf:curtain")[0]["moving"] is None, hass)
+    assert hass.data["homemanager_window"].state("rf:curtain")[0]["position"] == 17
+    later(hass, 30)
+    await hass.async_block_till_done()
+    assert len(hass.data["hm_fake"].sent("rf")) == 2

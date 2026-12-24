@@ -13,6 +13,13 @@ Home Assistant restarts before the Stop), and the answer and `remotes/window/sta
 move takes over from where the window is assumed to be. Presses of a move are not checked by «Did it
 respond?» (a retry would move the window again), and a check still running on the control ends.
 
+A press of the window's Open, Close or Stop from anywhere else (the panel, a Home Assistant entity, an
+automation; SIGNAL_PRESSED with origin `press`) is followed too, and takes over a move under way, whose Stop
+then never comes: Stop freezes the window where it is assumed to be, Open and Close run it to the end over the
+travel time (a Stop pressed before that freezes it on the way). Each position it assumes, the target of a move
+or where a manual press leaves it, is announced (SIGNAL_WINDOW: source, remote id, position) for the symbols'
+assumed state (state_source.py).
+
 A cover of Home Assistant is moved with `cover.set_cover_position`, run with the context of the person
 who asked; Home Assistant knows its position.
 """
@@ -27,8 +34,9 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound, Unauthorized
+from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
@@ -37,7 +45,7 @@ from .errors import ModelError
 from .ir import IrManager
 from .responses import Responses
 from .rf import RfManager
-from .rf_model import WINDOW
+from .rf_model import PRESS, SIGNAL_PRESSED, SIGNAL_WINDOW, WINDOW, Pressed
 from .send_settings import SendSettings
 
 DATA_WINDOW = f"{DOMAIN}_window"
@@ -95,13 +103,22 @@ class WindowMover:
         self.ir = ir
         self.responses = responses
         self._moves: dict[str, _Move] = {}
+        # The buttons named by the last move of each control, for the presses it follows.
+        self._given: dict[str, dict[str, str]] = {}
+        self._manual: set[asyncio.Task[None]] = set()
+        self._unsubscribe = async_dispatcher_connect(hass, SIGNAL_PRESSED, self._pressed)
 
     async def async_close(self) -> None:
-        tasks = [move.task for move in self._moves.values() if move.task is not None]
+        self._unsubscribe()
+        tasks = [move.task for move in self._moves.values() if move.task is not None] + list(self._manual)
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         self._moves.clear()
+
+    def _announce(self, source: str, remote_id: str, position: int | None) -> None:
+        if position is not None:
+            async_dispatcher_send(self.hass, SIGNAL_WINDOW, source, remote_id, position)
 
     # The buttons ----------------------------------------------------------------
 
@@ -158,6 +175,57 @@ class WindowMover:
         if control_key(source, remote_id) in self._moves:
             raise ModelError("window_moving", "the window is moving; correct it when it stops")
         await self.settings.async_set_position(source, remote_id, {"position": position, "at": _stamp()})
+        self._announce(source, remote_id, position)
+
+    # Presses from anywhere else ----------------------------------------------------------
+
+    @callback
+    def _pressed(self, pressed: Pressed) -> None:
+        """Open, Close or Stop of a window pressed by someone (not by a move): it takes over."""
+        if pressed.origin != PRESS or pressed.source not in ("rf", "ir"):
+            return
+        key = control_key(pressed.source, pressed.remote_id)
+        try:
+            roles = self._buttons(pressed.source, pressed.remote_id, self._given.get(key, {}))
+        except ModelError:
+            return
+        role = next((name for name, button in roles.items() if button == pressed.button_id), None)
+        if role is None:
+            return
+        # Taken over at once, so a Stop of the move cannot come after this press.
+        move = self._moves.pop(key, None)
+        if move is not None and move.task is not None:
+            move.task.cancel()
+        where = move.where() if move is not None else self._stored(pressed.source, pressed.remote_id)
+        task = self.hass.async_create_background_task(
+            self._async_follow(key, pressed.source, pressed.remote_id, role, roles, where, moving=move is not None),
+            f"HomeManager window press {key}")
+        self._manual.add(task)
+        task.add_done_callback(self._manual.discard)
+
+    def _stored(self, source: str, remote_id: str) -> int | None:
+        stored = self.settings.position(source, remote_id)
+        return stored["position"] if stored else None
+
+    async def _async_follow(self, key: str, source: str, remote_id: str, role: str, roles: dict[str, str],
+                            where: int | None, *, moving: bool) -> None:
+        try:
+            if role == "stop":
+                # Frozen where it is assumed to be; a Stop of a window at rest changes nothing.
+                if moving and where is not None:
+                    await self.settings.async_set_position(source, remote_id, {"position": where, "at": _stamp()})
+                    self._announce(source, remote_id, where)
+                return
+            end = 100 if role == "open" else 0
+            start = where if where is not None else 100 - end
+            travel = self.settings.travel_for(source, remote_id) or DEFAULT_TRAVEL_S
+            move = _Move((_Leg(role, start, end, abs(end - start) / 100 * travel, False),), roles, began=_now())
+            self._moves[key] = move
+            await self.settings.async_set_position(source, remote_id, {"position": end, "at": _stamp()})
+            self._announce(source, remote_id, end)
+            move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
+        except (HomeAssistantError, ModelError):
+            _LOGGER.warning("Could not follow a press of the window %s", key)
 
     # Moving a learned control ---------------------------------------------------------
 
@@ -176,6 +244,8 @@ class WindowMover:
         source, remote_id = self.settings.backing(control_id)
         key = control_key(source, remote_id)
         buttons = self._buttons(source, remote_id, given)
+        if given:
+            self._given[key] = dict(given)
         travel = self.settings.travel_for(source, remote_id) or DEFAULT_TRAVEL_S
         start = self._where(key, source, remote_id)
         moving = key in self._moves
@@ -190,6 +260,7 @@ class WindowMover:
             # It was moving and is assumed to be there now: stop it there.
             sent = await self._press(source, remote_id, buttons["stop"])
             await self.settings.async_set_position(source, remote_id, {"position": position, "at": _stamp()})
+            self._announce(source, remote_id, position)
             return {**sent, "via": source, "from": start, "to": position, "direction": None, "seconds": 0, "stop": True,
                     "calibrating": False}
         sent = await self._press(source, remote_id, buttons[legs[0].direction])
@@ -198,6 +269,8 @@ class WindowMover:
         # Saved as the end it runs to: where it stops if the Stop never comes.
         await self.settings.async_set_position(source, remote_id, {"position": 100 if legs[-1].direction == "open" else 0,
                                                                    "at": _stamp()})
+        # Its symbols take the target now, as a press would.
+        self._announce(source, remote_id, position)
         move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
         return {**sent, "via": source, "from": start, "to": position, "direction": legs[0].direction,
                 "seconds": round(sum(leg.seconds for leg in legs), 1), "stop": legs[-1].stop, "calibrating": len(legs) > 1}
@@ -231,6 +304,8 @@ class WindowMover:
                 await self.settings.async_set_position(source, remote_id, {"position": end, "at": _stamp()})
             except (HomeAssistantError, ModelError):
                 _LOGGER.warning("Could not save the position of %s", key)
+            if end != move.legs[-1].end:
+                self._announce(source, remote_id, end)
 
     # A cover of Home Assistant ------------------------------------------------------
 
