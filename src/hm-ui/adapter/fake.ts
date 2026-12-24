@@ -56,11 +56,15 @@ export function fakeConnection(answers: Record<string, FakeAnswer>): FakeConnect
       const answer = async () => {
         await held.get(nameOf(message));
         if (mine !== line) return;
-        waiting.delete(reject);
         const type = nameOf(message);
-        if (!(type in fake.answers)) throw refusal('unknown_command', 'Unknown command.');
-        const given = fake.answers[type];
-        return typeof given === 'function' ? given(message) : given;
+        try {
+          if (!(type in fake.answers)) throw refusal('unknown_command', 'Unknown command.');
+          const given = fake.answers[type];
+          return typeof given === 'function' ? given(message) : given;
+        } finally {
+          // still waiting until here: an answer that calls `drop` is a command that was done and its answer lost
+          waiting.delete(reject);
+        }
       };
       // After a lost connection neither settles: the command was rejected and the subscription is forgotten.
       answer().then(

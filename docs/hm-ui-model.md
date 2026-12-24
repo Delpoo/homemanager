@@ -9,7 +9,8 @@ a whole home, by id. It is the second piece of stage 2, after the home document
 
 - **Code:** `src/hm-ui/model/model.ts` (`createModel`, `HmModel`, `KEYS`, `emptyHome`), with
   `ficha.ts` (the Ficha state ↔ the document), `panels.ts` (type panels and own panels),
-  `ids.ts`, `coords.ts` and `equipment.ts`. `model.ts` re-exports all of them.
+  `ids.ts`, `coords.ts` and `equipment.ts`. `model.ts` re-exports all of them. Beside it, `session.ts`, `design-session.ts`
+  and `saving.ts` ([Saving](#saving)) and `history.ts` ([Undo and redo](#undo-and-redo)).
 - **Pure:** no DOM, no React, no Home Assistant connection. It runs in Node for the tests and is
   bundled with the interface by esbuild.
 - **Tests:** `tests/model/hm-ui-model.test.mjs`, over `tests/fixtures/world-demo.json` and
@@ -36,8 +37,9 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 12. [Coordinates](#coordinates)
 13. [Saving](#saving)
 14. [Undo and redo](#undo-and-redo)
-15. [Tests](#tests)
-16. [Open questions](#open-questions)
+15. [The pieces together](#the-pieces-together)
+16. [Tests](#tests)
+17. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -386,7 +388,7 @@ part by part with what was there and tells only the subscribers of what differs.
 - **A state written again** with a new time and nothing else is no change.
 - **Images:** those the home on show names stay, even when the server's newer home does not name them any more.
 
-`src/hm-ui/host/` does not call it yet: the panel still opens with the world it is given.
+`joinHome` calls it ([The pieces together](#the-pieces-together)); the panel still opens with the world it is given.
 
 ## The Ficha state
 
@@ -846,7 +848,46 @@ whatever was done last. Create it with the model: what was edited before is no s
 
 No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dredo`, `ctlUndo`).
 
+## The pieces together
+
+`joinHome({ connection, adapter, appVersion, model, drafts, designStore })` (`src/hm-ui/host/join.ts`) puts one open home
+together: it creates the model from what the adapter has read, the saving of the home and of the designs, and the undo.
+The rules stay in each piece; this one only says who tells whom.
+
+```ts
+const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });
+await adapter.ready;
+const { model, history, session, designs, close } = joinHome({ connection: hass.connection, adapter, appVersion });
+await session()?.save(); // the owner pressed «Guardar»
+close(); // then adapter.close()
+```
+
+- **States, controls, registry, areas, equipment and images** go from the adapter to the model (`replaceWorld`).
+- **The home** does not: the adapter says which revision there is, and the session decides (`told`). Its own save is not
+  taken for another device's. `home_not_found` is a home that was deleted.
+- **A home that cannot be read yet** (HomeManager still loading): the empty home shows and `session()` is null; when the
+  adapter gets it, it opens. Nothing should be edited until then.
+- **The connection comes back:** both savings look at what the server has, so a save whose answer was lost is known to be
+  stored. Nothing is sent again by itself: the owner saves again.
+- **Closing** stops every piece but the adapter; what was not saved stays as a draft.
+- **One home:** to open another, close this one first.
+
+What is wired today:
+
+| Piece | In the panel |
+|---|---|
+| The model (`createModel`) | yes, over the world the panel is given: an empty home |
+| The adapter, `replaceWorld` | no: only the tests connect them |
+| Saving the home, its drafts | no: no «Guardar» of the screens saves to the server |
+| Saving a design | no, and the server has no command that can hold one |
+| Undo and redo | no: the screens keep their own |
+| `joinHome` | no: `host.ts` does not call it |
+
 ## Tests
+
+`tests/model/hm-ui-joined.test.mjs` joins several devices to one stand-in server, each through the adapter's fake
+connection: opening, editing, saving, another device's event, a conflict, a lost connection and its return, a home
+deleted. No screen, and only a dry run presses anything.
 
 `tests/model/hm-ui-history.test.mjs` undoes and redoes in every context with edits of the others in between, and checks
 what clears each history.

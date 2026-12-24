@@ -6,7 +6,8 @@ to date. It reads and follows. It does not save, and it never sends a signal.
 
 - **Code:** `src/hm-ui/adapter/` (`index.ts` has the public names). Pure TypeScript: no DOM, no React.
 - **Tests:** `tests/hm-ui/adapter.test.mjs`, over a fake connection (`fake.ts`).
-- **Not wired yet:** nothing in the panel uses it. That is the rest of stage 3.
+- **Not wired yet:** nothing in the panel uses it. That is the rest of stage 3. `joinHome` puts it together with the
+  model and the saving ([hm-ui-model.md](hm-ui-model.md), «The pieces together»); so far only the tests call it.
 
 ```ts
 const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });
@@ -39,6 +40,7 @@ is.
 | `homes()`, `serverVersion()` | the list of homes (`HomeSummary`, the server's names) and the release the server runs |
 | `openHomeSummary()` | the summary, with the revision, of the home `world()` shows |
 | `openHome(id)` | opens another home; the one on show stays until the other is read |
+| `homeId()` | the home asked for, whose problems are the `home` ones |
 | `problems()` | what could not be read or followed ([Problems](#problems)) |
 | `setStates(states)` | Home Assistant's new states ([States](#states)) |
 | `subscribe(key, fn)` | calls `fn(changedKeys)` after a change of `key`; returns the function that stops it |
@@ -119,7 +121,8 @@ none.
 
 `fakeConnection(answers)` answers each command by its type and behaves as Home Assistant's client does. `emit` sends an
 event, `hold` keeps answers back, `drop` and `restore` lose the connection and bring it back, and `refusal(code)` is
-what a refused command rejects with. Tests import it from `.work/hm-ui/adapter/test-entry.js`; the panel's bundle does
+what a refused command rejects with. An answer that is a function may call `drop()` itself: the command was done and only
+its answer was lost. Tests import it from `.work/hm-ui/adapter/test-entry.js`; the panel's bundle does
 not carry it.
 
 ## What the world has no place for

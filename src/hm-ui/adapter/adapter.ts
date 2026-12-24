@@ -98,6 +98,8 @@ export interface HmAdapter {
   homes(): readonly HomeSummary[];
   /** The summary (its revision too) of the home `world()` shows, or null. */
   openHomeSummary(): HomeSummary | null;
+  /** The home asked for, whose problems are the `home` ones; `world()` shows another until this one is read. */
+  homeId(): string;
   /** The release the server runs, '' until it is known. */
   serverVersion(): string;
   /** Opens another home. The one on show stays until the other is read. */
@@ -451,6 +453,7 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
       }),
     homes: () => data.homes?.homes ?? [],
     openHomeSummary: () => data.home?.summary ?? null,
+    homeId: () => homeId,
     serverVersion: () => data.homes?.appVersion ?? '',
     openHome,
     problems: () => PARTS.flatMap(part => [...problems.values()].filter(p => p.part === part)),
