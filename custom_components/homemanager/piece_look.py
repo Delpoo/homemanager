@@ -111,7 +111,7 @@ def inputs(kind: str, raw: dict[str, Any], default: tuple[int, int]) -> tuple[in
 
 def wanted_ok(value: Any) -> bool:
     """A list of {id, name, icon?, fn?}: ids unique, a short name, an mdi icon or none, and the function the
-    button will have once learned (one the schema's catalogue allows; the browser checks only its shape)."""
+    button will have once learned (one the schema's catalogue allows, as the browser checks too)."""
     return (
         isinstance(value, list)
         and len(value) <= MAX_WANTED

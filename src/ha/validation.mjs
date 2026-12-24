@@ -1233,11 +1233,97 @@ export function pieceInputs(p, fallback) {
   const count = pieceLevelCount(p);
   return count === null ? [2, MAX_LEVELS] : [count, count];
 }
+const ACT = ['action', []];
+const ONOFF = ['toggle', ['on', 'off']];
+const UPDOWN = ['value', ['up', 'down']];
+const levels = n => Array.from({ length: n }, (_, k) => String(k + 1));
 /**
- * The shape of a button's function (`temp.up`, `cBrand.youtube`, `temp.24.5`); Home Assistant also checks it
- * against the schema's catalogue (isButtonFunction in src/hm-ui/model/schema.ts).
+ * What a button of a control may do: each function's kind and its parts. The same catalogue as `BUTTON_FUNCTIONS`
+ * in app_validation.py and in src/hm-ui/model/schema.ts, repeated because this file is also read without a build;
+ * tests/ha/designer-look.test.mjs compares it with the shared limits.json.
  */
-const FUNCTION_SHAPE = /^[a-z][A-Za-z0-9]{0,23}(?:\.[a-z0-9_]{1,24}(?:\.[0-9]{1,2})?)?$/;
+export const BUTTON_FUNCTIONS = {
+  power: ONOFF,
+  temp: UPDOWN,
+  acTemp: UPDOWN,
+  acStep: ['rel', ['up', 'down']],
+  acMode: ['options', ['cool', 'heat', 'dry', 'fan', 'auto']],
+  acFan: ['options', ['auto', 'low', 'mid', 'high']],
+  vane: ['options', ['auto', ...levels(5), 'swing']],
+  swing: ONOFF,
+  eco: ONOFF,
+  turbo: ACT,
+  sleep: ONOFF,
+  timer: ['options', ['0', '1', '2', '4', '8']],
+  acPresets: ['pad', []],
+  sendState: ACT,
+  smartSet: ACT,
+  tmStop: ACT,
+  tmStart: ACT,
+  tmTime: ['rel', ['up', 'down']],
+  oneMode: ACT,
+  ambilight: ACT,
+  sources: ACT,
+  guide: ACT,
+  tvInfo: ACT,
+  volume: ['rel', ['up', 'down']],
+  channel: ['rel', ['up', 'down']],
+  mute: ONOFF,
+  exit: ACT,
+  dpad: ['pad', ['up', 'down', 'left', 'right', 'ok']],
+  media: ['pad', ['prev', 'rew', 'play_pause', 'ff', 'next']],
+  numpad: ['pad', ['0_9']],
+  back: ACT,
+  home: ACT,
+  menu: ACT,
+  colors: ['pad', ['red', 'green', 'yellow', 'blue']],
+  source: ['options', ['tv', 'hdmi1', 'hdmi2', 'apps']],
+  cBrand: ['brand', ['films', 'music', 'videos', 'news', 'netflix', 'youtube', 'prime', 'apps']],
+  bright: UPDOWN,
+  ct: UPDOWN,
+  color: ['options', []],
+  scene: ['options', ['read', 'relax', 'night', 'party']],
+  speed: ['value', ['up', 'down', ...levels(5)]],
+  fanSpeed6: ['value', ['up', 'down', ...levels(6)]],
+  fanSpeed5: ['value', ['up', 'down', ...levels(5)]],
+  fanMode: ['options', ['normal', 'natural', 'night']],
+  oscillate: ONOFF,
+  direction: ONOFF,
+  lightOn: ONOFF,
+  purMode: ['options', ['auto', 'sleep', 'manual', 'level']],
+  clean: ['toggle', ['start', 'pause']],
+  dock: ACT,
+  programs: ['pad', []],
+  rooms: ['options', ['kitchen', 'living', 'bed', 'bath']],
+  cleanRooms: ACT,
+  suction: ['options', ['quiet', 'std', 'turbo', 'max']],
+  mopLevel: ['options', ['0', 'low', 'mid', 'high']],
+  spot: ACT,
+  locate: ACT,
+  coverPad: ['pad', ['open', 'stop', 'close']],
+  position: UPDOWN,
+  tilt: UPDOWN,
+  favorite: ACT,
+};
+/**
+ * Whether a button may have this function, exactly as `is_button_function` in app_validation.py says: a bare id
+ * (`power`, `speed`), one of the function's parts (`temp.up`), a level of a value (`temp.24.5`) or a room, named by
+ * the id of a space (`rooms.dining-room`). The functions of the RF roles are all among these.
+ */
+function isButtonFunction(name) {
+  if (typeof name !== 'string') return false;
+  const dot = name.indexOf('.');
+  const fn = dot < 0 ? name : name.slice(0, dot);
+  if (!Object.hasOwn(BUTTON_FUNCTIONS, fn)) return false;
+  const [kind, parts] = BUTTON_FUNCTIONS[fn];
+  if (dot < 0) return ['toggle', 'action', 'value', 'options'].includes(kind);
+  const part = name.slice(dot + 1);
+  return (
+    parts.includes(part) ||
+    (kind === 'value' && /^[0-9]{1,5}(?:\.[0-9]{1,2})?$/.test(part)) ||
+    (fn === 'rooms' && part.length <= 64 && ID.test(part))
+  );
+}
 /** 0.14 · buttons a control waits for: {id, name, icon?, fn?}, ids unique. */
 function wantedOk(value) {
   return (
@@ -1249,7 +1335,7 @@ function wantedOk(value) {
         typeof item === 'object' &&
         !Array.isArray(item) &&
         Object.keys(item).every(key => ['id', 'name', 'icon', 'fn'].includes(key)) &&
-        (item.fn === undefined || (typeof item.fn === 'string' && FUNCTION_SHAPE.test(item.fn))) &&
+        (item.fn === undefined || isButtonFunction(item.fn)) &&
         typeof item.id === 'string' &&
         /^[a-z0-9][a-z0-9_-]{0,63}$/.test(item.id) &&
         typeof item.name === 'string' &&
