@@ -447,13 +447,14 @@ function AjAlerts19({ toast }) {
             'leak',
           ].map(r => {
             const [ic, n] = AL_TYPE19(r);
-            return html`<button key=${r} type="button" className="gtile" onClick=${() => {
+            const dev = alDev19(r);
+            return html`<button key=${r} type="button" className="gtile" disabled=${!dev} title=${dev ? null : T('Ningún aparato informa esto', 'No device reports this')} style=${dev ? null : { opacity: 0.45, cursor: 'default' }} onClick=${() => {
               const id = 'a' + Date.now();
               setAl(l => [
                 ...l,
                 {
                   id,
-                  dev: alDev19(r),
+                  dev,
                   name: T('Alerta nueva', 'New alert'),
                   read: r,
                   op: r === 'state' || r === 'leak' ? '=' : '>',
