@@ -8,6 +8,12 @@ export const designDocument = (d: MockDesign): MockDesign => ({
   controls: d.controls.map(({ open: _open, ...piece }) => piece as MockPiece),
 });
 
+/** The design with the pieces that are open in `now` open: undoing an edit closes none. */
+export const withOpen = (d: MockDesign, now: MockDesign): MockDesign => {
+  const open = new Map(now.controls.filter(c => 'open' in c).map(c => [c.id, c.open]));
+  return { ...d, controls: d.controls.map(c => (open.has(c.id) ? { ...c, open: open.get(c.id) } : c)) };
+};
+
 /** Whether two designs are the same to save. */
 export const sameDesign = (a: MockDesign, b: MockDesign): boolean =>
   a === b || sameJson(designDocument(a), designDocument(b));

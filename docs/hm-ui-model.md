@@ -35,8 +35,9 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 11. [Equipment](#equipment)
 12. [Coordinates](#coordinates)
 13. [Saving](#saving)
-14. [Tests](#tests)
-15. [Open questions](#open-questions)
+14. [Undo and redo](#undo-and-redo)
+15. [Tests](#tests)
+16. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -266,8 +267,10 @@ a new home (the old one is never edited) and tell the subscribers.
 **Home and world**
 
 - `home()`: the home document now. `ha()`: the world's Home Assistant part. `product`: the tables.
-- `replaceHome(next)`: another version of the home in its place (see [Saving](#saving)). What the interface kept of
-  each Ficha goes with the old one; the symbol on show stays if the new home has it.
+- `replaceHome(next, edit?)`: another version of the home in its place (see [Saving](#saving)). What the interface kept
+  of each Ficha goes with the old one; the symbol on show stays if the new home has it. With `edit` it is this same home,
+  changed here in a place that has no write of its own (a setting, an alert rule): the Fichas stay as they are and the
+  change can be undone ([Undo and redo](#undo-and-redo)).
 - `replaceWorld(world)`: what Home Assistant has now ([Home Assistant's changes](#home-assistants-changes)).
 - `planSize()`: the plan's size in plan pixels.
 
@@ -364,10 +367,11 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
 | `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
+| `KEYS.replaced(what)` (`replaced:<what>`) | Told beside the others when it was no edit: another version of the home (`what` is `home`) or of a design (its key) was put in place. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
 or a design that changes nothing tells no one; a Ficha write always tells its symbol, since its
-interface state may have changed. `setLive` always tells.
+interface state may have changed. `setLive` always tells. The subscriber is given the set of all the keys that changed.
 
 ### Home Assistant's changes
 
@@ -816,7 +820,36 @@ today.
   over a design nobody saw.
 - **No drafts yet:** a design that is not saved is lost when the page is left.
 
+## Undo and redo
+
+`createHistory({ model })` (`src/hm-ui/model/history.ts`) keeps what can be undone, one history per context: `plan` (the
+plan and its Fichas), `panels`, `settings` and `control:<design key>`. Undoing in one leaves what was done in the others,
+whatever was done last. Create it with the model: what was edited before is no step.
+
+- **Whose edit it is.** A screen says where the owner is with `enter('plan' | 'panels' | 'settings')`, and the home's
+  edits from then on are undone there. A design's edits are always its control's, by its whole id (`ir:x` and `rf:x` are
+  two), wherever they were made: the Ficha and the Editor edit the same design.
+- **`undo(context)`, `redo(context)`** give `{ done, problems }`; `can(context)` gives `{ undo, redo }`; `subscribe(fn)`
+  tells when that may have changed.
+- **A step** is an edit; edits of the same context closer than 280 ms are one (a drag, a slider), as in the mockup. Each
+  context keeps its last 60. What changes nothing to save is no step: opening a piece, selecting, what Home Assistant
+  tells.
+- **How it goes back.** The same change is made backwards on the home as it is now (`carry`): field by field, and in a
+  list of things with an id (symbols, blocks, spaces, rules, pieces) thing by thing. What another context wrote over
+  since stays; a step with nothing left to undo is skipped and waits. A Ficha's interface state, the open pieces and
+  the symbol on show stay too.
+- **What it refuses.** An undo that would leave a home the server refuses, because of what another context did since
+  (the symbol an alert rule was then made for), is not made: `problems` says why (`validateHome`'s) and the step stays.
+- **What clears it.** Another version of the home (`discard`, `takeTheirs`, a draft recovered, another device's home when
+  nothing was unsaved here) clears the plan's, the panels' and the settings', and no control's. Another version of a
+  design clears that control's only. A save clears nothing: what was saved can be undone, and is then something to save.
+
+No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dredo`, `ctlUndo`).
+
 ## Tests
+
+`tests/model/hm-ui-history.test.mjs` undoes and redoes in every context with edits of the others in between, and checks
+what clears each history.
 
 `tests/model/hm-ui-world.test.mjs` changes each part of Home Assistant's world and checks exactly who is told and that
 nothing edited here is lost.

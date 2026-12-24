@@ -168,6 +168,8 @@ export const KEYS = {
   areas: 'areas',
   equipment: 'equipment',
   images: 'images',
+  /** Told beside the others when it was no edit: another version of the home (`home`) or of a design was put in place. */
+  replaced: (what: string) => `replaced:${what}`,
 } as const;
 
 export interface ReadInfo extends ProductReading {
@@ -186,9 +188,10 @@ export interface HmModel {
   home(): HomeDocument;
   /**
    * Puts another version of the home in place (what the server has, the saved one, a draft). What the interface kept of
-   * each Ficha goes with the old one; the symbol on show stays if the new home has it.
+   * each Ficha goes with the old one; the symbol on show stays if the new home has it. `edit`: it is this same home,
+   * changed here (a setting, a step undone), so the Fichas stay as they are and the edits before it can still be undone.
    */
-  replaceHome(next: HomeDocument): void;
+  replaceHome(next: HomeDocument, edit?: boolean): void;
   /**
    * Puts what Home Assistant has now in place (the adapter's `world()`); a part that is missing stays as it was. Only
    * the subscribers of what changed are told. The world's `home` is left alone: whoever saves decides when another
@@ -264,8 +267,8 @@ export interface HmModel {
   startingDesign(key: string): MockDesign;
   /** The keys of the designs edited here and not the same as `savedDesign`. */
   editedDesigns(): string[];
-  /** Puts another version of a design in place (what the server has, the saved one). */
-  replaceDesign(key: string, next: MockDesign): void;
+  /** Puts another version of a design in place (what the server has, the saved one); `edit` as in `replaceHome`. */
+  replaceDesign(key: string, next: MockDesign, edit?: boolean): void;
   /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
   copyDesign(from: string, to: string): void;
 
@@ -314,8 +317,8 @@ export interface HmModel {
   /** The background in use with the theme's image and its address, or null when the home has none. */
   background(dark?: boolean): BackgroundInUse | null;
 
-  /** Calls `fn` after every change of `key` (KEYS); returns the function that stops it. */
-  subscribe(key: string, fn: () => void): () => void;
+  /** Calls `fn` after every change of `key` (KEYS) with all that changed; returns the function that stops it. */
+  subscribe(key: string, fn: (changed: ReadonlySet<string>) => void): () => void;
 }
 
 /** The attributes Home Assistant uses to describe an entity, not to report on it (entityReadings). */
@@ -373,12 +376,13 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       state: FichaState;
     }
   >();
-  const subs = new Map<string, Set<() => void>>();
+  const subs = new Map<string, Set<(changed: ReadonlySet<string>) => void>>();
 
   const notify = (keys: Iterable<string>) => {
-    const fns = new Set<() => void>();
-    for (const k of new Set(keys)) for (const f of subs.get(k) || []) fns.add(f);
-    fns.forEach(f => f());
+    const changed = new Set(keys);
+    const fns = new Set<(changed: ReadonlySet<string>) => void>();
+    for (const k of changed) for (const f of subs.get(k) || []) fns.add(f);
+    fns.forEach(f => f(changed));
   };
 
   /** Puts a new home in place and tells whoever listens to what changed. */
@@ -613,7 +617,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const mine = designs.get(id);
       if (mine && sameDesign(mine, startOf(id))) {
         designs.delete(id);
-        keys.push(KEYS.designs);
+        keys.push(KEYS.designs, KEYS.replaced(id));
       }
       starts.delete(id);
     }
@@ -639,12 +643,16 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   const model: HmModel = {
     product,
     home: () => home,
-    replaceHome: next => {
-      uis.clear();
-      fichas.clear();
+    replaceHome: (next, edit = false) => {
+      if (!edit) {
+        uis.clear();
+        fichas.clear();
+      }
       const gone = sel !== '' && !next.symbols.some(s => s.id === sel);
       if (gone) sel = '';
-      commit(withDefaults(next), gone ? [KEYS.select, KEYS.panels] : [KEYS.panels]);
+      const keys = gone ? [KEYS.select] : [];
+      if (edit) commit(next, keys);
+      else commit(withDefaults(next), [...keys, KEYS.panels, KEYS.replaced('home')]);
     },
     replaceWorld,
     ha: () => ha,
@@ -759,10 +767,10 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     savedDesign: startOf,
     startingDesign: templateFor,
     editedDesigns: () => [...designs.keys()].filter(key => !sameDesign(designs.get(key)!, startOf(key))),
-    replaceDesign: (key, next) => {
+    replaceDesign: (key, next, edit = false) => {
       startOf(key);
       designs.set(key, next);
-      notify(designKeys(key));
+      notify([...designKeys(key), ...(edit ? [] : [KEYS.replaced(key)])]);
     },
     copyDesign: (from, to) => {
       startOf(to);
