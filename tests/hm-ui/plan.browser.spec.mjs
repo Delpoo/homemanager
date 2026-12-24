@@ -4,8 +4,8 @@ import { demoWorld } from './demo-world.mjs';
 
 // The plan (PLAN §6 «Etapa 2», line P): the home's background is its own picture, placed by the model in plan
 // pixels, and each symbol sits at its share of the plan on that picture, whatever the width and the zoom. The
-// picture follows the theme, and a focused symbol never scrolls the plan. Uso is the screen that draws it now; the
-// Ficha, Controles and Ajustes join this list as they move to the same plan.
+// picture follows the theme, and a focused symbol never scrolls the plan. Uso, the Ficha, Controles and Ajustes all
+// draw it, with the same background.
 const WORLD = demoWorld();
 const BG = WORLD.home.plan.backgrounds.find(b => b.id === WORLD.home.plan.active);
 const WIDTHS = [400, 900, 1024, 1280];
@@ -91,4 +91,67 @@ test('a focused symbol does not scroll the plan', async ({ page }) => {
     return out;
   });
   expect(scrolled.every(v => v === 0)).toBe(true);
+});
+
+// Every screen that draws the plan draws the home's background, with the picture of the theme (PLAN §6 «Etapa 2»:
+// Uso, the Ficha, Controles and Ajustes). A desktop draws the four; a phone's Uso is above.
+for (const dark of [false, true])
+  for (const screen of ['uso', 'ficha', 'controles', 'ajustes'])
+    test(`${screen} draws the home's background with its ${dark ? 'dark' : 'light'} picture`, async ({
+      page,
+    }, info) => {
+      test.skip(!!info.project.use.isMobile, 'the four screens side by side on a desktop');
+      const errors = [];
+      page.on('pageerror', e => errors.push(String(e.message || e)));
+      page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+      await page.goto('/tests/browser/fixtures/hm-ui.html');
+      await page.waitForFunction(() => window.hm?.ready);
+      await page.evaluate(o => window.hm.open(o), { dark, world: WORLD });
+      await page.waitForFunction(() => window.hm.root(0).querySelector('#root')?.children.length > 0);
+      await page.evaluate(s => window.hm.api().tab(s), screen);
+      const shown = () =>
+        page.evaluate(() => [
+          ...new Set(
+            [...window.hm.root().querySelectorAll('#root [data-hm-plan-bg]')]
+              .filter(i => i.checkVisibility() && i.complete && i.naturalWidth > 0)
+              .map(i => i.getAttribute('src')),
+          ),
+        ]);
+      await expect.poll(shown).toEqual([WORLD.images[(dark ? BG.dark : BG.light).sha256]]);
+      expect(await page.evaluate(() => window.hm.caught)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+// Two symbols of one type in Uso each keep their own state: turning one light off leaves the other as it was
+test('two lights in Uso each keep their own state', async ({ page }, info) => {
+  test.skip(!!info.project.use.isMobile, 'on a phone the second light is reached by moving the plan');
+  const errors = await openUso(page);
+  const lights = WORLD.home.symbols.filter(s => s.type === 'light').map(s => s.name);
+  expect(lights.length).toBe(2);
+  const root = page.locator('homemanager-test');
+  const glows = () =>
+    page.evaluate(
+      names =>
+        names.map(n =>
+          window.hm
+            .root()
+            .querySelector(`.u2 .usym-body[aria-label="${n}"]`)
+            .closest('.usym')
+            .classList.contains('glow'),
+        ),
+      lights,
+    );
+  const before = await glows();
+  await root.locator(`.u2 .usym-body[aria-label="${lights[0]}"]`).click();
+  // a light with a control opens on its Control tab, as the mockup's lamp
+  await root.getByRole('tab', { name: 'Screen' }).click();
+  await root.locator('button.lamp').click();
+  await expect.poll(glows).toEqual([!before[0], before[1]]);
+  await root.getByRole('button', { name: 'Back to Now' }).click();
+  await root.locator(`.u2 .usym-body[aria-label="${lights[1]}"]`).click();
+  // a light with a control opens on its Control tab, as the mockup's lamp
+  await root.getByRole('tab', { name: 'Screen' }).click();
+  await root.locator('button.lamp').click();
+  await expect.poll(glows).toEqual([!before[0], !before[1]]);
+  expect(errors).toEqual([]);
 });

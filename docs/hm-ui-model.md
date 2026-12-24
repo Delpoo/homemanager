@@ -168,9 +168,13 @@ const model = createModel(world, { product, random });
 - **The blocks are the home's:** Now shows `panels.now.blocks` and a type's panel its entry in
   `panels.types` (`panel(ref)`), read into the screen's block shape (`uiBlock22`: a title `''` takes
   the template block's of the same type, else the catalogue's name; a source shows its entity or
-  reading; a shortcut's action its `scene:`, `auto:`, `open:` or `key:` choice). Now with no
-  blocks and a type with no entry show their template, as do own panels: Paneles, like the mockup,
-  has no place for an own panel, only «Give it its own panel» and «Use on another symbol».
+  reading; a shortcut's action its `scene:`, `auto:`, `open:` or `key:` choice). Now is
+  always the home's, even with no blocks (a new home starts with the product's Now template:
+  `emptyHome`); a type with no entry shows its template. Own panels (`panels.own`) are not shown
+  yet: Paneles, like the mockup, has no door to one, only «Give it its own panel» and «Use on
+  another symbol»; stage 3 gives them one. The screen's block shape keeps only what the screen
+  draws (a timer shortcut that is not a key, a source's attribute), so Paneles does not save from
+  it before stage 3 makes document → screen → document come back identical.
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.

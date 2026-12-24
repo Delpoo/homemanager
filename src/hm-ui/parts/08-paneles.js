@@ -248,7 +248,7 @@ function uiBlock22(d, tmpl) {
 function homePanel22(k) {
   const tmpl = template19(k);
   const v = homeModel().panel(k === 'now' ? 'now' : 'type:' + k);
-  const has = v && (k === 'now' ? v.blocks.length > 0 : !v.template);
+  const has = v && (k === 'now' || !v.template);
   return has ? v.blocks.map(d => uiBlock22(d, tmpl)) : tmpl;
 }
 

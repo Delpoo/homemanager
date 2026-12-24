@@ -105,8 +105,12 @@ export interface ModelOptions {
   random?: Random;
 }
 
-/** The home with nothing in it: what the interface shows with no world (`docs/app-schema.md` minimal home). */
-export function emptyHome(): HomeDocument {
+/**
+ * The home with nothing in it: what the interface shows with no world (`docs/app-schema.md` minimal home). Its Now
+ * panel starts with the product's Now template: the document cannot tell a Now never set from one emptied, so Now
+ * is always the home's, and an emptied Now stays empty.
+ */
+export function emptyHome(product?: Pick<Product, 'panelTemplate'>): HomeDocument {
   return {
     schemaVersion: SCHEMA_VERSION,
     id: 'home',
@@ -114,7 +118,11 @@ export function emptyHome(): HomeDocument {
     plan: { size: { w: 1200, h: 800 }, backgrounds: [], active: '' },
     spaces: [],
     symbols: [],
-    panels: { now: { followSpace: false, blocks: [] }, types: {}, own: [] },
+    panels: {
+      now: { followSpace: false, blocks: product ? JSON.parse(JSON.stringify(product.panelTemplate('now'))) : [] },
+      types: {},
+      own: [],
+    },
     alerts: {
       general: { offline: { on: true, minutes: 10 }, battery: { on: true, below: 15 } },
       phones: [],
@@ -286,7 +294,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     areas: world?.ha?.areas || {},
   };
   const images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
-  let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome();
+  let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome(product);
   let sel = '';
   const uis = new Map<string, Record<string, unknown>>();
   const designs = new Map<string, MockDesign>();

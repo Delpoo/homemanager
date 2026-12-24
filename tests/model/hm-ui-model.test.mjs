@@ -140,7 +140,10 @@ test('the empty world works: an empty home, no symbol, every call answers', () =
   for (const w of [undefined, {}, { ha: {} }]) {
     const m = createModel(w, { product: PRODUCT });
     assert.deepEqual(validateHome(m.home()), []);
-    assert.deepEqual(m.home(), emptyHome());
+    assert.deepEqual(m.home(), emptyHome(PRODUCT));
+    // a new home's Now is the product's Now template, a copy: an emptied Now then stays empty
+    assert.deepEqual(m.home().panels.now.blocks, PRODUCT.panelTemplate('now'));
+    assert.equal(m.panel('now').blocks.length, 1);
     assert.deepEqual(m.symbols(), []);
     assert.equal(m.firstOfType('ac'), null);
     assert.equal(m.selectType('ac'), '');
@@ -154,7 +157,7 @@ test('the empty world works: an empty home, no symbol, every call answers', () =
       m.panel('type:ac').blocks.map(b => b.id),
       ['t-hero', 't-controls'],
     );
-    assert.deepEqual(m.panel('now').blocks, []);
+    assert.deepEqual(m.panel('now').blocks, PRODUCT.panelTemplate('now'));
     assert.equal(m.panel('own:none'), null);
     assert.deepEqual(m.symbolsWithPanel('type:ac'), []);
     assert.equal(m.giveOwnPanel('nobody'), '');
