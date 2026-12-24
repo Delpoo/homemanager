@@ -185,6 +185,19 @@ const model = createModel(world, { product, random });
   alerts (`ALERTS_DEMO20`, stage 4: the server's alerts), and the Control block drawn as the
   mockup's simple control in «Full» (the real control with its design: stage 3).
 
+### Ajustes
+
+- **The mini plan** draws the home's background (`PlanBg`), the names of the spaces with a zone and
+  the home's symbols in their place, each with its icon, its layer (`layerOf`) and its link mark
+  (linked when it has an entity or a Home Assistant device). The room button is the first space
+  with a zone, and zooming on it grows the plan from that space's corner.
+- **Spaces** lists the home's spaces with their Home Assistant area; the area menu lists
+  `ha.areas`.
+- **Backgrounds** lists `home.plan.backgrounds`, the active one marked; a background with an image
+  shows it in its thumbnail.
+- **Stays until later:** saving what Ajustes changes (stage 3) and the host reading the areas from
+  `hass` (stage 4).
+
 ## What it replaces
 
 | Mockup | Model | Notes |

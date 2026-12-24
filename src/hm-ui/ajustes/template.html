@@ -4,20 +4,11 @@
     <sc-if value="{{ showMini }}" hint-placeholder-val="{{ true }}">
     <div style="flex: 1; min-width: 0; position: relative; overflow: hidden; background: {{ plan.bg }}">
       <div style="position: absolute; left: 50%; top: 50%; margin: -350px 0 0 -376px; width: 940px; height: 868px; transform: scale(0.8); transform-origin: 0 0">
-      <div style="position: absolute; left: 0; top: 0; width: 940px; height: 868px; transform: {{ plan.tf }}; transform-origin: 60px 70px">
-        <div style="position: absolute; left: 60px; top: 70px; width: 820px; height: 760px; border: 8px solid {{ plan.wall }}; border-radius: 3px; background: {{ plan.floor }}; box-sizing: border-box"></div>
-        <div style="position: absolute; left: 520px; top: 70px; width: 8px; height: 760px; background: {{ plan.wall }}"></div>
-        <div style="position: absolute; left: 520px; top: 380px; width: 360px; height: 8px; background: {{ plan.wall }}"></div>
-        <div style="position: absolute; left: 300px; top: 70px; width: 120px; height: 8px; background: {{ plan.window }}"></div>
-        <sc-if value="{{ plan.furniture }}" hint-placeholder-val="{{ false }}">
-          <div style="position: absolute; left: 110px; top: 600px; width: 240px; height: 90px; border-radius: 14px; background: {{ plan.furn }}"></div>
-          <div style="position: absolute; left: 180px; top: 380px; width: 140px; height: 90px; border-radius: 50%; background: {{ plan.furn }}"></div>
-          <div style="position: absolute; left: 620px; top: 560px; width: 180px; height: 220px; border-radius: 10px; background: {{ plan.furn }}"></div>
-          <div style="position: absolute; left: 560px; top: 110px; width: 280px; height: 60px; border-radius: 6px; background: {{ plan.furn }}"></div>
-        </sc-if>
-        <span class="room" style="left: 84px; top: 92px; color: {{ plan.label }}">{{ L.roomLiving }}</span>
-        <span class="room" style="left: 548px; top: 92px; color: {{ plan.label }}">{{ L.roomKitchen }}</span>
-        <span class="room" style="left: 548px; top: 404px; color: {{ plan.label }}">{{ L.roomBed }}</span>
+      <div style="position: absolute; left: 0; top: 0; width: 940px; height: 868px; transform: {{ plan.tf }}; transform-origin: {{ plan.origin }}">
+        <sc-react value="{{ planBg }}"></sc-react>
+        <sc-for list="{{ rooms }}" as="r" hint-placeholder-count="3">
+          <span class="room" style="left: {{ r.x }}px; top: {{ r.y }}px; color: {{ plan.label }}">{{ r.n }}</span>
+        </sc-for>
         <sc-if value="{{ plan.showGrid }}" hint-placeholder-val="{{ false }}">
           <div style="position: absolute; left: 68px; top: 78px; width: 804px; height: 744px; background-image: linear-gradient(to right, {{ plan.gridC }} 3px, transparent 3px), linear-gradient(to bottom, {{ plan.gridC }} 3px, transparent 3px); background-size: {{ plan.gridS }}px {{ plan.gridS }}px; pointer-events: none"></div>
         </sc-if>
@@ -34,7 +25,7 @@
       <div style="position: absolute; left: 16px; top: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start">
         <div style="display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface); box-shadow: 0 1px 6px rgba(0,0,0,.2)">
           <button type="button" class="{{ zoomHouseCls }}" onClick="{{ zoomHouse }}" style="min-height: 34px; padding: 0 10px">{{ L.wholeHouse }}</button>
-          <button type="button" class="{{ zoomRoomCls }}" onClick="{{ zoomRoom }}" style="min-height: 34px; padding: 0 10px">{{ L.roomLiving }}</button>
+          <sc-if value="{{ hasRoom }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ zoomRoomCls }}" onClick="{{ zoomRoom }}" style="min-height: 34px; padding: 0 10px">{{ roomName }}</button></sc-if>
           <button type="button" class="sg" onClick="{{ goHome }}" aria-label="{{ L.homeView }}" title="{{ L.homeView }}" style="min-height: 34px; width: 34px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ I.home }}"></path></svg></button>
         </div>
       </div>

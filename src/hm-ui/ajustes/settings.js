@@ -42,9 +42,6 @@ function AJUSTES_CLASS(DCLogic) {
         close: ['Close', 'Cerrar'],
         back: ['Back', 'Volver'],
         settings: ['Settings', 'Ajustes'],
-        roomLiving: ['Living room', 'Living'],
-        roomKitchen: ['Kitchen', 'Cocina'],
-        roomBed: ['Bedroom', 'Dormitorio'],
         originalPlan: ['Original plan', 'Plano original'],
         wholeHouse: ['Whole house', 'Casa entera'],
         homeView: ['Back to the initial view', 'Volver a la vista inicial'],
@@ -292,31 +289,34 @@ function AJUSTES_CLASS(DCLogic) {
       const imgKey = dark ? cur.dark || cur.light : cur.light || cur.dark;
       const im = IMG[imgKey] || IMG.orig;
       const z = s.zoom === 'living' ? 1.55 : 1;
+      const rooms = rooms3();
+      const room0 = rooms[0];
+      const [ox, oy] = room0 ? room0[2] : [0, 0];
       const gridPx = { none: 0, fine: 10, normal: 20, coarse: 50 }[s.grid];
       const plan = {
         bg: cur.id !== 'orig' && cur.bg && cur.bg !== 'transparent' ? cur.bg : im.bg,
-        floor: im.floor,
-        wall: im.wall,
-        window: im.window,
         label: im.label,
-        furn: im.furn,
-        furniture: !!im.furn,
         tf: 'scale(' + z + ')',
+        origin: ox + 'px ' + oy + 'px',
         showGrid: s.view === 'look' && gridPx > 0,
         gridS: gridPx,
         gridC: dark ? 'rgba(255,255,255,.22)' : 'rgba(31,42,36,.2)',
       };
 
       const pct = s.sizesOn ? Math.max(s.min, Math.min(s.max, s.zoom === 'living' ? s.roomV : s.house)) : 100;
-      const tr = (x, y) => [Math.round(60 + (x - 60) * z), Math.round(70 + (y - 70) * z)];
-      const SY = [
-        { x: 300, y: 196, ic: I.ac, linked: true, layer: 'controls' },
-        { x: 200, y: 560, ic: I.bulb, linked: false, layer: 'controls' },
-        { x: 680, y: 170, ic: I.fridge, linked: true, layer: 'energy' },
-        { x: 700, y: 620, ic: I.thermo, linked: true, layer: 'sensors' },
-        { x: 830, y: 500, ic: I.curtain, linked: true, layer: 'controls' },
-        { x: 470, y: 760, ic: I.router, linked: true, layer: 'infra' },
-      ];
+      const tr = (x, y) => [Math.round(ox + (x - ox) * z), Math.round(oy + (y - oy) * z)];
+      const SY = homeModel()
+        .symbols()
+        .map(y => {
+          const at = planPx(y.position);
+          return {
+            x: at.x,
+            y: at.y,
+            ic: I[y.icon] || ICONS[y.icon] || ICONS.grid4,
+            linked: y.entities.length > 0 || y.haDevices.length > 0,
+            layer: homeModel().layerOf(y.id),
+          };
+        });
       const syms = SY.filter(y => !(s.layers && s.layerOff[y.layer])).map(y => {
         const [x, yy] = tr(y.x, y.y);
         const size = Math.round((40 * pct) / 100);
@@ -391,7 +391,8 @@ function AJUSTES_CLASS(DCLogic) {
         ['min', L.minimum, I.collapse],
         ['max', L.maximum, I.expand],
       ].map(([k, label, ic]) => ({ label, ic, value: s[k], set: val(k, true), off: !s.sizesOn }));
-      const viewName = v => (v === 'living' ? L.roomLiving : L.wholeHouse);
+      const roomName = room0 ? room0[1][0] : '';
+      const viewName = v => (v === 'living' ? roomName : L.wholeHouse);
 
       const title = s.view === 'list' ? L.settings : sections[s.view][0];
       return {
@@ -401,6 +402,10 @@ function AJUSTES_CLASS(DCLogic) {
         HC,
         HQ,
         plan,
+        planBg: html`<${PlanBg} />`,
+        rooms: rooms.map(([id, n, , at]) => ({ id, n: n[0], x: at[0], y: at[1] })),
+        hasRoom: !!room0,
+        roomName,
         syms,
         groups,
         sizeRows,
