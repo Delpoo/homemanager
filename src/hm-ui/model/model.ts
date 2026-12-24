@@ -75,8 +75,11 @@ export interface WorldControl {
   pieces: string[];
   /** Its name, as the owner gave it; the id's second half when missing. */
   name?: string;
-  /** Its design as the Editor keeps it (`MockDesign`); the type's template when missing. */
-  design?: MockDesign;
+  /**
+   * Its design as the Editor keeps it (`MockDesign`); null: it has none of its own; missing: the list did not say. The
+   * type's template is shown for both.
+   */
+  design?: MockDesign | null;
   /** The server's `updated_at`, which a save of the control sends back; null: never changed since it has one. */
   updatedAt?: string | null;
 }
@@ -153,6 +156,8 @@ export const KEYS = {
   panels: 'panels',
   symbol: (id: string) => `symbol:${id}`,
   control: (id: string) => `control:${id}`,
+  /** Any control's design. */
+  designs: 'designs',
   live: (id: string) => `live:${id}`,
   /** Home Assistant: any entity's state, any entity's registry row, or one entity's state or row. */
   states: 'states',
@@ -253,6 +258,14 @@ export interface HmModel {
   designKey(symbolId: string): string;
   design(key: string): MockDesign;
   setDesign(key: string, patch: Partial<MockDesign> | ((d: MockDesign) => Partial<MockDesign>)): void;
+  /** The design as Home Assistant has it, before any edit made here: the control's own, else its type's template. */
+  savedDesign(key: string): MockDesign;
+  /** The template a control with no design of its own starts from. */
+  startingDesign(key: string): MockDesign;
+  /** The keys of the designs edited here and not the same as `savedDesign`. */
+  editedDesigns(): string[];
+  /** Puts another version of a design in place (what the server has, the saved one). */
+  replaceDesign(key: string, next: MockDesign): void;
   /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
   copyDesign(from: string, to: string): void;
 
@@ -435,13 +448,16 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     return typeof fn === 'string' && fn ? fn : id;
   };
 
+  const templateFor = (key: string): MockDesign => {
+    const own = key.startsWith('@') ? symbol(key.slice(1)) : null;
+    const first = own || using(key)[0] || null;
+    return templateDesign(first ? first.type : '', product, first || undefined);
+  };
   const startOf = (key: string): MockDesign => {
     const have = starts.get(key);
     if (have) return have;
-    const own = key.startsWith('@') ? symbol(key.slice(1)) : null;
-    const first = own || using(key)[0] || null;
     const given = key.startsWith('@') ? undefined : ha.controls[key]?.design;
-    const d = given ? clone(given) : templateDesign(first ? first.type : '', product, first || undefined);
+    const d = given ? clone(given) : templateFor(key);
     starts.set(key, d);
     return d;
   };
@@ -452,6 +468,13 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     designs.set(key, d);
     return d;
   };
+
+  /** Who is told of a new version of a design. */
+  const designKeys = (key: string): string[] => [
+    KEYS.control(key),
+    KEYS.designs,
+    ...(key.startsWith('@') ? [KEYS.symbol(key.slice(1))] : using(key).map(s => KEYS.symbol(s.id))),
+  ];
 
   const ficha = (id: string): FichaState | null => {
     const sym = symbol(id);
@@ -504,7 +527,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const d = fichaToDesign(next, was, !key.startsWith('@'));
       if (!same(d, was)) {
         designs.set(key, d);
-        keys.push(KEYS.control(key), ...using(key).map(s => KEYS.symbol(s.id)));
+        keys.push(...designKeys(key));
       }
     }
     uis.set(id, ui);
@@ -588,7 +611,10 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     for (const id of controls) {
       if (same(was.controls[id]?.design, now.controls[id]?.design)) continue;
       const mine = designs.get(id);
-      if (mine && sameDesign(mine, startOf(id))) designs.delete(id);
+      if (mine && sameDesign(mine, startOf(id))) {
+        designs.delete(id);
+        keys.push(KEYS.designs);
+      }
       starts.delete(id);
     }
     ha = now;
@@ -728,15 +754,20 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const d = { ...was, ...(typeof patch === 'function' ? patch(was) : patch) };
       if (same(d, was)) return;
       designs.set(key, d);
-      notify([
-        KEYS.control(key),
-        ...(key.startsWith('@') ? [KEYS.symbol(key.slice(1))] : using(key).map(s => KEYS.symbol(s.id))),
-      ]);
+      notify(designKeys(key));
+    },
+    savedDesign: startOf,
+    startingDesign: templateFor,
+    editedDesigns: () => [...designs.keys()].filter(key => !sameDesign(designs.get(key)!, startOf(key))),
+    replaceDesign: (key, next) => {
+      startOf(key);
+      designs.set(key, next);
+      notify(designKeys(key));
     },
     copyDesign: (from, to) => {
       startOf(to);
       designs.set(to, clone(design(from)));
-      notify([KEYS.control(to), ...using(to).map(s => KEYS.symbol(s.id))]);
+      notify(designKeys(to));
     },
 
     live: (id, init = {}) => {

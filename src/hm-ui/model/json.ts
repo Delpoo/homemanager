@@ -15,3 +15,22 @@ export function sameJson(a: unknown, b: unknown): boolean {
     keys.every(k => Object.hasOwn(b, k) && sameJson(a[k], b[k]))
   );
 }
+
+export type Named = { id: string; name?: string };
+/** What differs between two lists by id: each item, or, with '' as its id, the list as a whole when only its order does. */
+export function itemChanges(
+  a: readonly Named[],
+  b: readonly Named[],
+): { id: string; name: string; how: 'added' | 'removed' | 'changed' }[] {
+  const before = new Map(a.map(x => [x.id, x]));
+  const after = new Set(b.map(x => x.id));
+  const changed = b.flatMap(x => {
+    const was = before.get(x.id);
+    if (was && sameJson(was, x)) return [];
+    return [{ id: x.id, name: x.name ?? '', how: was ? ('changed' as const) : ('added' as const) }];
+  });
+  const removed = a.filter(x => !after.has(x.id));
+  const out = [...changed, ...removed.map(x => ({ id: x.id, name: x.name ?? '', how: 'removed' as const }))];
+  // only their order (or an id twice, which the schema refuses)
+  return out.length || sameJson(a, b) ? out : [{ id: '', name: '', how: 'changed' }];
+}

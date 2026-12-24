@@ -362,6 +362,7 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
 | `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
+| `KEYS.designs` | Any design. |
 | `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
@@ -533,8 +534,52 @@ one (v6-14). The model keeps one design per control id:
   (`SidePiece`, keyed by control and piece). Two symbols on one control share the design and keep
   their own placements.
 
-Designs stay in the interface until the controls list saves them (stage 3); the world can give
-them as `ha.controls[id].design`.
+- `savedDesign(key)`: the design before any edit made here. `editedDesigns()`: the keys of those that differ from it.
+  `startingDesign(key)`: the template of a control with no design of its own. `replaceDesign(key, design)`: another
+  version in its place, as `replaceHome` is for the home.
+
+The world can give a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
+did not say. The adapter leaves it missing: the server has nowhere to keep one yet. How it is saved is in
+[Saving a control's design](#saving-a-controls-design).
+
+### What the server cannot hold
+
+A control's stored `layout` (`rf_model.py` `validate_layout`, `piece_look.py`) cannot hold the interface's design
+(`ControlDesign`), so there is no conversion between them and no design is saved. Every piece of the 18 template designs
+and one of each of the 70 functions (248 pieces) was given to `validate_layout` as the closest piece it has.
+
+**Dropped without an error.** `validate_layout` keeps the fields it knows and says nothing about the rest, so a design
+saved there would look saved:
+
+- **`fn`**, what the piece does (`acMode`, `scene`…). A `layout` has 19 types of piece and no function.
+- **Of `g`:** `swipe`, `sens`, `step` and `tap`.
+- **`panel.on` and `panel.size`**, and all of `plan` that is not refused.
+- **`look.show`, and `disp`**: what shows in the middle and where the state comes from.
+- **`src`, `presets`, `progs`, `more`, `mkeys`, `corners` and `info.chips`.**
+- **Of the canvas:** `cell` and the design's `tmpl`.
+
+**Refused:**
+
+- **An empty slot.** `buttons` may hold `''` in the interface; there each one has to be a button of the control or one it
+  waits for, and each type takes a fixed number of them.
+- **Icons.** The interface has its own names (`chevUp`); there only `mdi:` ones.
+- **Forms.** Only 11 of the 30 forms of the pieces tried have a place, and each on some types only.
+- **`g.hold` `open` and `none`, `look.anim` `style`, a weight of 600, `relief` `raised`.**
+- **`sequence`** on any piece but a preset.
+- **The canvas** with rows left to grow (`rows: 0`) or a gap under 2.
+
+**Proposal.** Each stored control (`rf:`, `ir:`, `hm:`) gets a `design` beside its `layout`, which stays as it is for the
+screens that use it:
+
+- One command for the three kinds, for administrators: `homemanager/remotes/control/design/save` with `control_id`,
+  `design` (null takes it away), `expected_updated_at` and `app_version`. It answers the new `updated_at`.
+- The list of controls gives `design`, null while a control has none.
+- The server checks its size, the ids of the pieces and that every button it names is one of the control's or `''`, and
+  stores the rest as it came: a field it does not know is kept, never dropped.
+- Deleting a button leaves `''` where the design named it.
+
+Before that, the interface has to name buttons by id: its pieces still hold the mockup's command names (`cmds`), where
+`ControlDesign` has `buttons` (stage 5).
 
 ## Panels
 
@@ -714,7 +759,8 @@ does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 
 `src/hm-ui/model/session.ts` keeps, beside the model, the home as the server has it, and is the only code that saves
 it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets the home as `app/home/get` gave it and a
-`send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own.
+`send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own. The rules below are in
+`saving.ts` (`createSaving`), which each control's design uses too.
 **The screens do not use it yet:** their «Guardar» still belongs to the mockup until it is wired in stage 3.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
@@ -747,6 +793,29 @@ a save arrives before its answer, so events wait until the answer is known.
 by user and home) with the revision it started from. The next visit offers it (`recoverable()`, `recover()`,
 `forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
 
+### Saving a control's design
+
+`createDesigns({ model, store })` (`design-session.ts`) saves each control's design by itself, with the rules above and
+the control's `updated_at` as its revision. It is created with the model, before anything is edited.
+
+**Not wired, and with no server behind it:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one,
+until the server can hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved
+today.
+
+- `of(controlId)`: the saving of one design, with the home's names (`dirty`, `changes`, `save`, `takeTheirs`,
+  `keepMine`, `discard`, `state`), or null when there is no such control. Always by the whole id: `ir:lamp` and `rf:lamp`
+  are two.
+- `unsaved()`: the controls whose design is not saved. Which piece is open in the Editor does not count.
+- **Changed elsewhere:** the list of controls brings it (`replaceWorld`). With nothing pending the new design shows; with
+  changes, saving asks. A control that only changed its name or its buttons is no conflict: the design goes over its new
+  `updated_at`.
+- **A late list:** one read before a save and delivered after it has an older `updated_at` and changes nothing.
+- **Deleted elsewhere:** with changes here it is `deleted`, and only `keepMine()` creates the control again (its learned
+  signals do not come back); `discard()` lets it go. With none, it just leaves.
+- **A list that did not bring the design:** the first save looks at the server before it stores anything, so it never goes
+  over a design nobody saw.
+- **No drafts yet:** a design that is not saved is lost when the page is left.
+
 ## Tests
 
 `tests/model/hm-ui-world.test.mjs` changes each part of Home Assistant's world and checks exactly who is told and that
@@ -754,7 +823,9 @@ nothing edited here is lost.
 
 `tests/model/hm-ui-session.test.mjs` saves from several devices over a stand-in server that keeps the rules of
 app-home.md, all in memory: the round trip of the demo home, the smallest and a home at the size limits; simultaneous
-saves; lost answers; drafts. `tests/hm-ui/drafts.browser.spec.mjs` checks the drafts in a real browser.
+saves; lost answers; drafts. `tests/model/hm-ui-design-session.test.mjs` does the same with controls and their designs,
+over a stand-in that keeps the rules of `control_revision.py`. `tests/hm-ui/drafts.browser.spec.mjs` checks the drafts
+in a real browser.
 
 `tests/model/hm-ui-model.test.mjs` runs over the demo home and its Home Assistant, with a stub
 product, a seeded random and an invented equipment list:

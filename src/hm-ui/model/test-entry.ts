@@ -1,0 +1,3 @@
+// Tests only (tests/model): the modules of the model and its saving that have no bundle of their own.
+export { designChanges, designDocument, sameDesign } from './design.js';
+export { createDesigns } from './design-session.js';
