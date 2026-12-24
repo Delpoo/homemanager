@@ -1,0 +1,664 @@
+{
+  "about": "Invented Home Assistant states, registry entries and controls for world-demo.json: every entity and control the demo names, so a test can resolve each key and reading of a type panel on every symbol of the type. Buttons are listed as the server lists them: the id it makes from an invented name (a slug with hyphens), `fn` the function chosen in «Qué botón es» or given by a part role, `part`, `partKind` and `partEntity` the part of the control the button belongs to (`''` for a loose button), `hasSignal` whether it has its signal. `equipment` is the single list of transmitters, receivers and microphones (docs/hm-ui-model.md, Equipment): invented nodes, the emitters first, one of them off line, one receiver that only learns, and a microphone that is not listening.",
+  "states": {
+    "automation.morning_blinds": {
+      "state": "on",
+      "attributes": {}
+    },
+    "automation.night_mode": {
+      "state": "off",
+      "attributes": {}
+    },
+    "binary_sensor.back_door": {
+      "state": "off",
+      "attributes": {
+        "device_class": "door"
+      }
+    },
+    "binary_sensor.side_window": {
+      "state": "off",
+      "attributes": {
+        "device_class": "window"
+      }
+    },
+    "button.desk_light_rf_off": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "button.desk_light_rf_on": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "climate.lounge_ac": {
+      "state": "cool",
+      "attributes": {
+        "current_temperature": 24,
+        "temperature": 23
+      }
+    },
+    "climate.office_ac": {
+      "state": "off",
+      "attributes": {
+        "temperature": 22
+      }
+    },
+    "cover.lounge_blind": {
+      "state": "open",
+      "attributes": {
+        "device_class": "blind",
+        "current_position": 80
+      }
+    },
+    "cover.office_shutter": {
+      "state": "closed",
+      "attributes": {
+        "device_class": "shutter",
+        "current_position": 0
+      }
+    },
+    "fan.ceiling_fan": {
+      "state": "on",
+      "attributes": {
+        "percentage": 50
+      }
+    },
+    "fan.den_purifier": {
+      "state": "on",
+      "attributes": {
+        "percentage": 30
+      }
+    },
+    "fan.office_purifier": {
+      "state": "off",
+      "attributes": {
+        "percentage": 0
+      }
+    },
+    "fan.tower_fan": {
+      "state": "off",
+      "attributes": {
+        "percentage": 0
+      }
+    },
+    "light.ceiling_fan_light": {
+      "state": "off",
+      "attributes": {}
+    },
+    "light.reading_lamp": {
+      "state": "on",
+      "attributes": {
+        "brightness": 128
+      }
+    },
+    "media_player.lounge_tv": {
+      "state": "off",
+      "attributes": {
+        "device_class": "tv"
+      }
+    },
+    "plant.basil": {
+      "state": "ok",
+      "attributes": {
+        "moisture": 38,
+        "temperature": 19
+      }
+    },
+    "remote.den_tv": {
+      "state": "on",
+      "attributes": {}
+    },
+    "remote.kitchen_tv": {
+      "state": "off",
+      "attributes": {}
+    },
+    "scene.evening": {
+      "state": "unknown",
+      "attributes": {}
+    },
+    "sensor.den_purifier_pm25": {
+      "state": "8",
+      "attributes": {
+        "device_class": "pm25",
+        "unit_of_measurement": "µg/m³"
+      }
+    },
+    "sensor.fern_illuminance": {
+      "state": "310",
+      "attributes": {
+        "device_class": "illuminance",
+        "unit_of_measurement": "lx"
+      }
+    },
+    "sensor.fern_moisture": {
+      "state": "52",
+      "attributes": {
+        "device_class": "moisture",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.freezer_temperature": {
+      "state": "-18",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.hall_humidity": {
+      "state": "48",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.hall_temperature": {
+      "state": "21.5",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.herb_pot_moisture": {
+      "state": "35",
+      "attributes": {
+        "device_class": "moisture",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.lounge_temperature": {
+      "state": "24.2",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.main_meter_power": {
+      "state": "640",
+      "attributes": {
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.office_ac_power": {
+      "state": "3",
+      "attributes": {
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.office_purifier_pm25": {
+      "state": "5",
+      "attributes": {
+        "device_class": "pm25",
+        "unit_of_measurement": "µg/m³"
+      }
+    },
+    "sensor.pantry_humidity": {
+      "state": "64",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.pantry_temperature": {
+      "state": "15.5",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.solar_meter_power": {
+      "state": "1180",
+      "attributes": {
+        "device_class": "power",
+        "unit_of_measurement": "W"
+      }
+    },
+    "sensor.terrace_humidity": {
+      "state": "63",
+      "attributes": {
+        "device_class": "humidity",
+        "unit_of_measurement": "%"
+      }
+    },
+    "sensor.terrace_temperature": {
+      "state": "17.5",
+      "attributes": {
+        "device_class": "temperature",
+        "unit_of_measurement": "°C"
+      }
+    },
+    "sensor.vacuum_robot_battery": {
+      "state": "90",
+      "attributes": {
+        "device_class": "battery",
+        "unit_of_measurement": "%"
+      }
+    },
+    "switch.boiler": {
+      "state": "off",
+      "attributes": {}
+    },
+    "switch.den_purifier_child_lock": {
+      "state": "off",
+      "attributes": {}
+    },
+    "switch.den_purifier_uv": {
+      "state": "on",
+      "attributes": {}
+    },
+    "switch.office_purifier_child_lock": {
+      "state": "on",
+      "attributes": {}
+    },
+    "switch.water_pump": {
+      "state": "off",
+      "attributes": {}
+    },
+    "vacuum.mop_robot": {
+      "state": "docked",
+      "attributes": {}
+    },
+    "vacuum.vacuum_robot": {
+      "state": "docked",
+      "attributes": {}
+    }
+  },
+  "controls": {
+    "ir:den-ac": {
+      "buttons": [
+        {
+          "id": "on-off",
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "mode-cool",
+          "fn": "acMode.cool",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "mode-heat",
+          "fn": "acMode.heat",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "warmer",
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "cooler",
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": []
+    },
+    "ir:den-tv": {
+      "buttons": [
+        {
+          "id": "on",
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "off",
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "volume-up",
+          "fn": "volume.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "volume-down",
+          "fn": "volume.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "mute",
+          "fn": "mute",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": []
+    },
+    "ir:lounge-ac": {
+      "buttons": [
+        {
+          "id": "power",
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "cool",
+          "fn": "acMode.cool",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "heat",
+          "fn": "acMode.heat",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "temp-up",
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "temp-down",
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": [
+        "power"
+      ]
+    },
+    "ir:lounge-tv": {
+      "buttons": [
+        {
+          "id": "power",
+          "fn": "power",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "vol",
+          "fn": "volume.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "vol-2",
+          "fn": "volume.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "mute",
+          "fn": "mute",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": [
+        "power"
+      ]
+    },
+    "ir:office-ac": {
+      "buttons": [
+        {
+          "id": "encender",
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "apagar",
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "temp",
+          "fn": "temp.up",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "temp-2",
+          "fn": "temp.down",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": []
+    },
+    "rf:ceiling-fan": {
+      "buttons": [
+        {
+          "id": "fan",
+          "fn": "power",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
+        },
+        {
+          "id": "fan-off",
+          "fn": "power.off",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
+        },
+        {
+          "id": "speed-1",
+          "fn": "speed.1",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
+        },
+        {
+          "id": "speed-3",
+          "fn": "speed.3",
+          "part": "fan",
+          "partKind": "fan",
+          "partEntity": "fan.ceiling_fan",
+          "hasSignal": true
+        },
+        {
+          "id": "lamp",
+          "fn": "power",
+          "part": "light",
+          "partKind": "light",
+          "partEntity": "light.ceiling_fan_light",
+          "hasSignal": true
+        }
+      ],
+      "pieces": [
+        "speed"
+      ]
+    },
+    "rf:desk-light": {
+      "buttons": [
+        {
+          "id": "light-on",
+          "fn": "power.on",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "light-off",
+          "fn": "power.off",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": []
+    },
+    "rf:lounge-blind": {
+      "buttons": [
+        {
+          "id": "up",
+          "fn": "coverPad.open",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "stop",
+          "fn": "coverPad.stop",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        },
+        {
+          "id": "down",
+          "fn": "coverPad.close",
+          "part": "",
+          "partKind": "",
+          "partEntity": "",
+          "hasSignal": true
+        }
+      ],
+      "pieces": []
+    }
+  },
+  "registry": {
+    "switch.den_purifier_child_lock": {
+      "translation_key": "child_lock"
+    },
+    "switch.office_purifier_child_lock": {
+      "translation_key": "child_lock"
+    }
+  },
+  "equipment": [
+    {
+      "id": "lounge_blaster",
+      "kind": "emitter",
+      "name": "Lounge blaster",
+      "model": "ESPHome · IR + RF",
+      "area": "lounge",
+      "tx": [
+        "IR",
+        "RF"
+      ],
+      "rx": [
+        "IR",
+        "RF"
+      ],
+      "on": true
+    },
+    {
+      "id": "office_blaster",
+      "kind": "emitter",
+      "name": "Office blaster",
+      "model": "ESPHome · IR",
+      "area": "office",
+      "tx": [
+        "IR"
+      ],
+      "rx": [
+        "IR"
+      ],
+      "on": true
+    },
+    {
+      "id": "kitchen_bridge",
+      "kind": "emitter",
+      "name": "Kitchen bridge",
+      "model": "ESPHome · RF",
+      "area": "kitchen",
+      "tx": [
+        "RF"
+      ],
+      "rx": [
+        "RF"
+      ],
+      "on": false
+    },
+    {
+      "id": "hall_sniffer",
+      "kind": "emitter",
+      "name": "Hall sniffer",
+      "model": "ESPHome · RF receiver",
+      "area": "",
+      "tx": [],
+      "rx": [
+        "RF"
+      ],
+      "on": true
+    },
+    {
+      "id": "lounge_mic",
+      "kind": "mic",
+      "name": "Lounge microphone",
+      "model": "ESPHome · sound level",
+      "area": "lounge",
+      "tx": [],
+      "rx": [],
+      "on": true
+    },
+    {
+      "id": "office_mic",
+      "kind": "mic",
+      "name": "Office microphone",
+      "model": "ESPHome · sound level",
+      "area": "office",
+      "tx": [],
+      "rx": [],
+      "on": false
+    }
+  ]
+}

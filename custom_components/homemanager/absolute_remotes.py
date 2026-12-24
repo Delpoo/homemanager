@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 import logging
@@ -15,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_utc_time_change
 
 from .absolute_profiles import MITSUBISHI, PROFILES
+from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
 from .ir import IrManager
 from .remotes import RemotesLibrary, _IrStore
@@ -41,6 +43,10 @@ EXAMPLE_PROGRAMS = (
      {"mode": "cool", "temperature": 20, "fan": "high", "vane": "swing", "econo_cool": False}),
 )
 PROGRAM_ICON = re.compile(r"mdi:[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+# Stage 3 · what a reader may do with a full-state air: send, not configure.
+SEND_COMMANDS = ("send", "preset", "run-program", "resend", "powerful")
+# Commands that change how a control is set up: they give it a new revision (`updated_at`).
+CONFIGURE_COMMANDS = ("create", "configure", "design", "program", "link-powerful", "schedule")
 
 
 def _zone(name: Any) -> ZoneInfo:
@@ -124,6 +130,8 @@ class AbsoluteRemotes:
         self.lock = asyncio.Lock()
         self.unlisten = None
         self.writable = True
+        # Told after every save (the state subscription for readers).
+        self.listeners: set[Callable[[], None]] = set()
 
     async def async_load(self) -> None:
         try:
@@ -171,6 +179,12 @@ class AbsoluteRemotes:
             raise ModelError("absolute_unavailable", "absolute control storage is unavailable")
         await self.store.async_save({"controls": items})
         self.items = items
+        for listener in tuple(self.listeners):
+            listener()
+
+    def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
+        self.listeners.add(listener)
+        return lambda: self.listeners.discard(listener)
 
     def public(self, item: dict[str, Any]) -> dict[str, Any]:
         result = {key: deepcopy(item[key]) for key in
@@ -182,6 +196,25 @@ class AbsoluteRemotes:
                                for schedule in item["schedules"].values()]
         return result
 
+    def emitter_name(self, emitter: Any) -> str | None:
+        """The name of an emitter, for people; None when it is not available now."""
+        return next((row["name"] for row in self.ir.devices()["emitters"] if row["id"] == emitter), None)
+
+    def reader_state(self) -> dict[str, Any]:
+        """Stage 3 · what readers see of each full-state control: its state, programs and design, the emitter's
+        name and its revision. No signal and no configuration (seed, carrier, emitter id, links, schedules)."""
+        controls = []
+        for item in self.items.values():
+            controls.append({
+                **{key: deepcopy(item.get(key)) for key in ("id", "name", "state", "requested", "preset", "powerful", "layout")},
+                "programs": [deepcopy(program) for program in item.get("programs", {}).values()],
+                "capabilities": PROFILES[item["profile"]][0],
+                "powerful_available": bool(item.get("powerful_signal")),
+                "emitter": self.emitter_name(item.get("emitter")),
+                "updated_at": stored(item.get("updated_at")),
+            })
+        return {"controls": controls}
+
     def resources(self) -> dict[str, Any]:
         return {
             "controls": [self.public(item) for item in self.items.values()],
@@ -191,7 +224,8 @@ class AbsoluteRemotes:
             "learned": [remote.public() for remote in self.library.ir_remotes()],
         }
 
-    async def async_command(self, command: str, ident: str | None, fields: dict[str, Any]) -> dict[str, Any]:
+    async def async_command(self, command: str, ident: str | None, fields: dict[str, Any],
+                            expected: Any = NOT_SENT) -> dict[str, Any]:
         async with self.lock:
             if not self.writable or self.hass.is_stopping:
                 raise ModelError("absolute_unavailable", "absolute control storage is unavailable")
@@ -215,9 +249,11 @@ class AbsoluteRemotes:
                         "requested": None, "preset": None, "schedules": {}}
                 item["programs"] = example_programs(codec, seed, item["state"], self.hass.config.language)
                 self._check_emitter(item["emitter"])
+                item["updated_at"] = stamp()
             else:
                 if ident not in self.items:
                     raise ModelError("absolute_not_found", "unknown absolute control")
+                check(expected, stored(self.items[ident].get("updated_at")))
                 item = deepcopy(self.items[ident])
                 codec = PROFILES[item["profile"]]
                 seed = bytes.fromhex(item["seed"])
@@ -283,6 +319,11 @@ class AbsoluteRemotes:
                                    "icon": fields.get("icon"), "state": target}
                         _program(program)
                         programs[program_id] = program
+                elif command == "resend":
+                    # Stage 3 · the state the air should be in, sent again as one whole-state signal.
+                    target = deepcopy(item["state"])
+                    codec[3](seed, target)
+                    self._transmit(item, target)
                 elif command == "run-program":
                     program = item.get("programs", {}).get(fields.get("program_id"))
                     if program is None:
@@ -315,6 +356,8 @@ class AbsoluteRemotes:
                                                   "result": previous.get("result")}
                 else:
                     raise ModelError("invalid_profile", "unknown absolute control action")
+                if command in CONFIGURE_COMMANDS:
+                    item["updated_at"] = stamp(stored(item.get("updated_at")))
             await self._save({**self.items, ident: item})
             return self.public(item)
 

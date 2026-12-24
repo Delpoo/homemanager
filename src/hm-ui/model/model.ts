@@ -1,0 +1,695 @@
+/**
+ * The runtime model of the interface (stage 2, docs/hm-ui-model.md): `createModel(world)` builds, from one
+ * home document and its Home Assistant, the symbols by id, the selected symbol, each symbol's Ficha state, the
+ * design of each control, the panels by type and own, each symbol's live state, the one list of equipment and
+ * subscriptions by key. It replaces the mockup's one example device per type: `STORE`, `makeInit(kind)`,
+ * `USO_S`, `CTL_KIND`, Uso's `useState` per type, `RDES23`, `PANS23`, Paneles' single `st` and `BID`.
+ *
+ * Pure TypeScript, no DOM: the host bundles it with the interface; tests run it in Node.
+ */
+import type { AlertRule, Block, ControlButton, HomeDocument, HomeSymbol, SymbolTypeId } from './schema.js';
+import { FULL_KEYS, SCHEMA_VERSION, TYPE_KEYS, resolveKey, withDefaults, type ResolvedKey } from './schema.js';
+import { blockIdFor, randomId, symbolIdFor, type Random } from './ids.js';
+import {
+  backgroundInUse,
+  placeShare,
+  toView,
+  type BackgroundInUse,
+  type GRID,
+  type Share,
+  type View,
+} from './coords.js';
+import {
+  designKeyOf,
+  fichaAlerts,
+  fichaReadingKeys,
+  fichaToDesign,
+  fichaToSymbol,
+  fichaToUi,
+  mergeRules,
+  newSymbol,
+  productReading,
+  symbolToFicha,
+  templateDesign,
+  withProduct,
+  type FichaState,
+  type MockDesign,
+  type NewSymbol,
+  type Product,
+  type ProductReading,
+} from './ficha.js';
+import {
+  blockIds,
+  giveOwnPanel,
+  panelRefOf,
+  panelView,
+  resetPanel,
+  setPanelBlocks,
+  symbolsFreeFor,
+  symbolsWithPanel,
+  useOn,
+  type PanelRef,
+  type PanelView,
+} from './panels.js';
+import { emitters, equipmentById, equipmentSpace, microphones, type Equipment } from './equipment.js';
+
+export * from './ids.js';
+export * from './coords.js';
+export * from './equipment.js';
+export * from './ficha.js';
+export * from './panels.js';
+
+// —— The world (contract C1: `start(env)` gets `env.world = { home, ha }`) ————————————————————
+
+export interface HaState {
+  state: string;
+  attributes: Record<string, unknown>;
+}
+/** A control of the program's one list (`rf:…`, `ir:…`, `hm:…`), as the controls list gives it. */
+export interface WorldControl {
+  buttons: ControlButton[];
+  /** The ids of its design's pieces. */
+  pieces: string[];
+  /** Its name, as the owner gave it; the id's second half when missing. */
+  name?: string;
+  /** Its design as the Editor keeps it (`MockDesign`); the type's template when missing. */
+  design?: MockDesign;
+}
+/**
+ * The name a control's button shows: its `label` when it has one (a learned button's «Temp +»), else its
+ * function's name from the catalogue (`fnName`, the parts' `cmdLabel`), else ''.
+ */
+export const buttonLabel = (button: Pick<ControlButton, 'label' | 'fn'>, fnName: (fn: string) => string): string =>
+  typeof button.label === 'string' && button.label !== '' ? button.label : button.fn ? fnName(button.fn) : '';
+
+export interface WorldHa {
+  states: Record<string, HaState>;
+  controls: Record<string, WorldControl>;
+  /** The entity registry's fields the interface uses (`translation_key`), by entity. */
+  registry: Record<string, Record<string, unknown>>;
+  /** The one list of equipment (docs/hm-ui-model.md, «Equipment»). */
+  equipment: Equipment[];
+  /** Home Assistant's areas by id (its area registry): the place shown where a device or equipment has no space. */
+  areas: Record<string, { name: string }>;
+}
+export interface World {
+  home?: HomeDocument;
+  ha?: Partial<WorldHa>;
+  /** The address of each image the home's backgrounds name, by sha256 (D2: `data:` in CI, `image/get` later). */
+  images?: Record<string, string>;
+}
+export interface ModelOptions {
+  /** The product tables (KINDS without its example device, the templates…); empty when missing. */
+  product?: Partial<Product>;
+  /** The source of random ids (`b-<random>`); Math.random when missing. */
+  random?: Random;
+}
+
+/**
+ * The home with nothing in it: what the interface shows with no world (`docs/app-schema.md` minimal home). Its Now
+ * panel starts with the product's Now template: the document cannot tell a Now never set from one emptied, so Now
+ * is always the home's. Until stage 3 writes the product templates (empty now) and Paneles saves, a Now with no
+ * blocks shows the interface's template (`docs/hm-ui-model.md`); from then on an emptied Now stays empty.
+ */
+export function emptyHome(product?: Pick<Product, 'panelTemplate'>): HomeDocument {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    id: 'home',
+    name: 'Home',
+    plan: { size: { w: 1200, h: 800 }, backgrounds: [], active: '' },
+    spaces: [],
+    symbols: [],
+    panels: {
+      now: { followSpace: false, blocks: product ? JSON.parse(JSON.stringify(product.panelTemplate('now'))) : [] },
+      types: {},
+      own: [],
+    },
+    alerts: {
+      general: { offline: { on: true, minutes: 10 }, battery: { on: true, below: 15 } },
+      phones: [],
+      rules: [],
+    },
+    automationsInNow: [],
+    settings: { initialView: null, size: { grow: true, whole: 100, space: 160, min: 60, max: 200 }, palette: [] },
+  };
+}
+
+// —— Subscription keys ——————————————————————————————————————————————————————————————————
+
+/** What a subscriber listens to. A symbol's key changes with its document, its Ficha or its design. */
+export const KEYS = {
+  /** Any change of the home document. */
+  home: 'home',
+  /** The selected symbol. */
+  select: 'select',
+  /** Any panel (blocks, own panels, a symbol's panel). */
+  panels: 'panels',
+  symbol: (id: string) => `symbol:${id}`,
+  control: (id: string) => `control:${id}`,
+  live: (id: string) => `live:${id}`,
+} as const;
+
+export interface ReadInfo extends ProductReading {
+  /** The entity it reads from, and its attribute ('' = the entity's state): the interface writes «where» from them. */
+  entity: string;
+  attribute: string;
+  /** «Entity › attribute» as a fallback for that text (one text, given twice for `T(...src)`). */
+  src: [string, string];
+  /** The value HA gives now (a number when it reads as one), or null. */
+  v: unknown;
+}
+
+export interface HmModel {
+  readonly product: Product;
+  /** The home as it is now (immutable: every change makes a new one, sharing what did not change). */
+  home(): HomeDocument;
+  ha(): WorldHa;
+
+  // Symbols by id
+  symbols(): HomeSymbol[];
+  symbol(id: string): HomeSymbol | null;
+  symbolsOfType(type: string): HomeSymbol[];
+  /** The first symbol of a type, in the home's order (the test hook `kind(k)`), or null. */
+  firstOfType(type: string): HomeSymbol | null;
+  updateSymbol(id: string, patch: Partial<HomeSymbol> | ((s: HomeSymbol) => HomeSymbol)): void;
+  /** Moves a symbol to a place in shares, rounded (and snapped to the grid of Ajustes, if any). */
+  moveSymbol(id: string, at: Share, grid?: keyof typeof GRID): void;
+  /** Adds a symbol of a type with the product's defaults (makeInit without its example device); returns its id. */
+  addSymbol(type: SymbolTypeId, init: NewSymbol): string;
+  newSymbolId(entity: string, name: string): string;
+  /** «Aparatos» or «Infraestructura»: the layer a symbol is drawn in (v19-9). */
+  layerOf(id: string): 'devices' | 'infra';
+
+  // Several devices and controls per symbol (v16-4, v11-7)
+  controlsOf(id: string): string[];
+  entitiesOf(id: string): string[];
+  symbolsUsingControl(controlId: string): HomeSymbol[];
+  linkControl(id: string, controlId: string): void;
+  unlinkControl(id: string, controlId: string): void;
+  linkEntity(id: string, entity: string): void;
+  unlinkEntity(id: string, entity: string): void;
+  nameOf(id: string): string;
+  /** The name of a Home Assistant area, '' when the world does not have it. */
+  areaName(area: string): string;
+  /** Where a symbol is: its space's name, else the area of the first of its entities that has one, else ''. */
+  placeOf(id: string): string;
+  /**
+   * Where an entity is: the place of the first symbol that has it, else the space that holds its Home Assistant
+   * area, else that area's name, else ''.
+   */
+  entityPlace(entity: string): string;
+  /** Where a control is: the place of the first symbol that uses it and has one, else ''. */
+  controlPlace(controlId: string): string;
+  /**
+   * What an entity can be read for: '' (its state) and each attribute that holds a number or a text, leaving out
+   * the ones Home Assistant uses to describe the entity (its name, unit, limits, steps, lists of options).
+   */
+  entityReadings(entity: string): string[];
+
+  // Selection (STORE.kind → STORE.sel)
+  selected(): string;
+  select(id: string): void;
+  /** Selects the first symbol of a type (the mockup's `kindbar`, the test hook `kind(k)`); returns its id or ''. */
+  selectType(type: string): string;
+
+  // The Ficha of each symbol (STORE.s and makeInit → per symbol)
+  ficha(id: string): FichaState | null;
+  setFicha(id: string, patch: Partial<FichaState> | ((s: FichaState) => Partial<FichaState>)): void;
+  /** Forgets a symbol's interface state (what `storeKind` did when a type was chosen again). */
+  resetFicha(id: string): void;
+  /** The readings a symbol's Ficha lists (the mockup's `READ = KINDS[kind].read`), by the Ficha's reading key. */
+  readTable(id: string): Record<string, ReadInfo>;
+
+  // Designs by control id (RDES23); the Ficha and the Editor edit the same one (v6-14)
+  /** The key of the design a symbol's Ficha shows: its control's id, or `@<symbol id>` without a control. */
+  designKey(symbolId: string): string;
+  design(key: string): MockDesign;
+  setDesign(key: string, patch: Partial<MockDesign> | ((d: MockDesign) => Partial<MockDesign>)): void;
+  /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
+  copyDesign(from: string, to: string): void;
+
+  // Live state of each symbol (USO_S, CTL_KIND, Uso's useState per type, Paneles' st)
+  live(id: string, init?: Record<string, unknown>): Record<string, unknown>;
+  setLive(id: string, patch: Record<string, unknown> | ((s: Record<string, unknown>) => Record<string, unknown>)): void;
+
+  // Panels (PANS23 and Paneles' list by kind)
+  panelOf(symbolId: string): PanelView | null;
+  panel(ref: PanelRef): PanelView | null;
+  setPanelBlocks(ref: PanelRef, blocks: Block[] | ((b: Block[]) => Block[])): void;
+  symbolsWithPanel(ref: PanelRef): HomeSymbol[];
+  symbolsFreeFor(ref: PanelRef): HomeSymbol[];
+  giveOwnPanel(symbolId: string): string;
+  useOn(symbolId: string, ref: PanelRef): boolean;
+  resetPanel(ref: PanelRef): void;
+  /**
+   * A new block id (BID): `b-<random>` for a block added from the catalogue, unique in the whole home; `t-<type>`
+   * for a template's block (`t-chart-2` for a second one), unique in the panel `ref` (templates repeat their ids
+   * in every panel made from them).
+   */
+  newBlockId(type: string, from?: 'template' | 'catalogue', ref?: PanelRef): string;
+  /** `<prefix>-<random>` that none of `taken` uses (a new data item, alert rule or side piece). */
+  newId(prefix: string, taken?: Iterable<string>): string;
+
+  // Keys of a symbol (a Control block's buttons, a timer's action)
+  /** What `key` does on the symbol (resolveKey with its controls' buttons from `ha.controls`); null: nothing. */
+  resolveKey(symbolId: string, key: string, use?: 'block' | 'timer'): ResolvedKey;
+  /** The keys of the symbol's type (TYPE_KEYS, in order) that do something on it: a Control block offers only these. */
+  symbolKeys(symbolId: string): string[];
+  /** The keys a full Control block draws for a symbol of the type with no control (FULL_KEYS). */
+  fullKeys(type: string): string[];
+
+  // The one list of equipment (EMIT19, MICS20, MICS)
+  equipment(): Equipment[];
+  emitters(): Equipment[];
+  microphones(): Equipment[];
+  equipmentById(id: string, kind?: Equipment['kind']): Equipment;
+  equipmentSpace(e: Equipment): string;
+
+  // One coordinate system
+  planSize(): { w: number; h: number };
+  symbolAt(id: string, view: View): { x: number; y: number } | null;
+  /** The world's images by sha256 (`env.world.images`). */
+  images(): Readonly<Record<string, string>>;
+  /** The background in use with the theme's image and its address, or null when the home has none. */
+  background(dark?: boolean): BackgroundInUse | null;
+
+  /** Calls `fn` after every change of `key` (KEYS); returns the function that stops it. */
+  subscribe(key: string, fn: () => void): () => void;
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+/** The attributes Home Assistant uses to describe an entity, not to report on it (entityReadings). */
+const DESCRIBES =
+  /^(friendly_name|unit_of_measurement|device_class|state_class|icon|entity_picture|attribution|supported_features|supported_color_modes|color_mode|assumed_state|restored|editable|id|options|.*_list|.*_modes|min_.*|max_.*|.*_step|target_temp_.*)$/;
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** Builds the model of one home. `world` undefined (or without a home) is the empty home. */
+export function createModel(world?: World, options: ModelOptions = {}): HmModel {
+  const product = withProduct(options.product);
+  const random = options.random || Math.random;
+  const ha: WorldHa = {
+    states: world?.ha?.states || {},
+    controls: world?.ha?.controls || {},
+    registry: world?.ha?.registry || {},
+    equipment: world?.ha?.equipment || [],
+    areas: world?.ha?.areas || {},
+  };
+  const images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
+  let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome(product);
+  let sel = '';
+  const uis = new Map<string, Record<string, unknown>>();
+  const designs = new Map<string, MockDesign>();
+  const lives = new Map<string, Record<string, unknown>>();
+  const fichas = new Map<
+    string,
+    {
+      sym: HomeSymbol;
+      rules: AlertRule[];
+      palette: string[];
+      design: MockDesign;
+      ui: Record<string, unknown>;
+      state: FichaState;
+    }
+  >();
+  const subs = new Map<string, Set<() => void>>();
+
+  const notify = (keys: Iterable<string>) => {
+    const fns = new Set<() => void>();
+    for (const k of new Set(keys)) for (const f of subs.get(k) || []) fns.add(f);
+    fns.forEach(f => f());
+  };
+
+  /** Puts a new home in place and tells whoever listens to what changed. */
+  const commit = (next: HomeDocument, extra: string[] = []) => {
+    if (next === home) return void (extra.length && notify(extra));
+    const keys = [KEYS.home, ...extra];
+    const before = new Map(home.symbols.map(s => [s.id, s]));
+    for (const s of next.symbols) if (before.get(s.id) !== s) keys.push(KEYS.symbol(s.id));
+    const now = new Set(next.symbols.map(s => s.id));
+    for (const id of before.keys()) if (!now.has(id)) keys.push(KEYS.symbol(id));
+    if (next.alerts.rules !== home.alerts.rules)
+      for (const r of [...home.alerts.rules, ...next.alerts.rules]) keys.push(KEYS.symbol(r.symbol));
+    if (next.settings.palette !== home.settings.palette) for (const s of next.symbols) keys.push(KEYS.symbol(s.id));
+    if (next.panels !== home.panels || next.symbols.some(s => before.get(s.id)?.panel !== s.panel))
+      keys.push(KEYS.panels);
+    home = next;
+    notify(keys);
+  };
+
+  const symbol = (id: string) => home.symbols.find(s => s.id === id) || null;
+  const replaceSymbol = (sym: HomeSymbol) => ({ ...home, symbols: home.symbols.map(s => (s.id === sym.id ? sym : s)) });
+  const using = (controlId: string) => home.symbols.filter(s => s.controls.includes(controlId));
+  const keyOn = (id: string, key: string, use: 'block' | 'timer'): ResolvedKey => {
+    const s = home.symbols.find(x => x.id === id);
+    return s ? resolveKey(s, key, control => ha.controls[control]?.buttons, use) : null;
+  };
+  const template = (type: string) => product.panelTemplate(type);
+
+  const areaName = (area: string): string => (area && Object.hasOwn(ha.areas, area) && ha.areas[area].name) || '';
+  const placeOf = (id: string): string => {
+    const s = home.symbols.find(x => x.id === id);
+    if (!s) return '';
+    const space = s.space ? home.spaces.find(x => x.id === s.space) : undefined;
+    if (space) return space.name;
+    for (const entity of s.entities) {
+      const area = ha.registry[entity]?.area_id;
+      if (typeof area === 'string' && areaName(area)) return areaName(area);
+    }
+    return '';
+  };
+  const areaPlace = (area: string): string => (area && home.spaces.find(s => s.area === area)?.name) || areaName(area);
+  const entityPlace = (entity: string): string => {
+    const s = home.symbols.find(x => x.entities.includes(entity));
+    const at = s ? placeOf(s.id) : '';
+    if (at) return at;
+    const area = ha.registry[entity]?.area_id;
+    return typeof area === 'string' ? areaPlace(area) : '';
+  };
+  const controlPlace = (controlId: string): string => {
+    for (const s of using(controlId)) {
+      const at = placeOf(s.id);
+      if (at) return at;
+    }
+    return '';
+  };
+  const entityReadings = (entity: string): string[] => {
+    const s = ha.states[entity];
+    if (!s) return [];
+    const own = Object.entries(s.attributes || {})
+      .filter(([a, v]) => (typeof v === 'number' || typeof v === 'string') && !DESCRIBES.test(a))
+      .map(([a]) => a);
+    return ['', ...own];
+  };
+  const nameOf = (id: string): string => {
+    if (/^(rf|ir|hm):/.test(id)) return ha.controls[id]?.name || id.slice(3);
+    const fn = ha.states[id]?.attributes?.friendly_name;
+    return typeof fn === 'string' && fn ? fn : id;
+  };
+
+  const design = (key: string): MockDesign => {
+    const have = designs.get(key);
+    if (have) return have;
+    const own = key.startsWith('@') ? symbol(key.slice(1)) : null;
+    const first = own || using(key)[0] || null;
+    const given = key.startsWith('@') ? undefined : ha.controls[key]?.design;
+    const d = given ? clone(given) : templateDesign(first ? first.type : '', product, first || undefined);
+    designs.set(key, d);
+    return d;
+  };
+
+  const ficha = (id: string): FichaState | null => {
+    const sym = symbol(id);
+    if (!sym) return null;
+    const ui = uis.get(id) || {};
+    const d = design(designKeyOf(sym, ui));
+    const e = fichas.get(id);
+    if (
+      e &&
+      e.sym === sym &&
+      e.rules === home.alerts.rules &&
+      e.palette === home.settings.palette &&
+      e.design === d &&
+      e.ui === ui
+    )
+      return e.state;
+    const state = symbolToFicha(sym, {
+      rules: home.alerts.rules,
+      palette: home.settings.palette,
+      design: d,
+      ui,
+      nameOf,
+      valsFor: product.valsFor,
+    });
+    fichas.set(id, { sym, rules: home.alerts.rules, palette: home.settings.palette, design: d, ui, state });
+    return state;
+  };
+
+  const sideId = (taken: string[]) => randomId('side', taken, random);
+
+  const setFicha: HmModel['setFicha'] = (id, patch) => {
+    const cur = ficha(id);
+    const before = symbol(id);
+    if (!cur || !before) return;
+    const next: FichaState = { ...cur, ...(typeof patch === 'function' ? patch(cur) : patch), id };
+    const ui = fichaToUi(next);
+    const switched = next.ctl !== cur.ctl;
+    let sym = fichaToSymbol(switched ? { ...next, ctl: cur.ctl } : next, sideId);
+    if (same(sym, before)) sym = before;
+    let rules = mergeRules(home.alerts.rules, id, fichaAlerts(next));
+    if (same(rules, home.alerts.rules)) rules = home.alerts.rules;
+    let palette: string[] = Array.isArray(next.mine) ? [...next.mine] : home.settings.palette;
+    if (same(palette, home.settings.palette)) palette = home.settings.palette;
+    const keys = [KEYS.symbol(id)];
+    if (!switched) {
+      const key = designKeyOf(before, { ctl: cur.ctl });
+      const was = design(key);
+      const d = fichaToDesign(next, was, !key.startsWith('@'));
+      if (!same(d, was)) {
+        designs.set(key, d);
+        keys.push(KEYS.control(key), ...using(key).map(s => KEYS.symbol(s.id)));
+      }
+    }
+    uis.set(id, ui);
+    let nextHome = home;
+    if (sym !== before) nextHome = { ...nextHome, symbols: nextHome.symbols.map(s => (s.id === id ? sym : s)) };
+    if (rules !== home.alerts.rules) nextHome = { ...nextHome, alerts: { ...nextHome.alerts, rules } };
+    if (palette !== home.settings.palette) nextHome = { ...nextHome, settings: { ...nextHome.settings, palette } };
+    commit(nextHome, keys);
+  };
+
+  const readTable = (id: string): Record<string, ReadInfo> => {
+    const st = ficha(id);
+    const sym = symbol(id);
+    if (!st || !sym) return {};
+    const out: Record<string, ReadInfo> = {};
+    const keys = fichaReadingKeys(st);
+    for (const r of st.readingRefs as { id: string; entity: string; attribute: string }[]) {
+      const p = productReading(product, sym.type, r.id);
+      const s = ha.states[r.entity];
+      const raw = s ? (r.attribute ? s.attributes[r.attribute] : s.state) : null;
+      const num =
+        typeof raw === 'number'
+          ? raw
+          : typeof raw === 'string' && raw.trim() !== '' && Number.isFinite(Number(raw))
+            ? Number(raw)
+            : null;
+      const unit =
+        s && typeof s.attributes.unit_of_measurement === 'string' ? s.attributes.unit_of_measurement : undefined;
+      const where = nameOf(r.entity) + (r.attribute ? ` › ${r.attribute}` : '');
+      out[keys.key(r.id)] = {
+        ...(p || {
+          n: [r.id, r.id],
+          kind: num === null && raw !== null ? 'enum' : 'num',
+          min: 0,
+          max: 100,
+          icon: 'gauge',
+        }),
+        ...(p ? {} : unit ? { u: unit } : {}),
+        entity: r.entity,
+        attribute: r.attribute,
+        src: [where, where],
+        v: num ?? raw ?? null,
+      };
+    }
+    return out;
+  };
+
+  const editSymbol = (id: string, fn: (s: HomeSymbol) => HomeSymbol) => {
+    const s = symbol(id);
+    if (!s) return;
+    const n = fn(s);
+    if (n !== s && !same(n, s)) commit(replaceSymbol({ ...n, id }));
+  };
+
+  const model: HmModel = {
+    product,
+    home: () => home,
+    ha: () => ha,
+
+    symbols: () => home.symbols,
+    symbol,
+    symbolsOfType: type => home.symbols.filter(s => s.type === type),
+    firstOfType: type => home.symbols.find(s => s.type === type) || null,
+    updateSymbol: (id, patch) => editSymbol(id, s => (typeof patch === 'function' ? patch(s) : { ...s, ...patch })),
+    moveSymbol: (id, at, grid = 'none') => editSymbol(id, s => ({ ...s, position: placeShare(at, grid) })),
+    addSymbol: (type, init) => {
+      const sym = newSymbol(
+        type,
+        init,
+        product,
+        home.symbols.map(s => s.id),
+      );
+      commit({ ...home, symbols: [...home.symbols, sym] });
+      return sym.id;
+    },
+    newSymbolId: (entity, name) =>
+      symbolIdFor(
+        entity,
+        name,
+        home.symbols.map(s => s.id),
+      ),
+    layerOf: id => (symbol(id)?.infra ? 'infra' : 'devices'),
+
+    controlsOf: id => [...(symbol(id)?.controls || [])],
+    entitiesOf: id => [...(symbol(id)?.entities || [])],
+    symbolsUsingControl: using,
+    linkControl: (id, controlId) =>
+      editSymbol(id, s =>
+        s.controls.includes(controlId) ? s : { ...s, standalone: false, controls: [...s.controls, controlId] },
+      ),
+    unlinkControl: (id, controlId) =>
+      editSymbol(id, s => {
+        if (!s.controls.includes(controlId)) return s;
+        const off = (g: HomeSymbol['gestures']['tap']) =>
+          g.do === '@piece' && g.control === controlId ? { ...g, do: '' as const, control: '', piece: '' } : g;
+        return {
+          ...s,
+          controls: s.controls.filter(c => c !== controlId),
+          pieces: s.pieces.filter(p => p.control !== controlId),
+          gestures: { tap: off(s.gestures.tap), hold: off(s.gestures.hold) },
+        };
+      }),
+    linkEntity: (id, entity) =>
+      editSymbol(id, s =>
+        s.entities.includes(entity) ? s : { ...s, standalone: false, entities: [...s.entities, entity] },
+      ),
+    unlinkEntity: (id, entity) => {
+      const s = symbol(id);
+      if (!s || !s.entities.includes(entity)) return;
+      const gone = new Set(s.readings.filter(r => r.entity === entity).map(r => r.id));
+      const uses = (src: { reading?: string; entity?: string }) =>
+        (src.reading !== undefined && gone.has(src.reading)) || src.entity === entity;
+      const entities = s.entities.filter(e => e !== entity);
+      const next: HomeSymbol = {
+        ...s,
+        entities,
+        readings: s.readings.filter(r => !gone.has(r.id)),
+        data: s.data.filter(d => !uses(d.source as { reading?: string; entity?: string })),
+        stateSource:
+          s.stateSource.entity === entity
+            ? { ...s.stateSource, entity: entities[0] || '', attribute: '' }
+            : s.stateSource,
+      };
+      const rules = home.alerts.rules.filter(r => !(r.symbol === id && gone.has(r.source.reading)));
+      commit({ ...replaceSymbol(next), alerts: { ...home.alerts, rules } });
+    },
+    nameOf,
+    areaName,
+    placeOf,
+    entityPlace,
+    controlPlace,
+    entityReadings,
+
+    selected: () => sel,
+    select: id => {
+      if (id === sel || (id && !symbol(id))) return;
+      sel = id;
+      notify([KEYS.select]);
+    },
+    selectType: type => {
+      const s = home.symbols.find(x => x.type === type);
+      model.select(s ? s.id : '');
+      return s ? s.id : '';
+    },
+
+    ficha,
+    setFicha,
+    resetFicha: id => {
+      uis.delete(id);
+      fichas.delete(id);
+      notify([KEYS.symbol(id)]);
+    },
+    readTable,
+
+    designKey: id => {
+      const s = symbol(id);
+      return s ? designKeyOf(s, uis.get(id) || {}) : '';
+    },
+    design,
+    setDesign: (key, patch) => {
+      const was = design(key);
+      const d = { ...was, ...(typeof patch === 'function' ? patch(was) : patch) };
+      if (same(d, was)) return;
+      designs.set(key, d);
+      notify([
+        KEYS.control(key),
+        ...(key.startsWith('@') ? [KEYS.symbol(key.slice(1))] : using(key).map(s => KEYS.symbol(s.id))),
+      ]);
+    },
+    copyDesign: (from, to) => {
+      designs.set(to, clone(design(from)));
+      notify([KEYS.control(to), ...using(to).map(s => KEYS.symbol(s.id))]);
+    },
+
+    live: (id, init = {}) => {
+      if (!lives.has(id)) lives.set(id, { ...init });
+      return lives.get(id)!;
+    },
+    setLive: (id, patch) => {
+      const was = lives.get(id) || {};
+      lives.set(id, { ...was, ...(typeof patch === 'function' ? patch(was) : patch) });
+      notify([KEYS.live(id)]);
+    },
+
+    panelOf: id => {
+      const s = symbol(id);
+      return s ? panelView(home, panelRefOf(s), template) : null;
+    },
+    panel: ref => panelView(home, ref, template),
+    setPanelBlocks: (ref, blocks) => {
+      const view = panelView(home, ref, template);
+      if (!view) return;
+      commit(setPanelBlocks(home, ref, typeof blocks === 'function' ? blocks(view.blocks) : blocks));
+    },
+    symbolsWithPanel: ref => symbolsWithPanel(home, ref),
+    symbolsFreeFor: ref => symbolsFreeFor(home, ref),
+    giveOwnPanel: id => {
+      const r = giveOwnPanel(home, id, template, random);
+      commit(r.home);
+      return r.id;
+    },
+    useOn: (id, ref) => {
+      const next = useOn(home, id, ref);
+      if (!next) return false;
+      commit(next);
+      return true;
+    },
+    resetPanel: ref => commit(resetPanel(home, ref, template)),
+    newBlockId: (type, from = 'catalogue', ref) =>
+      blockIdFor(
+        type,
+        from === 'template' ? (ref ? panelView(home, ref, template)?.blocks.map(b => b.id) || [] : []) : blockIds(home),
+        from,
+        random,
+      ),
+    newId: (prefix, taken = []) => randomId(prefix, taken, random),
+
+    resolveKey: (id, key, use = 'block') => keyOn(id, key, use),
+    symbolKeys: id => {
+      const s = home.symbols.find(x => x.id === id);
+      return s ? Object.keys(TYPE_KEYS[s.type] || {}).filter(k => keyOn(id, k, 'block')) : [];
+    },
+    fullKeys: type => [...(FULL_KEYS[type] || [])],
+
+    equipment: () => ha.equipment,
+    emitters: () => emitters(ha.equipment),
+    microphones: () => microphones(ha.equipment),
+    equipmentById: (id, kind = 'emitter') => equipmentById(ha.equipment, id, kind),
+    equipmentSpace: e => equipmentSpace(home, e)?.name || areaName(e.area),
+
+    planSize: () => home.plan.size,
+    images: () => images,
+    background: (dark = false) => backgroundInUse(home, images, dark),
+    symbolAt: (id, view) => {
+      const s = symbol(id);
+      return s ? toView(s.position, view) : null;
+    },
+
+    subscribe: (key, fn) => {
+      if (!subs.has(key)) subs.set(key, new Set());
+      subs.get(key)!.add(fn);
+      return () => void subs.get(key)?.delete(fn);
+    },
+  };
+  return model;
+}

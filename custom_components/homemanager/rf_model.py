@@ -5,7 +5,10 @@ identical for all its buttons lives on the remote: which transmitter reaches
 the equipment, the RCSwitch protocol, the code length, the pulse length and how
 the burst is sent (repeats and the wait between frames).
 
-- A button is a name, an optional icon and its code. It has no fixed meaning.
+- A button is a name, an optional icon and its code, and optionally its function
+  (`fn`, docs/app-schema.md): what it does, so the new program's keys find it. A
+  button with a role in a part takes its function from the role unless it has
+  its own (controls.py lists both).
 - A part is what Home Assistant sees: a fan or a light built from some of the
   buttons, each with a role inside that part ("off" of the light is not "off"
   of the fan). Buttons outside every part become button entities.
@@ -24,15 +27,18 @@ import hashlib
 import re
 from typing import Any
 
+from .app_validation import is_button_function
+from .control_revision import stored
 from .model import ModelError
-from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_ids
+from .piece_look import BLOCK_SLOTS, LookError, check_piece, inputs, wanted_function, wanted_ids
 from .rf_codec import MAX_BITS, MIN_BITS, PROTOCOLS
 
-ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-CODE = re.compile(r"^[01]+$")
-ICON = re.compile(r"^mdi:[a-z0-9-]{1,64}$")
+# Always used with `fullmatch`: `match` with `$` would take a value with a newline at its end.
+ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+CODE = re.compile(r"[01]+")
+ICON = re.compile(r"mdi:[a-z0-9-]{1,64}")
 # Node names of ESPHome devices (they prefix the device's action names).
-TRANSMITTER = re.compile(r"^[a-z0-9_]{1,64}$")
+TRANSMITTER = re.compile(r"[a-z0-9_]{1,64}")
 MAX_REMOTES = 64
 MAX_BUTTONS = 64
 MAX_PARTS = 8
@@ -80,15 +86,30 @@ def _optional_text(value: Any, name: str, limit: int) -> str | None:
 def _icon(value: Any) -> str | None:
     if value is None or value == "":
         return None
-    if not isinstance(value, str) or not ICON.match(value):
+    if not isinstance(value, str) or not ICON.fullmatch(value):
         raise ModelError("invalid_rf", "icon must look like mdi:name")
     return value
 
 
 def _id(value: Any, name: str, error: str = "invalid_rf") -> str:
-    if not isinstance(value, str) or not ID.match(value):
+    if not isinstance(value, str) or not ID.fullmatch(value):
         raise ModelError(error, f"{name} must be lowercase letters, digits, '-' or '_'")
     return value
+
+
+def _function(value: Any) -> str | None:
+    """A button's function as given: None or '' is none, else one of the schema's catalogue
+    (app_validation.BUTTON_FUNCTIONS)."""
+    if value is None or value == "":
+        return None
+    if not is_button_function(value):
+        raise ModelError("invalid_function", "a button's function must be one of the schema's (docs/app-schema.md)")
+    return value
+
+
+def _stored_function(value: Any) -> str | None:
+    """A stored function: one the catalogue does not have is dropped, so the control still loads."""
+    return value if is_button_function(value) else None
 
 
 def _int(value: Any, name: str, low: int, high: int, error: str = "invalid_rf") -> int:
@@ -115,9 +136,14 @@ class Button:
     name: str
     code: str
     icon: str | None = None
+    # What the button does (docs/app-schema.md); None while it has no function of its own.
+    fn: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "code": self.code, "icon": self.icon}
+        data = {"name": self.name, "code": self.code, "icon": self.icon}
+        if self.fn is not None:
+            data["fn"] = self.fn
+        return data
 
     def public(self) -> dict[str, Any]:
         return {"id": self.button_id, "name": self.name, "icon": self.icon, "fingerprint": fingerprint(self.code)}
@@ -336,6 +362,8 @@ class Remote:
     buttons: dict[str, Button] = field(default_factory=dict)
     parts: dict[str, Part] = field(default_factory=dict)
     layout: list[dict[str, Any]] | None = None
+    # Revision (control_revision.py): when this remote last changed; None until it does.
+    updated_at: str | None = None
 
     @classmethod
     def from_input(cls, remote_id: str, raw: dict[str, Any], previous: Remote | None = None) -> Remote:
@@ -359,12 +387,13 @@ class Remote:
             buttons=dict(previous.buttons) if previous else {},
             parts=dict(previous.parts) if previous else {},
             layout=previous.layout if previous else None,
+            updated_at=previous.updated_at if previous else None,
         )
         remote.validate()
         return remote
 
     def validate(self) -> None:
-        if not isinstance(self.transmitter, str) or not TRANSMITTER.match(self.transmitter):
+        if not isinstance(self.transmitter, str) or not TRANSMITTER.fullmatch(self.transmitter):
             raise ModelError("invalid_rf", "transmitter must be an ESPHome device name")
         if self.protocol not in PROTOCOLS:
             raise ModelError("invalid_rf", f"protocol must be one of {sorted(PROTOCOLS)}")
@@ -385,13 +414,14 @@ class Remote:
         self.layout = validate_layout(self.layout, self.buttons)
 
     def check_code(self, code: Any) -> str:
-        if not isinstance(code, str) or not CODE.match(code) or len(code) != self.nbits:
+        if not isinstance(code, str) or not CODE.fullmatch(code) or len(code) != self.nbits:
             # Changing the code length of a remote with buttons lands here too.
             raise ModelError("invalid_code", f"codes of this remote are {self.nbits} bits")
         return code
 
     def put_button(self, button_id: str | None, raw: dict[str, Any], code: str | None, role: dict[str, Any] | None = None) -> Button:
-        """Creates or edits a button; `role` optionally gives it a role in a part."""
+        """Creates or edits a button; `role` optionally gives it a role in a part. `fn` left out keeps the
+        button's function; a new button the canvas waited for takes the function it waited with."""
         previous = self.buttons.get(button_id) if button_id else None
         if button_id and previous is None:
             raise ModelError("button_not_found", "unknown button")
@@ -400,11 +430,17 @@ class Remote:
             raise ModelError("invalid_code", "a new button needs a captured code")
         if previous is None and len(self.buttons) >= MAX_BUTTONS:
             raise ModelError("too_many_buttons", f"a remote holds at most {MAX_BUTTONS} buttons")
+        new_id = button_id or slug(name, set(self.buttons))
+        if "fn" in raw:
+            fn = _function(raw["fn"])
+        else:
+            fn = previous.fn if previous else wanted_function(self.layout, new_id)
         button = Button(
-            button_id=button_id or slug(name, set(self.buttons)),
+            button_id=new_id,
             name=name,
             code=self.check_code(code) if code is not None else previous.code,  # type: ignore[union-attr]
             icon=_icon(raw["icon"]) if "icon" in raw else previous.icon if previous else None,
+            fn=fn,
         )
         part = None
         if role is not None:
@@ -459,12 +495,15 @@ class Remote:
         return {"name": self.name, "icon": self.icon, "description": self.description, **self.settings()}
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             **self._about(),
             "buttons": {key: button.as_dict() for key, button in self.buttons.items()},
             "parts": {key: part.as_dict() for key, part in self.parts.items()},
             "layout": self.layout,
         }
+        if self.updated_at is not None:
+            data["updated_at"] = self.updated_at
+        return data
 
     def public(self) -> dict[str, Any]:
         return {
@@ -483,9 +522,11 @@ class Remote:
             icon=_icon(raw.get("icon")),
             description=_optional_text(raw.get("description"), "description", MAX_DESCRIPTION),
             measured_pulse_us=raw.get("measured_pulse_us"),
-            buttons={_id(key, "button id"): Button(key, _text(item["name"], "name"), item["code"], _icon(item.get("icon"))) for key, item in raw.get("buttons", {}).items()},
+            buttons={_id(key, "button id"): Button(key, _text(item["name"], "name"), item["code"], _icon(item.get("icon")),
+                                                   _stored_function(item.get("fn"))) for key, item in raw.get("buttons", {}).items()},
             parts={key: Part.from_dict(key, item) for key, item in (raw.get("parts") or {}).items()},
             layout=raw.get("layout"),
+            updated_at=stored(raw.get("updated_at")),
             **{key: raw[key] for key in ("transmitter", "protocol", "nbits", "pulse_us", "repeats", "wait_us")},
         )
         remote.validate()
@@ -524,7 +565,7 @@ class Library:
         raw = source.as_dict()
         raw["name"] = name
         if transmitter is not None:
-            if not isinstance(transmitter, str) or not TRANSMITTER.match(transmitter):
+            if not isinstance(transmitter, str) or not TRANSMITTER.fullmatch(transmitter):
                 raise ModelError("invalid_rf", "transmitter must be an ESPHome device name")
             raw["transmitter"] = transmitter
         remote = Remote.from_dict(new_id, raw)
@@ -532,7 +573,7 @@ class Library:
         return remote
 
     def set_default_receiver(self, node: str | None) -> None:
-        if node is not None and (not isinstance(node, str) or not TRANSMITTER.match(node)):
+        if node is not None and (not isinstance(node, str) or not TRANSMITTER.fullmatch(node)):
             raise ModelError("invalid_rf", "receiver must be an ESPHome device name")
         self.default_receiver = node
 

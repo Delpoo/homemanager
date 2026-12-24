@@ -17,10 +17,12 @@ concurrency:
   group: foundation-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  foundation:
-    name: foundation
+  build:
+    name: check, build and package
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
+    outputs:
+      browser-tests: ${{ steps.count.outputs.total }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,10 +41,14 @@ jobs:
         run: npm run check
       - name: Build HomeManager bundle
         run: npm run build
-      - name: Install Chromium for synthetic browser checks
-        run: npx playwright install chromium
-      - name: Validate frontend in desktop and mobile browsers
-        run: npm run test:browser
+      # every browser test of every project, counted once here: the shards' results must add up to it
+      - name: Count the browser tests
+        id: count
+        run: |
+          total=$(npx playwright test --list | sed -n 's/^Total: \([0-9][0-9]*\) tests\? in .*/\1/p')
+          test -n "$total" && test "$total" -gt 0
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+          echo "$total browser tests"
       - name: Audit all dependencies
         if: always() && steps.install.outcome == 'success'
         run: npm audit --audit-level=high
@@ -58,6 +64,85 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
+  browser:
+    # the browser suites in desktop, mobile and the published panel, in four parts at once: in one job they took
+    # 20 of 30 minutes in stage 2. Playwright splits them by file; each part runs its tests in order, as before
+    name: browser (part ${{ matrix.shard }} of 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies without lifecycle scripts
+        run: npm ci --ignore-scripts
+      - name: Build HomeManager bundle
+        run: npm run build
+      - name: Install Chromium for synthetic browser checks
+        run: npx playwright install chromium
+      - name: Validate frontend in desktop and mobile browsers
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: .work/browser-results.json
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=list,json
+      # a part that ran nothing, or only skipped tests, is not a pass
+      - name: Count this part's tests
+        if: always()
+        run: |
+          test -s .work/browser-results.json
+          jq -c '.stats | {expected, flaky, skipped, unexpected}' .work/browser-results.json | tee .work/browser-part-${{ matrix.shard }}.json
+          jq -e '.stats.expected + .stats.flaky > 0 and .stats.unexpected == 0' .work/browser-results.json > /dev/null
+      - name: Keep this part's count
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-part-${{ matrix.shard }}-${{ github.run_id }}
+          path: .work/browser-part-${{ matrix.shard }}.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  # the check main requires by name: green only when the build and every part passed, and the parts together ran
+  # each browser test exactly once
+  foundation:
+    name: foundation
+    needs: [build, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          BUILD: ${{ needs.build.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "build: $BUILD, browser: $BROWSER"
+          test "$BUILD" = success && test "$BROWSER" = success
+      - name: Fetch the parts' counts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: browser-part-*-${{ github.run_id }}
+          path: parts
+          merge-multiple: true
+      - name: The parts ran every browser test once
+        env:
+          TOTAL: ${{ needs.build.outputs.browser-tests }}
+        run: |
+          ls parts
+          test "$(ls parts/browser-part-*.json | wc -l)" -eq 4
+          ran=$(jq -s 'map(.expected + .flaky + .skipped + .unexpected) | add' parts/browser-part-*.json)
+          skipped=$(jq -s 'map(.skipped) | add' parts/browser-part-*.json)
+          echo "listed $TOTAL, ran $ran ($skipped skipped)"
+          test -n "$TOTAL" && test "$ran" -eq "$TOTAL"
   integration:
     name: integration (HA ${{ matrix.ha }})
     runs-on: ubuntu-latest

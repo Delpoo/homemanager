@@ -1,0 +1,8 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Already configured",
+      "yaml_only": "hm_fake is configured in configuration.yaml."
+    }
+  }
+}

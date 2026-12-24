@@ -394,7 +394,7 @@ export function rfRemoteSource(this: HomeManagerCard, d: Device) {
     : undefined;
 }
 
-/** «It won't arrive today: Athom A is offline» — the RF emitter of a remote, when it is offline. */
+/** «It won't arrive today: Emisor 1 is offline» — the RF emitter of a remote, when it is offline. */
 async function offlineEmitter(hass: NonNullable<HomeManagerCard['_hass']>, remoteId: string): Promise<string | null> {
   const [library, devices] = await Promise.all([rf.library(hass), rf.devices(hass)]);
   const transmitter = library.remotes.find(remote => remote.id === remoteId)?.transmitter;

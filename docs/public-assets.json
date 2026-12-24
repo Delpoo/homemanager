@@ -3562,6 +3562,27 @@
       "review": "fictional-only",
       "reviewDate": "2026-11-03",
       "sha256": "713cc5804073cd41fefe8ca623a4a86027b49b26b1f6b875105d49b1bcd1080b"
+    },
+    {
+      "path": "tests/fixtures/plan-images/ground-floor-light.png",
+      "source": "tests/fixtures/plan-images/make.mjs",
+      "review": "fictional-only",
+      "reviewDate": "2026-12-23",
+      "sha256": "3ceb167af888351023d0560389544332a77d6d54171631c64f3ead6881c33c11"
+    },
+    {
+      "path": "tests/fixtures/plan-images/ground-floor-dark.png",
+      "source": "tests/fixtures/plan-images/make.mjs",
+      "review": "fictional-only",
+      "reviewDate": "2026-12-23",
+      "sha256": "6aec3f7c7eaa246ba6d325fe83d69eebffabb3e52f381ed4f5aebb2c94269126"
+    },
+    {
+      "path": "tests/fixtures/plan-images/sketch-light.svg",
+      "source": "tests/fixtures/plan-images/make.mjs",
+      "review": "fictional-only",
+      "reviewDate": "2026-12-23",
+      "sha256": "04372da0a0909892a7d5741297228483f4e91db26eed56c08f718e3c944577d3"
     }
   ]
 }

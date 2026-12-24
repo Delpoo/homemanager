@@ -2,6 +2,7 @@ import { showSection, openSettings } from '../browser/shell-helpers.mjs';
 import { chromium, expect } from '@playwright/test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 
 const credentials = JSON.parse(readFileSync(process.env.HM_E2E_CREDENTIALS, 'utf8'));
 const base = credentials.hassUrl;
@@ -65,6 +66,10 @@ const config = {
   panels: {},
   stateSources: {},
 };
+// Re-runnable by hand on the same disposable instance: the test home of a previous run leaves first.
+const previous = await ws({ type: 'homemanager/home/get', home_id: 'e2e-redesign' }).catch(() => null);
+if (previous)
+  await ws({ type: 'homemanager/home/delete', home_id: 'e2e-redesign', expected_revision: previous.revision });
 await ws({ type: 'homemanager/home/save', home_id: 'e2e-redesign', expected_revision: null, configuration: config });
 const state = await fetch(base + '/api/states/sensor.e2e_temperature', {
   method: 'POST',
@@ -88,7 +93,6 @@ await context.addInitScript(
       'hassTokens',
       JSON.stringify({ ...tokens, hassUrl, clientId, expires: Date.now() + tokens.expires_in * 1000 }),
     );
-    localStorage.setItem('homemanager-app-home', 'e2e-redesign');
   },
   [credentials.tokens, base, credentials.clientId],
 );
@@ -137,13 +141,123 @@ page.on('pageerror', error => {
 mkdirSync('.work/e2e-redesign', { recursive: true });
 try {
   await ws({ type: 'get_services' });
+  // The sidebar panel is the new interface (src/hm-ui, its own bundle). Until it reads the home (stages 3 and 4),
+  // this checks it starts in the real HA frontend, takes its place on every screen and follows Back.
   await page.goto(base + '/homemanager');
-  await expect(page.locator('homemanager-app')).toBeVisible({ timeout: 60000 });
-  const confirmation = page.getByRole('button', { name: 'Confirmar', exact: true });
-  if (await confirmation.isVisible().catch(() => false)) await confirmation.click();
-  const card = page.locator('homemanager-app homemanager-card');
+  const app = page.locator('homemanager-app');
+  await expect(app).toBeVisible({ timeout: 60000 });
+  // HA 2026.10 asks to confirm a non-default HTTP port on a fresh instance (its own dialog).
+  for (const name of ['Confirmar', 'Confirm']) {
+    const confirmation = page.getByRole('button', { name, exact: true });
+    if (await confirmation.isVisible({ timeout: 3000 }).catch(() => false)) await confirmation.click();
+  }
+  await expect.poll(() => app.evaluate(el => !!el.mounted?.api), { timeout: 60000 }).toBe(true);
+  const panelUrl = await page.evaluate(
+    () => document.querySelector('home-assistant').hass.panels.homemanager.config._panel_custom.module_url,
+  );
+  assert.match(panelUrl, /^\/homemanager_files\/homemanager-app\.js\?v=/);
+  // The panel HA serves is the one this copy built (scripts/build.mjs copies it into the integration). Its
+  // fingerprint goes in the log, so a run says which build it checked.
+  const fingerprint = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  const served = fingerprint(Buffer.from(await (await fetch(base + panelUrl)).arrayBuffer()));
+  console.log(`Panel bundle served by Home Assistant: ${served}`);
+  assert.equal(
+    served,
+    fingerprint(readFileSync('custom_components/homemanager/frontend/homemanager-app.js')),
+    'Home Assistant serves the panel this copy built',
+  );
+  const place = () =>
+    app.evaluate(el => {
+      const deep = sel => {
+        const queue = [document];
+        while (queue.length) {
+          const root = queue.shift();
+          const hit = root.querySelector(sel);
+          if (hit) return hit;
+          for (const node of root.querySelectorAll('*')) if (node.shadowRoot) queue.push(node.shadowRoot);
+        }
+        return null;
+      };
+      const box = el.getBoundingClientRect();
+      const sidebar = deep('ha-sidebar')?.getBoundingClientRect();
+      const doc = el.shadowRoot.querySelector('.hm-doc');
+      return {
+        screen: el.mounted.api.screen(),
+        left: Math.round(box.left),
+        sidebarRight: sidebar && sidebar.width && sidebar.right > 0 ? Math.round(sidebar.right) : 0,
+        fills:
+          Math.round(box.right) === innerWidth && Math.round(box.top) === 0 && Math.round(box.bottom) === innerHeight,
+        sideways: document.scrollingElement.scrollWidth > innerWidth || doc.scrollWidth > doc.clientWidth + 1,
+        menu: !!el.shadowRoot.querySelector('#ha-menu'),
+      };
+    });
+  for (const screen of ['uso', 'ficha', 'controles', 'disenador', 'paneles', 'ajustes']) {
+    await app.evaluate((el, screen) => el.mounted.api.tab(screen), screen);
+    const at = await place();
+    assert.equal(at.screen, screen);
+    // HA's sidebar has a 1 px border on its right: the panel starts there.
+    assert.ok(
+      at.sidebarRight > 0 && Math.abs(at.left - at.sidebarRight) <= 1 && at.fills && !at.sideways,
+      JSON.stringify(at),
+    );
+  }
+  console.log('ok: the sidebar panel runs its own bundle and takes its place on every screen');
+  // Back of the browser goes back one step of the interface and stays in HomeManager.
+  await app.evaluate(el => el.mounted.api.tab('uso'));
+  await app.evaluate(el => el.shadowRoot.querySelector('#top-gear').click());
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#hm/ajustes');
+  await page.goBack();
+  await expect.poll(() => app.evaluate(el => el.mounted.api.screen())).toBe('uso');
+  assert.equal(new URL(page.url()).pathname, '/homemanager');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await place()).menu).toBe(true);
+  const phone = await place();
+  assert.ok(phone.left === 0 && phone.fills && !phone.sideways, JSON.stringify(phone));
+  await page.screenshot({ path: '.work/e2e-redesign/panel-mobile.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  assert.deepEqual(errors, []);
+  console.log('ok: Back walks the panel and a phone gets HA’s menu button, with no errors');
+  // The card stays the published piece for dashboards (dist/homemanager.js): the checks of the plan, its editor and
+  // Now run on it, on a dashboard, with the integration's «load on all pages» option.
+  const entry = (await ws({ type: 'config_entries/get', domain: 'homemanager' }))[0];
+  const post = async (path, body) => {
+    const reply = await fetch(base + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + credentials.tokens.access_token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.ok(reply.ok, path + ': ' + reply.status);
+    return reply.json();
+  };
+  const flow = await post('/api/config/config_entries/options/flow', { handler: entry.entry_id });
+  const done = await post('/api/config/config_entries/options/flow/' + flow.flow_id, {
+    viewer_user_ids: [],
+    load_on_all_pages: true,
+  });
+  assert.equal(done.type, 'create_entry');
+  if (!(await ws({ type: 'lovelace/dashboards/list' })).some(item => item.url_path === 'e2e-plano'))
+    await ws({
+      type: 'lovelace/dashboards/create',
+      url_path: 'e2e-plano',
+      title: 'E2E plano',
+      mode: 'storage',
+      require_admin: false,
+      show_in_sidebar: true,
+    });
+  await ws({
+    type: 'lovelace/config/save',
+    url_path: 'e2e-plano',
+    config: {
+      title: 'E2E',
+      views: [
+        { title: 'Plano', cards: [{ type: 'custom:homemanager-card', card_id: 'plano', home_id: 'e2e-redesign' }] },
+      ],
+    },
+  });
+  await page.goto(base + '/e2e-plano/0');
+  const card = page.locator('homemanager-card');
   await expect(card.locator('[data-id=lamp] .primary')).toBeVisible({ timeout: 60000 });
-  await expect.poll(() => page.locator('homemanager-app').evaluate(app => app.hass?.user?.is_admin)).toBe(true);
+  await expect.poll(() => page.evaluate(() => document.querySelector('home-assistant').hass.user.is_admin)).toBe(true);
   console.log('ok: legacy plan loads from actual persistent HA storage');
   await card.getByRole('button', { name: /^(Editar plano|Edit plan)$/ }).click();
   await openSettings(card);
@@ -235,7 +349,11 @@ try {
   assert.deepEqual(errors, []);
   console.log('All disposable Home Assistant redesign end-to-end checks passed.');
 } catch (error) {
-  console.log('Disposable HA server log:', readFileSync('.work/disposable-ha/process.log', 'utf8').slice(-16000));
+  try {
+    console.log('Disposable HA server log:', readFileSync('.work/disposable-ha/process.log', 'utf8').slice(-16000));
+  } catch {
+    /* Run by hand against another disposable folder. */
+  }
   console.log(
     'Frontend diagnostics:',
     JSON.stringify({

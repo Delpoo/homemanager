@@ -107,51 +107,54 @@ async function setup(page) {
 }
 const card = page => page.locator('homemanager-card').first();
 
-test('New home can be cancelled or left through Plan without losing the previous home or its draft', async ({
-  page,
-}) => {
-  await setup(page);
-  await page.evaluate(() => {
-    window.homeServer.put('casa', window.homeServer.base, 'Casa de prueba');
-    const app = document.createElement('homemanager-app');
-    document.querySelector('#mount').replaceChildren(app);
-    app.hass = window.testHarness.hass;
+test.describe('the panel before stage 1 (on the test build)', () => {
+  test.use({ cardBuild: 'old-panel' });
+  test('New home can be cancelled or left through Plan without losing the previous home or its draft', async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(() => {
+      window.homeServer.put('casa', window.homeServer.base, 'Casa de prueba');
+      const app = document.createElement('homemanager-app');
+      document.querySelector('#mount').replaceChildren(app);
+      app.hass = window.testHarness.hass;
+    });
+    const app = page.locator('homemanager-app');
+    const homeCard = app.locator('homemanager-card');
+    await openCardMenu(page);
+    await homeCard.getByRole('button', { name: 'Editar plano', exact: true }).click();
+    await homeCard.getByRole('button', { name: 'Luz de prueba', exact: true }).click();
+    await homeCard.getByLabel('Nombre del dispositivo', { exact: true }).fill('Borrador conservado');
+    await homeCard.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
+    await page.evaluate(() => {
+      window.previousHomeCard = document.querySelector('homemanager-app').shadowRoot.querySelector('homemanager-card');
+    });
+    // New home lives in Settings › Homes; leaving it is Cancel or the ← of the bar (#70).
+    for (const exit of ['Cancelar', 'Volver']) {
+      const settings = homeCard.getByRole('region', { name: 'Configuración', exact: true });
+      if (!(await settings.isVisible())) await openSettings(homeCard);
+      await openFirstSection(page);
+      await showSection(homeCard.locator('homemanager-editor'), 'homes-section');
+      await homeCard.getByRole('button', { name: 'Nuevo hogar', exact: true }).click();
+      await expect(app.getByLabel('Nombre del hogar', { exact: true })).toBeVisible();
+      await app.getByLabel('Nombre del hogar', { exact: true }).fill('sin-crear');
+      await expect(homeCard).toBeHidden();
+      await app.getByRole('button', { name: exit, exact: true }).click();
+      await expect(app.getByLabel('Nombre del hogar', { exact: true })).toBeHidden();
+      await expect(homeCard).toBeVisible();
+      expect(
+        await page.evaluate(
+          () =>
+            document.querySelector('homemanager-app').shadowRoot.querySelector('homemanager-card') ===
+            window.previousHomeCard,
+        ),
+      ).toBe(true);
+      expect(await homeCard.evaluate(el => el.getDraftConfiguration().catalog.devices[0].display.label)).toBe(
+        'Borrador conservado',
+      );
+    }
+    expect(await page.evaluate(() => window.homeServer.homes.has('sin-crear'))).toBe(false);
   });
-  const app = page.locator('homemanager-app');
-  const homeCard = app.locator('homemanager-card');
-  await openCardMenu(page);
-  await homeCard.getByRole('button', { name: 'Editar plano', exact: true }).click();
-  await homeCard.getByRole('button', { name: 'Luz de prueba', exact: true }).click();
-  await homeCard.getByLabel('Nombre del dispositivo', { exact: true }).fill('Borrador conservado');
-  await homeCard.getByRole('button', { name: /^(Guardar dispositivo|Listo)$/, exact: true }).click();
-  await page.evaluate(() => {
-    window.previousHomeCard = document.querySelector('homemanager-app').shadowRoot.querySelector('homemanager-card');
-  });
-  // New home lives in Settings › Homes; leaving it is Cancel or the ← of the bar (#70).
-  for (const exit of ['Cancelar', 'Volver']) {
-    const settings = homeCard.getByRole('region', { name: 'Configuración', exact: true });
-    if (!(await settings.isVisible())) await openSettings(homeCard);
-    await openFirstSection(page);
-    await showSection(homeCard.locator('homemanager-editor'), 'homes-section');
-    await homeCard.getByRole('button', { name: 'Nuevo hogar', exact: true }).click();
-    await expect(app.getByLabel('Nombre del hogar', { exact: true })).toBeVisible();
-    await app.getByLabel('Nombre del hogar', { exact: true }).fill('sin-crear');
-    await expect(homeCard).toBeHidden();
-    await app.getByRole('button', { name: exit, exact: true }).click();
-    await expect(app.getByLabel('Nombre del hogar', { exact: true })).toBeHidden();
-    await expect(homeCard).toBeVisible();
-    expect(
-      await page.evaluate(
-        () =>
-          document.querySelector('homemanager-app').shadowRoot.querySelector('homemanager-card') ===
-          window.previousHomeCard,
-      ),
-    ).toBe(true);
-    expect(await homeCard.evaluate(el => el.getDraftConfiguration().catalog.devices[0].display.label)).toBe(
-      'Borrador conservado',
-    );
-  }
-  expect(await page.evaluate(() => window.homeServer.homes.has('sin-crear'))).toBe(false);
 });
 
 test("an integration-backed card loads its home and follows other editors' revisions", async ({ page }) => {
@@ -327,69 +330,75 @@ test('the card editor moves an inline plan into the integration and keeps only t
   expect(await page.evaluate(() => window.homeServer.homes.get('casa').revision)).toBe(1);
 });
 
-test('the sidebar panel lists homes, lets an administrator start one and hosts the card', async ({ page }) => {
-  await setup(page);
-  await page.evaluate(async () => {
-    await customElements.whenDefined('homemanager-app');
-    const app = document.createElement('homemanager-app');
-    app.narrow = true;
-    document.querySelector('#mount').replaceChildren(app);
-    app.hass = window.testHarness.hass;
-    window.app = app;
+test.describe('the panel before stage 1 (on the test build)', () => {
+  test.use({ cardBuild: 'old-panel' });
+  test('the sidebar panel lists homes, lets an administrator start one and hosts the card', async ({ page }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      await customElements.whenDefined('homemanager-app');
+      const app = document.createElement('homemanager-app');
+      app.narrow = true;
+      document.querySelector('#mount').replaceChildren(app);
+      app.hass = window.testHarness.hass;
+      window.app = app;
+    });
+    const app = page.locator('homemanager-app');
+    await expect(app.getByText('Todavía no hay hogares')).toBeVisible();
+    await app.getByLabel('Nombre del hogar', { exact: true }).fill('mi-casa');
+    await app.getByRole('button', { name: 'Crear hogar', exact: true }).click();
+    await expect(app.locator('homemanager-card').locator('.shell > .status')).toContainText(
+      '«mi-casa» todavía no existe',
+    );
+    // A home created elsewhere appears after a refresh, with the remembered choice.
+    await page.evaluate(() => {
+      window.homeServer.put('mi-casa', window.homeServer.base, 'Mi casa');
+      window.homeServer.put('otra', window.homeServer.base, 'Otra');
+      const app = document.createElement('homemanager-app');
+      document.querySelector('#mount').replaceChildren(app);
+      app.hass = window.testHarness.hass;
+    });
+    await expect(app.locator('homemanager-card').locator('h1')).toHaveText('Mi casa');
+    // Homes are chosen in Settings › Homes (#70).
+    await app.locator('homemanager-card .hm-tools [data-command=configuration]').click();
+    await showSection(app.locator('homemanager-editor'), 'homes-section');
+    await expect(app.getByLabel('Hogar que se muestra', { exact: true })).toHaveValue('mi-casa');
+    await app.locator('homemanager-editor homemanager-task-screen.settings-dialog .task-close').click();
+    await expect(
+      app.locator('homemanager-card').getByRole('button', { name: 'Luz de prueba', exact: true }),
+    ).toBeVisible();
+    const toggled = page.evaluate(
+      () => new Promise(resolve => document.addEventListener('hass-toggle-menu', () => resolve(true), { once: true })),
+    );
+    await page.evaluate(() => {
+      document.querySelector('homemanager-app').narrow = true;
+    });
+    await app.getByRole('button', { name: 'Menú de Home Assistant', exact: true }).click();
+    expect(await toggled).toBe(true);
   });
-  const app = page.locator('homemanager-app');
-  await expect(app.getByText('Todavía no hay hogares')).toBeVisible();
-  await app.getByLabel('Nombre del hogar', { exact: true }).fill('mi-casa');
-  await app.getByRole('button', { name: 'Crear hogar', exact: true }).click();
-  await expect(app.locator('homemanager-card').locator('.shell > .status')).toContainText(
-    '«mi-casa» todavía no existe',
-  );
-  // A home created elsewhere appears after a refresh, with the remembered choice.
-  await page.evaluate(() => {
-    window.homeServer.put('mi-casa', window.homeServer.base, 'Mi casa');
-    window.homeServer.put('otra', window.homeServer.base, 'Otra');
-    const app = document.createElement('homemanager-app');
-    document.querySelector('#mount').replaceChildren(app);
-    app.hass = window.testHarness.hass;
-  });
-  await expect(app.locator('homemanager-card').locator('h1')).toHaveText('Mi casa');
-  // Homes are chosen in Settings › Homes (#70).
-  await app.locator('homemanager-card .hm-tools [data-command=configuration]').click();
-  await showSection(app.locator('homemanager-editor'), 'homes-section');
-  await expect(app.getByLabel('Hogar que se muestra', { exact: true })).toHaveValue('mi-casa');
-  await app.locator('homemanager-editor homemanager-task-screen.settings-dialog .task-close').click();
-  await expect(
-    app.locator('homemanager-card').getByRole('button', { name: 'Luz de prueba', exact: true }),
-  ).toBeVisible();
-  const toggled = page.evaluate(
-    () => new Promise(resolve => document.addEventListener('hass-toggle-menu', () => resolve(true), { once: true })),
-  );
-  await page.evaluate(() => {
-    document.querySelector('homemanager-app').narrow = true;
-  });
-  await app.getByRole('button', { name: 'Menú de Home Assistant', exact: true }).click();
-  expect(await toggled).toBe(true);
 });
 
-test('storage maintenance requires explicit confirmation before purging retained history', async ({ page }) => {
-  await setup(page);
-  await page.evaluate(() => {
-    const app = document.createElement('homemanager-app');
-    document.querySelector('#mount').replaceChildren(app);
-    app.hass = window.testHarness.hass;
+test.describe('the panel before stage 1 (on the test build)', () => {
+  test.use({ cardBuild: 'old-panel' });
+  test('storage maintenance requires explicit confirmation before purging retained history', async ({ page }) => {
+    await setup(page);
+    await page.evaluate(() => {
+      const app = document.createElement('homemanager-app');
+      document.querySelector('#mount').replaceChildren(app);
+      app.hass = window.testHarness.hass;
+    });
+    const app = page.locator('homemanager-app');
+    // Without a home, ⚙ still reaches Storage (#70).
+    await app.locator('.hm-tools [data-command=configuration]').click();
+    const dialog = app.getByRole('region', { name: 'Configuración', exact: true });
+    await expect(dialog.getByText('deleted-home', { exact: false })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Eliminar historial', exact: true }).click();
+    await app.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
+    expect(await page.evaluate(() => window.homeServer.retained.has('deleted-home'))).toBe(true);
+    await dialog.getByRole('button', { name: 'Eliminar historial', exact: true }).click();
+    await app.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Eliminar historial', exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => window.homeServer.retained.has('deleted-home'))).toBe(false);
   });
-  const app = page.locator('homemanager-app');
-  // Without a home, ⚙ still reaches Storage (#70).
-  await app.locator('.hm-tools [data-command=configuration]').click();
-  const dialog = app.getByRole('region', { name: 'Configuración', exact: true });
-  await expect(dialog.getByText('deleted-home', { exact: false })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Eliminar historial', exact: true }).click();
-  await app.getByRole('dialog').getByRole('button', { name: 'Cancelar', exact: true }).click();
-  expect(await page.evaluate(() => window.homeServer.retained.has('deleted-home'))).toBe(true);
-  await dialog.getByRole('button', { name: 'Eliminar historial', exact: true }).click();
-  await app.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Eliminar historial', exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => window.homeServer.retained.has('deleted-home'))).toBe(false);
 });
 
 // Synthetic drawings: the same plan with a mark that changes no zone, and without a zone.

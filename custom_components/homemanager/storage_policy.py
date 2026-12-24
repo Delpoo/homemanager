@@ -5,10 +5,12 @@ import json
 import re
 from typing import Any
 
-from .const import MAX_PLAN_STORES, MAX_TOTAL_STORAGE_BYTES, PLAN_STORAGE_KEY_PREFIX, STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
+from .const import APP_HOME_STORAGE_KEY_PREFIX, APP_STORAGE_KEY, IMAGE_STORAGE_KEY_PREFIX, MAX_PLAN_STORES, MAX_TOTAL_STORAGE_BYTES, PLAN_STORAGE_KEY_PREFIX, STORAGE_KEY, STORAGE_MINOR_VERSION, STORAGE_VERSION
 from .errors import ModelError
 
 SAFE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
+# Stores named by an id: plan histories, plan images and the homes of the new program (app_homes.py).
+ID_PREFIXES = (PLAN_STORAGE_KEY_PREFIX, IMAGE_STORAGE_KEY_PREFIX, APP_HOME_STORAGE_KEY_PREFIX)
 
 
 def encoded_size(data: Any) -> int:
@@ -26,9 +28,9 @@ def disk_sizes(directory: Path) -> dict[str, int]:
         return sizes
     for file in directory.iterdir():
         name = file.name
-        prefix = "homemanager.images." if name.startswith("homemanager.images.") else PLAN_STORAGE_KEY_PREFIX
-        home_id = name.removeprefix(prefix)
-        if name != STORAGE_KEY and not (name.startswith((PLAN_STORAGE_KEY_PREFIX, "homemanager.images.")) and len(home_id) <= 64 and SAFE_ID.fullmatch(home_id)):
+        prefix = next((prefix for prefix in ID_PREFIXES if name.startswith(prefix)), None)
+        home_id = name.removeprefix(prefix) if prefix else ""
+        if name not in (STORAGE_KEY, APP_STORAGE_KEY) and not (prefix and len(home_id) <= 64 and SAFE_ID.fullmatch(home_id)):
             continue
         if file.is_symlink() or not file.is_file():
             raise ModelError("storage_error", "HomeManager storage requires regular files")
@@ -46,4 +48,9 @@ def check_quota(sizes: dict[str, int]) -> None:
 
 
 def image_bytes(sizes: dict[str, int]) -> int:
-    return sum(size for key, size in sizes.items() if key.startswith("homemanager.images."))
+    return sum(size for key, size in sizes.items() if key.startswith(IMAGE_STORAGE_KEY_PREFIX))
+
+
+def app_home_bytes(sizes: dict[str, int]) -> int:
+    """The homes of the new program: their list and one store per home."""
+    return sum(size for key, size in sizes.items() if key == APP_STORAGE_KEY or key.startswith(APP_HOME_STORAGE_KEY_PREFIX))

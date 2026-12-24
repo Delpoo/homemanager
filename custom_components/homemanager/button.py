@@ -1,4 +1,5 @@
-"""Buttons for RF remote functions that are not part of a fan or light."""
+"""Buttons for RF remote functions that are not part of a fan or light, for learned IR buttons and for
+the buttons of Home Assistant controls (controls.py), so «a button of a control» works in automations."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
+from .controls import DATA_CONTROLS, HmControls
 from .errors import ModelError
 from .ir import DATA_IR, IrManager
 from .ir_model import IrButton
@@ -61,6 +63,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 
     sync_ir()
     entry.async_on_unload(library.subscribe_ir(sync_ir))
+
+    controls: HmControls = hass.data[DATA_CONTROLS]
+    own: dict[str, HaControlButton] = {}
+
+    @callback
+    def sync_controls() -> None:
+        """One entity per button of a Home Assistant control that has an action."""
+        desired = {f"hm:{ident}:{button_id}": (ident, button_id)
+                   for ident, record in controls.records().items() if record["how"] == "ha"
+                   for button_id, button in record["buttons"].items() if "service" in button}
+        added = []
+        for unique_id, (ident, button_id) in desired.items():
+            if unique_id in own:
+                if own[unique_id].hass is not None:
+                    own[unique_id].async_write_ha_state()
+                continue
+            entity = HaControlButton(controls, ident, button_id, unique_id)
+            own[unique_id] = entity
+            added.append(entity)
+        if added:
+            async_add_entities(added)
+        registry = er.async_get(hass)
+        for unique_id in own.keys() - desired.keys():
+            del own[unique_id]
+            if entity_id := registry.async_get_entity_id("button", DOMAIN, unique_id):
+                registry.async_remove(entity_id)
+
+    sync_controls()
+    entry.async_on_unload(controls.subscribe(sync_controls))
 
 
 class RemoteButton(RemoteEntity, ButtonEntity):
@@ -141,5 +172,55 @@ class IrRemoteButton(ButtonEntity):
     async def async_press(self) -> None:
         try:
             self._ir.press(self._remote_id, self._button_id)
+        except ModelError as error:
+            raise HomeAssistantError(str(error)) from None
+
+
+class HaControlButton(ButtonEntity):
+    """A button of a Home Assistant control: pressing it runs its action with the caller's context, so Home
+    Assistant applies the permissions of whoever (or whatever automation) pressed it."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, controls: HmControls, ident: str, button_id: str, unique_id: str) -> None:
+        self._controls = controls
+        self._ident = ident
+        self._button_id = button_id
+        self._attr_unique_id = unique_id
+
+    def _button(self) -> dict[str, Any] | None:
+        record = self._controls.records().get(self._ident)
+        return record["buttons"].get(self._button_id) if record and record["how"] == "ha" else None
+
+    @property
+    def name(self) -> str:
+        button = self._button()
+        return button["name"] if button else self._button_id
+
+    @property
+    def icon(self) -> str | None:
+        button = self._button()
+        return button["icon"] if button else None
+
+    @property
+    def available(self) -> bool:
+        button = self._button()
+        return button is not None and "service" in button
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        record = self._controls.records().get(self._ident)
+        return DeviceInfo(identifiers={(DOMAIN, f"hm:{self._ident}")},
+                          name=record["name"] if record and "name" in record else self._ident,
+                          manufacturer="HomeManager", model="Home Assistant control")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"homemanager_control": f"hm:{self._ident}"}
+
+    async def async_press(self) -> None:
+        try:
+            await self._controls.async_press_entity(self._ident, self._button_id, self._context)
         except ModelError as error:
             raise HomeAssistantError(str(error)) from None

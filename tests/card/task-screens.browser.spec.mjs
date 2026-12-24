@@ -1,8 +1,13 @@
 import { openAdvanced, openFirstSection, showSection, openSettings } from '../browser/shell-helpers.mjs';
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../browser/local-test.mjs';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { setup, ceiling, learnFromEdit } from '../browser/rf-helpers.mjs';
+
+// The settings, task screens and RF editor these tests open belong to the previous sidebar panel, which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
 
 // All application modules and invented HA sessions are served by Playwright,
 // so this suite also works on hosts whose test-server sockets are unavailable.
@@ -16,7 +21,9 @@ test.beforeEach(async ({ page }, info) => {
     const file = path.resolve(root, relative);
     if (
       !file.startsWith(root + path.sep) ||
-      !/^(tests\/browser\/fixtures\/|dist\/|docs\/rediseno\/|\.work\/editor\/|src\/ha\/[a-z-]+\.mjs$)/.test(relative)
+      !/^(tests\/browser\/fixtures\/|dist\/|docs\/rediseno\/|\.work\/(editor|hm-ui)\/|src\/ha\/[a-z-]+\.mjs$)/.test(
+        relative,
+      )
     )
       return route.abort();
     try {

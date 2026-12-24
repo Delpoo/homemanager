@@ -106,12 +106,21 @@ async def read_images(store, scope: str) -> dict:
     cache[key] = data["images"]
     return data["images"]
 
+def _plan_images(configuration: Any) -> list:
+    """What holds a home's images: the plan views of an old home (`planViews`) and the backgrounds of a home
+    of the new program (`plan.backgrounds`, docs/app-schema.md). Both name a light and a dark image."""
+    if not isinstance(configuration, dict):
+        return []
+    views = configuration.get("planViews")
+    plan = configuration.get("plan")
+    backgrounds = plan.get("backgrounds") if isinstance(plan, dict) else None
+    return [*(views if isinstance(views, list) else []), *(backgrounds if isinstance(backgrounds, list) else [])]
+
 def referenced_images(configurations) -> dict[str, set[str]]:
-    """Every image a saved plan still shows, by scope."""
+    """Every image a saved plan still shows, by scope: old homes and homes of the new program alike."""
     used: dict[str, set[str]] = {}
     for configuration in configurations:
-        views = configuration.get("planViews") if isinstance(configuration, dict) else None
-        for view in views if isinstance(views, list) else []:
+        for view in _plan_images(configuration):
             for mode in ("light", "dark"):
                 image = view.get(mode) if isinstance(view, dict) else None
                 if isinstance(image, dict) and isinstance(image.get("scope"), str) and isinstance(image.get("sha256"), str):

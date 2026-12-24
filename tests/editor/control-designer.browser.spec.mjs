@@ -2,6 +2,11 @@ import { test, expect } from '../browser/local-test.mjs';
 import { setup, ceiling, calls, openOnSymbol } from '../browser/rf-helpers.mjs';
 import { openCardMenu } from '../browser/shell-helpers.mjs';
 
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
+
 const pieces = page => page.evaluate(() => window.rfServer.library[0].layout ?? []);
 const last = async page => (await pieces(page)).at(-1);
 /** The draft the editor holds (0.14: nothing is saved until «Guardar»). */
@@ -291,45 +296,48 @@ test('a learned button with the name of a waited one takes its place (0.14)', as
   await expect(designer.locator('[data-draft=save]')).toBeEnabled();
 });
 
-test('HA uses the same editor, keeps the layout with «Guardar» and opens the designed control before folded extras', async ({
-  page,
-}) => {
-  await page.goto('/tests/browser/fixtures/card.html');
-  await page.waitForFunction(() => window.testHarnessReady);
-  const card = page.locator('homemanager-card');
-  await openCardMenu(page);
-  await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
-  await card.locator('[data-id=synthetic-light] .primary').click();
-  const editor = card.locator('homemanager-editor');
-  const control = editor.locator('#device-controls-section');
-  if (!(await control.evaluate(n => n.open))) await control.locator('summary').click();
-  // 0.14 · N: «Editar» on the control's card (Sends via › Home Assistant).
-  await control.locator('.cm-info [data-command=design-open]').click();
-  const designer = editor.locator('homemanager-control-designer');
-  await expect(designer).toBeVisible();
-  await newPiece(designer, 'info', 'title');
-  await designer.locator('[data-step-open=look]').click();
-  const label = designer.locator('[name=widget-label]');
-  await label.fill('Mi control');
-  await label.dispatchEvent('change');
-  await expect(designer.locator('homemanager-rf-remote')).toContainText('Mi control');
-  await designer.locator('[data-steps=accept]').click();
-  await designer.locator('[data-draft=save]').click();
-  await expect(designer.locator('[data-draft=save]')).toBeDisabled();
-  await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
-  await card.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
-  await expect(card.getByRole('button', { name: 'Guardar cambios', exact: true })).toBeDisabled();
-  await page.reload();
-  await page.waitForFunction(() => window.testHarnessReady);
-  await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
-  // 0.15 (P10): the designed control is the Control tab of its screen; readings stay on the Screen tab.
-  const panel = card.locator('homemanager-insights');
-  await expect(panel.locator('.full-control homemanager-rf-remote')).toContainText('Mi control');
-  // 0.15 (mockup v18): the light's design starts from its full control (its switch is there).
-  await expect(panel.locator('.full-control homemanager-rf-remote [data-widget="ha-power"]')).toBeVisible();
-  await panel.getByRole('tab', { name: 'Pantalla' }).click();
-  await expect(panel.locator('.device-content')).toBeVisible();
-  expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
+test.describe('the published card', () => {
+  test.use({ cardBuild: 'published' });
+  test('HA uses the same editor, keeps the layout with «Guardar» and opens the designed control before folded extras', async ({
+    page,
+  }) => {
+    await page.goto('/tests/browser/fixtures/card.html');
+    await page.waitForFunction(() => window.testHarnessReady);
+    const card = page.locator('homemanager-card');
+    await openCardMenu(page);
+    await card.getByRole('button', { name: 'Editar plano', exact: true }).click();
+    await card.locator('[data-id=synthetic-light] .primary').click();
+    const editor = card.locator('homemanager-editor');
+    const control = editor.locator('#device-controls-section');
+    if (!(await control.evaluate(n => n.open))) await control.locator('summary').click();
+    // 0.14 · N: «Editar» on the control's card (Sends via › Home Assistant).
+    await control.locator('.cm-info [data-command=design-open]').click();
+    const designer = editor.locator('homemanager-control-designer');
+    await expect(designer).toBeVisible();
+    await newPiece(designer, 'info', 'title');
+    await designer.locator('[data-step-open=look]').click();
+    const label = designer.locator('[name=widget-label]');
+    await label.fill('Mi control');
+    await label.dispatchEvent('change');
+    await expect(designer.locator('homemanager-rf-remote')).toContainText('Mi control');
+    await designer.locator('[data-steps=accept]').click();
+    await designer.locator('[data-draft=save]').click();
+    await expect(designer.locator('[data-draft=save]')).toBeDisabled();
+    await editor.locator('homemanager-task-screen.settings-dialog .task-close').click();
+    await card.getByRole('button', { name: 'Guardar cambios', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Guardar cambios', exact: true })).toBeDisabled();
+    await page.reload();
+    await page.waitForFunction(() => window.testHarnessReady);
+    await card.locator('[data-id=synthetic-light] .primary').click({ button: 'right' });
+    // 0.15 (P10): the designed control is the Control tab of its screen; readings stay on the Screen tab.
+    const panel = card.locator('homemanager-insights');
+    await expect(panel.locator('.full-control homemanager-rf-remote')).toContainText('Mi control');
+    // 0.15 (mockup v18): the light's design starts from its full control (its switch is there).
+    await expect(panel.locator('.full-control homemanager-rf-remote [data-widget="ha-power"]')).toBeVisible();
+    await panel.getByRole('tab', { name: 'Pantalla' }).click();
+    await expect(panel.locator('.device-content')).toBeVisible();
+    expect(await page.evaluate(() => window.testHarness.calls)).toEqual([]);
+  });
 });
 
 test('«En el plano» asks the app to pin the piece next to its symbol (0.14)', async ({ page }) => {

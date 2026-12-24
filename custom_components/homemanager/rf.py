@@ -37,9 +37,10 @@ from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
+from .control_revision import NOT_SENT, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
-from .rf_model import Library, Remote, fingerprint, migrate_remote_v1, validate_layout
+from .rf_model import DEFAULTS, MAX_REMOTES, Library, Remote, fingerprint, migrate_remote_v1, validate_layout
 from .signals import prepare_rf, sample
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,6 +122,13 @@ class Candidate:
             "fingerprint": fingerprint(self.bits),
             "known_as": known,
         }
+
+
+def _content(remote: Remote) -> dict[str, Any]:
+    """A remote's stored record without its revision."""
+    data = remote.as_dict()
+    data.pop("updated_at", None)
+    return data
 
 
 class _RfStore(Store[dict[str, Any]]):
@@ -219,10 +227,15 @@ class RfManager:
             self.library.default_receiver = None
 
     async def _commit(self, change: Callable[[], Any]) -> Any:
-        """Applies a change and persists it, restoring the previous state on failure."""
+        """Applies a change and persists it, restoring the previous state on failure.
+        Every remote whose stored record changed gets a new `updated_at`."""
         before = self.library.copy()
         try:
             result = change()
+            for remote_id, remote in self.library.remotes.items():
+                previous = before.remotes.get(remote_id)
+                if previous is None or _content(previous) != _content(remote):
+                    remote.updated_at = stamp(previous.updated_at if previous else remote.updated_at)
             await self._store.async_save(self.library.as_dict())
         except Exception:
             self.library = before
@@ -321,8 +334,16 @@ class RfManager:
 
     # Library ------------------------------------------------------------
 
-    async def async_put_remote(self, remote_id: str | None, raw: dict[str, Any]) -> Remote:
-        return await self._commit(lambda: self.library.put_remote(remote_id, raw))
+    def _check(self, remote_id: str | None, expected: Any) -> None:
+        current = self.library.remotes.get(remote_id) if remote_id is not None else None
+        check(expected, current.updated_at if current else None)
+
+    async def async_put_remote(self, remote_id: str | None, raw: dict[str, Any], expected: Any = NOT_SENT) -> Remote:
+        def change() -> Remote:
+            self._check(remote_id, expected)
+            return self.library.put_remote(remote_id, raw)
+
+        return await self._commit(change)
 
     async def async_duplicate_remote(self, remote_id: str, name: str, transmitter: str | None) -> Remote:
         return await self._commit(lambda: self.library.duplicate(remote_id, name, transmitter))
@@ -345,17 +366,54 @@ class RfManager:
             self.on_learned(remote_id, button.button_id, fingerprint(button.code), candidate)
         return button.public()
 
+    async def async_create_from(self, remote_id: str, base: dict[str, Any], button_id: str, button: dict[str, Any],
+                                candidate_id: str, settings: dict[str, Any]) -> Remote:
+        """Stage 3 · a control without signals becomes RF: a new remote with this id, measured from the
+        capture (protocol, length and pulse), the button just learned and the rest of the control (`base`:
+        name, icon, description and design). `settings` may choose the transmitter, pulse, repeats and wait."""
+        candidate = self._candidate(candidate_id)
+
+        def change() -> Remote:
+            if remote_id in self.library.remotes:
+                raise ModelError("invalid_rf", "that remote id is taken")
+            if len(self.library.remotes) >= MAX_REMOTES:
+                raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} remotes")
+            remote = Remote.from_dict(remote_id, {
+                **base,
+                "transmitter": settings.get("transmitter", candidate.transmitter),
+                "protocol": candidate.protocol,
+                "nbits": len(candidate.bits),
+                "pulse_us": settings.get("pulse_us", candidate.pulse_us),
+                "repeats": settings.get("repeats", DEFAULTS["repeats"]),
+                "wait_us": settings.get("wait_us", DEFAULTS["wait_us"]),
+                "measured_pulse_us": candidate.pulse_us,
+                "buttons": {button_id: {**button, "code": candidate.bits}},
+                "parts": {},
+            })
+            self.library.remotes[remote_id] = remote
+            return remote
+
+        remote = await self._commit(change)
+        if self.on_learned is not None:
+            self.on_learned(remote_id, button_id, fingerprint(candidate.bits), candidate)
+        return remote
+
     async def async_delete_button(self, remote_id: str, button_id: str) -> None:
         self.library.get(remote_id)
         await self._commit(lambda: self.library.get(remote_id).delete_button(button_id))
 
-    async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]]) -> dict[str, Any]:
+    async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
+        def change() -> None:
+            self._check(remote_id, expected)
+            self.library.get(remote_id).put_parts(parts)
+
         self.library.get(remote_id)
-        await self._commit(lambda: self.library.get(remote_id).put_parts(parts))
+        await self._commit(change)
         return self.library.get(remote_id).public()
 
-    async def async_put_layout(self, remote_id: str, layout: list[dict[str, Any]] | None) -> dict[str, Any]:
+    async def async_put_layout(self, remote_id: str, layout: list[dict[str, Any]] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
         def change() -> None:
+            self._check(remote_id, expected)
             remote = self.library.get(remote_id)
             remote.layout = validate_layout(layout, remote.buttons)
 

@@ -40,6 +40,8 @@ Para desarrollo: `npm run build` copia el bundle en `custom_components/homemanag
 
 La interfaz de historial está en *Editar plano → Importar y exportar → Planos anteriores*.
 
+Los hogares del programa nuevo tienen comandos propios, `homemanager/app/*`, separados de estos: un documento por hogar, con la misma regla de lectores y administradores, revisión y tope de 3 MiB, la versión del programa en cada escritura y `app/home/move` para que un lector mueva símbolos portátiles. Están en [app-home.md](app-home.md).
+
 Errores adicionales: `storage_quota`, `storage_error`, `subscription_limit`, `home_in_use`. Errores estables: `unsafe_plan`, `not_loaded`, `revision_conflict` (mensaje `revision:N`), `home_not_found`, `invalid_home_id`, `invalid_configuration`, `unsupported_schema`, `plan_too_large`, `configuration_too_large`, `too_many_homes`, `unauthorized`. Restaurar un plano se hace cargándolo en un borrador y guardando con `home/save`, de modo que pasa por la misma validación y control de revisión.
 
 ## Seguridad

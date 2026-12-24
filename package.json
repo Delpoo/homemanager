@@ -10,15 +10,16 @@
   },
   "scripts": {
     "check": "node scripts/check-public-boundary.mjs && node scripts/validate-foundation.mjs && npm run typecheck && npm test",
-    "test": "npm run build && node --test tests/foundation.test.mjs tests/i18n.test.mjs tests/versioning.test.mjs tests/ha/*.test.mjs tests/editor/*.test.mjs tests/panels/*.test.mjs tests/rf/*.test.mjs tests/model/*.test.mjs",
+    "test": "npm run build && node --test tests/foundation.test.mjs tests/i18n.test.mjs tests/versioning.test.mjs tests/ha/*.test.mjs tests/editor/*.test.mjs tests/panels/*.test.mjs tests/rf/*.test.mjs tests/model/*.test.mjs tests/hm-ui/*.test.mjs",
     "build": "node scripts/build.mjs",
+    "build:maqueta": "node scripts/build-maqueta.mjs",
     "typecheck": "tsc --noEmit",
     "test:browser": "npm run build && playwright test",
     "dev": "node scripts/test-server.mjs",
     "test:integration": "python -m pytest -q",
     "package": "npm run build && python scripts/package_integration.py",
-    "format": "prettier --write \"src/**/*.{ts,mjs,mts}\" \"tests/**/*.mjs\" \"scripts/**/*.mjs\" playwright.config.mjs",
-    "format:check": "prettier --check \"src/**/*.{ts,mjs,mts}\" \"tests/**/*.mjs\" \"scripts/**/*.mjs\" playwright.config.mjs",
+    "format": "prettier --write \"src/**/*.{ts,mjs,mts}\" \"src/hm-ui/**/*.{js,css}\" \"tests/**/*.mjs\" \"scripts/**/*.mjs\" playwright.config.mjs",
+    "format:check": "prettier --check \"src/**/*.{ts,mjs,mts}\" \"src/hm-ui/**/*.{js,css}\" \"tests/**/*.mjs\" \"scripts/**/*.mjs\" playwright.config.mjs",
     "test:editor-dock": "npm run build && playwright test --config=playwright.editor.config.mjs"
   },
   "devDependencies": {
@@ -30,8 +31,11 @@
     "typescript": "5.9.3"
   },
   "dependencies": {
+    "@fontsource/share-tech-mono": "5.1.1",
     "htm": "3.1.1",
     "polygon-clipping": "0.15.7",
-    "preact": "10.24.3"
+    "preact": "10.24.3",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }

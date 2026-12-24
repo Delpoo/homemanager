@@ -2,6 +2,11 @@ import { showSection } from '../browser/shell-helpers.mjs';
 import { test, expect } from '../browser/local-test.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import { setup, ceiling, learnFromEdit } from '../browser/rf-helpers.mjs';
+
+// These tests drive the panel before stage 1 or its RF page (homemanager-app, homemanager-rf), which the
+// published card no longer carries: they run on the test build that still has them, until stage 7 removes
+// them (tests/browser/local-test.mjs, PLAN §17).
+test.use({ cardBuild: 'old-panel' });
 const rf = page => page.locator('homemanager-rf');
 
 /** Scan composed visible text, selected option labels and editable values, not hidden API attributes. */

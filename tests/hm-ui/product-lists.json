@@ -1,0 +1,6293 @@
+{
+ "BASES": [
+  [
+   "btn",
+   "btns",
+   [
+    "Botón",
+    "Button"
+   ],
+   "push",
+   "cButton"
+  ],
+  [
+   "sw",
+   "btns",
+   [
+    "Prender / apagar",
+    "On / off"
+   ],
+   "toggleIc",
+   "cToggle",
+   {
+    "panel": {
+     "form": "switch"
+    }
+   }
+  ],
+  [
+   "seq",
+   "btns",
+   [
+    "Secuencia",
+    "Sequence"
+   ],
+   "playlist",
+   "cSequence"
+  ],
+  [
+   "app",
+   "btns",
+   [
+    "Botón de app",
+    "App key"
+   ],
+   "apps",
+   "cBrand"
+  ],
+  [
+   "cross",
+   "grps",
+   [
+    "Cruceta",
+    "Arrow pad"
+   ],
+   "dpad",
+   "dpad",
+   {
+    "panel": {
+     "form": "cross"
+    }
+   }
+  ],
+  [
+   "nums",
+   "grps",
+   [
+    "Teclado numérico",
+    "Number pad"
+   ],
+   "dialpad",
+   "numpad",
+   {
+    "panel": {
+     "form": "grid"
+    }
+   }
+  ],
+  [
+   "media",
+   "grps",
+   [
+    "Reproducción",
+    "Playback"
+   ],
+   "play",
+   "media",
+   {
+    "panel": {
+     "form": "row"
+    }
+   }
+  ],
+  [
+   "colors",
+   "grps",
+   [
+    "Colores",
+    "Colour keys"
+   ],
+   "palette",
+   "colors",
+   {
+    "panel": {
+     "form": "row"
+    }
+   }
+  ],
+  [
+   "row",
+   "grps",
+   [
+    "Fila de botones",
+    "Row of keys"
+   ],
+   "horiz",
+   "cGroup",
+   {
+    "panel": {
+     "form": "row"
+    }
+   }
+  ],
+  [
+   "more",
+   "grps",
+   [
+    "Botón «más»",
+    "«More» key"
+   ],
+   "dots",
+   "cMore",
+   {
+    "panel": {
+     "form": "pop"
+    }
+   }
+  ],
+  [
+   "lvl",
+   "lvls",
+   [
+    "Nivel",
+    "Level"
+   ],
+   "slider",
+   "cValue"
+  ],
+  [
+   "opt",
+   "lvls",
+   [
+    "Opciones",
+    "Options"
+   ],
+   "listSel",
+   "cOptions",
+   {
+    "panel": {
+     "form": "segment"
+    }
+   }
+  ],
+  [
+   "read",
+   "info",
+   [
+    "Valor de un sensor",
+    "Sensor value"
+   ],
+   "gauge",
+   "cReading"
+  ],
+  [
+   "graph",
+   "info",
+   [
+    "Gráfica",
+    "Chart"
+   ],
+   "chart",
+   "cGraph"
+  ],
+  [
+   "title",
+   "info",
+   [
+    "Título",
+    "Title"
+   ],
+   "text",
+   "cTitle"
+  ],
+  [
+   "sep",
+   "info",
+   [
+    "Separador",
+    "Divider"
+   ],
+   "minus",
+   "cSep"
+  ],
+  [
+   "window",
+   "spec",
+   [
+    "Ventana (cortina)",
+    "Window (curtain)"
+   ],
+   "winCurtains",
+   "position",
+   {
+    "panel": {
+     "form": "window"
+    }
+   }
+  ],
+  [
+   "lcd",
+   "spec",
+   [
+    "Pantalla del aire",
+    "AC remote display"
+   ],
+   "dispIc",
+   "acScreen"
+  ],
+  [
+   "presets",
+   "spec",
+   [
+    "Programas del aire",
+    "AC presets"
+   ],
+   "presetIc",
+   "acPresets"
+  ],
+  [
+   "resend",
+   "spec",
+   [
+    "Reenviar estado",
+    "Resend state"
+   ],
+   "sendState",
+   "sendState"
+  ],
+  [
+   "routines",
+   "spec",
+   [
+    "Rutinas del robot",
+    "Robot routines"
+   ],
+   "routine",
+   "programs"
+  ],
+  [
+   "rooms",
+   "spec",
+   [
+    "Limpiar ambientes elegidos",
+    "Clean picked rooms"
+   ],
+   "play",
+   "cleanRooms"
+  ]
+ ],
+ "BRANDS": [
+  [
+   "films",
+   [
+    "Películas",
+    "Films"
+   ],
+   "#E50914",
+   "P"
+  ],
+  [
+   "music",
+   [
+    "Música",
+    "Music"
+   ],
+   "#1DB954",
+   "M"
+  ],
+  [
+   "videos",
+   [
+    "Videos",
+    "Videos"
+   ],
+   "#FF3D2E",
+   "V"
+  ],
+  [
+   "news",
+   [
+    "Noticias",
+    "News"
+   ],
+   "#2D6CDF",
+   "N"
+  ],
+  [
+   "netflix",
+   [
+    "Netflix",
+    "Netflix"
+   ],
+   "#E50914",
+   "NETFLIX",
+   "nf"
+  ],
+  [
+   "youtube",
+   [
+    "YouTube",
+    "YouTube"
+   ],
+   "#FF0000",
+   "YouTube",
+   "yt"
+  ],
+  [
+   "prime",
+   [
+    "Prime Video",
+    "Prime Video"
+   ],
+   "#1A98FF",
+   "prime video",
+   "pv"
+  ],
+  [
+   "apps",
+   [
+    "Apps",
+    "Apps"
+   ],
+   "#3A3F44",
+   "",
+   "grid"
+  ]
+ ],
+ "CAT_TABS": [
+  [
+   "btns",
+   [
+    "Botones",
+    "Buttons"
+   ],
+   "push"
+  ],
+  [
+   "grps",
+   [
+    "Grupos",
+    "Groups"
+   ],
+   "grid4"
+  ],
+  [
+   "lvls",
+   [
+    "Niveles y listas",
+    "Levels and lists"
+   ],
+   "slider"
+  ],
+  [
+   "info",
+   [
+    "Información",
+    "Information"
+   ],
+   "gauge"
+  ],
+  [
+   "spec",
+   [
+    "Especiales",
+    "Specials"
+   ],
+   "sparkle"
+  ]
+ ],
+ "CMD_ES": {
+  "Power": "Encender / apagar",
+  "Temp +": "Temperatura +",
+  "Temp −": "Temperatura −",
+  "Cool": "Frío",
+  "Heat": "Calor",
+  "Dry": "Seco",
+  "Fan only": "Sólo ventilar",
+  "Auto": "Automático",
+  "Fan auto": "Ventilación automática",
+  "Fan low": "Ventilación baja",
+  "Fan mid": "Ventilación media",
+  "Fan high": "Ventilación alta",
+  "Swing": "Oscilar",
+  "Eco": "Eco",
+  "Turbo": "Turbo",
+  "Sleep": "Dormir",
+  "Timer": "Temporizador",
+  "Vol +": "Volumen +",
+  "Vol −": "Volumen −",
+  "Mute": "Silencio",
+  "Ch +": "Canal +",
+  "Ch −": "Canal −",
+  "Up": "Arriba",
+  "Down": "Abajo",
+  "Left": "Izquierda",
+  "Right": "Derecha",
+  "Back": "Volver",
+  "Home": "Inicio",
+  "Menu": "Menú",
+  "Prev": "Anterior",
+  "Rew": "Retroceder",
+  "Play/Pause": "Reproducir / pausa",
+  "FF": "Adelantar",
+  "Next": "Siguiente",
+  "Red": "Rojo",
+  "Green": "Verde",
+  "Yellow": "Amarillo",
+  "Blue": "Azul",
+  "0–9": "Números 0 a 9",
+  "Speed +": "Velocidad +",
+  "Speed −": "Velocidad −",
+  "Oscillate": "Girar",
+  "Mode": "Modo",
+  "Direction": "Invierno / verano",
+  "Light": "Luz",
+  "Open": "Abrir",
+  "Stop": "Parar",
+  "Close": "Cerrar",
+  "My": "Favorita",
+  "Tilt +": "Inclinar +",
+  "Tilt −": "Inclinar −",
+  "Brighter": "Más brillo",
+  "Dimmer": "Menos brillo",
+  "Warmer": "Más cálida",
+  "Cooler": "Más fría",
+  "Start": "Empezar",
+  "Pause": "Pausa",
+  "Dock": "A la base",
+  "Spot": "Puntual",
+  "Locate": "Encontrar",
+  "Quiet": "Silencio",
+  "Standard": "Normal",
+  "Max": "Máximo",
+  "All": "Todo",
+  "Ambilight": "Ambilight",
+  "Prime Video": "Prime Video",
+  "YouTube": "YouTube",
+  "Netflix": "Netflix",
+  "Apps": "Apps",
+  "Sources": "Fuentes",
+  "TV Guide": "Guía",
+  "Info": "Info",
+  "Play": "Reproducir",
+  "Exit": "Salir",
+  "AD": "Audiodescripción",
+  "Settings": "Ajustes",
+  "Mop off": "Sin trapear",
+  "Mop mild": "Trapeado suave",
+  "Mop moderate": "Trapeado medio",
+  "Mop intense": "Trapeado intenso",
+  "Vane auto": "Lamas automático",
+  "Vane 1": "Lamas 1",
+  "Vane 2": "Lamas 2",
+  "Vane 3": "Lamas 3",
+  "Vane 4": "Lamas 4",
+  "Vane 5": "Lamas 5",
+  "Vane swing": "Lamas oscilan",
+  "Smart set": "Favorito (Smart set)",
+  "Timer stop": "Apagar a las",
+  "Timer start": "Prender a las",
+  "Time +": "Hora +",
+  "Time −": "Hora −",
+  "Clean rooms": "Limpiar ambientes"
+ },
+ "DESIGN_CANVAS": {
+  "tv": {
+   "classic": {
+    "cols": 6,
+    "cell": 46,
+    "gap": 6
+   }
+  },
+  "ac": {
+   "classic": {
+    "cols": 3,
+    "cell": 64,
+    "gap": 8
+   }
+  }
+ },
+ "DESIGN_DEF": [
+  [
+   "classic",
+   [
+    "Clásico",
+    "Classic"
+   ],
+   [
+    "Como el control de verdad: sólo botones.",
+    "Like the real remote: buttons only."
+   ],
+   "push"
+  ],
+  [
+   "modern",
+   [
+    "Moderno",
+    "Modern"
+   ],
+   [
+    "Una pieza grande para deslizar y las opciones a la vista.",
+    "One big piece to slide and the options in sight."
+   ],
+   "slider"
+  ],
+  [
+   "full",
+   [
+    "Avanzado",
+    "Advanced"
+   ],
+   [
+    "Otra idea del mismo control: datos, gráficas y lo poco usado a un toque.",
+    "Another take on the same remote: data, charts, and rarely used keys one tap away."
+   ],
+   "chart"
+  ]
+ ],
+ "FN": {
+  "power": {
+   "k": "toggle",
+   "n": [
+    "Encendido",
+    "Power"
+   ],
+   "ic": "power",
+   "cmd": [
+    "Power"
+   ],
+   "ha": "turn_on · turn_off",
+   "acc": "#D0453A"
+  },
+  "temp": {
+   "k": "value",
+   "n": [
+    "Temperatura",
+    "Temperature"
+   ],
+   "ic": "thermo",
+   "min": 16,
+   "max": 30,
+   "step": 0.5,
+   "steps": [
+    0.5,
+    1
+   ],
+   "u": "°",
+   "def": 24,
+   "cmd": [
+    "Temp +",
+    "Temp −"
+   ],
+   "ha": "climate.set_temperature",
+   "acc": "#4F8FBF"
+  },
+  "acMode": {
+   "k": "options",
+   "n": [
+    "Modo",
+    "Mode"
+   ],
+   "ic": "snow",
+   "opts": [
+    [
+     "cool",
+     "snow",
+     [
+      "Frío",
+      "Cool"
+     ]
+    ],
+    [
+     "heat",
+     "fire",
+     [
+      "Calor",
+      "Heat"
+     ]
+    ],
+    [
+     "dry",
+     "water",
+     [
+      "Seco",
+      "Dry"
+     ]
+    ],
+    [
+     "fan",
+     "fan",
+     [
+      "Ventilar",
+      "Fan"
+     ]
+    ],
+    [
+     "auto",
+     "autoMode",
+     [
+      "Auto",
+      "Auto"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Cool",
+    "Heat",
+    "Dry",
+    "Fan only",
+    "Auto"
+   ],
+   "ha": "climate.set_hvac_mode",
+   "colors": {
+    "cool": "#4F8FBF",
+    "heat": "#E07B39",
+    "dry": "#3E9C9C",
+    "fan": "#7FA37A",
+    "auto": "#8E6FD8"
+   }
+  },
+  "acFan": {
+   "k": "options",
+   "n": [
+    "Ventilación",
+    "Fan speed"
+   ],
+   "ic": "fan",
+   "opts": [
+    [
+     "auto",
+     "autoMode",
+     [
+      "Auto",
+      "Auto"
+     ]
+    ],
+    [
+     "low",
+     "",
+     [
+      "Baja",
+      "Low"
+     ]
+    ],
+    [
+     "mid",
+     "",
+     [
+      "Media",
+      "Mid"
+     ]
+    ],
+    [
+     "high",
+     "",
+     [
+      "Alta",
+      "High"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Fan auto",
+    "Fan low",
+    "Fan mid",
+    "Fan high"
+   ],
+   "ha": "climate.set_fan_mode"
+  },
+  "swing": {
+   "k": "toggle",
+   "n": [
+    "Oscilar",
+    "Swing"
+   ],
+   "ic": "swing",
+   "cmd": [
+    "Swing"
+   ],
+   "ha": "climate.set_swing_mode"
+  },
+  "eco": {
+   "k": "toggle",
+   "n": [
+    "Ahorro",
+    "Econo cool"
+   ],
+   "ic": "leaf",
+   "cmd": [
+    "Eco"
+   ],
+   "ha": "climate.set_preset_mode",
+   "acc": "#3F8F5F"
+  },
+  "turbo": {
+   "k": "action",
+   "n": [
+    "Turbo",
+    "Powerful"
+   ],
+   "ic": "flash",
+   "cmd": [
+    "Turbo"
+   ],
+   "ha": "climate.set_preset_mode"
+  },
+  "sleep": {
+   "k": "toggle",
+   "n": [
+    "Dormir",
+    "Sleep"
+   ],
+   "ic": "moon",
+   "cmd": [
+    "Sleep"
+   ],
+   "ha": "climate.set_preset_mode"
+  },
+  "timer": {
+   "k": "options",
+   "n": [
+    "Apagar en",
+    "Off in"
+   ],
+   "ic": "clock",
+   "opts": [
+    [
+     "0",
+     "",
+     [
+      "No",
+      "Off"
+     ]
+    ],
+    [
+     "1",
+     "",
+     [
+      "1 h",
+      "1 h"
+     ]
+    ],
+    [
+     "2",
+     "",
+     [
+      "2 h",
+      "2 h"
+     ]
+    ],
+    [
+     "4",
+     "",
+     [
+      "4 h",
+      "4 h"
+     ]
+    ],
+    [
+     "8",
+     "",
+     [
+      "8 h",
+      "8 h"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Timer",
+    "Timer",
+    "Timer",
+    "Timer",
+    "Timer"
+   ],
+   "ha": "timer.start"
+  },
+  "oneMode": {
+   "k": "action",
+   "n": [
+    "Un modo (Frío)",
+    "One mode (Cool)"
+   ],
+   "ic": "snow",
+   "cmd": [
+    "Cool"
+   ],
+   "ha": "climate.set_hvac_mode",
+   "acc": "#4F8FBF"
+  },
+  "volume": {
+   "k": "rel",
+   "n": [
+    "Volumen",
+    "Volume"
+   ],
+   "ic": "volume",
+   "short": "VOL",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "steps": [
+    1,
+    2,
+    5
+   ],
+   "u": "",
+   "def": 18,
+   "cmd": [
+    "Vol +",
+    "Vol −"
+   ],
+   "ha": "media_player.volume_set",
+   "acc": "#6F6BB8"
+  },
+  "channel": {
+   "k": "rel",
+   "n": [
+    "Canal",
+    "Channel"
+   ],
+   "ic": "channel",
+   "short": "CH",
+   "min": 1,
+   "max": 99,
+   "step": 1,
+   "steps": [
+    1
+   ],
+   "u": "",
+   "def": 7,
+   "cmd": [
+    "Ch +",
+    "Ch −"
+   ],
+   "ha": "remote.send_command",
+   "acc": "#6F6BB8"
+  },
+  "mute": {
+   "k": "toggle",
+   "n": [
+    "Silencio",
+    "Mute"
+   ],
+   "ic": "volumeOff",
+   "cmd": [
+    "Mute"
+   ],
+   "ha": "media_player.volume_mute"
+  },
+  "source": {
+   "k": "options",
+   "n": [
+    "Entrada",
+    "Input"
+   ],
+   "ic": "input",
+   "opts": [
+    [
+     "tv",
+     "tv",
+     [
+      "TV",
+      "TV"
+     ]
+    ],
+    [
+     "hdmi1",
+     "input",
+     [
+      "HDMI 1",
+      "HDMI 1"
+     ]
+    ],
+    [
+     "hdmi2",
+     "input",
+     [
+      "HDMI 2",
+      "HDMI 2"
+     ]
+    ],
+    [
+     "apps",
+     "dots",
+     [
+      "Apps",
+      "Apps"
+     ]
+    ]
+   ],
+   "cmd": [
+    "TV",
+    "HDMI 1",
+    "HDMI 2",
+    "Apps"
+   ],
+   "ha": "media_player.select_source"
+  },
+  "dpad": {
+   "k": "pad",
+   "n": [
+    "Flechas y OK",
+    "Arrows and OK"
+   ],
+   "ic": "dpad",
+   "cmd": [
+    "Up",
+    "Down",
+    "Left",
+    "Right",
+    "OK"
+   ],
+   "ha": "remote.send_command"
+  },
+  "media": {
+   "k": "pad",
+   "n": [
+    "Reproducción",
+    "Playback"
+   ],
+   "ic": "play",
+   "cmd": [
+    "Prev",
+    "Rew",
+    "Play/Pause",
+    "FF",
+    "Next"
+   ],
+   "ha": "media_player.media_play_pause"
+  },
+  "numpad": {
+   "k": "pad",
+   "n": [
+    "Números",
+    "Numbers"
+   ],
+   "ic": "dialpad",
+   "cmd": [
+    "0–9"
+   ],
+   "ha": "remote.send_command"
+  },
+  "back": {
+   "k": "action",
+   "n": [
+    "Volver",
+    "Back"
+   ],
+   "ic": "back",
+   "cmd": [
+    "Back"
+   ],
+   "ha": "remote.send_command"
+  },
+  "home": {
+   "k": "action",
+   "n": [
+    "Inicio",
+    "Home"
+   ],
+   "ic": "home",
+   "cmd": [
+    "Home"
+   ],
+   "ha": "remote.send_command"
+  },
+  "menu": {
+   "k": "action",
+   "n": [
+    "Menú",
+    "Menu"
+   ],
+   "ic": "menu",
+   "cmd": [
+    "Menu"
+   ],
+   "ha": "remote.send_command"
+  },
+  "bright": {
+   "k": "value",
+   "n": [
+    "Brillo",
+    "Brightness"
+   ],
+   "ic": "sun",
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "steps": [
+    1,
+    5,
+    10
+   ],
+   "u": "%",
+   "def": 70,
+   "cmd": [
+    "Brighter",
+    "Dimmer"
+   ],
+   "ha": "light.turn_on · brightness",
+   "acc": "#E9A23B"
+  },
+  "ct": {
+   "k": "value",
+   "n": [
+    "Tono",
+    "Warmth"
+   ],
+   "ic": "thermo",
+   "min": 2700,
+   "max": 6500,
+   "step": 100,
+   "steps": [
+    100,
+    250,
+    500
+   ],
+   "u": "K",
+   "def": 3000,
+   "cmd": [
+    "Warmer",
+    "Cooler"
+   ],
+   "ha": "light.turn_on · color_temp",
+   "acc": "#E9A23B",
+   "grad": "linear-gradient(90deg, #FFB45C, #FFF4E0, #A9CCFF)"
+  },
+  "color": {
+   "k": "options",
+   "n": [
+    "Color",
+    "Colour"
+   ],
+   "ic": "palette",
+   "sw": true,
+   "opts": [
+    [
+     "#FFC46B",
+     "",
+     [
+      "Cálido",
+      "Warm"
+     ]
+    ],
+    [
+     "#FFFFFF",
+     "",
+     [
+      "Blanco",
+      "White"
+     ]
+    ],
+    [
+     "#7FB2FF",
+     "",
+     [
+      "Azul",
+      "Blue"
+     ]
+    ],
+    [
+     "#8FD19E",
+     "",
+     [
+      "Verde",
+      "Green"
+     ]
+    ],
+    [
+     "#F28FB0",
+     "",
+     [
+      "Rosa",
+      "Pink"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Warm",
+    "White",
+    "Blue",
+    "Green",
+    "Pink"
+   ],
+   "ha": "light.turn_on · rgb_color"
+  },
+  "scene": {
+   "k": "options",
+   "n": [
+    "Escena",
+    "Scene"
+   ],
+   "ic": "sparkle",
+   "opts": [
+    [
+     "read",
+     "sun",
+     [
+      "Leer",
+      "Read"
+     ]
+    ],
+    [
+     "relax",
+     "moon",
+     [
+      "Relax",
+      "Relax"
+     ]
+    ],
+    [
+     "night",
+     "moon",
+     [
+      "Noche",
+      "Night"
+     ]
+    ],
+    [
+     "party",
+     "sparkle",
+     [
+      "Fiesta",
+      "Party"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Read",
+    "Relax",
+    "Night",
+    "Party"
+   ],
+   "ha": "scene.turn_on"
+  },
+  "speed": {
+   "k": "value",
+   "n": [
+    "Velocidad",
+    "Speed"
+   ],
+   "ic": "fan",
+   "min": 1,
+   "max": 5,
+   "step": 1,
+   "steps": [
+    1
+   ],
+   "u": "",
+   "def": 3,
+   "cmd": [
+    "Speed +",
+    "Speed −"
+   ],
+   "ha": "fan.set_percentage",
+   "acc": "#3E9C9C"
+  },
+  "fanMode": {
+   "k": "options",
+   "n": [
+    "Modo",
+    "Mode"
+   ],
+   "ic": "wind",
+   "opts": [
+    [
+     "normal",
+     "fan",
+     [
+      "Normal",
+      "Normal"
+     ]
+    ],
+    [
+     "natural",
+     "leaf",
+     [
+      "Natural",
+      "Natural"
+     ]
+    ],
+    [
+     "night",
+     "moon",
+     [
+      "Noche",
+      "Night"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Mode",
+    "Mode",
+    "Mode"
+   ],
+   "ha": "fan.set_preset_mode"
+  },
+  "oscillate": {
+   "k": "toggle",
+   "n": [
+    "Girar",
+    "Oscillate"
+   ],
+   "ic": "swing",
+   "cmd": [
+    "Oscillate"
+   ],
+   "ha": "fan.oscillate"
+  },
+  "direction": {
+   "k": "toggle",
+   "n": [
+    "Invierno / verano",
+    "Winter / summer"
+   ],
+   "ic": "sync",
+   "cmd": [
+    "Direction"
+   ],
+   "ha": "fan.set_direction",
+   "labOn": [
+    "Invierno",
+    "Winter"
+   ],
+   "labOff": [
+    "Verano",
+    "Summer"
+   ]
+  },
+  "clean": {
+   "k": "toggle",
+   "n": [
+    "Limpiar / pausa",
+    "Clean / pause"
+   ],
+   "ic": "play",
+   "icOn": "pause",
+   "labOn": [
+    "Pausar",
+    "Pause"
+   ],
+   "labOff": [
+    "Limpiar",
+    "Clean"
+   ],
+   "cmd": [
+    "Start",
+    "Pause"
+   ],
+   "ha": "vacuum.start · vacuum.pause",
+   "acc": "#3F8F5F"
+  },
+  "dock": {
+   "k": "action",
+   "n": [
+    "A la base",
+    "To the dock"
+   ],
+   "ic": "home",
+   "cmd": [
+    "Dock"
+   ],
+   "ha": "vacuum.return_to_base"
+  },
+  "spot": {
+   "k": "action",
+   "n": [
+    "Puntual",
+    "Spot"
+   ],
+   "ic": "target",
+   "cmd": [
+    "Spot"
+   ],
+   "ha": "vacuum.clean_spot"
+  },
+  "rooms": {
+   "k": "options",
+   "n": [
+    "Ambientes",
+    "Rooms"
+   ],
+   "ic": "rooms",
+   "opts": [],
+   "cmd": [],
+   "ha": "vacuum.send_command · rooms",
+   "multi": true
+  },
+  "suction": {
+   "k": "options",
+   "n": [
+    "Succión",
+    "Suction"
+   ],
+   "ic": "wind",
+   "opts": [
+    [
+     "quiet",
+     "",
+     [
+      "Silencio",
+      "Quiet"
+     ]
+    ],
+    [
+     "std",
+     "",
+     [
+      "Equilibrado",
+      "Balanced"
+     ]
+    ],
+    [
+     "turbo",
+     "",
+     [
+      "Turbo",
+      "Turbo"
+     ]
+    ],
+    [
+     "max",
+     "",
+     [
+      "Máximo",
+      "Max"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Quiet",
+    "Standard",
+    "Turbo",
+    "Max"
+   ],
+   "ha": "vacuum.set_fan_speed"
+  },
+  "locate": {
+   "k": "action",
+   "n": [
+    "Encontrar",
+    "Locate"
+   ],
+   "ic": "bell",
+   "cmd": [
+    "Locate"
+   ],
+   "ha": "vacuum.locate"
+  },
+  "coverPad": {
+   "k": "pad",
+   "n": [
+    "Abrir · parar · cerrar",
+    "Open · stop · close"
+   ],
+   "ic": "curtain",
+   "cmd": [
+    "Open",
+    "Stop",
+    "Close"
+   ],
+   "ha": "cover.open_cover · stop_cover · close_cover"
+  },
+  "position": {
+   "k": "value",
+   "n": [
+    "Posición",
+    "Position"
+   ],
+   "ic": "curtain",
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "steps": [
+    1,
+    5,
+    10,
+    25
+   ],
+   "u": "%",
+   "def": 60,
+   "cmd": [
+    "Open",
+    "Close"
+   ],
+   "ha": "cover.set_cover_position",
+   "acc": "#6F8597"
+  },
+  "tilt": {
+   "k": "value",
+   "n": [
+    "Inclinación",
+    "Tilt"
+   ],
+   "ic": "tilt",
+   "min": 0,
+   "max": 100,
+   "step": 10,
+   "steps": [
+    5,
+    10,
+    25
+   ],
+   "u": "%",
+   "def": 50,
+   "cmd": [
+    "Tilt +",
+    "Tilt −"
+   ],
+   "ha": "cover.set_cover_tilt_position",
+   "acc": "#6F8597"
+  },
+  "favorite": {
+   "k": "action",
+   "n": [
+    "Favorita",
+    "Favourite"
+   ],
+   "ic": "star",
+   "cmd": [
+    "My"
+   ],
+   "ha": "cover.set_cover_position · 50"
+  },
+  "cButton": {
+   "k": "action",
+   "n": [
+    "Botón",
+    "Button"
+   ],
+   "ic": "push",
+   "custom": true,
+   "cmd": [
+    ""
+   ]
+  },
+  "cToggle": {
+   "k": "toggle",
+   "n": [
+    "Prender / apagar",
+    "On / off"
+   ],
+   "ic": "toggleIc",
+   "icDef": "power",
+   "custom": true,
+   "cmd": [
+    ""
+   ]
+  },
+  "cUpDown": {
+   "k": "rel",
+   "n": [
+    "Subir / bajar",
+    "Up / down"
+   ],
+   "ic": "updown",
+   "custom": true,
+   "min": 0,
+   "max": 10,
+   "step": 1,
+   "steps": [
+    1
+   ],
+   "u": "",
+   "def": 5,
+   "cmd": [
+    "",
+    ""
+   ]
+  },
+  "cValue": {
+   "k": "value",
+   "n": [
+    "Valor",
+    "Value"
+   ],
+   "ic": "slider",
+   "custom": true,
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "steps": [
+    1,
+    5,
+    10
+   ],
+   "u": "%",
+   "def": 40,
+   "cmd": [
+    "",
+    ""
+   ]
+  },
+  "cOptions": {
+   "k": "options",
+   "n": [
+    "Opciones",
+    "Options"
+   ],
+   "ic": "listSel",
+   "custom": true,
+   "opts": [
+    [
+     "a",
+     "",
+     [
+      "Uno",
+      "One"
+     ]
+    ],
+    [
+     "b",
+     "",
+     [
+      "Dos",
+      "Two"
+     ]
+    ],
+    [
+     "c",
+     "",
+     [
+      "Tres",
+      "Three"
+     ]
+    ]
+   ],
+   "cmd": [
+    "",
+    "",
+    ""
+   ]
+  },
+  "cScene": {
+   "k": "action",
+   "n": [
+    "Escena o rutina",
+    "Scene or routine"
+   ],
+   "ic": "sparkle",
+   "custom": true,
+   "cmd": [
+    ""
+   ]
+  },
+  "cReading": {
+   "k": "info",
+   "sub": "reading",
+   "n": [
+    "Valor de un sensor",
+    "Sensor value"
+   ],
+   "ic": "gauge",
+   "custom": true
+  },
+  "cGraph": {
+   "k": "info",
+   "sub": "graph",
+   "n": [
+    "Gráfica",
+    "Chart"
+   ],
+   "ic": "chart",
+   "custom": true
+  },
+  "cTitle": {
+   "k": "info",
+   "sub": "title",
+   "n": [
+    "Título",
+    "Title"
+   ],
+   "ic": "text"
+  },
+  "cSep": {
+   "k": "info",
+   "sub": "sep",
+   "n": [
+    "Separador",
+    "Divider"
+   ],
+   "ic": "minus"
+  },
+  "cSequence": {
+   "k": "action",
+   "sub": "seq",
+   "n": [
+    "Secuencia",
+    "Sequence"
+   ],
+   "ic": "playlist",
+   "custom": true,
+   "cmd": [
+    ""
+   ]
+  },
+  "cBrand": {
+   "k": "action",
+   "sub": "brand",
+   "n": [
+    "Botón de app",
+    "App button"
+   ],
+   "ic": "apps",
+   "custom": true,
+   "cmd": [
+    ""
+   ]
+  },
+  "colors": {
+   "k": "pad",
+   "n": [
+    "Botones de colores",
+    "Colour keys"
+   ],
+   "ic": "palette",
+   "cmd": [
+    "Red",
+    "Green",
+    "Yellow",
+    "Blue"
+   ]
+  },
+  "sendState": {
+   "k": "action",
+   "n": [
+    "Reenviar",
+    "Resend"
+   ],
+   "ic": "sendState",
+   "cmd": [
+    "@state"
+   ],
+   "ha": "climate · estado completo",
+   "acc": "#2D6CDF"
+  },
+  "ambilight": {
+   "k": "action",
+   "n": [
+    "Ambilight",
+    "Ambilight"
+   ],
+   "ic": "ambi",
+   "cmd": [
+    "Ambilight"
+   ],
+   "ha": "remote.send_command"
+  },
+  "sources": {
+   "k": "action",
+   "n": [
+    "Fuentes",
+    "Sources"
+   ],
+   "ic": "input",
+   "cmd": [
+    "Sources"
+   ],
+   "ha": "remote.send_command"
+  },
+  "guide": {
+   "k": "action",
+   "n": [
+    "Guía",
+    "TV guide"
+   ],
+   "ic": "guide",
+   "cmd": [
+    "TV Guide"
+   ],
+   "ha": "remote.send_command"
+  },
+  "tvInfo": {
+   "k": "action",
+   "n": [
+    "Info",
+    "Info"
+   ],
+   "ic": "tvInfo",
+   "cmd": [
+    "Info"
+   ],
+   "ha": "remote.send_command"
+  },
+  "exit": {
+   "k": "action",
+   "n": [
+    "Salir",
+    "Exit"
+   ],
+   "ic": "exitIc",
+   "cmd": [
+    "Exit"
+   ],
+   "ha": "remote.send_command"
+  },
+  "lightOn": {
+   "k": "toggle",
+   "n": [
+    "Luz",
+    "Light"
+   ],
+   "ic": "bulb",
+   "cmd": [
+    "Light"
+   ],
+   "ha": "light.toggle",
+   "acc": "#E9A23B"
+  },
+  "programs": {
+   "k": "pad",
+   "sub": "programs",
+   "n": [
+    "Rutinas",
+    "Routines"
+   ],
+   "ic": "routine",
+   "cmd": [],
+   "ha": "button.press · rutinas de Roborock"
+  },
+  "mopLevel": {
+   "k": "options",
+   "n": [
+    "Trapeado",
+    "Mopping"
+   ],
+   "ic": "mop",
+   "opts": [
+    [
+     "0",
+     "",
+     [
+      "Sin trapear",
+      "Off"
+     ]
+    ],
+    [
+     "low",
+     "",
+     [
+      "Suave",
+      "Mild"
+     ]
+    ],
+    [
+     "mid",
+     "",
+     [
+      "Medio",
+      "Moderate"
+     ]
+    ],
+    [
+     "high",
+     "",
+     [
+      "Intenso",
+      "Intense"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Mop off",
+    "Mop mild",
+    "Mop moderate",
+    "Mop intense"
+   ],
+   "ha": "select.mop_intensity"
+  },
+  "cMore": {
+   "k": "pad",
+   "sub": "more",
+   "n": [
+    "Más botones",
+    "More buttons"
+   ],
+   "ic": "dots",
+   "custom": true,
+   "cmd": []
+  },
+  "vane": {
+   "k": "options",
+   "n": [
+    "Lamas",
+    "Vane"
+   ],
+   "ic": "swing",
+   "opts": [
+    [
+     "auto",
+     "autoMode",
+     [
+      "Automático",
+      "Auto"
+     ]
+    ],
+    [
+     "1",
+     "",
+     [
+      "Posición 1",
+      "Position 1"
+     ]
+    ],
+    [
+     "2",
+     "",
+     [
+      "Posición 2",
+      "Position 2"
+     ]
+    ],
+    [
+     "3",
+     "",
+     [
+      "Posición 3",
+      "Position 3"
+     ]
+    ],
+    [
+     "4",
+     "",
+     [
+      "Posición 4",
+      "Position 4"
+     ]
+    ],
+    [
+     "5",
+     "",
+     [
+      "Posición 5",
+      "Position 5"
+     ]
+    ],
+    [
+     "swing",
+     "swing",
+     [
+      "Oscilar",
+      "Swing"
+     ]
+    ]
+   ],
+   "cmd": [
+    "Vane auto",
+    "Vane 1",
+    "Vane 2",
+    "Vane 3",
+    "Vane 4",
+    "Vane 5",
+    "Vane swing"
+   ],
+   "ha": "climate.set_swing_mode",
+   "capShort": true
+  },
+  "acPresets": {
+   "k": "pad",
+   "sub": "presets",
+   "n": [
+    "Programas",
+    "Presets"
+   ],
+   "ic": "presetIc",
+   "cmd": [],
+   "ha": "climate · estado completo"
+  },
+  "acScreen": {
+   "k": "info",
+   "sub": "lcd",
+   "n": [
+    "Pantalla del control",
+    "Remote display"
+   ],
+   "ic": "dispIc"
+  },
+  "smartSet": {
+   "k": "action",
+   "n": [
+    "Favorito",
+    "Smart set"
+   ],
+   "ic": "star",
+   "cmd": [
+    "Smart set"
+   ],
+   "ha": "climate · favorito del control"
+  },
+  "tmStop": {
+   "k": "action",
+   "n": [
+    "Apagar a las",
+    "Off timer"
+   ],
+   "ic": "tmOff",
+   "cmd": [
+    "Timer stop"
+   ],
+   "ha": "climate · temporizador"
+  },
+  "tmStart": {
+   "k": "action",
+   "n": [
+    "Prender a las",
+    "On timer"
+   ],
+   "ic": "tmOn",
+   "cmd": [
+    "Timer start"
+   ],
+   "ha": "climate · temporizador"
+  },
+  "tmTime": {
+   "k": "rel",
+   "n": [
+    "Hora del temporizador",
+    "Timer time"
+   ],
+   "ic": "clock",
+   "short": "TIME",
+   "min": 0,
+   "max": 1430,
+   "step": 10,
+   "steps": [
+    10
+   ],
+   "u": "",
+   "def": 1320,
+   "cmd": [
+    "Time +",
+    "Time −"
+   ],
+   "ha": "climate · temporizador"
+  },
+  "cleanRooms": {
+   "k": "action",
+   "n": [
+    "Limpiar lo elegido",
+    "Clean selection"
+   ],
+   "ic": "play",
+   "cmd": [
+    "Clean rooms"
+   ],
+   "ha": "vacuum.send_command · app_segment_clean",
+   "acc": "#3F8F5F"
+  },
+  "cGroup": {
+   "k": "pad",
+   "sub": "group",
+   "n": [
+    "Grupo de botones",
+    "Group of buttons"
+   ],
+   "ic": "grid4",
+   "custom": true,
+   "cmd": []
+  }
+ },
+ "FN_CAT": {
+  "ac": [
+   "power",
+   "temp",
+   "acMode",
+   "acFan",
+   "vane",
+   "swing",
+   "eco",
+   "turbo",
+   "sleep",
+   "timer",
+   "acPresets",
+   "sendState",
+   "acScreen",
+   "smartSet",
+   "tmStop",
+   "tmStart",
+   "tmTime",
+   "oneMode"
+  ],
+  "tv": [
+   "power",
+   "ambilight",
+   "sources",
+   "guide",
+   "tvInfo",
+   "volume",
+   "channel",
+   "mute",
+   "exit",
+   "dpad",
+   "media",
+   "numpad",
+   "back",
+   "home",
+   "menu",
+   "colors",
+   "source"
+  ],
+  "light": [
+   "power",
+   "bright",
+   "ct",
+   "color",
+   "scene"
+  ],
+  "fan": [
+   "power",
+   "speed",
+   "fanMode",
+   "oscillate",
+   "direction",
+   "timer",
+   "lightOn"
+  ],
+  "robot": [
+   "clean",
+   "dock",
+   "programs",
+   "rooms",
+   "cleanRooms",
+   "suction",
+   "mopLevel",
+   "spot",
+   "locate"
+  ],
+  "cover": [
+   "coverPad",
+   "position",
+   "tilt",
+   "favorite"
+  ],
+  "custom": [
+   "cButton",
+   "cToggle",
+   "cUpDown",
+   "cValue",
+   "cOptions",
+   "cSequence",
+   "cBrand",
+   "dpad",
+   "media",
+   "numpad",
+   "colors",
+   "cScene",
+   "cMore"
+  ],
+  "info": [
+   "cReading",
+   "cGraph",
+   "cTitle",
+   "cSep"
+  ]
+ },
+ "FORMS": {
+  "toggle": [
+   [
+    "switch",
+    [
+     "Interruptor",
+     "Switch"
+    ],
+    "toggleIc"
+   ],
+   [
+    "lamp",
+    [
+     "Botón que se ilumina",
+     "Button that lights up"
+    ],
+    "bulb"
+   ],
+   [
+    "round",
+    [
+     "Botón redondo",
+     "Round button"
+    ],
+    "circle"
+   ],
+   [
+    "pill",
+    [
+     "Píldora con nombre",
+     "Pill with name"
+    ],
+    "pill"
+   ]
+  ],
+  "action": [
+   [
+    "round",
+    [
+     "Botón redondo",
+     "Round button"
+    ],
+    "circle"
+   ],
+   [
+    "square",
+    [
+     "Botón cuadrado",
+     "Square button"
+    ],
+    "rounded"
+   ],
+   [
+    "pill",
+    [
+     "Píldora con nombre",
+     "Pill with name"
+    ],
+    "pill"
+   ],
+   [
+    "icon",
+    [
+     "Sólo el ícono",
+     "Icon only"
+    ],
+    "circleOff"
+   ]
+  ],
+  "value": [
+   [
+    "swipe",
+    [
+     "Píldora para deslizar",
+     "Swipe pill"
+    ],
+    "swipeH"
+   ],
+   [
+    "fader",
+    [
+     "Barra gruesa",
+     "Thick bar"
+    ],
+    "fader"
+   ],
+   [
+    "stepper",
+    [
+     "−  valor  +",
+     "−  value  +"
+    ],
+    "pm"
+   ],
+   [
+    "slider",
+    [
+     "Barra fina",
+     "Thin bar"
+    ],
+    "slider"
+   ],
+   [
+    "knob",
+    [
+     "Perilla",
+     "Knob"
+    ],
+    "knob"
+   ],
+   [
+    "steps",
+    [
+     "Escalones",
+     "Steps"
+    ],
+    "stepsIc"
+   ],
+   [
+    "thermo",
+    [
+     "Termostato",
+     "Thermostat"
+    ],
+    "thermoDial"
+   ],
+   [
+    "bars",
+    [
+     "Barras de nivel",
+     "Level bars"
+    ],
+    "levelIc"
+   ],
+   [
+    "window",
+    [
+     "Ventana",
+     "Window"
+    ],
+    "windowIc"
+   ],
+   [
+    "pair",
+    [
+     "Dos teclas ▼ ▲",
+     "Two keys ▼ ▲"
+    ],
+    "split"
+   ]
+  ],
+  "rel": [
+   [
+    "rocker",
+    [
+     "Tecla doble + / −",
+     "Rocker key + / −"
+    ],
+    "rocker"
+   ],
+   [
+    "swipe",
+    [
+     "Píldora para deslizar",
+     "Swipe pill"
+    ],
+    "swipeH"
+   ],
+   [
+    "stepper",
+    [
+     "−  valor  +",
+     "−  value  +"
+    ],
+    "pm"
+   ],
+   [
+    "split",
+    [
+     "Dos botones",
+     "Two buttons"
+    ],
+    "split"
+   ]
+  ],
+  "options": [
+   [
+    "segment",
+    [
+     "Segmentos",
+     "Segments"
+    ],
+    "segIc"
+   ],
+   [
+    "bars",
+    [
+     "Barras de nivel",
+     "Level bars"
+    ],
+    "levelIc"
+   ],
+   [
+    "buttons",
+    [
+     "Botones",
+     "Buttons"
+    ],
+    "bars"
+   ],
+   [
+    "cycle",
+    [
+     "Un botón que pasa al siguiente",
+     "One button that cycles"
+    ],
+    "sync"
+   ],
+   [
+    "list",
+    [
+     "Lista",
+     "List"
+    ],
+    "listSel"
+   ],
+   [
+    "dropdown",
+    [
+     "Desplegable",
+     "Dropdown"
+    ],
+    "dropdown"
+   ]
+  ],
+  "dpad": [
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ]
+  ],
+  "media": [
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ]
+  ],
+  "numpad": [
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ]
+  ],
+  "colors": [
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ]
+  ],
+  "coverPad": [
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ],
+   [
+    "swipe",
+    [
+     "Píldora para deslizar",
+     "Swipe pill"
+    ],
+    "swipeV"
+   ]
+  ],
+  "cReading": [
+   [
+    "card",
+    [
+     "Tarjeta",
+     "Card"
+    ],
+    "rounded"
+   ],
+   [
+    "big",
+    [
+     "Número grande",
+     "Big number"
+    ],
+    "number"
+   ],
+   [
+    "gauge",
+    [
+     "Medidor",
+     "Gauge"
+    ],
+    "gauge"
+   ],
+   [
+    "display",
+    [
+     "Pantalla",
+     "Display"
+    ],
+    "dispIc"
+   ]
+  ],
+  "cGraph": [
+   [
+    "area",
+    [
+     "Línea y área",
+     "Line and area"
+    ],
+    "chart"
+   ],
+   [
+    "line",
+    [
+     "Sólo línea",
+     "Line only"
+    ],
+    "sparkLine"
+   ]
+  ],
+  "cTitle": [
+   [
+    "title",
+    [
+     "Título",
+     "Title"
+    ],
+    "text"
+   ]
+  ],
+  "cSep": [
+   [
+    "line",
+    [
+     "Línea",
+     "Line"
+    ],
+    "minus"
+   ]
+  ],
+  "cMore": [
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ],
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ]
+  ],
+  "programs": [
+   [
+    "cards",
+    [
+     "Tarjetas",
+     "Cards"
+    ],
+    "grid4"
+   ],
+   [
+    "list",
+    [
+     "Lista",
+     "List"
+    ],
+    "listSel"
+   ]
+  ],
+  "acPresets": [
+   [
+    "chips",
+    [
+     "Fila de programas",
+     "Row of presets"
+    ],
+    "grid4"
+   ]
+  ],
+  "acScreen": [
+   [
+    "lcd",
+    [
+     "Pantalla",
+     "Display"
+    ],
+    "dispIc"
+   ]
+  ],
+  "cGroup": [
+   [
+    "row",
+    [
+     "En fila",
+     "In a row"
+    ],
+    "horiz"
+   ],
+   [
+    "quad",
+    [
+     "En cuadro",
+     "In a square"
+    ],
+    "grid4"
+   ],
+   [
+    "cross",
+    [
+     "Cruz con el del medio",
+     "Cross with a middle key"
+    ],
+    "dpad"
+   ],
+   [
+    "touch",
+    [
+     "Panel para deslizar",
+     "Swipe pad"
+    ],
+    "touchpad"
+   ],
+   [
+    "grid",
+    [
+     "Teclado de 3 columnas",
+     "3-column keypad"
+    ],
+    "dialpad"
+   ],
+   [
+    "pop",
+    [
+     "Un botón que abre los demás",
+     "One key that opens the others"
+    ],
+    "dots"
+   ]
+  ]
+ },
+ "HELP": {
+  "power": [
+   "Prende o apaga el aparato.",
+   "Turns the device on or off."
+  ],
+  "temp": [
+   "La temperatura que querés. Arrastrá el aro o tocá − y +; la flechita marca la de la habitación.",
+   "The temperature you want. Drag the ring or tap − and +; the small arrow marks the room temperature."
+  ],
+  "acMode": [
+   "Cómo trabaja: frío, calor, seco (saca humedad), sólo ventilar o automático.",
+   "How it works: cool, heat, dry (removes humidity), fan only or auto."
+  ],
+  "acFan": [
+   "Fuerza del aire. «A» deja que el aire la elija.",
+   "Fan strength. «A» lets the AC choose."
+  ],
+  "vane": [
+   "Hacia dónde sopla: «A» automático, de 1 (arriba) a 5 (abajo), o la flecha para que oscile.",
+   "Where it blows: «A» auto, 1 (up) to 5 (down), or the arrow to swing."
+  ],
+  "timer": [
+   "Apaga el aire solo después de ese tiempo. «×» sin temporizador.",
+   "Turns the AC off after that time. «×» no timer."
+  ],
+  "eco": [
+   "Ahorro (Econo cool): mueve las lamas para que se sienta fresco gastando menos.",
+   "Econo cool: moves the vanes so it feels cool while using less."
+  ],
+  "turbo": [
+   "Máxima potencia unos 15 minutos para enfriar rápido.",
+   "Full power for about 15 minutes to cool fast."
+  ],
+  "sleep": [
+   "Baja de a poco la potencia durante la noche.",
+   "Slowly lowers the power during the night."
+  ],
+  "swing": [
+   "Las lamas van y vienen para repartir el aire.",
+   "The vanes move back and forth to spread the air."
+  ],
+  "sendState": [
+   "Vuelve a mandar todo lo que ves acá, por si el aire no tomó la última señal. No cambia nada.",
+   "Sends everything you see here again, in case the AC missed the last signal. Changes nothing."
+  ],
+  "acPresets": [
+   "Programas: un toque deja el aire como lo guardaste (modo, temperatura, ventilación y lamas). Se cambian en el editor.",
+   "Presets: one tap leaves the AC as you saved it (mode, temperature, fan and vane). Edit them in the editor."
+  ],
+  "acScreen": [
+   "Lo que mostraría la pantalla del control real: modo, ventilación, lamas, temperatura y hora.",
+   "What the real remote’s screen would show: mode, fan, vane, temperature and clock."
+  ],
+  "smartSet": [
+   "El favorito guardado en el control real (SMART SET).",
+   "The favourite stored in the real remote (SMART SET)."
+  ],
+  "tmStop": [
+   "Programa la hora en que el aire se apaga solo.",
+   "Sets the time the AC turns itself off."
+  ],
+  "tmStart": [
+   "Programa la hora en que el aire se prende solo.",
+   "Sets the time the AC turns itself on."
+  ],
+  "tmTime": [
+   "Cambia la hora del temporizador, de 10 en 10 minutos.",
+   "Changes the timer time in 10-minute steps."
+  ],
+  "cReading": [
+   "Datos en vivo de los sensores.",
+   "Live sensor data."
+  ],
+  "cGraph": [
+   "Cómo cambió ese dato en el tiempo.",
+   "How that value changed over time."
+  ],
+  "clean": [
+   "Empieza a limpiar toda la casa. Si está limpiando, pausa.",
+   "Starts cleaning the whole house. While cleaning, pauses."
+  ],
+  "dock": [
+   "Vuelve a la base a cargarse.",
+   "Goes back to the dock to charge."
+  ],
+  "programs": [
+   "Rutinas que armaste en la app de Roborock: un toque empieza esa limpieza tal como la guardaste.",
+   "Routines you made in the Roborock app: one tap starts that cleaning exactly as saved."
+  ],
+  "rooms": [
+   "Elegí uno o varios ambientes; después tocá «Limpiar». Si no elegís ninguno, limpia toda la casa.",
+   "Pick one or more rooms, then tap «Clean». With none picked, it cleans the whole house."
+  ],
+  "cleanRooms": [
+   "Limpia los ambientes elegidos con la succión y el trapeado de arriba.",
+   "Cleans the picked rooms with the suction and mopping above."
+  ],
+  "suction": [
+   "Fuerza de aspiración. Se aplica ya y queda para las próximas limpiezas.",
+   "Suction power. Applies now and stays for the next cleanings."
+  ],
+  "mopLevel": [
+   "Cuánta agua usa el trapo; «×» sin trapear. Se aplica ya y queda guardado.",
+   "How much water the mop uses; «×» no mopping. Applies now and is kept."
+  ],
+  "spot": [
+   "Limpia un círculo de 1,5 m alrededor de donde está el robot.",
+   "Cleans a 1.5 m circle around where the robot is."
+  ],
+  "locate": [
+   "El robot habla para que lo encuentres.",
+   "The robot speaks so you can find it."
+  ],
+  "dpad": [
+   "Moverse por los menús de la tele; OK confirma.",
+   "Move through the TV menus; OK confirms."
+  ],
+  "volume": [
+   "Sube o baja el volumen.",
+   "Turns the volume up or down."
+  ],
+  "channel": [
+   "Canal siguiente o anterior.",
+   "Next or previous channel."
+  ],
+  "mute": [
+   "Silencia la tele; otro toque devuelve el sonido.",
+   "Mutes the TV; another tap brings the sound back."
+  ],
+  "sources": [
+   "Abre el menú de entradas de la tele (HDMI, TV…).",
+   "Opens the TV’s input menu (HDMI, TV…)."
+  ],
+  "ambilight": [
+   "Prende, apaga o cambia las luces de atrás de la tele.",
+   "Turns the lights behind the TV on, off or to another mode."
+  ],
+  "guide": [
+   "Abre la guía de programas.",
+   "Opens the programme guide."
+  ],
+  "tvInfo": [
+   "Muestra qué estás viendo.",
+   "Shows what you are watching."
+  ],
+  "exit": [
+   "Sale del menú.",
+   "Leaves the menu."
+  ],
+  "back": [
+   "Vuelve a la pantalla anterior.",
+   "Goes back to the previous screen."
+  ],
+  "home": [
+   "Va al inicio de la tele.",
+   "Goes to the TV home screen."
+  ],
+  "menu": [
+   "Abre el menú de la tele.",
+   "Opens the TV menu."
+  ],
+  "media": [
+   "Retroceder, reproducir, pausa y adelantar.",
+   "Rewind, play, pause and fast-forward."
+  ],
+  "numpad": [
+   "Los números para elegir un canal. «123» los abre en un panelcito.",
+   "Numbers to pick a channel. «123» opens them in a small panel."
+  ],
+  "cMore": [
+   "Los botones que se usan poco, a un toque.",
+   "Rarely used buttons, one tap away."
+  ],
+  "colors": [
+   "Botones de colores: cada app los usa a su manera.",
+   "Colour keys: each app uses them its own way."
+  ],
+  "cBrand": [
+   "Abre esa app directamente.",
+   "Opens that app directly."
+  ],
+  "speed": [
+   "Velocidad: deslizá el dedo por las barras.",
+   "Speed: slide your finger along the bars."
+  ],
+  "fanMode": [
+   "Normal, natural (sube y baja como una brisa) o noche (más suave).",
+   "Normal, natural (rises and falls like a breeze) or night (softer)."
+  ],
+  "oscillate": [
+   "Gira de un lado a otro.",
+   "Turns from side to side."
+  ],
+  "direction": [
+   "Verano empuja el aire hacia abajo; invierno lo sube para repartir el calor.",
+   "Summer pushes the air down; winter lifts it to spread the heat."
+  ],
+  "lightOn": [
+   "Prende o apaga la luz del ventilador.",
+   "Turns the fan light on or off."
+  ],
+  "bright": [
+   "Brillo de la luz: deslizá.",
+   "Light brightness: slide."
+  ],
+  "ct": [
+   "Tono de la luz: más cálida o más fría.",
+   "Light tone: warmer or cooler."
+  ],
+  "color": [
+   "Color de la luz.",
+   "Light colour."
+  ],
+  "scene": [
+   "Escenas guardadas: un toque cambia todo junto.",
+   "Saved scenes: one tap changes everything together."
+  ],
+  "coverPad": [
+   "Abre, para o cierra. Los símbolos se cambian en Aspecto (por ejemplo ← → para cortinas que corren de costado).",
+   "Opens, stops or closes. Symbols change in Look (e.g. ← → for curtains that slide sideways)."
+  ],
+  "position": [
+   "Arrastrá la cortina hasta donde la quieras.",
+   "Drag the curtain to where you want it."
+  ],
+  "tilt": [
+   "Inclinación de las lamas.",
+   "Slat tilt."
+  ],
+  "favorite": [
+   "Va a tu posición favorita.",
+   "Goes to your favourite position."
+  ],
+  "cGroup": [
+   "Varios botones juntos: cada uno con su símbolo y su botón aprendido.",
+   "Several keys together: each with its symbol and learned button."
+  ]
+ },
+ "ICONS": {
+  "close": "M6 6l12 12M18 6L6 18",
+  "chevDown": "M6 9l6 6 6-6",
+  "chevUp": "M6 15l6-6 6 6",
+  "chevRight": "M9 6l6 6-6 6",
+  "chevLeft": "M15 6l-6 6 6 6",
+  "plus": "M12 5v14M5 12h14",
+  "minus": "M5 12h14",
+  "check": "M5 12l5 5 9-10",
+  "pencil": "M4 20l4-1 11-11-3-3L5 16zM14 6l3 3",
+  "trash": "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
+  "undo": "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  "reset": "M4 4v6h6M4.5 15a8 8 0 1 0 2-8.5L4 10",
+  "help": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6M12 17h.01",
+  "info": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5h.01",
+  "warn": "M12 3l10 18H2zM12 10v5M12 18h.01",
+  "marker": "M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  "ac": "M3 5h18v8H3zM6 10h12M7.5 16.5c0 1.2-1 1.8-1 3M12 16v3.5M16.5 16.5c0 1.2 1 1.8 1 3",
+  "bulb": "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z",
+  "thermo": "M10 4a2 2 0 1 1 4 0v10a4 4 0 1 1-4 0zM12 9v7",
+  "curtain": "M4 4h16M6 4v16M18 4v16M6 4c3 4 3 12 0 16M18 4c-3 4-3 12 0 16",
+  "fridge": "M6 3h12v18H6zM6 10h12M9 6v2M9 13v3",
+  "meter": "M4 5h16v14H4zM8 15l3-5 2 3 3-5M7 8h.01",
+  "door": "M6 3h10v18H6zM16 21h3M13 12h.01",
+  "tv": "M3 6h18v12H3zM8 21h8M12 18v3",
+  "router": "M3 14h18v6H3zM7 17h.01M11 17h.01M8 10a6 6 0 0 1 8 0M5.5 7.5a10 10 0 0 1 13 0",
+  "lan": "M10 3h4v4h-4zM4 17h4v4H4zM16 17h4v4h-4zM12 7v5M6 17v-3h12v3",
+  "resize": "M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7",
+  "crop": "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  "opacity": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 3v18M12 8h6M12 12h8.5M12 16h6",
+  "shape": "M4 4h7v7H4zM17.5 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM17 3l4 7h-8z",
+  "auto": "M5 19L15 9M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z",
+  "circle": "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
+  "pill": "M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z",
+  "dot": "M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  "circleOff": "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM6.3 6.3l11.4 11.4",
+  "square": "M5 5h14v14H5z",
+  "rounded": "M9 5h6a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4z",
+  "palette": "M12 3a9 9 0 0 0 0 18c1.4 0 2-.9 2-1.9 0-1-.9-1.5-.9-2.5s.9-1.6 2-1.6h2.1A3.8 3.8 0 0 0 21 11c0-4.4-4-8-9-8zM7.5 11.5h.01M9.5 7.5h.01M14.5 7.5h.01",
+  "dropper": "M15 4l5 5-2 2-5-5zM13 6l-8 8v5h5l8-8",
+  "sparkle": "M12 3l1.8 4.6L18.5 9l-4.7 1.6L12 15l-1.8-4.4L5.5 9l4.7-1.4z",
+  "plusC": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v8M8 12h8",
+  "minusC": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
+  "link": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  "linkOff": "M10 14a4 4 0 0 0 5.7 0l1.2-1.2M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16M13 6.3l.3-.3a4 4 0 0 1 5.7 5.7l-.3.3",
+  "gauge": "M5 17a8 8 0 1 1 14 0M12 13l3-4",
+  "bell": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0",
+  "bellAlert": "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0M12 8v3M12 13.5h.01",
+  "tap": "M9 11V5a1.5 1.5 0 0 1 3 0v6M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.5a1.6 1.6 0 0 1 2.6-1.8L9 16",
+  "hold": "M9 11V5a1.5 1.5 0 0 1 3 0v6M12 10.5a1.5 1.5 0 0 1 3 0V12M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L4 15.5a1.6 1.6 0 0 1 2.6-1.8L9 16M4 4h4M16 4h4",
+  "tune": "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4",
+  "pin": "M9 3h6l-1 6 3 3H7l3-3zM12 12v9",
+  "eye": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  "eyeOff": "M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2",
+  "push": "M4 15h16v5H4zM12 15V8M9 11l3-3 3 3",
+  "sync": "M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4",
+  "slider": "M8 4v16M16 4v16M5 9h6M13 15h6",
+  "updown": "M7 9l5-5 5 5M7 15l5 5 5-5",
+  "listSel": "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  "flash": "M13 3L5 14h6l-1 7 8-11h-6z",
+  "lock": "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  "lockOpen": "M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.5-2",
+  "arrowUp": "M12 19V5M6 11l6-6 6 6",
+  "arrowDown": "M12 5v14M6 13l6 6 6-6",
+  "tube": "M9 3h6M10 3v13a2 2 0 0 0 4 0V3M10 12h4",
+  "db": "M12 8c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3zM4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+  "snow": "M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2",
+  "fire": "M12 22c-4.2 0-7-2.8-7-6.6 0-3 1.8-5 3.4-6.8.3 1.5 1.1 2.5 2.2 3C11 7.8 12.4 4.8 15 2c.3 3.3 1.5 5.2 2.7 7 1 1.5 1.8 3 1.8 5.2 0 4.2-3.3 7.8-7.5 7.8zM12 22c-1.6 0-2.8-1.1-2.8-2.8 0-1.5 1-2.5 1.8-3.6.9 1.2 3.1 2.2 3.1 4 0 1.5-.8 2.4-2.1 2.4",
+  "water": "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+  "fan": "M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 10c0-4 1-7 3-7s2 3-1 6M14 12c4 0 7 1 7 3s-3 2-6-1M12 14c0 4-1 7-3 7s-2-3 1-6M10 12c-4 0-7-1-7-3s3-2 6 1",
+  "power": "M12 3v8M6.5 6.5a8 8 0 1 0 11 0",
+  "powerOff": "M12 3v4M6.5 6.5a8 8 0 1 0 11 0M4 4l16 16",
+  "autoMode": "M5 19l7-14 7 14M8 13h8",
+  "ring": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  "led": "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 3v2M12 19v2M3 12h2M19 12h2",
+  "number": "M5 9h14M5 15h14M10 4L8 20M16 4l-2 16",
+  "text": "M5 5h14M12 5v14M9 19h6",
+  "badge": "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM11 9l2-1v8",
+  "iconColour": "M12 3l2.5 5.5L20 9.5l-4 4 1 5.5-5-2.7-5 2.7 1-5.5-4-4 5.5-1z",
+  "borderIc": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+  "widthIc": "M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3",
+  "heightIc": "M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3",
+  "move": "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  "rf": "M12 11v10M9.5 21h5M12 11.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM8.6 6.9a5 5 0 0 0 0 7.1M15.4 6.9a5 5 0 0 1 0 7.1M5.6 4a9 9 0 0 0 0 12.8M18.4 4a9 9 0 0 1 0 12.8",
+  "ir": "M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0M12 12v8M9 20h6",
+  "design": "M3 21l4-1 12-12-3-3L4 17zM14 6l3 3M14 21h7",
+  "textSize": "M4 7V5h10v2M9 5v14M7 19h4M14 13v-2h6v2M17 11v8M15.5 19h3",
+  "fill": "M5 13l7-7 7 7-7 7zM19 17s2 2 2 3a2 2 0 0 1-4 0c0-1 2-3 2-3z",
+  "textColour": "M6 20l6-16 6 16M8.5 14h7",
+  "corners": "M4 20V10a6 6 0 0 1 6-6h10",
+  "layers": "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  "dots": "M5 12h.01M12 12h.01M19 12h.01",
+  "idIc": "M4 6h16v12H4zM8 10h3M8 14h6M15 10h1",
+  "truck": "M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  "screen": "M3 5h18v12H3zM8 21h8M12 17v4",
+  "haInfo": "M3 11l9-7 9 7M5 9.5V20h14V9.5M12 12v4M12 9h.01",
+  "page": "M6 3h9l3 3v15H6zM9 12h6M9 16h6",
+  "web": "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  "menu": "M4 6h16M4 12h10M4 18h7M17 15l3 3-3 3",
+  "nothing": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8",
+  "fullControl": "M8 2h8v20H8zM12 6h.01M10 11h4M10 15h4",
+  "halo": "M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 22a10 10 0 1 0 0-20",
+  "gradient": "M4 6h16v12H4zM8 6v12M12 6v12M16 6v12",
+  "state": "M4 12h4l2-5 4 10 2-5h4",
+  "sevIc": "M12 3l10 18H2zM12 10v5M12 18h.01",
+  "bar": "M4 9h16v6H4zM4 12h9",
+  "bars": "M5 20V10M10 20V4M15 20v-8M20 20v-5",
+  "knob": "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 12l3-5",
+  "stepsIc": "M3 20h5v-5h5v-5h5V5h3",
+  "vert": "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+  "horiz": "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4",
+  "split": "M6 4h12v6H6zM6 14h12v6H6z",
+  "dropdown": "M4 6h16v5H4zM15 8l1.5 1.5L18 8M4 15h16M4 19h10",
+  "sun": "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  "moon": "M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z",
+  "send": "M4 12l16-8-6 16-2-6z",
+  "sensor": "M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10",
+  "relRaised": "M5 8h14v8H5zM7 18h10",
+  "relFlat": "M5 8h14v8H5z",
+  "relOutline": "M5 8h14v8H5z",
+  "sink": "M12 4v10M8 10l4 4 4-4M5 19h14",
+  "burst": "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1",
+  "loop": "M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4",
+  "stop": "M7 7h10v10H7z",
+  "chart": "M3 20h18M5 16l4-5 4 3 6-8",
+  "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  "home": "M3 11l9-7 9 7M5 9.5V20h14V9.5",
+  "play": "M7 4l13 8-13 8z",
+  "battery": "M3 8h15v8H3zM20 11v2M6 11h6",
+  "washer": "M5 3h14v18H5zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 6h.01M11 6h.01",
+  "heater": "M7 3h10v18H7zM10 7h4M10 11h4M12 15v3",
+  "kitchen": "M4 10h16v10H4zM8 6v4M12 4v6M16 6v4",
+  "open": "M7 14l5-5 5 5",
+  "closeArr": "M7 10l5 5 5-5",
+  "volume": "M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12",
+  "volumeOff": "M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6",
+  "input": "M4 12h11M11 8l4 4-4 4M15 4h5v16h-5",
+  "channel": "M3 8h18v12H3zM8 3l4 5 4-5",
+  "dpad": "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
+  "touchpad": "M4 4h16v16H4zM9 12h6M12 9v6",
+  "back": "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  "dialpad": "M4.5 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M16.5 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M4.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M16.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M4.5 15.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 15.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M16.5 15.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10.5 21a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0",
+  "prev": "M18 6v12l-8-6zM7 6v12",
+  "next": "M6 6v12l8-6zM17 6v12",
+  "pause": "M8 5v14M16 5v14",
+  "robot": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M6.5 8h11M10 15a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  "target": "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+  "rooms": "M3 4h18v16H3zM12 4v9M3 13h9M16 13h5",
+  "wind": "M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7",
+  "swing": "M12 4v5M6 6l3 4M18 6l-3 4M7 15a5 5 0 0 1 10 0M4 20h16",
+  "leaf": "M5 19C5 11 11 5 20 5c0 9-6 15-14 15M5 19l7-7",
+  "star": "M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 3 1.1-6.2L3 9.7l6.2-.9z",
+  "tilt": "M4 6l16 3M4 11l16 3M4 16l16 3",
+  "fader": "M8 3h8v18H8zM8 13h8",
+  "swipeH": "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4",
+  "swipeV": "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
+  "rocker": "M8 3h8v18H8zM12 6.5v4M10 8.5h4M10 15.5h4",
+  "toggleIc": "M2 12a5 5 0 0 1 5-5h10a5 5 0 0 1 0 10H7a5 5 0 0 1-5-5zM14.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0",
+  "remote": "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10.5 6.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10 11h4M10 14h4M10 17h4",
+  "planIc": "M4 5l5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16M15 5v16",
+  "showIv": "M4 8h6v8H4zM13 9h7M13 12h7M13 15h5",
+  "copy": "M8 8h12v12H8zM4 16V4h12",
+  "pm": "M2.5 12h4M17.5 12h4M19.5 10v4M9 7h6v10H9z",
+  "zoomIn": "M10.5 10.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6",
+  "playlist": "M4 6h12M4 11h12M4 16h7M16 14l5 3-5 3z",
+  "apps": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  "rew": "M11 6v12l-7-6zM20 6v12l-7-6z",
+  "ff": "M13 6v12l7-6zM4 6v12l7-6z",
+  "sparkLine": "M3 17l5-6 4 3 4-7 5 5",
+  "grid4": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  "resizeC": "M14 20h6v-6M20 20l-7-7",
+  "download": "M12 4v11M7 10l5 5 5-5M5 20h14",
+  "bold": "M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z",
+  "gap": "M4 4h6v16H4zM14 4h6v16h-6z",
+  "dup": "M8 3h8v18H8zM3 7v10M21 7v10",
+  "redo": "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3",
+  "transport": "M5 5v14l7-7zM14 5h2v14h-2zM19 5h2v14h-2z",
+  "thermoDial": "M5.6 18.4A9 9 0 1 1 18.4 18.4M12 12l3.5-3.5M9 21h6",
+  "segIc": "M2 8h20v8H2zM9 8v8M15 8v8M3.5 9.5h4v5h-4z",
+  "levelIc": "M4 19v-3M9 19v-6M14 19v-9M19 19V5",
+  "windowIc": "M4 3h16v18H4zM4 11h16M12 11v10M6 5h12v4H6z",
+  "dispIc": "M3 6h18v12H3zM6 13.5h5M6 10h3M15 9.5v5M13.5 11h3",
+  "mic": "M9 4a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7",
+  "ear": "M7 9a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5.5 1.5M10 9a2 2 0 0 1 4 0",
+  "waveIc": "M2 12h3l2-6 3 12 3-9 2 5 2-2h5",
+  "confirmIc": "M4 12l4 4 8-9M14 15.5l2 2 4-5",
+  "retry": "M4 12a8 8 0 1 1 3 6.2M4 19v-5h5",
+  "sendState": "M19.5 10A8 8 0 0 0 5 7M4.5 14A8 8 0 0 0 19 17M5 3v4h4M19 21v-4h-4M10 9.2l4.8 2.8-4.8 2.8z",
+  "ambi": "M7 7h10v10H7zM3 9v6M21 9v6M9 3h6M9 21h6M4.5 4.5l2 2M19.5 4.5l-2 2M4.5 19.5l2-2M19.5 19.5l-2-2",
+  "guide": "M3 5h18v14H3zM3 9h18M7 13h3M7 16h3M12 13h6M12 16h4",
+  "tvInfo": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.5",
+  "exitIc": "M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10",
+  "gear": "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1",
+  "adIc": "M3 6h18v12H3zM6.5 15l2-6 2 6M7.2 13h2.6M13 9v6h2a3 3 0 0 0 0-6z",
+  "stopSq": "M7 7h10v10H7z",
+  "mop": "M12 3v10M7 13h10l1 8H6zM9 17v4M12 17v4M15 17v4",
+  "routine": "M4 6h11M4 12h8M4 18h6M17 10l4 3-4 3z",
+  "winRoller": "M4 3h16v18H4zM4 3h16v9H4zM10 12h4",
+  "winVenetian": "M4 3h16v18H4zM5 6h14M5 9h14M5 12h14M5 15h14",
+  "winVertical": "M4 3h16v18H4zM7 4v16M10 4v16M13 4v16",
+  "winCurtains": "M3 3h18M4 3c0 6 1 12 3 18h2C8 15 8 8 9 3M20 3c0 6-1 12-3 18h-2c1-6 1-13 0-18",
+  "winCurtain": "M3 3h18M4 3c0 6 1 12 4 18h4c-2-6-2-12-1-18",
+  "tmOff": "M2.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 0 0-9 0M7 9.8V12l1.3.9M12.5 12h3.5M14.5 10.2l1.6 1.8-1.6 1.8M18 12a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 0 0-4.4 0",
+  "tmOn": "M2.5 12a4.5 4.5 0 1 0 9 0 4.5 4.5 0 0 0-9 0M7 9.8V12l1.3.9M12.5 12h3.5M14.5 10.2l1.6 1.8-1.6 1.8M20.5 8.5v7",
+  "wifi": "M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01",
+  "presetIc": "M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM15 14l2 2 3-4",
+  "dblCheck": "M2 12l4.5 4.5L15 8M9 16.5l1.5 1.5L22 7.5",
+  "mapIc": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8v.01M11 11h1v6h1",
+  "upload": "M12 20V9M7 14l5-5 5 5M5 4h14",
+  "fileIr": "M6 3h9l4 4v14H6zM15 3v4h4M9 15a3 3 0 0 1 6 0M10.5 17.5a1.5 1.5 0 0 1 3 0",
+  "fileJson": "M6 3h9l4 4v14H6zM15 3v4h4M10.5 11c-1 0-1 .8-1 1.8s0 1.7-1 1.7c1 0 1 .8 1 1.7s0 1.8 1 1.8M13.5 11c1 0 1 .8 1 1.8s0 1.7 1 1.7c-1 0-1 .8-1 1.7s0 1.8-1 1.8",
+  "fileChip": "M6 3h9l4 4v14H6zM15 3v4h4M9.5 11.5h5v5h-5zM9.5 13H8M9.5 15H8M14.5 13H16M14.5 15H16",
+  "fileBox": "M6 3h9l4 4v14H6zM15 3v4h4M9 13h6v5H9zM9 13l1.5-2h3L15 13",
+  "zoomOut": "M10.5 10.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L20 20M7.5 10.5h6",
+  "search": "M10.5 10.5m-6.5 0a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M15.5 15.5L20 20",
+  "grip": "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
+  "nowIc": "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z",
+  "away": "M10 4h8v16h-8M3 12h11M10 8l4 4-4 4",
+  "zigbee": "M5 5h14L5 19h14M8.5 12h7",
+  "cmd": "M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12 15h4.5",
+  "folder": "M3 6h6l2 2h10v11H3z",
+  "files": "M8 3h8l4 4v11H8zM16 3v4h4M4 7v14h11",
+  "scope": "M3 4h18v16H3zM3 12h3l2-5 3 10 2-7 2 4h7",
+  "sendOk": "M4 12l16-8-6 16-3-7zM11 13l9-9",
+  "homes": "M3 11l6-5 6 5M5 10v8h8v-8M13 8l4-3 4 3M19 7v11h-4",
+  "sofa": "M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M3 11h18v6H3zM5 17v2M19 17v2",
+  "bed": "M3 18V7M3 13h18v5M21 18v-5a3 3 0 0 0-3-3h-7v3M6.5 11.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  "rotate": "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  "imageIc": "M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01",
+  "collapse": "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
+  "expand": "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
+  "magnet": "M6 3v8a6 6 0 0 0 12 0V3M6 7h4M14 7h4",
+  "contrast22": "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 3v18M12 7h7M12 11h9M12 15h8.4M12 19h4",
+  "themeAuto22": "M3 4h18v12H3zM8 20h8M12 16v4M12 4v12M12 7h9M12 10h9M12 13h9",
+  "beep22": "M3 12h3l2-5 3 10 3-14 3 12 2-3h2",
+  "range22": "M4 12h16M4 8v8M20 8v8M9 10v4M14 10v4",
+  "sunrise23": "M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 3v6M9 6l3-3 3 3M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4",
+  "sunset23": "M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 3v6M9 6l3 3 3-3M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4",
+  "person23": "M12 4a3.2 3.2 0 1 0 0 6.4A3.2 3.2 0 0 0 12 4zM5 20a7 7 0 0 1 14 0",
+  "motion23": "M13.5 3.5a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM9 21l2.2-5.5L8.5 12l1.6-4.2 4.4 2.6 2.5 1.1M8.5 12l-3 1.2M13.2 15.2l1.8 5.8",
+  "branch23": "M6 3v18M6 8h5a5 5 0 0 1 5 5v8M13 18l3 3 3-3",
+  "phone23": "M8 2h8a1.5 1.5 0 0 1 1.5 1.5v17A1.5 1.5 0 0 1 16 22H8a1.5 1.5 0 0 1-1.5-1.5v-17A1.5 1.5 0 0 1 8 2zM11 18.5h2",
+  "code23": "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16",
+  "group23": "M4 6h16M4 12h10M4 18h10M18 10v10"
+ },
+ "KIND_NAME": {
+  "ac": [
+   "Aire",
+   "AC",
+   "ac"
+  ],
+  "tv": [
+   "Tele",
+   "TV",
+   "tv"
+  ],
+  "light": [
+   "Luz",
+   "Light",
+   "bulb"
+  ],
+  "fan": [
+   "Ventilador",
+   "Fan",
+   "fan"
+  ],
+  "robot": [
+   "Robot",
+   "Robot",
+   "robot"
+  ],
+  "cover": [
+   "Cortina",
+   "Curtain",
+   "curtain"
+  ],
+  "custom": [
+   "A medida",
+   "Custom",
+   "tune"
+  ],
+  "info": [
+   "Información",
+   "Information",
+   "gauge"
+  ]
+ },
+ "PICK_ICONS": [
+  "power",
+  "push",
+  "bulb",
+  "sun",
+  "moon",
+  "star",
+  "fan",
+  "wind",
+  "swing",
+  "snow",
+  "fire",
+  "water",
+  "leaf",
+  "flash",
+  "thermo",
+  "gauge",
+  "clock",
+  "tmOff",
+  "tmOn",
+  "bell",
+  "home",
+  "back",
+  "menu",
+  "input",
+  "tv",
+  "volume",
+  "volumeOff",
+  "channel",
+  "play",
+  "pause",
+  "stopSq",
+  "prev",
+  "next",
+  "rew",
+  "ff",
+  "chevUp",
+  "chevDown",
+  "chevLeft",
+  "chevRight",
+  "stop",
+  "curtain",
+  "tilt",
+  "robot",
+  "target",
+  "rooms",
+  "kitchen",
+  "mop",
+  "routine",
+  "ambi",
+  "guide",
+  "tvInfo",
+  "exitIc",
+  "gear",
+  "sparkle",
+  "palette",
+  "sync",
+  "dots",
+  "ac",
+  "presetIc",
+  "sendState",
+  "wifi",
+  "lock"
+ ],
+ "STATE_NAME": {
+  "cool": [
+   "Frío",
+   "Cool"
+  ],
+  "heat": [
+   "Calor",
+   "Heat"
+  ],
+  "dry": [
+   "Seco",
+   "Dry"
+  ],
+  "fan_only": [
+   "Ventilador",
+   "Fan only"
+  ],
+  "off": [
+   "Apagado",
+   "Off"
+  ],
+  "on": [
+   "Prendido",
+   "On"
+  ],
+  "standby": [
+   "En espera",
+   "Standby"
+  ],
+  "tv": [
+   "TV",
+   "TV"
+  ],
+  "hdmi1": [
+   "HDMI 1",
+   "HDMI 1"
+  ],
+  "hdmi2": [
+   "HDMI 2",
+   "HDMI 2"
+  ],
+  "apps": [
+   "Apps",
+   "Apps"
+  ],
+  "docked": [
+   "En la base",
+   "Docked"
+  ],
+  "cleaning": [
+   "Limpiando",
+   "Cleaning"
+  ],
+  "returning": [
+   "Volviendo",
+   "Returning"
+  ],
+  "paused": [
+   "En pausa",
+   "Paused"
+  ],
+  "error": [
+   "Trabado",
+   "Stuck"
+  ],
+  "open": [
+   "Abierta",
+   "Open"
+  ],
+  "closed": [
+   "Cerrada",
+   "Closed"
+  ],
+  "opening": [
+   "Abriendo",
+   "Opening"
+  ],
+  "closing": [
+   "Cerrando",
+   "Closing"
+  ],
+  "auto": [
+   "Automático",
+   "Auto"
+  ]
+ },
+ "TEMPLATE_D": {
+  "ac": {
+   "full": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "cReading",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "display"
+      },
+      "info": {
+       "src": "temp"
+      }
+     }
+    ],
+    [
+     "sendState",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "temp",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 3
+      },
+      "open": true,
+      "panel": {
+       "form": "thermo"
+      },
+      "plan": {
+       "on": true,
+       "form": "swipe",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "acMode",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "acFan",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "vane",
+     {
+      "grid": {
+       "x": 2,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "timer",
+     {
+      "grid": {
+       "x": 0,
+       "y": 6,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "eco",
+     {
+      "grid": {
+       "x": 2,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "turbo",
+     {
+      "grid": {
+       "x": 3,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "acPresets",
+     {
+      "grid": {
+       "x": 0,
+       "y": 7,
+       "w": 4,
+       "h": 1
+      },
+      "presets": [
+       {
+        "n": [
+         "Dormir",
+         "Sleep"
+        ],
+        "ic": "moon",
+        "st": {
+         "power": true,
+         "acMode": 0,
+         "temp": 25,
+         "acFan": 1,
+         "vane": 1,
+         "eco": true
+        }
+       },
+       {
+        "n": [
+         "Humedad",
+         "Dehumidify"
+        ],
+        "ic": "water",
+        "st": {
+         "power": true,
+         "acMode": 2,
+         "temp": 24,
+         "acFan": 0,
+         "vane": 0,
+         "eco": false
+        }
+       },
+       {
+        "n": [
+         "Ahorro",
+         "Eco"
+        ],
+        "ic": "leaf",
+        "st": {
+         "power": true,
+         "acMode": 4,
+         "temp": 26,
+         "acFan": 0,
+         "vane": 0,
+         "eco": true
+        }
+       },
+       {
+        "n": [
+         "Rápido",
+         "Quick"
+        ],
+        "ic": "flash",
+        "st": {
+         "power": true,
+         "acMode": 0,
+         "temp": 20,
+         "acFan": 3,
+         "vane": 6,
+         "eco": false
+        }
+       }
+      ],
+      "panel": {
+       "form": "chips"
+      }
+     }
+    ],
+    [
+     "cGraph",
+     {
+      "grid": {
+       "x": 0,
+       "y": 8,
+       "w": 4,
+       "h": 2
+      },
+      "info": {
+       "src": "power",
+       "period": "24h"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "eco",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "turbo",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "sendState",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "temp",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 3
+      },
+      "open": true,
+      "panel": {
+       "form": "thermo"
+      },
+      "plan": {
+       "on": true,
+       "form": "swipe",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "acMode",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "acFan",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "vane",
+     {
+      "grid": {
+       "x": 2,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "acPresets",
+     {
+      "grid": {
+       "x": 0,
+       "y": 6,
+       "w": 4,
+       "h": 1
+      },
+      "presets": [
+       {
+        "n": [
+         "Dormir",
+         "Sleep"
+        ],
+        "ic": "moon",
+        "st": {
+         "power": true,
+         "acMode": 0,
+         "temp": 25,
+         "acFan": 1,
+         "vane": 1,
+         "eco": true
+        }
+       },
+       {
+        "n": [
+         "Humedad",
+         "Dehumidify"
+        ],
+        "ic": "water",
+        "st": {
+         "power": true,
+         "acMode": 2,
+         "temp": 24,
+         "acFan": 0,
+         "vane": 0,
+         "eco": false
+        }
+       },
+       {
+        "n": [
+         "Ahorro",
+         "Eco"
+        ],
+        "ic": "leaf",
+        "st": {
+         "power": true,
+         "acMode": 4,
+         "temp": 26,
+         "acFan": 0,
+         "vane": 0,
+         "eco": true
+        }
+       },
+       {
+        "n": [
+         "Rápido",
+         "Quick"
+        ],
+        "ic": "flash",
+        "st": {
+         "power": true,
+         "acMode": 0,
+         "temp": 20,
+         "acFan": 3,
+         "vane": 6,
+         "eco": false
+        }
+       }
+      ],
+      "panel": {
+       "form": "chips"
+      }
+     }
+    ],
+    [
+     "timer",
+     {
+      "grid": {
+       "x": 1,
+       "y": 7,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ]
+   ],
+   "classic": [
+    [
+     "acScreen",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 3,
+       "h": 2
+      },
+      "panel": {
+       "form": "lcd"
+      }
+     }
+    ],
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "temp",
+     {
+      "grid": {
+       "x": 1,
+       "y": 2,
+       "w": 2,
+       "h": 1
+      },
+      "open": true,
+      "panel": {
+       "form": "pair"
+      },
+      "plan": {
+       "on": true,
+       "form": "swipe",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "acMode",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "name"
+      },
+      "panel": {
+       "form": "cycle"
+      }
+     }
+    ],
+    [
+     "acFan",
+     {
+      "grid": {
+       "x": 1,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "name"
+      },
+      "panel": {
+       "form": "cycle"
+      }
+     }
+    ],
+    [
+     "tmStop",
+     {
+      "grid": {
+       "x": 2,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "eco",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "vane",
+     {
+      "grid": {
+       "x": 1,
+       "y": 4,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "name"
+      },
+      "panel": {
+       "form": "cycle"
+      }
+     }
+    ],
+    [
+     "tmStart",
+     {
+      "grid": {
+       "x": 2,
+       "y": 4,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "turbo",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "smartSet",
+     {
+      "grid": {
+       "x": 1,
+       "y": 5,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "tmTime",
+     {
+      "grid": {
+       "x": 2,
+       "y": 5,
+       "w": 1,
+       "h": 2
+      },
+      "panel": {
+       "form": "rocker",
+       "o": "v"
+      }
+     }
+    ],
+    [
+     "sendState",
+     {
+      "grid": {
+       "x": 0,
+       "y": 6,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "pill"
+      }
+     }
+    ]
+   ]
+  },
+  "tv": {
+   "classic": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "ambilight",
+     {
+      "grid": {
+       "x": 2,
+       "y": 1,
+       "w": 2,
+       "h": 1
+      },
+      "look": {
+       "show": "text"
+      },
+      "panel": {
+       "form": "pill"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 3,
+       "h": 1
+      },
+      "brand": "prime",
+      "cmds": [
+       "Prime Video"
+      ],
+      "name": "Prime Video",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 3,
+       "y": 2,
+       "w": 3,
+       "h": 1
+      },
+      "brand": "youtube",
+      "cmds": [
+       "YouTube"
+      ],
+      "name": "YouTube",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 3,
+       "h": 1
+      },
+      "brand": "netflix",
+      "cmds": [
+       "Netflix"
+      ],
+      "name": "Netflix",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 3,
+       "y": 3,
+       "w": 3,
+       "h": 1
+      },
+      "brand": "apps",
+      "cmds": [
+       "Apps"
+      ],
+      "name": "Apps",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "sources",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "guide",
+     {
+      "grid": {
+       "x": 2,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "tvInfo",
+     {
+      "grid": {
+       "x": 4,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "dpad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 6,
+       "h": 3
+      },
+      "panel": {
+       "form": "cross"
+      }
+     }
+    ],
+    [
+     "back",
+     {
+      "grid": {
+       "x": 0,
+       "y": 8,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "home",
+     {
+      "grid": {
+       "x": 4,
+       "y": 8,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "media",
+     {
+      "grid": {
+       "x": 0,
+       "y": 9,
+       "w": 6,
+       "h": 1
+      },
+      "mkeys": [
+       [
+        "rew",
+        "Rew"
+       ],
+       [
+        "play",
+        "Play"
+       ],
+       [
+        "ff",
+        "FF"
+       ]
+      ],
+      "cmds": [
+       "Rew",
+       "Play",
+       "FF"
+      ],
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "menu",
+     {
+      "grid": {
+       "x": 0,
+       "y": 10,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "media",
+     {
+      "grid": {
+       "x": 2,
+       "y": 10,
+       "w": 4,
+       "h": 1
+      },
+      "mkeys": [
+       [
+        "pause",
+        "Pause"
+       ],
+       [
+        "stopSq",
+        "Stop"
+       ]
+      ],
+      "cmds": [
+       "Pause",
+       "Stop"
+      ],
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "colors",
+     {
+      "grid": {
+       "x": 0,
+       "y": 11,
+       "w": 6,
+       "h": 1
+      },
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "volume",
+     {
+      "grid": {
+       "x": 0,
+       "y": 12,
+       "w": 2,
+       "h": 3
+      },
+      "open": true,
+      "panel": {
+       "form": "rocker",
+       "o": "v"
+      },
+      "plan": {
+       "on": true,
+       "form": "rocker",
+       "o": "v",
+       "size": "s",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "exit",
+     {
+      "grid": {
+       "x": 2,
+       "y": 12,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "mute",
+     {
+      "grid": {
+       "x": 2,
+       "y": 14,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "channel",
+     {
+      "grid": {
+       "x": 4,
+       "y": 12,
+       "w": 2,
+       "h": 3
+      },
+      "panel": {
+       "form": "rocker",
+       "o": "v"
+      }
+     }
+    ],
+    [
+     "numpad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 15,
+       "w": 6,
+       "h": 4
+      },
+      "corners": [
+       "AD",
+       "Settings"
+      ],
+      "cmds": [
+       "0–9",
+       "AD",
+       "Settings"
+      ],
+      "panel": {
+       "form": "grid"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "ambilight",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "sources",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "guide",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "brand": "netflix",
+      "cmds": [
+       "Netflix"
+      ],
+      "name": "Netflix",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 1,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "brand": "youtube",
+      "cmds": [
+       "YouTube"
+      ],
+      "name": "YouTube",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 2,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "brand": "prime",
+      "cmds": [
+       "Prime Video"
+      ],
+      "name": "Prime Video",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 3,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "brand": "apps",
+      "cmds": [
+       "Apps"
+      ],
+      "name": "Apps",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "dpad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 3,
+       "h": 3
+      },
+      "panel": {
+       "form": "touch"
+      }
+     }
+    ],
+    [
+     "back",
+     {
+      "grid": {
+       "x": 3,
+       "y": 2,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "home",
+     {
+      "grid": {
+       "x": 3,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "menu",
+     {
+      "grid": {
+       "x": 3,
+       "y": 4,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "volume",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 1,
+       "h": 2
+      },
+      "open": true,
+      "panel": {
+       "form": "rocker",
+       "o": "v"
+      },
+      "plan": {
+       "on": true,
+       "form": "rocker",
+       "o": "v",
+       "size": "s",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "media",
+     {
+      "grid": {
+       "x": 1,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "mkeys": [
+       [
+        "rew",
+        "Rew"
+       ],
+       [
+        "play",
+        "Play"
+       ],
+       [
+        "pause",
+        "Pause"
+       ],
+       [
+        "ff",
+        "FF"
+       ]
+      ],
+      "cmds": [
+       "Rew",
+       "Play",
+       "Pause",
+       "FF"
+      ],
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "channel",
+     {
+      "grid": {
+       "x": 3,
+       "y": 5,
+       "w": 1,
+       "h": 2
+      },
+      "panel": {
+       "form": "rocker",
+       "o": "v"
+      }
+     }
+    ],
+    [
+     "mute",
+     {
+      "grid": {
+       "x": 1,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "numpad",
+     {
+      "grid": {
+       "x": 2,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "corners": [
+       "AD",
+       "Settings"
+      ],
+      "cmds": [
+       "0–9",
+       "AD",
+       "Settings"
+      ],
+      "panel": {
+       "form": "pop"
+      }
+     }
+    ],
+    [
+     "tvInfo",
+     {
+      "grid": {
+       "x": 0,
+       "y": 7,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "colors",
+     {
+      "grid": {
+       "x": 1,
+       "y": 7,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "cMore",
+     {
+      "grid": {
+       "x": 3,
+       "y": 7,
+       "w": 1,
+       "h": 1
+      },
+      "more": [
+       [
+        "exitIc",
+        "Exit"
+       ],
+       [
+        "stopSq",
+        "Stop"
+       ],
+       [
+        "adIc",
+        "AD"
+       ],
+       [
+        "gear",
+        "Settings"
+       ]
+      ],
+      "cmds": [
+       "Exit",
+       "Stop",
+       "AD",
+       "Settings"
+      ]
+     }
+    ]
+   ],
+   "full": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "cReading",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "display"
+      },
+      "info": {
+       "src": "input",
+       "chips": [
+        "netDown",
+        "vol"
+       ]
+      }
+     }
+    ],
+    [
+     "ambilight",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 2,
+       "h": 1
+      },
+      "brand": "netflix",
+      "cmds": [
+       "Netflix"
+      ],
+      "name": "Netflix",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 2,
+       "y": 1,
+       "w": 2,
+       "h": 1
+      },
+      "brand": "youtube",
+      "cmds": [
+       "YouTube"
+      ],
+      "name": "YouTube",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 2,
+       "h": 1
+      },
+      "brand": "prime",
+      "cmds": [
+       "Prime Video"
+      ],
+      "name": "Prime Video",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "cBrand",
+     {
+      "grid": {
+       "x": 2,
+       "y": 2,
+       "w": 2,
+       "h": 1
+      },
+      "brand": "apps",
+      "cmds": [
+       "Apps"
+      ],
+      "name": "Apps",
+      "panel": {
+       "form": "square"
+      }
+     }
+    ],
+    [
+     "dpad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 4,
+       "h": 3
+      },
+      "panel": {
+       "form": "touch"
+      }
+     }
+    ],
+    [
+     "back",
+     {
+      "grid": {
+       "x": 0,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "home",
+     {
+      "grid": {
+       "x": 1,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "menu",
+     {
+      "grid": {
+       "x": 2,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "sources",
+     {
+      "grid": {
+       "x": 3,
+       "y": 6,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "volume",
+     {
+      "grid": {
+       "x": 0,
+       "y": 7,
+       "w": 3,
+       "h": 1
+      },
+      "open": true,
+      "panel": {
+       "form": "swipe",
+       "o": "h"
+      },
+      "plan": {
+       "on": true,
+       "form": "rocker",
+       "o": "v",
+       "size": "s",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "mute",
+     {
+      "grid": {
+       "x": 3,
+       "y": 7,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "channel",
+     {
+      "grid": {
+       "x": 0,
+       "y": 8,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "rocker",
+       "o": "h"
+      }
+     }
+    ],
+    [
+     "numpad",
+     {
+      "grid": {
+       "x": 2,
+       "y": 8,
+       "w": 1,
+       "h": 1
+      },
+      "corners": [
+       "AD",
+       "Settings"
+      ],
+      "cmds": [
+       "0–9",
+       "AD",
+       "Settings"
+      ],
+      "panel": {
+       "form": "pop"
+      }
+     }
+    ],
+    [
+     "cMore",
+     {
+      "grid": {
+       "x": 3,
+       "y": 8,
+       "w": 1,
+       "h": 1
+      },
+      "more": [
+       [
+        "guide",
+        "TV Guide"
+       ],
+       [
+        "tvInfo",
+        "Info"
+       ],
+       [
+        "exitIc",
+        "Exit"
+       ],
+       [
+        "pause",
+        "Pause"
+       ],
+       [
+        "stopSq",
+        "Stop"
+       ],
+       [
+        "adIc",
+        "AD"
+       ],
+       [
+        "gear",
+        "Settings"
+       ],
+       [
+        "#E5534B",
+        "Red"
+       ],
+       [
+        "#3FA34D",
+        "Green"
+       ],
+       [
+        "#E8B623",
+        "Yellow"
+       ],
+       [
+        "#3D7BE0",
+        "Blue"
+       ]
+      ],
+      "cmds": [
+       "TV Guide",
+       "Info",
+       "Exit",
+       "Pause",
+       "Stop",
+       "AD",
+       "Settings",
+       "Red",
+       "Green",
+       "Yellow",
+       "Blue"
+      ]
+     }
+    ],
+    [
+     "media",
+     {
+      "grid": {
+       "x": 0,
+       "y": 9,
+       "w": 4,
+       "h": 1
+      },
+      "mkeys": [
+       [
+        "rew",
+        "Rew"
+       ],
+       [
+        "play",
+        "Play"
+       ],
+       [
+        "pause",
+        "Pause"
+       ],
+       [
+        "ff",
+        "FF"
+       ]
+      ],
+      "cmds": [
+       "Rew",
+       "Play",
+       "Pause",
+       "FF"
+      ],
+      "panel": {
+       "form": "row"
+      }
+     }
+    ],
+    [
+     "cGraph",
+     {
+      "grid": {
+       "x": 0,
+       "y": 10,
+       "w": 4,
+       "h": 2
+      },
+      "info": {
+       "src": "netDown",
+       "period": "24h"
+      }
+     }
+    ]
+   ]
+  },
+  "light": {
+   "full": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "switch"
+      }
+     }
+    ],
+    [
+     "cReading",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "info": {
+       "src": "lPower"
+      }
+     }
+    ],
+    [
+     "bright",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 2
+      },
+      "open": true,
+      "panel": {
+       "form": "fader",
+       "o": "h"
+      },
+      "plan": {
+       "on": true,
+       "form": "fader",
+       "o": "v",
+       "size": "s",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "ct",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "slider"
+      }
+     }
+    ],
+    [
+     "color",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "scene",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 4,
+       "h": 1
+      },
+      "look": {
+       "show": "text"
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "cGraph",
+     {
+      "grid": {
+       "x": 0,
+       "y": 6,
+       "w": 4,
+       "h": 2
+      },
+      "info": {
+       "src": "lPower",
+       "period": "7d"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "switch"
+      }
+     }
+    ],
+    [
+     "ct",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "slider"
+      }
+     }
+    ],
+    [
+     "bright",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 2
+      },
+      "open": true,
+      "panel": {
+       "form": "fader",
+       "o": "h"
+      },
+      "plan": {
+       "on": true,
+       "form": "fader",
+       "o": "v",
+       "size": "s",
+       "at": "e"
+      }
+     }
+    ],
+    [
+     "color",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "scene",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "look": {
+       "show": "text"
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ]
+   ]
+  },
+  "fan": {
+   "full": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "speed",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 3,
+       "h": 1
+      },
+      "open": true,
+      "panel": {
+       "form": "bars"
+      },
+      "plan": {
+       "on": true,
+       "form": "swipe",
+       "at": "s"
+      }
+     }
+    ],
+    [
+     "lightOn",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "src": "",
+      "look": {
+       "accent": "#E9A23B"
+      },
+      "panel": {
+       "form": "lamp"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "size": "s",
+       "at": "n"
+      }
+     }
+    ],
+    [
+     "bright",
+     {
+      "grid": {
+       "x": 1,
+       "y": 1,
+       "w": 3,
+       "h": 1
+      },
+      "src": "",
+      "look": {
+       "accent": "#E9A23B"
+      },
+      "panel": {
+       "form": "fader",
+       "o": "h"
+      }
+     }
+    ],
+    [
+     "fanMode",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "oscillate",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "direction",
+     {
+      "grid": {
+       "x": 1,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "timer",
+     {
+      "grid": {
+       "x": 2,
+       "y": 3,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "cGraph",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 2
+      },
+      "info": {
+       "src": "fPower",
+       "period": "24h"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "power",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "speed",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 3,
+       "h": 1
+      },
+      "open": true,
+      "panel": {
+       "form": "bars"
+      },
+      "plan": {
+       "on": true,
+       "form": "swipe",
+       "at": "s"
+      }
+     }
+    ],
+    [
+     "lightOn",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 1,
+       "h": 1
+      },
+      "src": "",
+      "look": {
+       "accent": "#E9A23B"
+      },
+      "panel": {
+       "form": "lamp"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "size": "s",
+       "at": "n"
+      }
+     }
+    ],
+    [
+     "bright",
+     {
+      "grid": {
+       "x": 1,
+       "y": 1,
+       "w": 3,
+       "h": 1
+      },
+      "src": "",
+      "look": {
+       "accent": "#E9A23B"
+      },
+      "panel": {
+       "form": "fader",
+       "o": "h"
+      }
+     }
+    ],
+    [
+     "fanMode",
+     {
+      "grid": {
+       "x": 0,
+       "y": 2,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "oscillate",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "direction",
+     {
+      "grid": {
+       "x": 1,
+       "y": 3,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "lamp"
+      }
+     }
+    ],
+    [
+     "timer",
+     {
+      "grid": {
+       "x": 2,
+       "y": 3,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ]
+   ]
+  },
+  "robot": {
+   "full": [
+    [
+     "clean",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "ne"
+      }
+     }
+    ],
+    [
+     "cReading",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "display"
+      },
+      "info": {
+       "src": "battery"
+      }
+     }
+    ],
+    [
+     "dock",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "open": true,
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "size": "s",
+       "at": "se"
+      }
+     }
+    ],
+    [
+     "programs",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 2
+      },
+      "panel": {
+       "form": "cards"
+      }
+     }
+    ],
+    [
+     "rooms",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "suction",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "mopLevel",
+     {
+      "grid": {
+       "x": 2,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "cleanRooms",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "pill"
+      }
+     }
+    ],
+    [
+     "spot",
+     {
+      "grid": {
+       "x": 2,
+       "y": 5,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "locate",
+     {
+      "grid": {
+       "x": 3,
+       "y": 5,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "clean",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "at": "ne"
+      }
+     }
+    ],
+    [
+     "spot",
+     {
+      "grid": {
+       "x": 1,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "locate",
+     {
+      "grid": {
+       "x": 2,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "dock",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "open": true,
+      "panel": {
+       "form": "round"
+      },
+      "plan": {
+       "on": true,
+       "form": "round",
+       "size": "s",
+       "at": "se"
+      }
+     }
+    ],
+    [
+     "programs",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 2
+      },
+      "panel": {
+       "form": "cards"
+      }
+     }
+    ],
+    [
+     "rooms",
+     {
+      "grid": {
+       "x": 0,
+       "y": 3,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "segment"
+      }
+     }
+    ],
+    [
+     "suction",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "mopLevel",
+     {
+      "grid": {
+       "x": 2,
+       "y": 4,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "bars"
+      }
+     }
+    ],
+    [
+     "cleanRooms",
+     {
+      "grid": {
+       "x": 1,
+       "y": 5,
+       "w": 2,
+       "h": 1
+      },
+      "panel": {
+       "form": "pill"
+      }
+     }
+    ]
+   ]
+  },
+  "cover": {
+   "full": [
+    [
+     "coverPad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 3,
+       "h": 1
+      },
+      "panel": {
+       "form": "trio",
+       "o": "h"
+      },
+      "plan": {
+       "on": false,
+       "form": "trio",
+       "o": "v"
+      }
+     }
+    ],
+    [
+     "favorite",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "position",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 3
+      },
+      "open": true,
+      "panel": {
+       "form": "window"
+      },
+      "plan": {
+       "on": true,
+       "form": "fader",
+       "o": "v",
+       "size": "s",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "tilt",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "slider"
+      }
+     }
+    ],
+    [
+     "cGraph",
+     {
+      "grid": {
+       "x": 0,
+       "y": 5,
+       "w": 4,
+       "h": 2
+      },
+      "info": {
+       "src": "cpos",
+       "period": "7d"
+      }
+     }
+    ]
+   ],
+   "modern": [
+    [
+     "coverPad",
+     {
+      "grid": {
+       "x": 0,
+       "y": 0,
+       "w": 3,
+       "h": 1
+      },
+      "panel": {
+       "form": "trio",
+       "o": "h"
+      },
+      "plan": {
+       "on": false,
+       "form": "trio",
+       "o": "v"
+      }
+     }
+    ],
+    [
+     "favorite",
+     {
+      "grid": {
+       "x": 3,
+       "y": 0,
+       "w": 1,
+       "h": 1
+      },
+      "look": {
+       "show": "iconText"
+      },
+      "panel": {
+       "form": "round"
+      }
+     }
+    ],
+    [
+     "position",
+     {
+      "grid": {
+       "x": 0,
+       "y": 1,
+       "w": 4,
+       "h": 3
+      },
+      "open": true,
+      "panel": {
+       "form": "window"
+      },
+      "plan": {
+       "on": true,
+       "form": "fader",
+       "o": "v",
+       "size": "s",
+       "at": "w"
+      }
+     }
+    ],
+    [
+     "tilt",
+     {
+      "grid": {
+       "x": 0,
+       "y": 4,
+       "w": 4,
+       "h": 1
+      },
+      "panel": {
+       "form": "slider"
+      }
+     }
+    ]
+   ]
+  }
+ }
+}

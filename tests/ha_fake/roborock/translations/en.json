@@ -1,0 +1,14 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Device is already configured",
+      "hm_fake_only": "This Roborock is the hm_fake stand-in: robots come from the hm_fake configuration."
+    }
+  },
+  "services": {
+    "get_maps": {
+      "name": "Get maps",
+      "description": "Returns the robot's maps with the id and name of each room."
+    }
+  }
+}

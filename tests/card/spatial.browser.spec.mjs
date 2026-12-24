@@ -75,9 +75,10 @@ test('a long press opens the device panel without running its primary action', a
   const box = await target.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await page.waitForTimeout(650);
+  // 0.15 (P10): holding opens the device's screen beside the plan, while the finger is still down (its timer, not a
+  // fixed wait: on a busy machine the timer can fire after any fixed time, and letting go first is a tap).
+  await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
   await page.mouse.up();
-  // 0.15 (P10): holding opens the device's screen beside the plan.
   await expect(card(page).locator('homemanager-insights').getByRole('heading', { name: 'Luz de prueba' })).toBeVisible();
   expect(await page.evaluate(() => window.testHarness.calls.length)).toBe(0);
 });
