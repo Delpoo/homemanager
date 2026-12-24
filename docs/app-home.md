@@ -54,8 +54,37 @@ is no longer a reader.
 - **Revision:** `expected_revision` must equal the stored revision; `null` creates the home. Every save and every move
   that changes something adds 1. Another revision is `revision_conflict` and nothing is stored. The panel then offers
   «Ver lo nuevo» or «Guardar igual» (PLAN §4.7).
+- **Two people at once:** writes wait for each other, so of two that read the same revision exactly one goes through
+  and the home is wholly that one's. The other gets `revision_conflict` with the revision now stored: `revision:N`
+  after a save or a move, `revision:None` after a delete, `revision:1` when both created the home. A `move` or a
+  `delete` that arrives after a delete gets `home_not_found`.
 - **Images:** a save removes, at once, the images no saved home shows any more (the image a background replaced).
   Images uploaded and never saved still wait 2 days (`UNSAVED_GRACE`). See [Images](#images).
+
+## Controls saved at the same time
+
+A control (`rf:`, `ir:`, `hm:`) has no revision number: it has `updated_at` (`control_revision.py`), which the list of
+controls gives. A write sends the one it read as `expected_updated_at`; without it, the write goes through as it did
+before revisions existed.
+
+- **Which writes take it:** `rf/remote/save`, `rf/remote/delete`, `rf/button/save`, `rf/button/delete`, `rf/parts/save`,
+  `rf/layout/save`, `remotes/ir/remote/edit`, `remotes/ir/button/edit` (a `null` change deletes),
+  `remotes/control/save`, `remotes/control/delete`, `remotes/control/learn`, `remotes/control/parts/save` and
+  `remotes/absolute`.
+- **What it answers:** the new `updated_at`, except when the control was deleted. It is the one of that same write,
+  never a later one.
+- **Changed in between:** `revision_conflict`, message `updated_at:<the stored one>`, and nothing is stored.
+- **Deleted in between:** `revision_conflict`, message `updated_at:null`, the same for the three kinds. Without
+  `expected_updated_at` the answer stays `remote_not_found` or `control_not_found`.
+- **Learned in between:** an `hm:` control without signals that became infrared or radio is a conflict too, with the
+  `updated_at` it has now.
+- **A new control** whose id the server makes from its name never writes over another one: two with one name get two
+  ids (`lamp`, `lamp-2`). `rf/remote/save` with a `remote_id` of the caller's own creates with
+  `expected_updated_at: null`.
+- **The settings of how a control sends** (`remotes/send_settings/save`) have no revision. Two saves at once are both
+  kept, field by field; the last one wins only where both changed the same field.
+
+Tests: `tests/integration/test_controls_at_once.py`.
 
 ## Moving a portable symbol
 

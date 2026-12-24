@@ -25,6 +25,7 @@ Records of remotes that no longer exist, and button settings of buttons that are
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from copy import deepcopy
 import logging
@@ -144,6 +145,9 @@ class SendSettings:
         self.absolute = absolute
         self._store = _IrStore(hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True)
         self._data: dict[str, Any] = {"controls": {}, "positions": {}}
+        # One change at a time, from what it reads to the end of its write: every record is in one file, so a
+        # change made from an earlier copy would drop the settings another one just saved.
+        self._lock = asyncio.Lock()
         self.writable = True
         self.listeners: set[Callable[[], None]] = set()
         self._unsubscribe: list[Callable[[], None]] = []
@@ -299,42 +303,44 @@ class SendSettings:
     async def async_save(self, control_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         """Changes a learned control's settings: each field given replaces the stored one (`confirm` and each
         button's settings as a whole, `null` takes a button's away)."""
-        source, remote_id = self.backing(control_id)
-        key = control_key(source, remote_id)
-        record = deepcopy(self.record(source, remote_id))
-        if "confirm" in changes:
-            record["confirm"] = confirm_input(changes["confirm"] or {})
-        if "buttons" in changes:
-            known = self.buttons(source, remote_id)
-            raw = changes["buttons"] or {}
-            if not isinstance(raw, dict):
-                raise _invalid("buttons maps a button id to its settings")
-            buttons = {}
-            for button_id, value in raw.items():
-                if button_id not in known:
-                    raise ModelError("button_not_found", f"the control has no button {button_id}")
-                if value is not None:
-                    buttons[button_id] = confirm_input(value)
-            record["buttons"] = buttons
-        if "emitter_backup" in changes:
-            record["emitter_backup"] = self._check_backup(source, remote_id, changes["emitter_backup"])
-        if "travel_s" in changes:
-            travel = changes["travel_s"]
-            if travel is not None and (isinstance(travel, bool) or not isinstance(travel, (int, float)) or not 1 <= travel <= MAX_TRAVEL_S):
-                raise _invalid(f"travel_s is between 1 and {MAX_TRAVEL_S} seconds")
-            record["travel_s"] = travel
-        for layer in (record.get("confirm"), *(record.get("buttons") or {}).values()):
-            self._check_confirm(layer or {})
-        _complete(effective(record.get("confirm")), "the control")
-        for button_id, layer in (record.get("buttons") or {}).items():
-            _complete(effective(record.get("confirm"), layer), button_id)
-        record = {name: value for name, value in record.items() if value not in (None, {})}
-        controls = {**self._data["controls"], key: record} if record else {
-            name: value for name, value in self._data["controls"].items() if name != key}
-        await self._save({**self._data, "controls": controls})
-        return self.public(source, remote_id)
+        async with self._lock:
+            source, remote_id = self.backing(control_id)
+            key = control_key(source, remote_id)
+            record = deepcopy(self.record(source, remote_id))
+            if "confirm" in changes:
+                record["confirm"] = confirm_input(changes["confirm"] or {})
+            if "buttons" in changes:
+                known = self.buttons(source, remote_id)
+                raw = changes["buttons"] or {}
+                if not isinstance(raw, dict):
+                    raise _invalid("buttons maps a button id to its settings")
+                buttons = {}
+                for button_id, value in raw.items():
+                    if button_id not in known:
+                        raise ModelError("button_not_found", f"the control has no button {button_id}")
+                    if value is not None:
+                        buttons[button_id] = confirm_input(value)
+                record["buttons"] = buttons
+            if "emitter_backup" in changes:
+                record["emitter_backup"] = self._check_backup(source, remote_id, changes["emitter_backup"])
+            if "travel_s" in changes:
+                travel = changes["travel_s"]
+                if travel is not None and (isinstance(travel, bool) or not isinstance(travel, (int, float)) or not 1 <= travel <= MAX_TRAVEL_S):
+                    raise _invalid(f"travel_s is between 1 and {MAX_TRAVEL_S} seconds")
+                record["travel_s"] = travel
+            for layer in (record.get("confirm"), *(record.get("buttons") or {}).values()):
+                self._check_confirm(layer or {})
+            _complete(effective(record.get("confirm")), "the control")
+            for button_id, layer in (record.get("buttons") or {}).items():
+                _complete(effective(record.get("confirm"), layer), button_id)
+            record = {name: value for name, value in record.items() if value not in (None, {})}
+            controls = {**self._data["controls"], key: record} if record else {
+                name: value for name, value in self._data["controls"].items() if name != key}
+            await self._save({**self._data, "controls": controls})
+            return self.public(source, remote_id)
 
     async def _save(self, data: dict[str, Any]) -> None:
+        """Writes the whole file; the caller holds `_lock` since it read what it changes."""
         if not self.writable or self.hass.is_stopping:
             raise ModelError("send_settings_unavailable", "these settings cannot be saved right now")
         try:
@@ -351,13 +357,14 @@ class SendSettings:
         return deepcopy(self._data["positions"].get(control_key(source, remote_id)))
 
     async def async_set_position(self, source: str, remote_id: str, value: dict[str, Any] | None) -> None:
-        positions = dict(self._data["positions"])
-        key = control_key(source, remote_id)
-        if value is None:
-            positions.pop(key, None)
-        else:
-            positions[key] = value
-        await self._save({**self._data, "positions": positions})
+        async with self._lock:
+            positions = dict(self._data["positions"])
+            key = control_key(source, remote_id)
+            if value is None:
+                positions.pop(key, None)
+            else:
+                positions[key] = value
+            await self._save({**self._data, "positions": positions})
 
     # Keeping in step with the remotes --------------------------------------------
 
@@ -393,10 +400,11 @@ class SendSettings:
         return True
 
     async def _async_prune(self) -> None:
-        data = self._pruned()
-        if data == self._data:
-            return
-        try:
-            await self._save(data)
-        except (HomeAssistantError, ModelError, OSError):
-            _LOGGER.warning("Could not drop the send settings of deleted remotes")
+        async with self._lock:
+            data = self._pruned()
+            if data == self._data:
+                return
+            try:
+                await self._save(data)
+            except (HomeAssistantError, ModelError, OSError):
+                _LOGGER.warning("Could not drop the send settings of deleted remotes")

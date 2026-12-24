@@ -143,14 +143,11 @@ def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 
 async def _edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        manager = _manager(hass)
-        result = await manager.async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"],
-                                          msg.get("expected_updated_at", NOT_SENT))
+        result = await _manager(hass).async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"],
+                                                 msg.get("expected_updated_at", NOT_SENT))
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
         return
-    if "expected_updated_at" in msg and result is not None:
-        result = {**result, "updated_at": manager._library.ir_updated_at(msg["remote_id"])}
     connection.send_result(msg["id"], result)
 
 

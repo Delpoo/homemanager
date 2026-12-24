@@ -227,6 +227,8 @@ class RfManager:
         self.hass = hass
         self._store = _RfStore(hass, RF_STORAGE_VERSION, RF_STORAGE_KEY, atomic_writes=True)
         self.library = Library()
+        # One change of the library at a time, from the check of its revision to the end of its write.
+        self._changing = asyncio.Lock()
         self._locks: dict[str, asyncio.Lock] = {}
         self._candidates: dict[str, Candidate] = {}
         self._unknown_samples: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -256,21 +258,25 @@ class RfManager:
 
     async def _commit(self, change: Callable[[], Any]) -> Any:
         """Applies a change and persists it, restoring the previous state on failure.
-        Every remote whose stored record changed gets a new `updated_at`."""
-        before = self.library.copy()
-        try:
-            result = change()
-            for remote_id, remote in self.library.remotes.items():
-                previous = before.remotes.get(remote_id)
-                if previous is None or _content(previous) != _content(remote):
-                    remote.updated_at = stamp(previous.updated_at if previous else remote.updated_at)
-            await self._store.async_save(self.library.as_dict())
-        except Exception:
-            self.library = before
-            raise
-        for listener in list(self._listeners):
-            listener()
-        return result
+        Every remote whose stored record changed gets a new `updated_at`.
+        A change waits for the one being written: undoing a failed write must not undo the next change too, and
+        a revision that was never stored must not refuse it. What the caller reads right after belongs to its
+        own change: nothing else runs until the caller waits for something."""
+        async with self._changing:
+            before = self.library.copy()
+            try:
+                result = change()
+                for remote_id, remote in self.library.remotes.items():
+                    previous = before.remotes.get(remote_id)
+                    if previous is None or _content(previous) != _content(remote):
+                        remote.updated_at = stamp(previous.updated_at if previous else remote.updated_at)
+                await self._store.async_save(self.library.as_dict())
+            except Exception:
+                self.library = before
+                raise
+            for listener in list(self._listeners):
+                listener()
+            return result
 
     @property
     def subscriber_count(self) -> int:
@@ -380,6 +386,8 @@ class RfManager:
     # Library ------------------------------------------------------------
 
     def _check(self, remote_id: str | None, expected: Any) -> None:
+        """Before anything else of a change: a remote deleted since it was read is a conflict too
+        (`updated_at:null`); without a revision it stays `remote_not_found`."""
         current = self.library.remotes.get(remote_id) if remote_id is not None else None
         check(expected, current.updated_at if current else None)
 
@@ -393,21 +401,33 @@ class RfManager:
     async def async_duplicate_remote(self, remote_id: str, name: str, transmitter: str | None) -> Remote:
         return await self._commit(lambda: self.library.duplicate(remote_id, name, transmitter))
 
-    async def async_delete_remote(self, remote_id: str) -> None:
-        self.library.get(remote_id)
-        await self._commit(lambda: self.library.remotes.pop(remote_id))
+    async def async_delete_remote(self, remote_id: str, expected: Any = NOT_SENT) -> None:
+        def change() -> None:
+            self._check(remote_id, expected)
+            self.library.get(remote_id)
+            del self.library.remotes[remote_id]
+
+        await self._commit(change)
 
     async def async_put_button(
-        self, remote_id: str, button_id: str | None, raw: dict[str, Any], candidate_id: str | None, code: str | None, role: dict[str, Any] | None = None
+        self, remote_id: str, button_id: str | None, raw: dict[str, Any], candidate_id: str | None, code: str | None, role: dict[str, Any] | None = None,
+        expected: Any = NOT_SENT,
     ) -> dict[str, Any]:
-        remote = self.library.get(remote_id)
-        if candidate_id is not None:
+        candidate: Candidate | None = None
+
+        def change() -> Any:
+            nonlocal candidate
+            self._check(remote_id, expected)
+            remote = self.library.get(remote_id)
+            if candidate_id is None:
+                return remote.put_button(button_id, raw, code, role)
             candidate = self._candidate(candidate_id)
             if candidate.protocol != remote.protocol:
                 raise ModelError("invalid_code", "the captured code uses another protocol than this remote")
-            code = candidate.bits
-        button = await self._commit(lambda: self.library.get(remote_id).put_button(button_id, raw, code, role))
-        if candidate_id is not None and self.on_learned is not None:
+            return remote.put_button(button_id, raw, candidate.bits, role)
+
+        button = await self._commit(change)
+        if candidate is not None and self.on_learned is not None:
             self.on_learned(remote_id, button.button_id, fingerprint(button.code), candidate)
         return button.public()
 
@@ -443,16 +463,18 @@ class RfManager:
             self.on_learned(remote_id, button_id, fingerprint(candidate.bits), candidate)
         return remote
 
-    async def async_delete_button(self, remote_id: str, button_id: str) -> None:
-        self.library.get(remote_id)
-        await self._commit(lambda: self.library.get(remote_id).delete_button(button_id))
+    async def async_delete_button(self, remote_id: str, button_id: str, expected: Any = NOT_SENT) -> None:
+        def change() -> None:
+            self._check(remote_id, expected)
+            self.library.get(remote_id).delete_button(button_id)
+
+        await self._commit(change)
 
     async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
         def change() -> None:
             self._check(remote_id, expected)
             self.library.get(remote_id).put_parts(parts)
 
-        self.library.get(remote_id)
         await self._commit(change)
         return self.library.get(remote_id).public()
 
@@ -462,7 +484,6 @@ class RfManager:
             remote = self.library.get(remote_id)
             remote.layout = validate_layout(layout, remote.buttons)
 
-        self.library.get(remote_id)
         await self._commit(change)
         return self.library.get(remote_id).public()
 

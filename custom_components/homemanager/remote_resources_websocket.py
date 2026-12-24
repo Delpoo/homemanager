@@ -76,8 +76,6 @@ async def ws_absolute(hass: HomeAssistant, connection: websocket_api.ActiveConne
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
     else:
-        if "expected_updated_at" in msg and result:
-            result = {**result, "updated_at": manager.items[result["id"]].get("updated_at")}
         connection.send_result(msg["id"], result)
 
 
