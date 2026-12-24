@@ -39,12 +39,39 @@ CODE = re.compile(r"[01]+")
 ICON = re.compile(r"mdi:[a-z0-9-]{1,64}")
 # Node names of ESPHome devices (they prefix the device's action names).
 TRANSMITTER = re.compile(r"[a-z0-9_]{1,64}")
+
+# Every send of a learned button, and every full-state send of an air, is announced with the dispatcher signal
+# SIGNAL_PRESSED and a `Pressed` (rf.py, ir.py), wherever it came from: the panel, the controls, a Home
+# Assistant entity (so automations and timers), a window move or a retry. `origin` tells a person's (or an
+# automation's) press from what HomeManager sends by itself, so one physical press counts once:
+# - PRESS: a press; it moves the assumed state (state_source.py), starts «Did it respond?» (responses.py) and
+#   takes over a window that is moving (window.py);
+# - RETRY: «Did it respond?» sending the same press again; REPEAT: «Resend state» sending it again;
+# - WINDOW: a press of a window move (window.py), which says where the window goes with SIGNAL_WINDOW instead.
+SIGNAL_PRESSED = "homemanager_pressed"
+SIGNAL_WINDOW = "homemanager_window_position"
+PRESS, RETRY, REPEAT, WINDOW = "press", "retry", "repeat", "window"
+
+
+@dataclass(frozen=True, slots=True)
+class Pressed:
+    """A send that went out: `source` `rf`, `ir` or `abs` (a full-state air, whose `button_id` is `power_on`,
+    `power_off` or `powerful` as the state sent says), when it began (a UNIX time) and where it came from."""
+
+    source: str
+    remote_id: str
+    button_id: str
+    began: float
+    origin: str = PRESS
 MAX_REMOTES = 64
 MAX_BUTTONS = 64
 MAX_PARTS = 8
 MAX_NAME = 80
 MAX_DESCRIPTION = 200
 MAX_SPEEDS = 12
+# Stage 5 · a stepping fan saved through `remotes/control/parts/save` has 2 to 12 speeds (`check_speed_counts`);
+# `rf/parts/save` and the stored remotes keep 1 to 12, as before.
+MIN_SPEEDS = 2
 SPEED_ROLES = tuple(f"speed_{level}" for level in range(1, MAX_SPEEDS + 1))
 ROLES = {
     "fan": frozenset({"on", "off", "toggle", "speed_up", "speed_down", "direction", *SPEED_ROLES}),
@@ -128,6 +155,13 @@ def slug(name: str, taken: set[str]) -> str:
     while candidate in taken:
         candidate, index = f"{base}-{index}", index + 1
     return candidate
+
+
+def check_speed_counts(raw: Any, error: str = "invalid_rf") -> None:
+    """Stage 5 · the parts a save sends: a fan's `speeds`, when given, is 2 to 12."""
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict) and item.get("kind") == "fan" and item.get("speeds") is not None:
+            _int(item["speeds"], "speeds", MIN_SPEEDS, MAX_SPEEDS, error)
 
 
 @dataclass

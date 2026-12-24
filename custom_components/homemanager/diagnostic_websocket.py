@@ -11,6 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .diagnostics import DATA_DIAGNOSTICS, Diagnostics
 from .errors import ModelError
+from .responses import DATA_RESPONSES
 
 ID = vol.All(str, vol.Length(min=1, max=64))
 TARGET = vol.All(str, vol.Length(min=1, max=255))
@@ -109,7 +110,11 @@ async def ws_rf_test(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     try:
         result = await _manager(hass).async_rf_test(msg["remote_id"], msg["button_id"])
     except ModelError as error:
-        connection.send_error(msg["id"], error.code, str(error))
+        if error.code in ("transmitter_offline", "transmitter_failed"):
+            # rf.py names these now; this command keeps answering as it did.
+            connection.send_error(msg["id"], "diagnostic_send_failed", "the transmitter did not accept the request")
+        else:
+            connection.send_error(msg["id"], error.code, str(error))
     except HomeAssistantError:
         connection.send_error(msg["id"], "diagnostic_send_failed", "the transmitter did not accept the request")
     else:
@@ -138,6 +143,9 @@ async def ws_note(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 async def ws_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
         await _manager(hass).async_clear(msg["source"], msg["remote_id"], msg["button_id"])
+        # The button's saved «Did it respond?» answers go with its signal (responses.py).
+        if (responses := hass.data.get(DATA_RESPONSES)) is not None:
+            await responses.async_clear(msg["source"], msg["remote_id"], msg["button_id"])
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
     else:

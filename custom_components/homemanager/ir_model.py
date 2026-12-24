@@ -1,8 +1,13 @@
-"""IR-backed controls and private raw signals for the Remotes library."""
+"""IR-backed controls and private raw signals for the Remotes library.
+
+Stage 5 · an IR remote has parts as an RF remote has (rf_model.py `Part`): a fan or a light for Home Assistant
+made of some of its buttons, each with a role in it (rf_entity.py builds the entities). They are stored with the
+remote as `parts: {part_id: {name, kind, speeds, roles}}`, at most `MAX_PARTS`; a remote without parts stores none.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 import json
 import re
@@ -10,7 +15,8 @@ from typing import Any
 
 from .errors import ModelError
 from .rf_model import (
-    ID, MAX_BUTTONS, MAX_DESCRIPTION, _icon, _int, _optional_text, _stored_function, _text, fingerprint, validate_layout,
+    ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_PARTS, Part, _icon, _int, _optional_text, _stored_function, _text, fingerprint,
+    slug, validate_layout,
 )
 
 MAX_TIMINGS = 4096
@@ -115,6 +121,47 @@ class IrButton:
         }
 
 
+def ir_parts(raw: Any, buttons: dict[str, Any]) -> dict[str, Part]:
+    """The stored parts of an IR remote, checked as RF parts are: each a fan or a light whose roles name buttons
+    of this remote."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict) or len(raw) > MAX_PARTS:
+        raise ModelError("invalid_ir", f"a remote has at most {MAX_PARTS} parts")
+    parts = {}
+    for part_id, item in raw.items():
+        try:
+            part = Part.from_dict(part_id, item)
+        except ModelError as error:
+            raise ModelError("invalid_ir", str(error)) from None
+        if any(button not in buttons for button in part.roles.values()):
+            raise ModelError("invalid_ir", "a role points at a missing button")
+        parts[part_id] = part
+    return parts
+
+
+def parts_input(raw: Any, previous: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The whole list of parts as a save sends it, stored as `{part_id: {name, kind, speeds, roles}}`. Entries
+    without an id are new parts, named after a slug of their name; RF does the same (rf_model.py `put_parts`)."""
+    if not isinstance(raw, list) or len(raw) > MAX_PARTS:
+        raise ModelError("invalid_ir", f"a remote has at most {MAX_PARTS} parts")
+    parts: dict[str, dict[str, Any]] = {}
+    for item in raw:
+        if not isinstance(item, dict):
+            raise ModelError("invalid_ir", "a part must be an object")
+        part_id = item.get("id")
+        if part_id is None:
+            part_id = slug(_text(item.get("name"), "name"), set(parts) | set(previous))
+        if part_id in parts:
+            raise ModelError("invalid_ir", "part ids must be unique")
+        try:
+            part = Part.from_dict(part_id, item)
+        except ModelError as error:
+            raise ModelError("invalid_ir", str(error)) from None
+        parts[part.part_id] = part.as_dict()
+    return parts
+
+
 @dataclass(frozen=True, slots=True)
 class IrRemote:
     remote_id: str
@@ -124,6 +171,8 @@ class IrRemote:
     description: str | None
     buttons: dict[str, IrButton]
     layout: list[dict[str, Any]] | None
+    # Stage 5 · its fans and lights for Home Assistant (see the module's docstring).
+    parts: dict[str, Part] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, remote_id: str, raw: Any) -> IrRemote:
@@ -142,6 +191,7 @@ class IrRemote:
                 _optional_text(raw.get("description"), "description", MAX_DESCRIPTION),
                 buttons,
                 validate_layout(raw.get("layout"), buttons),
+                ir_parts(raw.get("parts"), buttons),
             )
         except ModelError as error:
             if error.code == "invalid_ir":
@@ -151,7 +201,7 @@ class IrRemote:
             raise ModelError("invalid_ir", "invalid infrared remote layout") from None
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        data = {
             "name": self.name,
             "emitter": self.emitter,
             "icon": self.icon,
@@ -159,9 +209,14 @@ class IrRemote:
             "buttons": {button_id: button.as_dict() for button_id, button in self.buttons.items()},
             "layout": self.layout,
         }
+        if self.parts:
+            data["parts"] = {part_id: part.as_dict() for part_id, part in self.parts.items()}
+        return data
 
     def public(self) -> dict[str, Any]:
-        return {
+        """Its parts as RF gives them (`{id, name, kind, speeds, roles}`), only when it has some: an IR remote
+        reads as it did before it could have parts."""
+        data = {
             "id": self.remote_id,
             "source": "ir",
             "name": self.name,
@@ -170,3 +225,6 @@ class IrRemote:
             "buttons": [button.public() for button in self.buttons.values()],
             "layout": self.layout,
         }
+        if self.parts:
+            data["parts"] = [part.public() for part in self.parts.values()]
+        return data

@@ -1,0 +1,43 @@
+# Actions for automations (alerts.py). Names and descriptions are in strings.json and translations/.
+raise_alert:
+  fields:
+    name:
+      required: true
+      example: "Garage door open"
+      selector:
+        text:
+    severity:
+      default: warn
+      selector:
+        select:
+          options:
+            - info
+            - warn
+            - crit
+    home:
+      example: "flat"
+      selector:
+        text:
+    symbol:
+      example: "garage-door"
+      selector:
+        text:
+    alert_id:
+      example: "garage-door-open"
+      selector:
+        text:
+    notify:
+      default: false
+      selector:
+        boolean:
+clear_alert:
+  fields:
+    alert_id:
+      required: true
+      example: "garage-door-open"
+      selector:
+        text:
+    home:
+      example: "flat"
+      selector:
+        text:

@@ -25,6 +25,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PLAN_FOLDER, FRONTEND_FILENAME, FRONTEND_URL_BASE, PANEL_ELEMENT, PANEL_FILENAME, PANEL_ICON, PANEL_TITLE, PANEL_URL_PATH
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
+from .alerts import DATA_ALERTS, Alerts, async_register as async_register_alerts, async_remove_services as async_remove_alert_services, async_setup_services as async_setup_alert_services
 from .app_websocket import async_register as async_register_app
 from .controls import DATA_CONTROLS, HmControls
 from .controls_websocket import async_register as async_register_controls
@@ -38,6 +39,8 @@ from .remotes import DATA_REMOTES, RemotesLibrary
 from .remote_resources_websocket import async_register as async_register_resources
 from .rf import RfManager
 from .rf_websocket import DATA_RF, async_register as async_register_rf
+from .state_source import DATA_STATE_SOURCE, StateSources, async_register as async_register_state
+from . import sending
 from .store import HomeManagerStore
 from .timers import DATA_TIMERS, Timers, async_register as async_register_timers
 from .websocket import async_register
@@ -79,6 +82,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     timers = Timers(hass)
     await timers.async_load()
     hass.data[DATA_TIMERS] = timers
+    # The on/off state of each symbol of the new program's homes (state_source.py).
+    sources = StateSources(hass, store.app, controls)
+    await sources.async_load()
+    hass.data[DATA_STATE_SOURCE] = sources
+    # Alerts of those homes, with the app closed, and the services that let automations raise one (alerts.py).
+    alerts = Alerts(hass, store.app, sources, controls, rf, remotes)
+    await alerts.async_load()
+    hass.data[DATA_ALERTS] = alerts
+    async_setup_alert_services(hass)
+    # Stage 5: «Did it respond?», the backup emitter and windows to a percentage (sending.py).
+    await sending.async_setup(hass, rf, remotes, ir, controls)
     async_register(hass)
     async_register_rf(hass)
     async_register_ir(hass)
@@ -87,6 +101,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_timers(hass)
     async_register_controls(hass)
     async_register_app(hass)
+    async_register_state(hass)
+    async_register_alerts(hass)
     await _async_register_frontend(hass)
     await _async_update_options(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_options))
@@ -97,6 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    await sending.async_unload(hass, hass.data.get(DATA_RF), hass.data.get(DATA_IR))
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     if url := hass.data.pop(f"{DOMAIN}_module_url", None):
         frontend.remove_extra_js_url(hass, url)
@@ -116,6 +133,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await ir.async_close()
     if timers := hass.data.pop(DATA_TIMERS, None):
         await timers.async_close()
+    async_remove_alert_services(hass)
+    if alerts := hass.data.pop(DATA_ALERTS, None):
+        await alerts.async_close()
+    if sources := hass.data.pop(DATA_STATE_SOURCE, None):
+        await sources.async_close()
     # Websocket commands and the static route cannot be unregistered in HA; they
     # answer "not loaded" errors through the missing store until the next setup.
     return True

@@ -174,19 +174,25 @@ async def test_an_offline_node_is_unavailable_to_homemanager(hass: HomeAssistant
     await fake_call(hass, "set_online", node="test_combo_node", online=False)
     # A capture on it ends as a disconnected receiver does.
     assert (await admin.receive_json())["event"] == {"status": "error", "code": "ir_receiver_unavailable"}
+    # Its IR emitter and receiver stay in the list, offline (ir_proxy.py); the others are listed as before.
     devices = (await _ws(admin, f"{IR_API}/devices"))["result"]
-    assert "Test combo node" not in {item["device_name"] for item in devices["receivers"] + devices["emitters"]}
+    combo = [item for item in devices["receivers"] + devices["emitters"] if item["device_name"] == "Test combo node"]
+    assert sorted(item["name"] for item in combo) == ["Test combo node · IR receiver", "Test combo node · IR transmitter"]
+    assert all(item["online"] is False for item in combo)
+    assert all("online" not in item for item in devices["receivers"] + devices["emitters"] if item not in combo)
     for entity_id in ("infrared.test_combo_node_ir_transmitter", "infrared.test_combo_node_ir_receiver", "sensor.test_combo_node_sound_level"):
         assert hass.states.get(entity_id).state == "unavailable"
-    # Its entry stays loaded and its RF actions stay registered, as with ESPHome; sending fails.
+    # Its entry stays loaded and its RF actions stay registered, as with ESPHome; a press answers an error code of
+    # HomeManager's own (rf.py) and nothing is sent.
     pressed = await _ws(admin, f"{RF_SEND}/press", remote_id="fan", button_id="speed-1")
-    assert not pressed["success"] and pressed["error"]["code"] == "home_assistant_error"
+    assert not pressed["success"] and pressed["error"]["code"] == "transmitter_offline"
     assert (await fake_call(hass, "sent", kind="rf"))["sent"] == []
     assert await fake_call(hass, "capture", node="test_combo_node", medium="ir", timings=IR_TIMINGS) == {"delivered": 0}
 
     await fake_call(hass, "set_online", node="test_combo_node", online=True)
     devices = (await _ws(admin, f"{IR_API}/devices"))["result"]
     assert "Test combo node" in {item["device_name"] for item in devices["emitters"]}
+    assert all("online" not in item for item in devices["receivers"] + devices["emitters"])
     assert hass.states.get("sensor.test_combo_node_sound_level").state == "-60.0"
     assert (await _ws(admin, f"{RF_SEND}/press", remote_id="fan", button_id="speed-1"))["result"] == {"result": "sent"}
     await hass.async_block_till_done(wait_background_tasks=True)
@@ -206,12 +212,16 @@ async def test_rf_devices_lists_the_nodes(hass: HomeAssistant, setup_integration
     assert host.startswith("192.0.2.") and device.configuration_url == f"http://{host}:80"
 
 
-@pytest.mark.xfail(strict=True, reason="rf.py:280 takes ConfigEntryState.LOADED as online; an ESPHome entry stays loaded while its device is disconnected")
 async def test_rf_devices_reports_a_disconnected_node(hass: HomeAssistant, setup_integration, ha_fake, hass_ws_client) -> None:
+    # An ESPHome entry stays loaded while its device is disconnected: rf.py reads ESPHome's runtime data.
     admin = await hass_ws_client(hass)
     await fake_call(hass, "set_online", node="test_rf_node", online=False)
     devices = {item["id"]: item for item in (await _ws(admin, f"{RF_SEND}/devices"))["result"]["devices"]}
     assert devices["test_rf_node"]["online"] is False
+    assert devices["test_combo_node"]["online"] is True
+    await fake_call(hass, "set_online", node="test_rf_node", online=True)
+    devices = {item["id"]: item for item in (await _ws(admin, f"{RF_SEND}/devices"))["result"]["devices"]}
+    assert devices["test_rf_node"]["online"] is True
 
 
 async def test_roborock_maps_entities_and_recorded_commands(hass: HomeAssistant, ha_fake, hass_ws_client, hass_admin_user) -> None:

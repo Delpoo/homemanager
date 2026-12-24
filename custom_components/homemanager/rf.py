@@ -29,18 +29,22 @@ import secrets
 import time
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
-from .rf_model import DEFAULTS, MAX_REMOTES, Library, Remote, fingerprint, migrate_remote_v1, validate_layout
+from .rf_model import (DEFAULTS, MAX_REMOTES, PRESS, SIGNAL_PRESSED, Library, Pressed, Remote, fingerprint, migrate_remote_v1,
+                       validate_layout)
 from .signals import prepare_rf, sample
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +77,28 @@ ECHO_OPEN_TIMEOUT_SECONDS = 1.0
 
 def _now() -> float:
     return time.monotonic()
+
+
+def entry_online(entry: ConfigEntry) -> bool:
+    """Whether an ESPHome node is connected. Its config entry stays loaded while the device is away, so the
+    entry's state is not enough: ESPHome's runtime data says whether the API connection is up."""
+    if entry.state is not ConfigEntryState.LOADED:
+        return False
+    return getattr(getattr(entry, "runtime_data", None), "available", True) is not False
+
+
+@dataclass(frozen=True, slots=True)
+class Sent:
+    """How a press went out: the node that sent it, and why the backup sent it instead of the main one."""
+
+    emitter: str
+    backup_reason: str | None = None
+
+    def answer(self) -> dict[str, Any]:
+        """`{"result": "sent"}`, plus `backup: {emitter, reason}` when the backup emitter sent it."""
+        if self.backup_reason is None:
+            return {"result": "sent"}
+        return {"result": "sent", "backup": {"emitter": self.emitter, "reason": self.backup_reason}}
 
 
 @dataclass
@@ -213,6 +239,8 @@ class RfManager:
         self.echoes: dict[str, dict[str, Any]] = {}
         self._echo_tasks: set[asyncio.Task[None]] = set()
         self.on_learned: Callable[[str, str, str, Candidate], None] | None = None
+        # Stage 5 (send_settings.py): the backup node of a remote, as ("rf", remote id) → node.
+        self.backup_for: Callable[[str, str], str | None] | None = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -256,7 +284,8 @@ class RfManager:
     # Transmitters and ESPHome devices -------------------------------------
 
     def transmitters(self) -> list[dict[str, Any]]:
-        """ESPHome devices that expose the HomeManager send action."""
+        """ESPHome devices that expose the HomeManager send action. A disconnected node keeps its actions
+        registered, as ESPHome does: it stays in the list with `online: false` and sends nothing."""
         found = []
         for service in sorted(self.hass.services.async_services_for_domain("esphome")):
             if not service.endswith(f"_{SEND_ACTION}"):
@@ -269,6 +298,7 @@ class RfManager:
                     "name": (device.name_by_user or device.name) if device else node,
                     "device_id": device.id if device else None,
                     "can_capture": self.hass.services.has_service("esphome", f"{node}_{CAPTURE_ACTION}"),
+                    "online": not self.node_offline(node),
                 }
             )
         return found
@@ -290,7 +320,7 @@ class RfManager:
                     "device_id": device.id if device else None,
                     "manufacturer": device.manufacturer if device else None,
                     "model": device.model if device else None,
-                    "online": entry.state is ConfigEntryState.LOADED,
+                    "online": entry_online(entry),
                     "has_package": self.hass.services.has_service("esphome", f"{node}_{SEND_ACTION}"),
                     "can_capture": self.hass.services.has_service("esphome", f"{node}_{CAPTURE_ACTION}"),
                 }
@@ -317,13 +347,28 @@ class RfManager:
         slugs = sorted((addon.get("state") != "started", str(addon.get("slug"))) for addon in addons if "esphome" in str(addon.get("slug", "")))
         return f"/hassio/ingress/{slugs[0][1]}" if slugs else None
 
-    def _device(self, node: str) -> dr.DeviceEntry | None:
-        registry = dr.async_get(self.hass)
+    def _entry(self, node: str) -> ConfigEntry | None:
         for entry in self.hass.config_entries.async_entries("esphome"):
             if str(entry.data.get("device_name", "")).replace("-", "_") == node:
-                devices = dr.async_entries_for_config_entry(registry, entry.entry_id)
-                return devices[0] if devices else None
+                return entry
         return None
+
+    def _device(self, node: str) -> dr.DeviceEntry | None:
+        entry = self._entry(node)
+        if entry is None:
+            return None
+        devices = dr.async_entries_for_config_entry(dr.async_get(self.hass), entry.entry_id)
+        return devices[0] if devices else None
+
+    def node_offline(self, node: str) -> bool:
+        """Whether ESPHome says the node is disconnected (its runtime data, while the entry stays loaded).
+        A node HomeManager knows nothing more about is not called offline: only its action tells."""
+        entry = self._entry(node)
+        return entry is not None and getattr(getattr(entry, "runtime_data", None), "available", None) is False
+
+    def node_name(self, node: str) -> str:
+        device = self._device(node)
+        return (device.name_by_user or device.name or node) if device else node
 
     def _require(self, node: str, action: str) -> None:
         if not self.hass.services.has_service("esphome", f"{node}_{action}"):
@@ -424,11 +469,40 @@ class RfManager:
     # Sending ------------------------------------------------------------
 
     async def _send(self, transmitter: str, protocol: int, bits: str, pulse_us: int, repeats: int, wait_us: int) -> None:
+        """A press or a trial. A node that is away answers `transmitter_offline`, and an action Home Assistant
+        could not run `transmitter_failed`: codes of HomeManager's own, never Home Assistant's error."""
         self._require(transmitter, SEND_ACTION)
+        if self.node_offline(transmitter):
+            raise ModelError("transmitter_offline", f"{transmitter} is not connected")
         # One transmission at a time per transmitter: a second press waits
         # instead of interleaving its frames with the first one.
         async with self._locks.setdefault(transmitter, asyncio.Lock()):
-            await self._dispatch(transmitter, protocol, bits, pulse_us, repeats, wait_us)
+            try:
+                await self._dispatch(transmitter, protocol, bits, pulse_us, repeats, wait_us)
+            except HomeAssistantError:
+                if self.node_offline(transmitter):
+                    raise ModelError("transmitter_offline", f"{transmitter} is not connected") from None
+                raise ModelError("transmitter_failed", f"{transmitter} did not accept the transmission") from None
+
+    async def _send_remote(self, remote_id: str, remote: Remote, bits: str) -> Sent:
+        """Sends through the remote's transmitter, or through its backup (send_settings.py) when the main one
+        is offline or its send fails. The backup is never tried for a code the firmware rejects."""
+        main = remote.transmitter
+        backup = self.backup_for("rf", remote_id) if self.backup_for else None
+        if backup == main:
+            backup = None
+        if backup is not None and (self.node_offline(main) or not self.hass.services.has_service("esphome", f"{main}_{SEND_ACTION}")):
+            await self._send(backup, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+            return Sent(backup, "unavailable")
+        try:
+            await self._send(main, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+        except ModelError as error:
+            if backup is None or error.code not in ("transmitter_offline", "transmitter_failed", "transmitter_unavailable"):
+                raise
+            _LOGGER.debug("Sending %s through its backup transmitter: %s", remote_id, error.code)
+            await self._send(backup, remote.protocol, bits, remote.pulse_us, remote.repeats, remote.wait_us)
+            return Sent(backup, "failed")
+        return Sent(main)
 
     async def _dispatch(self, transmitter: str, protocol: int, bits: str, pulse_us: int, repeats: int, wait_us: int) -> None:
         await self.hass.services.async_call(
@@ -484,26 +558,32 @@ class RfManager:
         return {tag: {"receiver": node, "status": "observed" if blocks[tag] else "not_observed" if tag in ready else "indeterminate",
                       "blocks": blocks[tag]} for tag, node in receivers.items()}
 
-    async def async_press(self, remote_id: str, button_id: str) -> dict[str, Any]:
+    async def async_press(self, remote_id: str, button_id: str, *, origin: str = PRESS) -> dict[str, Any]:
+        """Every press of an RF button comes here: the websocket, the remote's entities (so automations and
+        timers), the controls, the diagnostics and window moves. Answers `{"result": "sent"}`, with `backup` when
+        the backup transmitter sent it. Once sent, it is announced (SIGNAL_PRESSED, rf_model.py) with its
+        `origin`: the assumed state, «Did it respond?» and the windows follow it."""
         remote = self.library.get(remote_id)
         button = remote.buttons.get(button_id)
         if button is None:
             raise ModelError("button_not_found", "unknown button")
         listen = await self._listen_for(button.code)
+        began = dt_util.utcnow().timestamp()
         try:
-            await self._send(remote.transmitter, remote.protocol, button.code, remote.pulse_us, remote.repeats, remote.wait_us)
+            sent = await self._send_remote(remote_id, remote, button.code)
         except Exception:
             listen.cancel()
             raise
         task = self.hass.async_create_background_task(listen.finish(remote_id), f"homemanager rf echo {remote_id}")
         self._echo_tasks.add(task)
         task.add_done_callback(self._echo_tasks.discard)
-        return {"result": "sent"}
+        async_dispatcher_send(self.hass, SIGNAL_PRESSED, Pressed("rf", remote_id, button_id, began, origin))
+        return sent.answer()
 
     async def _listen_for(self, code: str) -> _Echo:
         """Opens a short receive window on every receiver with the package and
         listens for `code`. Receivers already learning keep their own window."""
-        nodes = [item["id"] for item in self.transmitters() if item["can_capture"]]
+        nodes = [item["id"] for item in self.transmitters() if item["can_capture"] and item["online"]]
         devices = {node: self._device(node) for node in nodes}
         echo = _Echo(self, code, {device.id: (device.name_by_user or device.name or node) for node, device in devices.items() if device})
 

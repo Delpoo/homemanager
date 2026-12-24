@@ -19,10 +19,17 @@ no emitter settings: only the name of the emitter that sends.
 
 Each button of the list says what it does and whether it can be sent (docs/app-schema.md,
 «Symbols and controls»): `{id, name, icon, fn, part, part_kind, part_entity, has_signal}`. `fn` is the
-function stored with the button (IR, `hm:` and RF buttons), else the one of its RF role, else `''`; `part`,
-`part_kind` and `part_entity` name the RF part it has a role in (its fan or light entity in Home Assistant),
-all `''` for a loose button; an RF button with two roles is listed once per role. The browser's adapter
-gives these fields the schema's names (`partKind`, `partEntity`, `hasSignal`).
+function stored with the button (IR, `hm:` and RF buttons), else the one of its role, else `''`; `part`,
+`part_kind` and `part_entity` name the part it has a role in (its fan or light entity in Home Assistant),
+all `''` for a loose button; a button with two roles is listed once per role. IR remotes have parts too
+(stage 5, named as RF parts): their buttons are listed the same way. The browser's adapter gives these fields
+the schema's names (`partKind`, `partEntity`, `hasSignal`).
+
+Stage 5 · `async_put_parts` saves the parts of any learned control, IR or RF (`remotes/control/parts/save`);
+a Home Assistant control has none: it is made of Home Assistant entities already. «Resend state»
+(`remotes/resend`) sends a state again button by button with a pause (`async_resend_buttons`), or through the
+`climate.*` actions of a Home Assistant climate (`async_resend_climate`); a full-state air sends it as one
+signal (absolute_remotes.py).
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.components.climate.const import ClimateEntityFeature
 from homeassistant.core import Context, HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceNotFound, Unauthorized
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -46,13 +54,15 @@ from .app_validation import RF_ROLE_FUNCTIONS
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
+from .absolute_remotes import resend_options, signal_seconds
 from .ir import IrManager
+from .ir_model import IrRemote
 from .piece_look import ICON as PIECE_ICON, MAX_WANTED, wanted_ids
 from .remotes import RemotesLibrary, _IrStore, _retired
 from .rf import RfManager
 from .rf_model import (
     COLUMNS, ID, MAX_BUTTONS, MAX_DESCRIPTION, MAX_REMOTES, MAX_ROWS, Remote, _function, _icon, _optional_text,
-    _stored_function, _text, append_layout_button, remove_layout_button, slug, validate_layout,
+    _stored_function, _text, append_layout_button, check_speed_counts, remove_layout_button, slug, validate_layout,
 )
 from .validation import EXECUTABLE, UNSAFE
 
@@ -66,6 +76,10 @@ TARGET_KEYS = ("entity_id", "device_id", "area_id", "floor_id", "label_id")
 MAX_TARGETS = 20
 MAX_DATA_BYTES = 8192
 WANTED_NAME = 40
+# Stage 5 · «Resend state» button by button: at most this many buttons, sent 1 to 3 times.
+MAX_RESEND_BUTTONS = 12
+# The climate's parts «Resend state» may send, in the order it sends them (after `climate.turn_on`).
+CLIMATE_PARTS = ("mode", "temperature", "fan", "swing")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -260,6 +274,10 @@ class HmControls:
         self.writable = True
         self.lock = asyncio.Lock()
         self.listeners: set[Callable[[], None]] = set()
+        # Told of each button sent by `async_press` (control id, button id): state_source.py assumes from it.
+        self.press_listeners: set[Callable[[str, str], None]] = set()
+        # The pause between the signals or actions of «Resend state» (tests record it).
+        self.sleep: Callable[[float], Any] = asyncio.sleep
 
     async def async_load(self) -> None:
         """Unreadable data never stops HomeManager: its controls are left out and it is not written."""
@@ -316,7 +334,8 @@ class HmControls:
         return (device.name_by_user or device.name or node) if device else node
 
     def _ir_name(self, emitter: str | None) -> str | None:
-        return next((row["name"] for row in self._ir.devices()["emitters"] if row["id"] == emitter), None)
+        # A disconnected emitter keeps its name (ir_proxy lists it offline).
+        return next((row["name"] for row in self._ir.devices(offline=True)["emitters"] if row["id"] == emitter), None)
 
     @staticmethod
     def _row(button_id: str, name: str, icon: str | None, fn: str | None, has_signal: bool,
@@ -331,9 +350,11 @@ class HmControls:
         return [cls._row(item["id"], item["name"], item.get("icon"), item.get("fn"), False)
                 for item in (canvas or {}).get("wanted", []) if item["id"] not in learned]
 
-    def _rf_buttons(self, remote: Remote) -> list[dict[str, Any]]:
-        """The buttons of an RF remote: a loose button once, with its own function; a button with roles once
-        per role, with its own function or else the role's, and the part it belongs to."""
+    def _part_buttons(self, source: str, remote: Remote | IrRemote,
+                      has_signal: Callable[[Any], bool] = lambda button: True) -> list[dict[str, Any]]:
+        """The buttons of a learned remote: a loose button once, with its own function; a button with roles once
+        per role, with its own function or else the role's, and the part it belongs to. Part entities are
+        `rf_<remote>_<part>` (RF) and `ir_<remote>_<part>` (IR) in Home Assistant (rf_entity.py)."""
         registry = er.async_get(self.hass)
         roles: dict[str, list[tuple[str, str, str]]] = {}
         for part_id, part in remote.parts.items():
@@ -342,15 +363,18 @@ class HmControls:
         rows: list[dict[str, Any]] = []
         for button in remote.buttons.values():
             if button.button_id not in roles:
-                rows.append(self._row(button.button_id, button.name, button.icon, button.fn, True))
+                rows.append(self._row(button.button_id, button.name, button.icon, button.fn, has_signal(button)))
                 continue
             for part_id, kind, role in roles[button.button_id]:
-                entity = registry.async_get_entity_id(kind, DOMAIN, f"rf_{remote.remote_id}_{part_id}") or ""
+                entity = registry.async_get_entity_id(kind, DOMAIN, f"{source}_{remote.remote_id}_{part_id}") or ""
                 row = self._row(button.button_id, button.name, button.icon, button.fn or RF_ROLE_FUNCTIONS[kind][role],
-                                True, (part_id, kind, entity))
+                                has_signal(button), (part_id, kind, entity))
                 if row not in rows:
                     rows.append(row)
         return rows
+
+    def _rf_buttons(self, remote: Remote) -> list[dict[str, Any]]:
+        return self._part_buttons("rf", remote)
 
     def _learned(self, key: str, source: str, remote_id: str) -> dict[str, Any] | None:
         if source == "rf":
@@ -368,8 +392,7 @@ class HmControls:
         except ModelError:
             return None
         # A signal whose carrier is still unknown cannot be sent yet (ir_proxy: `ir_carrier_unknown`).
-        buttons = [self._row(button.button_id, button.name, button.icon, button.fn, button.signal.carrier_hz is not None)
-                   for button in remote.buttons.values()]
+        buttons = self._part_buttons("ir", remote, lambda button: button.signal.carrier_hz is not None)
         return {"id": key, "how": "learn", "signal": "ir", "remote_id": remote_id, "name": remote.name,
                 "icon": remote.icon, "description": remote.description,
                 "buttons": [*buttons, *self._wanted(remote.layout, set(remote.buttons))],
@@ -426,21 +449,34 @@ class HmControls:
 
     async def async_press(self, control_id: str, button_id: str, context: Context) -> dict[str, Any]:
         """Presses a button of any control. IR and RF go through today's `remotes/ir/press` and `rf/press`
-        paths; a Home Assistant button runs its action with the context of whoever pressed it."""
+        paths; a Home Assistant button runs its action with the context of whoever pressed it. Once it is
+        sent, `press_listeners` hear of it."""
+        sent = await self._async_press(control_id, button_id, context)
+        self._tell_pressed(control_id, button_id)
+        return sent
+
+    def _tell_pressed(self, control_id: str, button_id: str) -> None:
+        for listener in tuple(self.press_listeners):
+            try:
+                listener(control_id, button_id)
+            except Exception:  # noqa: BLE001 - a listener never fails a press that was sent
+                _LOGGER.exception("A HomeManager press listener failed")
+
+    async def _async_press(self, control_id: str, button_id: str, context: Context) -> dict[str, Any]:
         source, ident, record = self._backing(control_id)
         if source == "rf":
             remote = self._rf.library.get(ident)
             if button_id not in remote.buttons:
                 self._no_signal(remote.layout, button_id)
-            await self._rf.async_press(ident, button_id)
-            return {"result": "sent", "via": "rf", "emitter": self._rf_name(remote.transmitter)}
+            sent = await self._rf.async_press(ident, button_id)
+            return self._sent("rf", self._rf_name(remote.transmitter), sent, self._rf_name)
         if source == "ir":
             remote = self._library.ir_remote(ident)
             if (button := remote.buttons.get(button_id)) is None:
                 self._no_signal(remote.layout, button_id)
             emitter = self._ir_name(button.emitter or remote.emitter)
-            self._ir.press(ident, button_id)
-            return {"result": "sent", "via": "ir", "emitter": emitter}
+            sent = self._ir.press(ident, button_id)
+            return self._sent("ir", emitter, sent, self._ir_name)
         assert record is not None
         if (button := record["buttons"].get(button_id)) is None:
             raise ModelError("button_not_found", "unknown button")
@@ -448,6 +484,17 @@ class HmControls:
             raise ModelError("no_signal", "this button has no signal or action yet")
         await self._run(button, context)
         return {"result": "sent", "via": "ha", "emitter": None}
+
+    @staticmethod
+    def _sent(via: str, emitter: str | None, sent: dict[str, Any], name: Callable[[str], str | None]) -> dict[str, Any]:
+        """`{result, via, emitter}`; when the control's backup emitter sent it (send_settings.py), `emitter` is
+        the backup's name and `backup` says which and why (`unavailable` or `failed`)."""
+        if "backup" not in sent:
+            return {"result": "sent", "via": via, "emitter": emitter}
+        backup = sent["backup"]
+        named = name(backup["emitter"])
+        return {"result": "sent", "via": via, "emitter": named,
+                "backup": {"emitter": backup["emitter"], "name": named, "reason": backup["reason"]}}
 
     @staticmethod
     def _no_signal(layout: Any, button_id: str) -> None:
@@ -469,13 +516,103 @@ class HmControls:
         except HomeAssistantError:
             raise ModelError("ha_command_failed", "Home Assistant could not run the action") from None
 
+    # Resending a state (stage 5) --------------------------------------------
+
+    def _pause_after(self, source: str, ident: str, button_id: str) -> float:
+        """Seconds an IR button's signal lasts: the next one waits for it to end (the emitter is busy until then)."""
+        if source != "ir":
+            return 0.0
+        button = self._library.ir_remote(ident).buttons.get(button_id)
+        return signal_seconds(button.signal) if button else 0.0
+
+    async def async_resend_buttons(self, control_id: str, buttons: list[str], options: dict[str, Any],
+                                   context: Context) -> dict[str, Any]:
+        """«Resend state» button by button: these buttons of the control, in order, each after the previous one
+        ended and the pause passed (`gap_ms`, 200–2000, 500 when left out), the whole series 1 to 3 times
+        (`times`). Every button is checked before anything is sent."""
+        times, gap_ms = resend_options(options)
+        if not isinstance(buttons, list) or not 1 <= len(buttons) <= MAX_RESEND_BUTTONS:
+            raise ModelError("invalid_resend", f"resend 1 to {MAX_RESEND_BUTTONS} buttons")
+        source, ident, record = self._backing(control_id)
+        for button_id in buttons:
+            if source == "rf":
+                remote = self._rf.library.get(ident)
+                if button_id not in remote.buttons:
+                    self._no_signal(remote.layout, button_id)
+            elif source == "ir":
+                remote = self._library.ir_remote(ident)
+                if button_id not in remote.buttons:
+                    self._no_signal(remote.layout, button_id)
+            else:
+                assert record is not None
+                if button_id not in record["buttons"]:
+                    raise ModelError("button_not_found", "unknown button")
+                if "service" not in record["buttons"][button_id]:
+                    raise ModelError("no_signal", "this button has no signal or action yet")
+        sent = 0
+        pause = 0.0
+        for _round in range(times):
+            for button_id in buttons:
+                if sent:
+                    await self.sleep(pause + gap_ms / 1000)
+                result = await self.async_press(control_id, button_id, context)
+                pause = self._pause_after(source, ident, button_id)
+                sent += 1
+        return {"result": "sent", "via": result["via"], "how": "each", "sent": sent}
+
+    async def async_resend_climate(self, entity_id: str, parts: list[str] | None, options: dict[str, Any],
+                                   context: Context) -> dict[str, Any]:
+        """«Resend state» of a Home Assistant climate: its own state again through its `climate.*` actions, with
+        the context of whoever asked (Home Assistant checks their rights): `climate.turn_off` when it is off, else
+        `climate.turn_on`, `set_hvac_mode`, `set_temperature`, `set_fan_mode` and `set_swing_mode`, each only when
+        the climate supports it and `parts` (mode, temperature, fan, swing; all when left out) asks for it."""
+        times, gap_ms = resend_options(options)
+        wanted = set(CLIMATE_PARTS if parts is None else parts)
+        if not wanted <= set(CLIMATE_PARTS):
+            raise ModelError("invalid_resend", f"a climate resends {', '.join(CLIMATE_PARTS)}")
+        state = self.hass.states.get(entity_id) if isinstance(entity_id, str) and entity_id.startswith("climate.") else None
+        if state is None or state.state in ("unavailable", "unknown"):
+            raise ModelError("entity_not_found", "that climate is not available in Home Assistant")
+        features = ClimateEntityFeature(state.attributes.get("supported_features") or 0)
+        attributes = state.attributes
+        calls: list[tuple[str, dict[str, Any]]] = []
+        if state.state == "off":
+            calls.append(("turn_off", {}) if ClimateEntityFeature.TURN_OFF in features else ("set_hvac_mode", {"hvac_mode": "off"}))
+        else:
+            if ClimateEntityFeature.TURN_ON in features:
+                calls.append(("turn_on", {}))
+            if "mode" in wanted:
+                calls.append(("set_hvac_mode", {"hvac_mode": state.state}))
+            if "temperature" in wanted:
+                if ClimateEntityFeature.TARGET_TEMPERATURE in features and attributes.get("temperature") is not None:
+                    calls.append(("set_temperature", {"temperature": attributes["temperature"]}))
+                elif (ClimateEntityFeature.TARGET_TEMPERATURE_RANGE in features
+                      and None not in (attributes.get("target_temp_low"), attributes.get("target_temp_high"))):
+                    calls.append(("set_temperature", {"target_temp_low": attributes["target_temp_low"],
+                                                      "target_temp_high": attributes["target_temp_high"]}))
+            if "fan" in wanted and ClimateEntityFeature.FAN_MODE in features and attributes.get("fan_mode") is not None:
+                calls.append(("set_fan_mode", {"fan_mode": attributes["fan_mode"]}))
+            if "swing" in wanted and ClimateEntityFeature.SWING_MODE in features and attributes.get("swing_mode") is not None:
+                calls.append(("set_swing_mode", {"swing_mode": attributes["swing_mode"]}))
+        sent = 0
+        for _round in range(times):
+            for service, data in calls:
+                if sent:
+                    await self.sleep(gap_ms / 1000)
+                await self._run({"service": f"climate.{service}", "data": data, "target": {"entity_id": entity_id}}, context)
+                sent += 1
+        return {"result": "sent", "via": "ha", "how": "climate", "sent": sent,
+                "services": [f"climate.{service}" for service, _ in calls]}
+
     async def async_press_entity(self, ident: str, button_id: str, context: Context | None) -> None:
-        """A `button` entity of a Home Assistant control (button.py): the caller's context goes on."""
+        """A `button` entity of a Home Assistant control (button.py): the caller's context goes on, and
+        `press_listeners` hear of it as of a press through `async_press`."""
         record = self._record_of(ident)
         button = record["buttons"].get(button_id) if record["how"] == "ha" else None
         if button is None or "service" not in button:
             raise ModelError("no_signal", "this button has no action")
         await self._run(button, context)
+        self._tell_pressed(control_key("hm", ident), button_id)
 
     # Saving -------------------------------------------------------------
 
@@ -579,6 +716,23 @@ class HmControls:
             check(expected, record.get("updated_at"))
             controls = {key: value for key, value in self._data["controls"].items() if key != ident}
             await self._save(controls, [*_retired(self._data.get("retired"))[-4095:], ident])
+
+    async def async_put_parts(self, control_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
+        """Stage 5 · the fans and lights a learned control gives Home Assistant, IR or RF: the whole list, as
+        `rf/parts/save` takes it (entries without an id are new parts; each role names a button of the control).
+        A fan has 2 to 12 speeds and a control at most 8 parts. A control of Home Assistant (`ha`) or without
+        signals has none (`control_has_no_parts`). Answers the control as the list gives it."""
+        source, ident, _record = self._backing(control_id)
+        if source == "rf":
+            check_speed_counts(parts)
+            await self._rf.async_put_parts(ident, parts, expected)
+        elif source == "ir":
+            check_speed_counts(parts, "invalid_ir")
+            await self._ir.async_put_parts(ident, parts, expected)
+        else:
+            raise ModelError("control_has_no_parts", "only a learned control (IR or RF) has parts; a Home Assistant "
+                                                     "control is made of Home Assistant entities already")
+        return self.control(control_id)
 
     async def async_learn(self, owner: object, control_id: str, button_id: str, ir: dict[str, Any] | None,
                           rf: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:

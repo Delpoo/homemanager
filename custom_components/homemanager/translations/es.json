@@ -32,5 +32,51 @@
     "error": {
       "invalid_viewers": "Elegí cuentas activas de Home Assistant."
     }
+  },
+  "services": {
+    "raise_alert": {
+      "name": "Mostrar una alerta",
+      "description": "Muestra una alerta en Ahora de HomeManager, como sus propias alertas, hasta que se borra o se descarta.",
+      "fields": {
+        "name": {
+          "name": "Nombre",
+          "description": "Lo que dice la alerta (1-80 caracteres)."
+        },
+        "severity": {
+          "name": "Gravedad",
+          "description": "info, warn o crit."
+        },
+        "home": {
+          "name": "Casa",
+          "description": "El id de la casa; si falta, todas las casas."
+        },
+        "symbol": {
+          "name": "Símbolo",
+          "description": "El id del símbolo en el que se muestra; si falta, ninguno."
+        },
+        "alert_id": {
+          "name": "Id de la alerta",
+          "description": "Mostrarla otra vez con el mismo id la actualiza; si falta, sale del nombre."
+        },
+        "notify": {
+          "name": "Avisar",
+          "description": "Enviarla también a los teléfonos de la casa."
+        }
+      }
+    },
+    "clear_alert": {
+      "name": "Borrar una alerta",
+      "description": "Termina una alerta mostrada con homemanager.raise_alert.",
+      "fields": {
+        "alert_id": {
+          "name": "Id de la alerta",
+          "description": "El id con el que se mostró."
+        },
+        "home": {
+          "name": "Casa",
+          "description": "El id de la casa; si falta, todas las casas."
+        }
+      }
+    }
   }
 }

@@ -34,6 +34,10 @@ ALLOWED = frozenset({
     "controls.py", "controls_websocket.py", "control_revision.py",
     # The home document of the new panel (docs/app-schema.md) and its commands (docs/app-home.md).
     "app_validation.py", "app_homes.py", "app_websocket.py",
+    # On/off of each symbol, alerts of each home and their actions for automations, on the server.
+    "state_source.py", "alerts.py", "services.yaml",
+    # «Did it respond?», the backup emitter and windows to a percentage.
+    "sending.py", "send_settings.py", "responses.py", "window.py",
 })
 SENSITIVE = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b|\beyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b")
 

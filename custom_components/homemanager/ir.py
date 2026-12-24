@@ -9,6 +9,8 @@ import secrets
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT
@@ -16,6 +18,7 @@ from .errors import ModelError
 from .ir_model import IrSignal
 from .ir_proxy import IrProxy
 from .remotes import RemotesLibrary
+from .rf_model import PRESS, SIGNAL_PRESSED, Pressed
 from .signals import prepare_ir, sample, thumbnail, timestamp
 
 DATA_IR = f"{DOMAIN}_ir"
@@ -46,9 +49,21 @@ class IrManager:
         self._candidates: dict[str, _Candidate] = {}
         self._save_lock = asyncio.Lock()
         self._diagnostic_receivers: set[str] = set()
+        # Stage 5 (send_settings.py): the backup emitter of a remote or an air, as ("ir" | "abs", id) → emitter.
+        self.backup_for: Callable[[str, str], str | None] | None = None
 
-    def devices(self) -> dict[str, Any]:
-        return self._proxy.devices()
+    def devices(self, *, offline: bool = False) -> dict[str, Any]:
+        """The emitters and receivers that can be used now. With `offline` (the devices list), also those of
+        a disconnected node, marked `online: false`; the others are listed as before."""
+        if not offline:
+            return self._proxy.devices()
+        online, away = self._proxy.devices(), self._proxy.offline_devices()
+        return {kind: sorted([*online[kind], *({**row, "online": False} for row in away[kind])],
+                             key=lambda row: (str(row["name"]).casefold(), row["id"]))
+                for kind in ("receivers", "emitters")}
+
+    def emitter_online(self, emitter_id: str) -> bool:
+        return self._proxy.emitter_online(emitter_id)
 
     def _forget_candidate(self, candidate_id: str) -> None:
         if candidate := self._candidates.pop(candidate_id, None):
@@ -216,6 +231,16 @@ class IrManager:
 
         return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR edit"))
 
+    async def async_put_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> dict[str, Any]:
+        """Stage 5 · the fans and lights of an IR remote for Home Assistant (remotes.py `async_put_ir_parts`)."""
+        async def commit() -> dict[str, Any]:
+            async with self._save_lock:
+                if self._hass.is_stopping:
+                    raise ModelError("ir_save_failed", "Home Assistant is shutting down")
+                return (await self._library.async_put_ir_parts(remote_id, parts, expected)).public()
+
+        return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR parts"))
+
     async def async_duplicate(self, remote_id: str, name: str, emitter: str | None) -> dict[str, Any]:
         async def commit() -> dict[str, Any]:
             async with self._save_lock:
@@ -231,12 +256,44 @@ class IrManager:
                 "carrier_hz": button.signal.carrier_hz, "carrier_source": button.signal.carrier_source}
                 for button_id, button in remote.buttons.items()}}
 
-    def press(self, remote_id: str, button_id: str) -> dict[str, str]:
+    def press(self, remote_id: str, button_id: str, *, origin: str = PRESS) -> dict[str, Any]:
+        """Every press of an IR button comes here: the websocket, the button and part entities (so automations
+        and timers), the controls and window moves. Answers `{"result": "sent"}`, with `backup: {emitter, reason}`
+        when the control's backup emitter sent it because the main one is offline (`unavailable`) or its send
+        failed (`failed`). Once sent, it is announced (SIGNAL_PRESSED, rf_model.py) with its `origin`."""
         remote = self._library.ir_remote(remote_id)
         if (button := remote.buttons.get(button_id)) is None:
             raise ModelError("button_not_found", "unknown infrared button")
-        self._proxy.send(button.emitter or remote.emitter, button.signal)
-        return {"result": "sent"}
+        backup = self.backup_for("ir", remote_id) if self.backup_for else None
+        began = dt_util.utcnow().timestamp()
+        result = self._send(button.emitter or remote.emitter, backup, button.signal)
+        async_dispatcher_send(self._hass, SIGNAL_PRESSED, Pressed("ir", remote_id, button_id, began, origin))
+        return result
+
+    def send_air(self, air_id: str, emitter: str, signal: IrSignal, button_id: str, *, origin: str = PRESS) -> dict[str, Any]:
+        """A full-state send of an air (absolute_remotes.py): through its emitter or its backup, as a press, and
+        announced as one with `button_id` `power_on`, `power_off` or `powerful`."""
+        backup = self.backup_for("abs", air_id) if self.backup_for else None
+        began = dt_util.utcnow().timestamp()
+        result = self._send(emitter, backup, signal)
+        async_dispatcher_send(self._hass, SIGNAL_PRESSED, Pressed("abs", air_id, button_id, began, origin))
+        return result
+
+    def _send(self, main: str, backup: str | None, signal: IrSignal) -> dict[str, Any]:
+        """Through `main`, or through `backup` when `main` is offline or its send fails."""
+        result: dict[str, Any] = {"result": "sent"}
+        if backup is not None and backup != main and not self._proxy.emitter_online(main):
+            self._proxy.send(backup, signal)
+            result["backup"] = {"emitter": backup, "reason": "unavailable"}
+            return result
+        try:
+            self._proxy.send(main, signal)
+        except ModelError as error:
+            if backup is None or backup == main or error.code != "ir_emitter_unavailable":
+                raise
+            self._proxy.send(backup, signal)
+            result["backup"] = {"emitter": backup, "reason": "failed"}
+        return result
 
     def send_signal(self, emitter: str, signal: IrSignal) -> None:
         self._proxy.send(emitter, signal)
