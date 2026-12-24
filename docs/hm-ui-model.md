@@ -117,7 +117,8 @@ const model = createModel(world, { product, random });
 
 - **The learned controls** (`REMOTES`, `REMOTE_KIND`) are filled once from `ha.controls`, when
   the model is built (`loadRemotes`): only `ir:` and `rf:` ones, as v24's list had (HomeManager's
-  own `hm:` controls stay in their symbol's Ficha), under the bare id the Ficha uses (`living-ac`).
+  own `hm:` controls stay in their symbol's Ficha), under the control's whole id (`ir:living-ac`):
+  `ir:x` and `rf:x` are two controls.
   A control's buttons with a signal are its learned buttons, named as the mockup named them: the
   button's `label`, else the text of its function (`fnCmd`: `temp.up` → «Temp +»). Its type is
   the type of the first symbol that uses it, else its design's `tmpl`, else the type whose
@@ -368,12 +369,12 @@ document»).
 - A data item's or an alert's `src` is a reading key (no dot) or an entity (`sensor.x`, or
   `sensor.x#attribute` for an attribute). The model writes the Ficha's alerts back with
   `fichaAlerts(state)`, which turns their keys back into reading ids.
-- **Controls as `makeInit` had them.** `remote` is the bare id of the first control that is not
-  HomeManager's own (`ir:study-ac` → `study-ac`), `''` when there is none: a lamp whose only
+- **Controls by their whole id.** `remote` is the id of the first control that is not
+  HomeManager's own (`ir:study-ac`), `''` when there is none: a lamp whose only
   control is `hm:lamp` (which holds its side pieces) has `remote: ''` and `via: 'ha'`. `links` is
   `null` unless there is more than the remote; then it lists every control but HomeManager's own,
-  the remote first, by bare id, and then the extra devices (`ha:<entity>`). `controlIds` keeps the
-  document's ids: on the way back a bare id finds its control there, HomeManager's own controls
+  the remote first, by whole id, and then the extra devices (`ha:<entity>`). `controlIds` keeps the
+  document's ids: on the way back HomeManager's own controls
   stay where they were, and a new control gets its kind from its `via` (`ir:`, `rf:`, else
   `hm:`).
 - An entity in `entities[1…]` that a reading names (an air conditioner's power sensor) is shown
@@ -406,8 +407,8 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `infra` | symbol | `infra` |
 | `panel` | symbol | `panel` |
 | `device` | symbol | `entities[0]` |
-| `remote` | symbol | `controls`: the first that is not `hm:`, without its kind (`ir:study-ac` → `study-ac`); `''` if none |
-| `links` | symbol | `null`, or when there is more than the remote: every control that is not `hm:` (bare id, the remote first) and the `entities[1…]` that no reading names (`ha:<entity>`) |
+| `remote` | symbol | `controls`: the first that is not `hm:`, by its whole id (`ir:study-ac`); `''` if none |
+| `links` | symbol | `null`, or when there is more than the remote: every control that is not `hm:` (its whole id, the remote first) and the `entities[1…]` that no reading names (`ha:<entity>`) |
 | `haDevices` | symbol | `haDevices` |
 | `standalone` | symbol | `standalone` |
 | `readings` | symbol | `readings`: the ticked ones, by the product's key (`temp` ↔ `temperature`, `readingKeys`); entity and attribute from `readingRefs`; their entities stay in `entities` |
@@ -467,7 +468,7 @@ each symbol and the world's Home Assistant.
 | `room` | world | `symbol.space` |
 | `at` | world | `symbol.position` |
 | `via` | world | derived from the remote's control |
-| `remote` | world | the first of `symbol.controls` that is not `hm:`, bare |
+| `remote` | world | the first of `symbol.controls` that is not `hm:` |
 | `others` | world | the other symbols on the same control: `symbolsUsingControl` |
 | `links` | world | `symbol.controls` but `hm:` ones, the `symbol.entities[1…]` that no reading names |
 | `alerts` | world | `home.alerts.rules` of the symbol |
@@ -558,7 +559,7 @@ Every id is unique in its home, and the same rule makes it every time.
 | An own panel | the symbol's id, made unique | `giveOwnPanel` |
 | A data item, an alert rule, a side piece | `<prefix>-<6 random>` | `newId(prefix, taken)` |
 | A design's piece | its `fn` as an id (`acMode` → `ac-mode`), made unique | `pieceIdFor` |
-| A control, for the parts' tables | the id without its kind (`ir:study-ac` → `study-ac`) | `bareControlId` |
+| A control, everywhere | the whole id (`ir:study-ac`); a control the wizard creates gets its kind too (`ir:r…`, `rf:r…`, `hm:r…`) | |
 
 Ids are written in plain letters (`é` → `e`, `ß` → `ss`). A symbol's id keeps `_` and drops the
 other characters; every other id turns anything but letters and digits into `-`.
@@ -676,14 +677,11 @@ own picture; and focusing every symbol leaves the stage unscrolled.
 1. **A symbol with no control** shows a design under the key `@<symbol id>`, kept in the interface
    only: its side pieces cannot be saved, because a side piece names one of the symbol's
    controls. Saving them needs an `hm:` control of its own (stage 3 or 5).
-2. **Lookups by the mockup's remote ids** (`REMOTES[s.remote]`, `CONFIRM`, `REMOTE_KIND`,
-   `REMOTE_AREA`, `LEARNED22`, `missOf`): the world keeps every one of those tables by the id
-   without its kind, `REMOTES` and `LEARNED22` included. The Ficha's `remote` and `links` give
-   bare ids, so they work as in the mockup; code that holds a document id (`ctl`, `controlIds`,
-   a gesture's `control`, a side piece's `control`) looks them up with `bareControlId(id)`. `REMOTES`
-   and `REMOTE_KIND` are filled from `ha.controls` ([Controles](#controles)); `CONFIRM`,
-   `REMOTE_AREA` and `LEARNED22` stay world tables until stages 3 to 5. A home with `ir:x` and
-   `rf:x` keeps one of them under `x`: stage 3 keys them by the whole id before it saves.
+2. **Lookups by control** (`REMOTES[s.remote]`, `CONFIRM`, `REMOTE_KIND`, `REMOTE_AREA`, `LEARNED22`, `missOf`):
+   every one of those tables goes by the control's whole id, as the Ficha's `remote` and `links` do (since stage 3;
+   before, by the id without its kind, so a home with `ir:x` and `rf:x` kept one of them). `REMOTES` and
+   `REMOTE_KIND` are filled from `ha.controls` ([Controles](#controles)); `CONFIRM`, `REMOTE_AREA` and
+   `LEARNED22` stay world tables until stages 3 to 5: a world that fills them names each control by its whole id.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
 4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until

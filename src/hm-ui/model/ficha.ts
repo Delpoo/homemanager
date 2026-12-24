@@ -20,7 +20,7 @@ import type {
   SymbolReading,
   SymbolTypeId,
 } from './schema.js';
-import { bareControlId, pieceIdFor, symbolIdFor } from './ids.js';
+import { pieceIdFor, symbolIdFor } from './ids.js';
 
 // —— Product tables (stay in the code; passed in) ——————————————————————————————————————————
 
@@ -190,16 +190,12 @@ export const fichaAlerts = (st: FichaState): Record<string, any>[] => {
 const isOwnControl = (id: string): boolean => id.startsWith('hm:');
 
 /**
- * A control id as the Ficha gives it (`living-ac`) back to the document's: the one of the symbol's controls with
- * that bare id, an id that already has its kind, else a new one of the kind `via` says (`hm:` when it says `ha`).
+ * A control id as the Ficha gives it, as the document names it. The Ficha holds the whole id (`ir:lamp`), so an
+ * infrared and a radio control whose ids differ only in the prefix are never taken for each other. An id with no
+ * kind is a new control's, of the kind `via` says (`hm:` when it says `ha`): it is never matched to another one's.
  */
-function controlIdOf(bare: string, via: unknown, ids: readonly string[]): string {
-  if (!bare) return '';
-  if (/^(rf|ir|hm):/.test(bare)) return bare;
-  const have = ids.find(i => !isOwnControl(i) && bareControlId(i) === bare);
-  if (have) return have;
-  return via === 'ir' || via === 'rf' ? `${via}:${bare}` : `hm:${bare}`;
-}
+const controlIdOf = (id: string, via: unknown): string =>
+  !id || /^(rf|ir|hm):/.test(id) ? id : via === 'ir' || via === 'rf' ? `${via}:${id}` : `hm:${id}`;
 
 // —— Text forms of document values ——————————————————————————————————————————————————————
 
@@ -258,11 +254,11 @@ export const FICHA_FIELDS: Readonly<Record<string, { home: FieldHome; path: stri
   device: { home: 'symbol', path: 'entities[0]' },
   remote: {
     home: 'symbol',
-    path: "controls: the first that is not `hm:`, without its kind (`ir:study-ac` → `study-ac`); `''` if none",
+    path: "controls: the first that is not `hm:`, by its whole id (`ir:study-ac`); `''` if none",
   },
   links: {
     home: 'symbol',
-    path: 'null, or when there is more than the remote: every control that is not `hm:` (bare id, the remote first) and the entities[1…] that no reading names (`ha:<entity>`)',
+    path: 'null, or when there is more than the remote: every control that is not `hm:` (its whole id, the remote first) and the entities[1…] that no reading names (`ha:<entity>`)',
   },
   haDevices: { home: 'symbol', path: 'haDevices' },
   standalone: { home: 'symbol', path: 'standalone' },
@@ -715,13 +711,13 @@ export function symbolToFicha(sym: HomeSymbol, ctx: FichaContext): FichaState {
     infra: sym.infra,
     panel: sym.panel,
     device: sym.entities[0] || '',
-    remote: bareControlId(shown[0] || ''),
+    remote: shown[0] || '',
     via: viaOf(shown[0] || ''),
     links:
       shown.length > 1 || haLinks.length
         ? [
             ...shown.map(id => ({
-              id: bareControlId(id),
+              id,
               kind: sym.type,
               via: viaOf(id),
               name: [nameOf(id), nameOf(id)],
@@ -792,12 +788,12 @@ export function fichaToSymbol(
   const links: { id: string; via?: string }[] = Array.isArray(st.links) ? st.links : [];
   const ids: string[] = Array.isArray(st.controlIds) ? st.controlIds.map(String) : [];
   // The remote and the control links, back to the document's ids; HomeManager's own controls stay where they were.
-  const remote = controlIdOf(String(st.remote ?? ''), st.via, ids);
+  const remote = controlIdOf(String(st.remote ?? ''), st.via);
   const wantedControls = [
     ...new Set(
       [
         remote,
-        ...links.filter(l => !String(l.id).startsWith('ha:')).map(l => controlIdOf(String(l.id), l.via, ids)),
+        ...links.filter(l => !String(l.id).startsWith('ha:')).map(l => controlIdOf(String(l.id), l.via)),
       ].filter(Boolean),
     ),
   ];

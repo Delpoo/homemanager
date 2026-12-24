@@ -1623,7 +1623,7 @@ function Devices19({ s, set, K, nRead, toast }) {
     kind: REMOTE_KIND[k] || 'fan',
     icon: kindIc(REMOTE_KIND[k] || 'fan'),
     name: REMOTES[k][1],
-    area: placeOrNone(homeModel().controlPlace(REMOTES[k][0] + ':' + k)),
+    area: placeOrNone(homeModel().controlPlace(k)),
     det: [
       `Control · ${REMOTES[k][0].toUpperCase()} · ${REMOTES[k][2].length} botones`,
       `Remote · ${REMOTES[k][0].toUpperCase()} · ${REMOTES[k][2].length} buttons`,

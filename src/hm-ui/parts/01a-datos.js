@@ -2888,7 +2888,7 @@ const notifyName23 = id => {
   return n ? T(...n[2]) : id;
 };
 
-const remName23 = rid => (REMOTES[rid] ? T(...REMOTES[rid][1]) : rid);
+const remName23 = rid => (REMOTES[rid] ? T(...REMOTES[rid][1]) : String(rid || '').replace(/^(ir|rf|hm):/, ''));
 
 const W23 = {
   time: ['clock', ['A una hora', 'At a time']],

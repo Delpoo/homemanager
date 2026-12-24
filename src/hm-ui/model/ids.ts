@@ -125,9 +125,3 @@ export function pieceIdFor(fn: string, taken: Iterable<string>): string {
   const base = SYMBOL_ID.test(fn) ? fn : slugId(fn, 'piece');
   return uniqueId(base, taken);
 }
-
-/**
- * A control's id without its kind (`ir:study-ac` → `study-ac`): the key of the parts' tables that go by control
- * (`CONFIRM`, `REMOTE_AREA`, `REMOTE_KIND`), which the world keeps by the mockup's remote ids.
- */
-export const bareControlId = (id: string): string => id.replace(/^(rf|ir|hm):/, '');

@@ -531,7 +531,7 @@ const slug23 = s =>
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 
-const keyEnt23 = (rid, key) => 'button.' + slug23(REMOTES[rid] ? REMOTES[rid][1][0] : rid) + '_' + slug23(key);
+const keyEnt23 = (rid, key) => 'button.' + slug23(REMOTES[rid] ? REMOTES[rid][1][0] : remName23(rid)) + '_' + slug23(key);
 
 const ctlGroups23 = () => {
   const ids = Object.keys(REMOTES);

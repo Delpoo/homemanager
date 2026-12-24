@@ -270,8 +270,7 @@ function Controles() {
   const stageDev = homeModel()
     .symbols()
     .flatMap(x => {
-      const c = (x.controls || []).find(c => /^(ir|rf):/.test(c));
-      const r = c && c.slice(3);
+      const r = (x.controls || []).find(c => /^(ir|rf):/.test(c));
       if (!r || !REMOTES[r] || !x.position) return [];
       const p = planPx(x.position);
       return [[x.id, KINDS[x.type] ? x.type : REMOTE_KIND[r], p.x, p.y, r]];
@@ -400,9 +399,9 @@ function CreateWizard({ onCancel, toast, sub }) {
   };
   const extraCtl = x => newCtl('cButton', { name: x.name, cmds: [x.name], panel: { form: 'pill' } });
   const finish = () => {
-    const id = 'r' + Date.now().toString(36);
     const name = w.name || T('Control de ', 'Remote of ') + T(KIND_NAME[kind][0], KIND_NAME[kind][1]).toLowerCase();
     const via = w.how === 'ha' ? 'ha' : w.sig;
+    const id = (via === 'ir' || via === 'rf' ? via : 'hm') + ':r' + Date.now().toString(36);
     const learned =
       w.how === 'learn'
         ? [...cmds.filter(cm => w.status[cm] === 'ok'), ...w.extras.filter(x => x.ok).map(x => x.name)]
@@ -999,7 +998,7 @@ const designOf23 = (rid, rkind) => {
         x.type === rkind &&
         homeModel()
           .controlsOf(x.id)
-          .some(c => !c.startsWith('hm:') && c.slice(c.indexOf(':') + 1) === rid),
+          .includes(rid),
     );
   if (owner) {
     RDES23[rid] = makeInit(rkind, owner.id);

@@ -112,3 +112,30 @@ test('a learned control of a type outside the six drawn ones opens like any othe
     expect(errors).toEqual([]);
   }
 });
+
+// `ir:twin` and `rf:twin` are two controls: Controles lists both, each opens its own buttons, and each symbol opens
+// its own from the plan. Until stage 3 the list was kept by the id without its prefix, so one of them was missing.
+test('an infrared and a radio control with the same id after the prefix are two controls', async ({ page }, info) => {
+  test.skip(!!info.project.use.isMobile, "the plan's buttons, on a wide screen");
+  const world = demoWorld();
+  const button = (id, label) => ({ id, fn: '', label, part: '', partKind: '', partEntity: '', hasSignal: true });
+  world.ha.controls['ir:twin'] = { name: 'Infrared twin', buttons: [button('a', 'Only infrared')], pieces: [] };
+  world.ha.controls['rf:twin'] = { name: 'Radio twin', buttons: [button('a', 'Only radio')], pieces: [] };
+  world.home.symbols.find(s => s.id === 'den-purifier').controls = ['ir:twin'];
+  world.home.symbols.find(s => s.id === 'boiler').controls = ['rf:twin'];
+  const root = page.locator('homemanager-test');
+  for (const [name, mine, other] of [
+    ['Infrared twin', 'Only infrared', 'Only radio'],
+    ['Radio twin', 'Only radio', 'Only infrared'],
+  ]) {
+    const errors = await openControles(page, world);
+    await expect(root.locator(`.cp2 .stage .btnsym[title="${name}"]`)).toHaveCount(1);
+    await expect(root.locator('.cp2 .panel .li.rli', { hasText: name })).toHaveCount(1);
+    await root.locator('.cp2 .panel .li.rli', { hasText: name }).click();
+    const panel = root.locator('.cp2 .panel').first();
+    await expect(panel).toContainText(name);
+    await expect(panel).toContainText(mine);
+    await expect(panel).not.toContainText(other);
+    expect(errors).toEqual([]);
+  }
+});

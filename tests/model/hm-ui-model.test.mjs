@@ -10,7 +10,6 @@ import {
   READING_IDS,
   backgroundInUse,
   backgroundRect,
-  bareControlId,
   buttonLabel,
   backgroundTransform,
   blockIds,
@@ -478,7 +477,7 @@ test('an entity a reading names stays in entities but is not a link; the way bac
   const st = m.ficha(id);
   assert.deepEqual(
     st.links.map(l => l.id),
-    ['lounge-ac', 'ha:binary_sensor.lounge_window'],
+    ['ir:lounge-ac', 'ha:binary_sensor.lounge_window'],
     'the remote, then only the entity no reading names',
   );
   assert.deepEqual(fichaToSymbol(st), before, 'document → Ficha → document');
@@ -531,9 +530,8 @@ test('HomeManager’s own control (`hm:`) holds the side pieces; the Ficha shows
   // A remote chosen in the Ficha goes first; the own control stays.
   m.setFicha(id, { remote: 'desk-light', via: 'rf' });
   assert.deepEqual(m.controlsOf(id), ['rf:desk-light', 'hm:reading-lamp']);
-  assert.equal(m.ficha(id).remote, 'desk-light');
+  assert.equal(m.ficha(id).remote, 'rf:desk-light', 'an id with no kind is a new control, of the kind `via` says');
   ok(m, 'with a remote too');
-  // A bare id finds the control it stands for.
   m.setFicha(id, s => ({ name: `${s.name}!` }));
   assert.deepEqual(m.controlsOf(id), ['rf:desk-light', 'hm:reading-lamp']);
 });
@@ -543,7 +541,7 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   const id = 'ceiling-fan';
   const st = m.ficha(id);
   assert.equal(st.device, 'fan.ceiling_fan');
-  assert.equal(st.remote, 'ceiling-fan', 'the bare id, as makeInit had it');
+  assert.equal(st.remote, 'rf:ceiling-fan', 'the whole id');
   assert.equal(st.via, 'rf');
   assert.deepEqual(st.controlIds, ['rf:ceiling-fan']);
   // The fan reads its light (`light` reading), so the light is a reading, not a link; with nothing besides the
@@ -559,8 +557,8 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   assert.deepEqual(
     m.ficha(id).links.map(l => [l.id, l.via]),
     [
-      ['ceiling-fan', 'rf'],
-      ['desk-light', 'rf'],
+      ['rf:ceiling-fan', 'rf'],
+      ['rf:desk-light', 'rf'],
       ['ha:switch.ceiling_fan_timer', 'ha'],
     ],
   );
@@ -588,6 +586,70 @@ test('a symbol with several devices and controls: links, the control the Ficha s
   m.unlinkControl('lounge-tv', 'ir:lounge-tv');
   assert.equal(m.symbol('lounge-tv').gestures.hold.do, '');
   ok(m, 'after unlinking the tv’s control');
+});
+
+// `ir:lamp` and `rf:lamp` are two controls: what follows the prefix may be the same. Until stage 3 the Ficha held the
+// id without its prefix, and the way back turned both into the first one.
+const twins = () => {
+  const home = structuredClone(DEMO);
+  const ha = structuredClone(HA);
+  const button = (id, fn) => ({ id, fn, part: '', partKind: '', partEntity: '', hasSignal: true });
+  ha.controls['ir:twin'] = { name: 'Twin, infrared', buttons: [button('on', 'power')], pieces: [] };
+  ha.controls['rf:twin'] = { name: 'Twin, radio', buttons: [button('up', 'power.on')], pieces: [] };
+  return { home, ha };
+};
+
+test('an infrared and a radio control with the same id after the prefix never mix', () => {
+  for (const order of [
+    ['ir:twin', 'rf:twin'],
+    ['rf:twin', 'ir:twin'],
+  ]) {
+    const world = twins();
+    const at = world.home.symbols.findIndex(s => s.id === 'ceiling-fan');
+    const plain = { do: '', control: '', piece: '' };
+    const s = world.home.symbols[at];
+    world.home.symbols[at] = {
+      ...s,
+      controls: order,
+      pieces: [],
+      gestures: { tap: { ...s.gestures.tap, ...plain }, hold: { ...s.gestures.hold, ...plain } },
+    };
+    const m = createModel(world, { product: PRODUCT, random: seeded() });
+    ok(m, order.join(' then '));
+    const before = m.symbol('ceiling-fan');
+    const st = m.ficha('ceiling-fan');
+    assert.equal(st.remote, order[0]);
+    assert.deepEqual(
+      st.links.filter(l => l.via !== 'ha').map(l => l.id),
+      order,
+      'both controls, each with its own id',
+    );
+    assert.deepEqual(fichaToSymbol(st), before, 'document → Ficha → document');
+    m.setFicha('ceiling-fan', { name: 'Fan with twins' });
+    assert.deepEqual(m.controlsOf('ceiling-fan'), order, 'an edit of something else keeps both, in order');
+    // Each one has its own design, buttons and name.
+    m.setDesign('ir:twin', { canvas: { ...m.design('ir:twin').canvas, gap: 21 } });
+    assert.notEqual(m.design('rf:twin').canvas.gap, 21);
+    assert.equal(m.nameOf('ir:twin'), 'Twin, infrared');
+    assert.equal(m.nameOf('rf:twin'), 'Twin, radio');
+    // Unlinking one, in the Ficha or in the model, leaves the other.
+    m.setFicha('ceiling-fan', o => ({
+      remote: order[1],
+      links: o.links.filter(l => l.id !== order[0]),
+    }));
+    assert.deepEqual(m.controlsOf('ceiling-fan'), [order[1]]);
+    m.linkControl('ceiling-fan', order[0]);
+    m.unlinkControl('ceiling-fan', order[1]);
+    assert.deepEqual(m.controlsOf('ceiling-fan'), [order[0]]);
+    // On two symbols, each keeps its own.
+    m.linkControl('tower-fan', order[1]);
+    assert.deepEqual(
+      m.symbolsUsingControl(order[0]).map(x => x.id),
+      ['ceiling-fan'],
+    );
+    assert.equal(m.ficha('tower-fan').controlIds.includes(order[0]), false);
+    ok(m, 'after every change');
+  }
 });
 
 test('the Ficha and the Editor read and write the same control; side pieces stay each symbol’s', () => {
@@ -1075,10 +1137,6 @@ test("the background in use and its image for the theme, from the world's images
 });
 
 test("the parts' tables by control use the id without its kind", () => {
-  assert.equal(bareControlId('ir:study-ac'), 'study-ac');
-  assert.equal(bareControlId('rf:porch-gate'), 'porch-gate');
-  assert.equal(bareControlId('hm:desk'), 'desk');
-  assert.equal(bareControlId('study-ac'), 'study-ac');
 });
 
 test('a control button’s label is kept as the world gives it, and only a set label replaces the function’s name', () => {
