@@ -260,7 +260,8 @@ class RfManager:
             try:
                 self.library.remotes[remote_id] = Remote.from_dict(remote_id, raw)
             except (KeyError, TypeError, ValueError, AttributeError, ModelError):
-                _LOGGER.error("Ignoring unreadable stored RF remote %s; the stored file is left unchanged", remote_id)
+                self.library.unreadable[remote_id] = raw
+                _LOGGER.error("Ignoring unreadable stored RF remote %s; its record is kept as it is", remote_id)
         try:
             self.library.set_default_receiver(data.get("default_receiver"))
         except ModelError:
@@ -458,9 +459,10 @@ class RfManager:
         candidate = self._candidate(candidate_id)
 
         def change() -> Remote:
+            self.library.check_unreadable(remote_id)
             if remote_id in self.library.remotes:
                 raise ModelError("invalid_rf", "that remote id is taken")
-            if len(self.library.remotes) >= MAX_REMOTES:
+            if len(self.library.taken_ids()) >= MAX_REMOTES:
                 raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} remotes")
             remote = Remote.from_dict(remote_id, {
                 **base,

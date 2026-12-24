@@ -576,6 +576,17 @@ class Library:
     # the `updated_at: null` they read, so null never means «create» for these (rf.py `_check`). Every remote gets a
     # revision when it is saved, so no new id comes here: at most one per old remote.
     had_no_revision: set[str] = field(default_factory=set)
+    # Stored records this version cannot read: written back as they are by every save, never listed, sent or changed.
+    # They keep their ids and count for the limit.
+    unreadable: dict[str, Any] = field(default_factory=dict)
+
+    def taken_ids(self) -> set[str]:
+        return set(self.remotes) | set(self.unreadable)
+
+    def check_unreadable(self, remote_id: str) -> None:
+        """Nothing writes over a record that cannot be read."""
+        if remote_id in self.unreadable:
+            raise ModelError("invalid_rf", "a stored remote with that id cannot be read by this version; it is kept as it is")
 
     def get(self, remote_id: str) -> Remote:
         remote = self.remotes.get(remote_id)
@@ -585,9 +596,10 @@ class Library:
 
     def put_remote(self, remote_id: str | None, raw: dict[str, Any]) -> Remote:
         if remote_id is None:
-            remote_id = slug(_text(raw.get("name"), "name"), set(self.remotes))
+            remote_id = slug(_text(raw.get("name"), "name"), self.taken_ids())
+        self.check_unreadable(remote_id)
         previous = self.remotes.get(remote_id)
-        if previous is None and len(self.remotes) >= MAX_REMOTES:
+        if previous is None and len(self.taken_ids()) >= MAX_REMOTES:
             raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} remotes")
         remote = Remote.from_input(remote_id, raw, previous)
         self.remotes[remote_id] = remote
@@ -597,9 +609,9 @@ class Library:
         """0.13: the same remote for another appliance: its buttons, parts and design,
         with its own name and (optionally) another transmitter."""
         source = self.get(remote_id)
-        if len(self.remotes) >= MAX_REMOTES:
+        if len(self.taken_ids()) >= MAX_REMOTES:
             raise ModelError("too_many_remotes", f"at most {MAX_REMOTES} remotes")
-        new_id = slug(_text(name, "name"), set(self.remotes))
+        new_id = slug(_text(name, "name"), self.taken_ids())
         raw = source.as_dict()
         raw["name"] = name
         if transmitter is not None:
@@ -619,10 +631,11 @@ class Library:
         return [f"{remote.name} · {button.name}" for remote in self.remotes.values() for button in remote.buttons.values() if button.code == code]
 
     def copy(self) -> Library:
-        return Library({key: Remote.from_dict(key, remote.as_dict()) for key, remote in self.remotes.items()}, self.default_receiver, set(self.had_no_revision))
+        return Library({key: Remote.from_dict(key, remote.as_dict()) for key, remote in self.remotes.items()}, self.default_receiver, set(self.had_no_revision),
+                       dict(self.unreadable))
 
     def as_dict(self) -> dict[str, Any]:
-        data = {"remotes": {key: remote.as_dict() for key, remote in self.remotes.items()}, "default_receiver": self.default_receiver}
+        data = {"remotes": {**self.unreadable, **{key: remote.as_dict() for key, remote in self.remotes.items()}}, "default_receiver": self.default_receiver}
         if self.had_no_revision:
             data["had_no_revision"] = sorted(self.had_no_revision)
         return data
