@@ -168,17 +168,28 @@ const model = createModel(world, { product, random });
 ### Paneles
 
 - **The blocks are the home's:** Now shows `panels.now.blocks` and a type's panel its entry in
-  `panels.types` (`panel(ref)`), read into the screen's block shape (`uiBlock22`: a title `''` takes
-  the template block's of the same type, else the catalogue's name; a source shows its entity or
-  reading; a shortcut's action its `scene:`, `auto:`, `open:` or `key:` choice). A new home
-  starts with the product's Now template (`emptyHome`), so the document needs no «never set»: Now
-  is the home's. Until stage 3 writes the product templates (empty now) and Paneles saves, a Now
-  with no blocks shows the interface's template; nothing is saved yet, so an emptied Now cannot
-  stay. A type with no entry shows its template. Own panels (`panels.own`) are not shown
-  yet: Paneles, like the mockup, has no door to one, only «Give it its own panel» and «Use on
-  another symbol»; stage 3 gives them one. The screen's block shape keeps only what the screen
-  draws (a timer shortcut that is not a key, a source's attribute), so Paneles does not save from
-  it before stage 3 makes document → screen → document come back identical.
+  `panels.types` (`panel(ref)`), or its template when it has none. The screen draws its own block
+  shape (`src`, `ctl`, `act`, `quick`…), which `screenBlock` makes from the document's and `docBlock`
+  turns back ([Panels](#panels)); the part reaches them as `panel(ref).screen`.
+- **Document → screen → document comes back identical.** `homeWithPanels22()` gives the home with the
+  panels as the screen has them: the model's own home when nothing changed. The save sends that;
+  until it calls it, Paneles changes only its working copy. That copy (`PANS23.panels`) is read once:
+  whatever puts another home in the model must drop it, or it would go back over the new home's panels.
+- **An emptied Now stays empty.** A new home starts with the product's Now template (`emptyHome`),
+  so a home's Now is drawn as it is, with no blocks too; «Volver a como venía» brings the template
+  back. Only a start with no home at all shows the template by itself, until the interface passes
+  `panelTemplate` in its product tables and the empty home brings it.
+- **A new shortcut has the action its editor shows**: the first of the list, or in a type's panel
+  the first scene or automation, since that panel names no symbol. The schema refuses a shortcut
+  with no action, so it cannot be born with none. When there is nothing to offer, its editor says
+  «Sin acción» / «No action» and the document refuses it until one is picked.
+- **An edit writes its own field only.** Changing how a control looks keeps its buttons, choosing the
+  same control or device again changes nothing, turning «Humidity below» off and on gives back what it
+  read, and a button the shown symbol cannot do stays in the list. Titles stop at 60 characters, the
+  names of items and buttons at 40, and a timer's minutes at 1440.
+- **Not shown yet:** own panels (`panels.own`). Paneles, like the mockup, has no door to one, only
+  «Give it its own panel» and «Use on another symbol». They come back from `homeWithPanels22()` as
+  they were.
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.
@@ -533,8 +544,37 @@ named by a `PanelRef`:
 - `resetPanel(ref)`: «Volver a como venía» (m:8963): a type's panel goes back to its template
   (its entry leaves `panels.types`); an own panel gets the type's template; Now gets its template.
 
-Template panels come from `product.panelTemplate(type)` as document blocks; `[]` until stage 3
-writes the templates.
+Template panels come from `product.panelTemplate(type)` as document blocks. The interface's are
+`panelTemplate` in `panels.ts`: Now, `ac`, `light`, `fan`, `cover`, `purifier` and `plant`; `[]` for the
+other types. Each block has the id `t-<type>` and the title `''`; a type's blocks read the symbol's
+readings by id (`{ reading: 'temperature' }`). Now's template has no Energy block, no values and no
+shortcuts: they need an entity of the home, which the product does not know.
+
+### Between the document and the screen
+
+Pure functions in `panels.ts`; `panel(ref).screen` carries the ones the part uses (`PANEL_SCREEN`).
+
+- `screenBlock(doc, panel, catalogue)`: the block as the screen draws it. `kept` holds what the
+  screen does not: the document's block, whole, and the title and names it showed. An item says in
+  `at` which one of the document's it is.
+- `docBlock(block, lang)`: the way back. Each field the user did not change is the document's own
+  value, so an untouched block is the very block it came from.
+- `homeWithPanels(home, [[ref, blocks]…], lang)`: the home with those panels, or the same home when
+  nothing changed. A type's panel gets its entry once it differs from the template, and loses it when
+  it is the template again.
+- `newBlock(id, type, fields)`: a block of the catalogue with every field of its type.
+
+| The document has | The screen draws | It comes back |
+| --- | --- | --- |
+| A title or name `''` | The template's name for that block or reading, else the catalogue's | `''`, unless another was typed. |
+| `{ entity, attribute }` or `{ reading }` | The entity or the reading | Whole, attribute included; another entity picked has no attribute. |
+| A Control block's `symbol` or `control` | One choice (`ctl`) | In the field it came from: a control's id has its kind before a colon (`ir:x`). |
+| A shortcut's action | A text: `scene:x`, `auto:x`, `open:symbol`, `key:symbol:key`, `svc:entity:service` | The same object, a service's `data` included; another text makes a new action. |
+| A timer shortcut that calls a service | Nothing | In its place, after the one it followed. |
+| `keys: null` («the first three») | Those keys | `null`, until a button is changed. |
+
+What the user has not finished goes to the document as it is (a value with no source, a shortcut with
+no action), and `validateHome` refuses it and says where: nothing is dropped unseen.
 
 ## Live state
 

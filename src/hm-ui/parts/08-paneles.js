@@ -41,7 +41,18 @@ function PlantScene19({ m = 26 }) {
 
 let BID = 100;
 
-const nb = (type, title, extra = {}) => ({ id: 'b' + BID++, type, title, size: 'full', show: true, ...extra });
+const panelRef22 = k => (k === 'now' ? 'now' : 'type:' + k);
+
+const panelIO22 = () => homeModel().panel('now').screen;
+
+const catName22 = type => (CATALOG19.find(c => c[0] === type) || [0, 0, ['', '']])[2];
+
+const fromDoc22 = (d, k) => panelIO22().screenBlock(d, k, catName22(d.type));
+
+const nb = (d, k, fill = () => ({})) => {
+  const b = { ...fromDoc22(d, k), id: 'b' + BID++ };
+  return { ...b, ...fill(b) };
+};
 
 const PANEL_KINDS = [
   ['now', 'nowIc', ['Panel Ahora', 'Now panel']],
@@ -53,11 +64,16 @@ const PANEL_KINDS = [
   ['plant', 'leaf', ['Planta', 'Plant']],
 ];
 
-function template19(k) {
-  if (k === 'now')
-    return [
-      nb('alerts', ['Alertas', 'Alerts']),
-      nb('tiles', ['Clima', 'Climate'], {
+const fillSrc22 = src => b => ({ src: src || b.src });
+
+const fillItems22 =
+  (...src) =>
+  b => ({ items: b.items.map((it, i) => ({ ...it, src: src[i] || it.src })) });
+
+const templateFill22 = k =>
+  ({
+    now: {
+      tiles: () => ({
         items: [
           {
             name: W('template19.now.climate.0.name', ['', '']),
@@ -75,181 +91,54 @@ function template19(k) {
             src: W('template19.now.climate.3.src', ''),
             sub: W('template19.now.climate.3.sub', ''),
           },
-        ],
+        ].filter(it => it.src),
       }),
-      nb('energy', ['Energía', 'Energy'], { src: W('template19.now.energy.src', '') }),
-      nb('on', ['Prendido ahora', 'On now']),
-      nb('autos', ['Automatizaciones', 'Automations']),
-      nb('timers', ['Temporizadores', 'Timers']),
-      nb('shortcuts', ['Accesos', 'Shortcuts'], { items: W('template19.now.shortcuts', []) }),
-    ];
-  if (k === 'purifier')
-    return [
-      nb('hero', ['Aire', 'Air'], { scene: 'purifier', src: W('template19.purifier.hero.src', '') }),
-      nb('controls', ['Control', 'Control'], { ctl: '' }),
-      nb('tiles', ['Lecturas', 'Readings'], {
-        items: [
-          { name: ['Temperatura', 'Temperature'], src: W('template19.purifier.tiles.0.src', '') },
-          { name: ['Humedad', 'Humidity'], src: W('template19.purifier.tiles.1.src', '') },
-          { name: ['Filtro', 'Filter'], src: W('template19.purifier.tiles.2.src', '') },
-        ],
-      }),
-      nb('switches', ['Ajustes del aparato', 'Device settings'], {
-        items: [
-          { name: ['Luz UV', 'UV light'], src: W('template19.purifier.switches.0.src', ''), icon: 'sun' },
-          { name: ['Bloqueo infantil', 'Child lock'], src: W('template19.purifier.switches.1.src', ''), icon: 'lock' },
-          { name: ['Pantalla', 'Display'], src: W('template19.purifier.switches.2.src', ''), icon: 'screen' },
-          { name: ['Sonido', 'Sound'], src: W('template19.purifier.switches.3.src', ''), icon: 'volume' },
-        ],
-      }),
-      nb('chart', ['PM2,5 · 24 h', 'PM2.5 · 24 h'], {
-        src: W('template19.purifier.chart.src', ''),
-        period: '24h',
-        color: '#3E9C9C',
-      }),
-    ];
-  if (k === 'fan')
-    return [
-      nb('hero', ['Ventilador', 'Fan'], { scene: 'fan' }),
-      nb('controls', ['Control', 'Control'], { ctl: '' }),
-      nb('chart', ['Encendido · 7 días', 'On time · 7 days'], {
-        src: W('template19.fan.chart.src', ''),
-        period: '7d',
-        color: '#3E9C9C',
-        style: 'bars',
-      }),
-    ];
-  if (k === 'light')
-    return [
-      nb('hero', ['Luz', 'Light'], { scene: 'light' }),
-      nb('controls', ['Control', 'Control'], { ctl: '' }),
-      nb('chart', ['Consumo · 24 h', 'Power · 24 h'], {
-        src: W('template19.light.chart.src', ''),
-        period: '24h',
-        color: '#D98B1F',
-      }),
-    ];
-  if (k === 'ac')
-    return [
-      nb('hero', ['Aire', 'AC'], { scene: 'ac' }),
-      nb('controls', ['Control', 'Control'], { ctl: '' }),
-      nb('tiles', ['Adentro', 'Inside'], {
-        items: [
-          { name: ['Temperatura', 'Temperature'], src: W('template19.ac.tiles.0.src', '') },
-          { name: ['Humedad', 'Humidity'], src: W('template19.ac.tiles.1.src', '') },
-        ],
-      }),
-      nb('chart', ['Temperatura · 24 h', 'Temperature · 24 h'], {
-        src: W('template19.ac.chart.src', ''),
-        period: '24h',
-        color: '#3F7FBF',
-      }),
-    ];
-  if (k === 'cover')
-    return [
-      nb('hero', ['Ventana', 'Window'], { scene: 'window', land: 'garden', time: 'auto', side: 'both' }),
-      nb('controls', ['Control', 'Control'], { ctl: '' }),
-      nb('tiles', ['Lecturas', 'Readings'], {
-        items: [
-          { name: ['Luz en la ventana', 'Light at the window'], src: W('template19.cover.tiles.0.src', '') },
-          { name: ['Batería', 'Battery'], src: W('template19.cover.tiles.1.src', '') },
-        ],
-      }),
-    ];
-  return [
-    nb('hero', ['Planta', 'Plant'], { scene: 'plant', src: W('template19.plant.hero.src', '') }),
-    nb('tiles', ['Lecturas', 'Readings'], {
-      items: [
-        { name: ['Humedad de la tierra', 'Soil moisture'], src: W('template19.plant.tiles.0.src', '') },
-        { name: ['Temperatura', 'Temperature'], src: W('template19.plant.tiles.1.src', '') },
-      ],
-    }),
-    nb('chart', ['Humedad · 7 días', 'Moisture · 7 days'], {
-      src: W('template19.plant.chart.src', ''),
-      period: '7d',
-      color: '#4F8A4C',
-    }),
-  ];
-}
+      energy: fillSrc22(W('template19.now.energy.src', '')),
+      timers: () => ({ quick: quick22() }),
+      shortcuts: () => ({ items: W('template19.now.shortcuts', []) }),
+    },
+    purifier: {
+      hero: fillSrc22(W('template19.purifier.hero.src', '')),
+      tiles: fillItems22(
+        W('template19.purifier.tiles.0.src', ''),
+        W('template19.purifier.tiles.1.src', ''),
+        W('template19.purifier.tiles.2.src', ''),
+      ),
+      switches: fillItems22(
+        W('template19.purifier.switches.0.src', ''),
+        W('template19.purifier.switches.1.src', ''),
+        W('template19.purifier.switches.2.src', ''),
+        W('template19.purifier.switches.3.src', ''),
+      ),
+      chart: fillSrc22(W('template19.purifier.chart.src', '')),
+    },
+    fan: { chart: fillSrc22(W('template19.fan.chart.src', '')) },
+    light: { chart: fillSrc22(W('template19.light.chart.src', '')) },
+    ac: {
+      tiles: fillItems22(W('template19.ac.tiles.0.src', ''), W('template19.ac.tiles.1.src', '')),
+      chart: fillSrc22(W('template19.ac.chart.src', '')),
+    },
+    cover: { tiles: fillItems22(W('template19.cover.tiles.0.src', ''), W('template19.cover.tiles.1.src', '')) },
+    plant: {
+      hero: fillSrc22(W('template19.plant.hero.src', '')),
+      tiles: fillItems22(W('template19.plant.tiles.0.src', ''), W('template19.plant.tiles.1.src', '')),
+      chart: fillSrc22(W('template19.plant.chart.src', '')),
+    },
+  })[k] || {};
 
-const srcOf22 = r => (r ? r.entity || r.reading || '' : '');
-
-const actOf22 = a =>
-  !a
-    ? ''
-    : a.do === 'scene'
-      ? 'scene:' + a.entity.replace(/^scene\./, '')
-      : a.do === 'automation'
-        ? 'auto:' + a.entity.replace(/^automation\./, '')
-        : a.do === 'open'
-          ? 'open:' + a.symbol
-          : a.do === 'key'
-            ? 'key:' + a.symbol + ':' + a.key
-            : a.do === 'service'
-              ? 'svc:' + a.entity + ':' + a.service
-              : '';
-
-function uiBlock22(d, tmpl) {
-  const t0 = tmpl.find(x => x.type === d.type);
-  const c0 = CATALOG19.find(c => c[0] === d.type);
-  const pair = s => [s, s];
-  const b = {
-    id: d.id,
-    type: d.type,
-    title: d.title ? pair(d.title) : t0 ? t0.title : c0 ? c0[2] : ['', ''],
-    size: d.size,
-    show: d.show,
-  };
-  if (d.type === 'hero')
-    return {
-      ...b,
-      scene: d.scene,
-      src: srcOf22(d.source),
-      read: srcOf22(d.read),
-      win: d.win,
-      winSide: d.winSide,
-      land: d.land,
-      time: d.time,
-      fabric: d.fabric,
-    };
-  if (d.type === 'tiles')
-    return { ...b, items: d.items.map(it => ({ name: pair(it.name), src: srcOf22(it.source), sub: srcOf22(it.sub) })) };
-  if (d.type === 'chart') return { ...b, src: srcOf22(d.source), period: d.period, style: d.style, color: d.color };
-  if (d.type === 'energy') return { ...b, src: srcOf22(d.source) };
-  if (d.type === 'controls')
-    return {
-      ...b,
-      ctl: d.symbol || d.control || '',
-      mode: d.mode,
-      keys: d.keys,
-      names: d.names,
-      icons: d.icons,
-      icon: d.icon,
-    };
-  if (d.type === 'switches')
-    return { ...b, items: d.items.map(it => ({ name: pair(it.name), src: srcOf22(it.source), icon: it.icon })) };
-  if (d.type === 'alerts') return { ...b, scope: d.scope, room: d.space, max: d.max };
-  if (d.type === 'on') return { ...b, room: d.space, allOff: d.allOff };
-  if (d.type === 'shortcuts')
-    return { ...b, items: d.items.map(it => ({ name: pair(it.name), icon: it.icon, act: actOf22(it.action) })) };
-  if (d.type === 'autos') return { ...b, sw: d.switches };
-  if (d.type === 'timers')
-    return {
-      ...b,
-      quick: d.shortcuts
-        .filter(q => q.action.do === 'key')
-        .map(q => ({ min: q.minutes, dev: q.action.symbol, key: q.action.key })),
-    };
-  if (d.type === 'readings') return { ...b, dev: d.symbol, openList: d.open };
-  if (d.type === 'log') return { ...b, dev: d.symbol };
-  return b;
+function template19(k) {
+  const { panelTemplate, newBlock } = panelIO22();
+  const docs = panelTemplate(k);
+  if (k === 'now' && W('template19.now.energy.src', '')) docs.splice(2, 0, newBlock('t-energy', 'energy'));
+  const fill = templateFill22(k);
+  return docs.map(d => nb(d, k, fill[d.type]));
 }
 
 function homePanel22(k) {
   const tmpl = template19(k);
-  const v = homeModel().panel(k === 'now' ? 'now' : 'type:' + k);
-  const has = v && (k === 'now' ? v.blocks.length > 0 : !v.template);
-  return has ? v.blocks.map(d => uiBlock22(d, tmpl)) : tmpl;
+  const v = homeModel().panel(panelRef22(k));
+  const unset = k === 'now' ? !(env.world && env.world.home) : v.template;
+  return unset ? tmpl : v.blocks.map(d => fromDoc22(d, k));
 }
 
 const CATALOG19 = [
@@ -375,10 +264,15 @@ const actOther20 = v => {
   return [v || '', 'star', [nm, nm]];
 };
 
+const NO_ACT22 = ['', 'nothing', ['Sin acción', 'No action']];
+
+const newAct22 = k =>
+  W('Paneles.shortcutAct', '') || (acts20().find(a => k === 'now' || /^(scene|auto):/.test(a[0])) || NO_ACT22)[0];
+
 function ActPick20({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const acts = acts20();
-  const cur = acts.find(a => a[0] === value) || (value ? actOther20(value) : acts[0]) || ['', '', ['', '']];
+  const cur = acts.find(a => a[0] === value) || (value ? actOther20(value) : NO_ACT22);
   const groups = [
     [T('Escenas', 'Scenes'), 'scene:'],
     [T('Automatizaciones', 'Automations'), 'auto:'],
@@ -396,7 +290,7 @@ function ActPick20({ value, onChange }) {
             .map(
               a =>
                 html`<button key=${a[0]} type="button" className=${cx('ep-row', a[0] === value && 'on')} onClick=${() => {
-                  onChange(a[0], a);
+                  onChange(a[0]);
                   setOpen(false);
                 }}><span className="ep-ic"><${Ic} n=${a[1]} s=${16} /></span><span className="col ep-tx"><b className="ell">${T(...a[2])}</b></span><span></span></button>`,
             )}</div>`,
@@ -604,6 +498,17 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
 
 const PANS23 = {};
 
+const homeWithPanels22 = () =>
+  panelIO22().homeWithPanels(
+    homeModel().home(),
+    Object.entries(PANS23.panels || {}).map(([k, blocks]) => [panelRef22(k), blocks]),
+    LANG,
+  );
+
+const cut22 = (text, n) => [...text].slice(0, n).join('');
+
+const minutes22 = v => Math.max(1, Math.min(1440, Math.round(v)));
+
 function Paneles() {
   const [pk, setPk] = useState(() => PANS23.pk || 'now');
   const [panels, setPanels0] = useState(
@@ -647,15 +552,13 @@ function Paneles() {
       return n;
     });
   const addAt = (type, at) => {
-    const b = nb(
-      type,
-      CATALOG19.find(c => c[0] === type)[2],
+    const b = nb(panelIO22().newBlock(homeModel().newBlockId(type), type), pk, () =>
       type === 'tiles'
-        ? { items: [{ name: ['Valor nuevo', 'New value'], src: W('Paneles.newBlock.value', '') }] }
+        ? { items: [{ name: ['Valor nuevo', 'New value'], src: W('Paneles.newBlock.value', ''), sub: '' }] }
         : type === 'chart'
-          ? { src: W('Paneles.newBlock.chart', ''), period: '24h', color: '#4F7A5A' }
+          ? { src: W('Paneles.newBlock.chart', '') }
           : type === 'hero'
-            ? { scene: 'window', land: 'garden', time: 'day', side: 'both' }
+            ? { win: 'curtains', time: 'day' }
             : type === 'controls'
               ? {
                   ctl: DEVKEYS20[(homeModel().symbol(psym) || {}).type] ? '' : keyed22(),
@@ -663,15 +566,17 @@ function Paneles() {
                 }
               : type === 'energy'
                 ? { src: W('Paneles.newBlock.energy', '') }
-                : type === 'shortcuts'
-                  ? { items: [{ name: ['Noche', 'Night'], icon: 'moon' }] }
-                  : type === 'switches'
-                    ? {
-                        items: [
-                          { name: ['Interruptor', 'Switch'], src: W('Paneles.newBlock.switch', ''), icon: 'power' },
-                        ],
-                      }
-                    : {},
+                : type === 'timers'
+                  ? { quick: quick22() }
+                  : type === 'shortcuts'
+                    ? { items: [{ name: ['Noche', 'Night'], icon: 'moon', act: newAct22(pk) }] }
+                    : type === 'switches'
+                      ? {
+                          items: [
+                            { name: ['Interruptor', 'Switch'], src: W('Paneles.newBlock.switch', ''), icon: 'power' },
+                          ],
+                        }
+                      : {},
     );
     setBlocks(list => {
       const n = [...list];
@@ -720,18 +625,18 @@ function Paneles() {
   const editItems = (b, withSub) => html`<div className="col" style=${{ gap: 8 }}>
     ${(b.items || []).map(
       (it, i) => html`<div key=${i} className="itemed">
-      <div className="row" style=${{ gap: 6 }}><span className="itn">${i + 1}</span><input className="tx" value=${tname(it.name)} onInput=${e => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} aria-label=${T('Nombre', 'Name')} /><button type="button" className="ib sm" disabled=${i === 0} onClick=${() =>
+      <div className="row" style=${{ gap: 6 }}><span className="itn">${i + 1}</span><input className="tx" value=${tname(it.name)} onInput=${e => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, name: cut22(e.target.value, 40) } : x)) }))} aria-label=${T('Nombre', 'Name')} /><button type="button" className="ib sm" disabled=${i === 0} onClick=${() =>
         upd(b.id, o => {
           const n = [...o.items];
           [n[i - 1], n[i]] = [n[i], n[i - 1]];
           return { items: n };
         })} title=${T('Subir', 'Up')} aria-label=${T('Subir', 'Up')}><${Ic} n="chevUp" s=${15} w=${2} /></button><button type="button" className="ib sm danger" onClick=${() => upd(b.id, o => ({ items: o.items.filter((x, j) => j !== i) }))} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>
       ${it.src !== undefined && html`<${EntPick19} value=${it.src} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, src: v } : x)) }))} />`}
-      ${b.type === 'shortcuts' && html`<div className="row" style=${{ gap: 6 }}><${IconPick} value=${it.icon || 'star'} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, icon: v } : x)) }))} /><div style=${{ flex: 1, minWidth: 0 }}><${ActPick20} value=${it.act || W('Paneles.shortcutAct', '')} onChange=${(v, a) => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, act: v, icon: x.icon || a[1] } : x)) }))} /></div></div>`}
-      ${withSub && html`<div className="r2 tight"><span className="sub">${T('Humedad abajo', 'Humidity below')}</span><${Tog} on=${!!it.sub} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, sub: v ? W('Paneles.newBlock.sub', '') : '' } : x)) }))} label=${T('Humedad abajo', 'Humidity below')} /></div>`}
+      ${b.type === 'shortcuts' && html`<div className="row" style=${{ gap: 6 }}><${IconPick} value=${it.icon || 'star'} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, icon: v } : x)) }))} /><div style=${{ flex: 1, minWidth: 0 }}><${ActPick20} value=${it.act || W('Paneles.shortcutAct', '')} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, act: v } : x)) }))} /></div></div>`}
+      ${withSub && html`<div className="r2 tight"><span className="sub">${T('Humedad abajo', 'Humidity below')}</span><${Tog} on=${!!it.sub} onChange=${v => upd(b.id, o => ({ items: o.items.map((x, j) => (j === i ? { ...x, sub: v ? W('Paneles.newBlock.sub', '') || x.sub0 || '' : '', sub0: x.sub || x.sub0 } : x)) }))} label=${T('Humedad abajo', 'Humidity below')} /></div>`}
     </div>`,
     )}
-    <button type="button" className="btn w" onClick=${() => upd(b.id, o => ({ items: [...(o.items || []), b.type === 'shortcuts' ? { name: ['Acceso nuevo', 'New shortcut'], icon: 'star' } : { name: ['Valor nuevo', 'New value'], src: W('Paneles.newBlock.value', '') }] }))}><${Ic} n="plus" s=${16} w=${2.2} />${b.type === 'shortcuts' ? T('Agregar acceso', 'Add shortcut') : T('Agregar un valor de cualquier sensor', 'Add a value from any sensor')}</button>
+    <button type="button" className="btn w" onClick=${() => upd(b.id, o => ({ items: [...(o.items || []), b.type === 'shortcuts' ? { name: ['Acceso nuevo', 'New shortcut'], icon: 'star', act: newAct22(pk) } : { name: ['Valor nuevo', 'New value'], src: W('Paneles.newBlock.value', ''), ...(withSub ? { sub: '' } : { icon: '' }) }] }))}><${Ic} n="plus" s=${16} w=${2.2} />${b.type === 'shortcuts' ? T('Agregar acceso', 'Add shortcut') : T('Agregar un valor de cualquier sensor', 'Add a value from any sensor')}</button>
   </div>`;
   return html`<div className=${cx('u2 pan19', 'st-' + GS.style)}>
     <div className="stage pstage" onClick=${e => {
@@ -800,7 +705,7 @@ function Paneles() {
             setAsk(null);
           }} onNo=${() => setAsk(null)} />`
         }
-        <${Row} icon="text" label=${T('Título', 'Title')} wide><input className="tx" value=${tname(cur.title)} onInput=${e => upd(cur.id, { title: e.target.value })} /><//>
+        <${Row} icon="text" label=${T('Título', 'Title')} wide><input className="tx" value=${tname(cur.title)} onInput=${e => upd(cur.id, { title: cut22(e.target.value, 60) })} /><//>
         <${Row} icon="widthIc" label=${T('Ancho', 'Width')} wide><${Seg} value=${cur.size} options=${[
           ['full', T('Completo', 'Full')],
           ['half', T('Mitad', 'Half')],
@@ -845,12 +750,12 @@ function Paneles() {
         }
         ${
           cur.type === 'controls' &&
-          html`<div className="sec"><span>${T('Qué control', 'Which remote')}</span></div><${Drop22} wide value=${cur.ctl} groups=${ctlGroups22(psym)} onChange=${v => upd(cur.id, { ctl: v, keys: null, names: {}, icons: {} })} label=${T('Qué control', 'Which remote')} />
+          html`<div className="sec"><span>${T('Qué control', 'Which remote')}</span></div><${Drop22} wide value=${cur.ctl} groups=${ctlGroups22(psym)} onChange=${v => v !== cur.ctl && upd(cur.id, { ctl: v, keys: null, names: {}, icons: {} })} label=${T('Qué control', 'Which remote')} />
           <${Row} icon="eye" label=${T('Cómo se ve', 'How it looks')} wide><${Seg} value=${cur.mode || 'full'} options=${[
             ['full', T('Completo', 'Full')],
             ['keys', T('Botones', 'Buttons')],
             ['one', T('Un acceso', 'A shortcut')],
-          ]} onChange=${v => upd(cur.id, { mode: v, keys: null })} label=${T('Cómo se ve', 'How it looks')} /><//>
+          ]} onChange=${v => upd(cur.id, { mode: v })} label=${T('Cómo se ve', 'How it looks')} /><//>
           ${(cur.mode || 'full') === 'one' ? html`<${Row} icon="shape" label=${T('Símbolo', 'Symbol')}><${IconPick} value=${cur.icon || dev20(ctlSym20(cur, psym))[1]} onChange=${v => upd(cur.id, { icon: v })} /><//>` : html`<${KeysEd22} b=${cur} sid=${ctlSym20(cur, psym)} upd=${p => upd(cur.id, p)} />`}
           ${KIND_LIST.includes(dev20(ctlSym20(cur, psym))[3]) && html`<button type="button" className="btn w" data-nav="1" onClick=${() => openCtl22(ctlSym20(cur, psym))}><${Ic} n="design" s=${15} />${T('Editar el control', 'Edit the remote')}</button>`}`
         }
@@ -860,7 +765,7 @@ function Paneles() {
             ['all', T('Todas', 'All')],
             ['warn', T('Avisos', 'Warnings')],
             ['crit', T('Críticas', 'Critical')],
-          ]} onChange=${v => upd(cur.id, { scope: v })} label=${T('Cuáles', 'Which')} /><//><${Row} icon="marker" label=${T('Espacio', 'Space')} wide><${Drop23} wide search value=${cur.room || ''} groups=${roomGroups23()} onChange=${v => upd(cur.id, { room: v })} label=${T('Espacio', 'Space')} /><//><${Row} icon="listSel" label=${T('Hasta', 'Up to')}><${Step19} value=${cur.max || 3} onChange=${v => upd(cur.id, { max: Math.max(1, Math.min(10, v)) })} unit="" steps=${null} /><//>`
+          ]} onChange=${v => upd(cur.id, { scope: v })} label=${T('Cuáles', 'Which')} /><//><${Row} icon="marker" label=${T('Espacio', 'Space')} wide><${Drop23} wide search value=${cur.room || ''} groups=${roomGroups23()} onChange=${v => upd(cur.id, { room: v })} label=${T('Espacio', 'Space')} /><//><${Row} icon="listSel" label=${T('Hasta', 'Up to')}><${Step19} value=${cur.max || 3} onChange=${v => upd(cur.id, { max: Math.max(1, Math.min(10, Math.round(v))) })} unit="" steps=${null} /><//>`
         }
         ${cur.type === 'on' && html`<${Row} icon="marker" label=${T('Espacio', 'Space')} wide><${Drop23} wide search value=${cur.room || ''} groups=${roomGroups23()} onChange=${v => upd(cur.id, { room: v })} label=${T('Espacio', 'Space')} /><//><${Row} icon="power" label=${T('Botón «Apagar todo»', '«Turn all off» button')}><span></span><${Tog} on=${cur.allOff !== false} onChange=${v => upd(cur.id, { allOff: v })} label=${T('Botón «Apagar todo»', '«Turn all off» button')} /><//>`}
         ${cur.type === 'autos' && html`<${AutosEd22} b=${cur} upd=${p => upd(cur.id, p)} />`}
@@ -989,7 +894,7 @@ function KeysEd22({ b, sid, upd }) {
   const all = keysAll22(b, sid);
   if (!all.length) return null;
   const on = keysOf22(b, sid).map(k => k[0]);
-  const setOn = ids => upd({ keys: ids });
+  const setOn = ids => upd({ keys: panelIO22().keepHidden(b.keys || [], id => all.some(k => k[0] === id), ids) });
   const mv = (i, d) => {
     const n = [...on];
     const j = i + d;
@@ -1005,7 +910,7 @@ function KeysEd22({ b, sid, upd }) {
       const sel = i >= 0;
       return html`<div key=${k[0]} className=${cx('li ked-r', !sel && 'dim')}>
       ${sel ? html`<${IconPick} value=${(b.icons || {})[k[0]] || k[1]} onChange=${v => upd(o => ({ icons: { ...(o.icons || {}), [k[0]]: v } }))} />` : html`<span className="tile"><${Ic} n=${(b.icons || {})[k[0]] || k[1]} s=${16} /></span>`}
-      ${sel ? html`<input className="tx" value=${keyNm22(b, k)} onInput=${e => upd(o => ({ names: { ...(o.names || {}), [k[0]]: e.target.value } }))} aria-label=${T('Nombre del botón', 'Button name')} />` : html`<span className="ell sub">${keyNm22(b, k)}</span>`}
+      ${sel ? html`<input className="tx" value=${keyNm22(b, k)} onInput=${e => upd(o => ({ names: { ...(o.names || {}), [k[0]]: cut22(e.target.value, 40) } }))} aria-label=${T('Nombre del botón', 'Button name')} />` : html`<span className="ell sub">${keyNm22(b, k)}</span>`}
       <span className="row" style=${{ gap: 0 }}>${sel ? html`<button type="button" className="ib sm" disabled=${i === 0} onClick=${() => mv(i, -1)} title=${T('Subir', 'Up')} aria-label=${T('Subir', 'Up')}><${Ic} n="chevUp" s=${15} w=${2} /></button>` : html`<span className="ib-sp"></span>`}<${Tog} on=${sel} onChange=${v => setOn(v ? [...on, k[0]] : on.filter(x => x !== k[0]))} label=${keyNm22(b, k)} /></span>
     </div>`;
     })}</div>`;
@@ -1063,7 +968,7 @@ function TimersBlock20({ b, toast }) {
     });
     toast(T(...dev20(q.dev)[2]) + ' › ' + keyName20(q.dev, q.key) + ' · ' + T('en', 'in') + ' ' + minTx22(q.min));
   };
-  const quick = b.quick || quick22();
+  const quick = b.quick;
   return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div>
     ${
       A.timers.length
@@ -1092,13 +997,13 @@ function TimersBlock20({ b, toast }) {
 }
 
 function TimersEd22({ b, upd }) {
-  const quick = b.quick || quick22();
+  const quick = b.quick;
   const setQ = (i, p) => upd({ quick: quick.map((q, j) => (j === i ? { ...q, ...p } : q)) });
   return html`<div className="sec"><span>${T('Atajos', 'Shortcuts')} · ${quick.length}</span></div>
     <div className="col" style=${{ gap: 8 }}>${quick.map(
       (q, i) => html`<div key=${i} className="tq-ed">
-      <div className="tq-2"><${Drop22} value=${q.dev} groups=${devOpts22()} onChange=${v => setQ(i, { dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><button type="button" className="ib sm danger" onClick=${() => upd({ quick: quick.filter((x, j) => j !== i) })} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>
-      <div className="tq-2"><${Drop22} compact value=${q.key} groups=${keyOpts22(q.dev)} onChange=${v => setQ(i, { key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${q.min} onChange=${v => setQ(i, { min: Math.max(1, v) })} unit="min" steps=${DUR_STEPS} /></div>
+      <div className="tq-2"><${Drop22} value=${q.dev} groups=${devOpts22()} onChange=${v => v !== q.dev && setQ(i, { dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><button type="button" className="ib sm danger" onClick=${() => upd({ quick: quick.filter((x, j) => j !== i) })} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>
+      <div className="tq-2"><${Drop22} compact value=${q.key} groups=${keyOpts22(q.dev)} onChange=${v => setQ(i, { key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${q.min} onChange=${v => setQ(i, { min: minutes22(v) })} unit="min" steps=${DUR_STEPS} /></div>
     </div>`,
     )}</div>
     <button type="button" className="btn w" onClick=${() => upd({ quick: [...quick, { dev: offDev22(), key: 'off', min: 15 }] })}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar atajo', 'Add a shortcut')}</button>
