@@ -7,18 +7,25 @@ and timings are synthetic.
 
 from __future__ import annotations
 
+from copy import deepcopy
 import itertools
+from typing import Any
 
 import pytest
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
 from custom_components.homemanager import ir_proxy
+from custom_components.homemanager.const import DOMAIN
+from custom_components.homemanager.remotes import IR_STORAGE_KEY
+from custom_components.homemanager.rf import RF_STORAGE_KEY
 from custom_components.homemanager.send_settings import DEFAULT_CONFIRM
 
 from .ha_fake_support import fake_call
-from .sending_support import IR, RF, SETTINGS, ir_emitters, ir_remote, ok, rf_remote, save_settings, sent, ws
+from .sending_support import CODE, IR, RF, SETTINGS, ir_emitters, ir_remote, ok, rf_remote, save_settings, sent, ws
 
 
 async def test_a_control_starts_with_the_default_settings_and_saves_its_own(
@@ -106,6 +113,62 @@ async def test_settings_of_a_deleted_remote_or_button_are_dropped(
     await ok(admin, f"{RF}/remote/delete", remote_id="fan")
     await hass.async_block_till_done()
     assert hass_storage["homemanager.send_settings"]["data"]["controls"] == {}
+
+
+async def test_settings_of_a_control_this_version_cannot_read_are_kept(
+        hass: HomeAssistant, hass_storage, bundle_dir, ha_fake, hass_ws_client) -> None:
+    """Only what belongs to a remote that is really gone is dropped; a record that cannot be read is written back."""
+    remote = {"name": "Lamp", "transmitter": "test_rf_node", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5, "wait_us": 0,
+              "buttons": {"power": {"name": "Power", "code": CODE, "icon": None}}, "parts": {}, "layout": None}
+    kept = {
+        # A control with a protocol of a later version, one that is no record, and an air in a file that cannot be read.
+        "rf:heater": {"emitter_backup": "test_rf_node_2", "travel_s": 30, "buttons": {"power": {"wait_s": 9}}},
+        "ir:old-tv": {"confirm": {"wait_s": 7}},
+        "abs:bedroom": {"emitter_backup": "ir-emitter"},
+        # A control that can be read with a setting of a later version, and a kind of control of a later version.
+        "rf:fan": {"confirm": {"method": "smell"}, "travel_s": 25},
+        "zigbee:plug": {"travel_s": 11},
+    }
+    kept_positions = {"rf:heater": {"position": 40, "at": "2026-05-01T10:00:00+00:00"}, "rf:fan": {"position": "half"}}
+    stored = {
+        RF_STORAGE_KEY: (2, {"remotes": {"lamp": remote, "fan": {**remote, "name": "Fan"}, "heater": {**remote, "protocol": 99}},
+                             "default_receiver": None}),
+        IR_STORAGE_KEY: (1, {"remotes": {"old-tv": ["not", "a", "remote"]}}),
+        "homemanager.absolute_remotes": (1, {"controls": {"bedroom": {"profile": "of a later version"}}}),
+        "homemanager.send_settings": (1, {
+            "controls": {**kept, "rf:lamp": {"travel_s": 20}, "rf:gone": {"travel_s": 5}, "ir:gone": {"travel_s": 6}},
+            "positions": {**kept_positions, "rf:gone": {"position": 10, "at": "2026-05-01T10:00:00+00:00"}}}),
+    }
+    for key, (version, data) in stored.items():
+        hass_storage[key] = {"version": version, "minor_version": 1, "key": key, "data": deepcopy(data)}
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+
+    async def rename(name: str) -> dict[str, Any]:
+        await ok(admin, f"{RF}/remote/save", remote_id="lamp", remote={"name": name})
+        await hass.async_block_till_done()
+        return hass_storage["homemanager.send_settings"]["data"]
+
+    after = await rename("Renamed")
+    assert after == {"controls": {**kept, "rf:lamp": {"travel_s": 20}}, "positions": kept_positions}
+    # What cannot be read is not used: the control has the default settings until the owner saves its own.
+    assert (await ok(admin, f"{SETTINGS}/get", control_id="rf:fan"))["travel_s"] is None
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+    await save_settings(admin, "rf:lamp", travel_s=21)
+    assert await rename("Again") == {"controls": {**kept, "rf:lamp": {"travel_s": 21}}, "positions": kept_positions}
+
+    # The owner's new settings replace the ones that could not be read, and taking them away does not bring those back.
+    await save_settings(admin, "rf:fan", travel_s=12)
+    assert (await rename("Fan's own"))["controls"] == {**kept, "rf:fan": {"travel_s": 12}, "rf:lamp": {"travel_s": 21}}
+    await save_settings(admin, "rf:fan", travel_s=None)
+    assert "rf:fan" not in (await rename("Fan's own taken away"))["controls"]
 
 
 # The backup emitter ---------------------------------------------------------------

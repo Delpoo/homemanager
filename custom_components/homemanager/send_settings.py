@@ -20,7 +20,8 @@ sends says which), in the private store `.storage/homemanager.send_settings`. Ho
 - `travel_s`: the window opens fully in this many seconds (`window.py`).
 
 The assumed position of each window moved by HomeManager is kept in the same store (`positions`).
-Records of remotes that no longer exist, and button settings of buttons that are gone, are dropped.
+Records of remotes that no longer exist, and button settings of buttons that are gone, are dropped. A remote that is
+stored but cannot be read by this version still exists, and a record that cannot be read is written back as it was.
 """
 
 from __future__ import annotations
@@ -76,6 +77,14 @@ def _split(key: str) -> tuple[str, str]:
     if source not in ("rf", "ir", AIR) or not ident:
         raise ModelError("control_not_found", "unknown control")
     return source, ident
+
+
+def _known(key: str) -> bool:
+    try:
+        _split(key)
+    except ModelError:
+        return False
+    return True
 
 
 def _invalid(message: str) -> ModelError:
@@ -145,6 +154,8 @@ class SendSettings:
         self.absolute = absolute
         self._store = _IrStore(hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True)
         self._data: dict[str, Any] = {"controls": {}, "positions": {}}
+        # Stored records this version cannot read: never used, and written back as they are until one replaces them.
+        self._unreadable: dict[str, dict[str, Any]] = {"controls": {}, "positions": {}}
         # One change at a time, from what it reads to the end of its write: every record is in one file, so a
         # change made from an earlier copy would drop the settings another one just saved.
         self._lock = asyncio.Lock()
@@ -164,9 +175,11 @@ class SendSettings:
         if isinstance(data, dict):
             controls = data.get("controls") if isinstance(data.get("controls"), dict) else {}
             positions = data.get("positions") if isinstance(data.get("positions"), dict) else {}
-            self._data = {"controls": {key: record for key, record in controls.items() if self._readable(record)},
-                          "positions": {key: value for key, value in positions.items()
-                                        if isinstance(value, dict) and type(value.get("position")) is int}}
+            for name, records, readable in (("controls", controls, self._readable), ("positions", positions, self._readable_position)):
+                for key, record in records.items():
+                    (self._data if _known(key) and readable(record) else self._unreadable)[name][key] = record
+            if unreadable := sum(map(len, self._unreadable.values())):
+                _LOGGER.error("Ignoring %s unreadable HomeManager send settings; they are kept as they are", unreadable)
         self._unsubscribe = [self.rf.async_subscribe(self._library_changed), self.library.subscribe_ir(self._library_changed),
                              self.absolute.subscribe(self._library_changed)]
 
@@ -179,6 +192,10 @@ class SendSettings:
         except (AttributeError, ModelError):
             return False
         return True
+
+    @staticmethod
+    def _readable_position(value: Any) -> bool:
+        return isinstance(value, dict) and type(value.get("position")) is int
 
     def close(self) -> None:
         for unsubscribe in self._unsubscribe:
@@ -344,10 +361,14 @@ class SendSettings:
         if not self.writable or self.hass.is_stopping:
             raise ModelError("send_settings_unavailable", "these settings cannot be saved right now")
         try:
-            await self._store.async_save(data)
+            await self._store.async_save({name: {**{key: raw for key, raw in kept.items() if self._stored(key)}, **data[name]}
+                                          for name, kept in self._unreadable.items()})
         except (HomeAssistantError, ModelError, OSError):
             raise ModelError("send_settings_save_failed", "could not save the send settings") from None
         self._data = data
+        for name, kept in self._unreadable.items():
+            for key in data[name]:
+                kept.pop(key, None)
         for listener in tuple(self.listeners):
             listener()
 
@@ -380,6 +401,8 @@ class SendSettings:
             try:
                 known = self.buttons(*_split(key))
             except ModelError:
+                if self._stored(key):
+                    controls[key] = record
                 continue
             kept = dict(record)
             buttons = {button_id: value for button_id, value in (record.get("buttons") or {}).items() if button_id in known}
@@ -389,15 +412,20 @@ class SendSettings:
                 kept.pop("buttons", None)
             if kept:
                 controls[key] = kept
-        positions = {key: value for key, value in self._data["positions"].items() if self._exists(key)}
+        positions = {key: value for key, value in self._data["positions"].items() if self._stored(key)}
         return {**self._data, "controls": controls, "positions": positions}
 
-    def _exists(self, key: str) -> bool:
-        try:
-            self.buttons(*_split(key))
-        except ModelError:
-            return False
-        return True
+    def _stored(self, key: str) -> bool:
+        """Whether the remote of a record is still there, also when this version cannot read it (or its whole file):
+        only what belongs to a remote that is really gone may be dropped."""
+        if not _known(key):
+            return True
+        source, ident = _split(key)
+        if source == "rf":
+            return ident in self.rf.library.taken_ids()
+        if source == "ir":
+            return self.library.ir_stored(ident)
+        return not self.absolute.writable or ident in self.absolute.items
 
     async def _async_prune(self) -> None:
         async with self._lock:

@@ -115,6 +115,10 @@ class RemotesLibrary:
         """Ids of infrared remotes, present and retired: a new remote never reuses one."""
         return set(self._ir_data["remotes"]) | set(_retired(self._ir_data.get("retired")))
 
+    def ir_stored(self, remote_id: str) -> bool:
+        """Whether an infrared remote is in the file, also one that cannot be read; true for any while the file cannot."""
+        return not self._ir_writable or remote_id in self._ir_data["remotes"]
+
     def ir_capture(self, remote_id: str, button_id: str) -> dict[str, Any]:
         capture = self._ir_data["remotes"][remote_id]["buttons"][button_id].get("capture")
         return capture if isinstance(capture, dict) else {}

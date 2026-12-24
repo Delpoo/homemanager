@@ -662,7 +662,7 @@ class HmControls:
 
     def _taken_ids(self) -> set[str]:
         return (set(self._data["controls"]) | set(self._unreadable) | set(_retired(self._data.get("retired")))
-                | self._library.ir_ids_taken() | set(self._rf.library.remotes))
+                | self._library.ir_ids_taken() | self._rf.library.taken_ids())
 
     @staticmethod
     def _buttons(raw: Any, how: str) -> dict[str, dict[str, Any]]:
@@ -774,7 +774,8 @@ class HmControls:
                 remote_id = ident if ident not in self._library.ir_ids_taken() else slug(ident, self._library.ir_ids_taken())
                 await self._ir.async_create_from(owner, remote_id, base, button_id, learned, ir)
             else:
-                remote_id = ident if ident not in self._rf.library.remotes else slug(ident, set(self._rf.library.remotes))
+                taken = self._rf.library.taken_ids()
+                remote_id = ident if ident not in taken else slug(ident, taken)
                 await self._rf.async_create_from(remote_id, base, button_id, learned, rf["candidate_id"],
                                                  {key: rf[key] for key in ("transmitter", "pulse_us", "repeats", "wait_us") if key in rf})
             pointer = {"how": "learn", "source": "ir" if ir is not None else "rf", "remote_id": remote_id}
