@@ -151,6 +151,9 @@ test('dragging a piece selects no text, and a tap on it still opens its control'
   const root = page.locator('homemanager-test');
   const piece = root.locator('.f2:not(.cp2) .stage .pctl.edit').first();
   await expect(piece).toBeVisible();
+  // the tap first: the drag takes the piece off the plan
+  await piece.click();
+  await expect(root.locator('.f2:not(.cp2) .item.flash.open')).toHaveCount(1);
   await piece.scrollIntoViewIfNeeded();
   const b = await piece.boundingBox();
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
@@ -164,8 +167,6 @@ test('dragging a piece selects no text, and a tap on it still opens its control'
   for (let k = 1; k <= 10; k++) await page.mouse.move(x - 40 * k, y + 12 * k);
   await page.mouse.up();
   expect(await selected()).toBe('');
-  await piece.click();
-  await expect(root.locator('.f2:not(.cp2) .item.flash.open')).toHaveCount(1);
   const name = root.getByRole('textbox', { name: 'Device name' });
   await name.fill('Hall AC');
   await expect(name).toHaveValue('Hall AC');
