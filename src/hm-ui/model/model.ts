@@ -53,6 +53,8 @@ import {
   type PanelView,
 } from './panels.js';
 import { emitters, equipmentById, equipmentSpace, microphones, type Equipment } from './equipment.js';
+import { sameDesign } from './design.js';
+import { clone } from './json.js';
 
 export * from './ids.js';
 export * from './coords.js';
@@ -73,8 +75,13 @@ export interface WorldControl {
   pieces: string[];
   /** Its name, as the owner gave it; the id's second half when missing. */
   name?: string;
-  /** Its design as the Editor keeps it (`MockDesign`); the type's template when missing. */
-  design?: MockDesign;
+  /**
+   * Its design as the Editor keeps it (`MockDesign`); null: it has none of its own; missing: the list did not say. The
+   * type's template is shown for both.
+   */
+  design?: MockDesign | null;
+  /** The server's `updated_at`, which a save of the control sends back; null: never changed since it has one. */
+  updatedAt?: string | null;
 }
 /**
  * The name a control's button shows: its `label` when it has one (a learned button's «Temp +»), else its
@@ -136,7 +143,10 @@ export function emptyHome(product?: Pick<Product, 'panelTemplate'>): HomeDocumen
 
 // —— Subscription keys ——————————————————————————————————————————————————————————————————
 
-/** What a subscriber listens to. A symbol's key changes with its document, its Ficha or its design. */
+/**
+ * What a subscriber listens to. A symbol's key changes with its document, its Ficha, its design, or what Home
+ * Assistant has of its entities, its controls and its place. The keys of the world are the adapter's (`WORLD_KEYS`).
+ */
 export const KEYS = {
   /** Any change of the home document. */
   home: 'home',
@@ -146,7 +156,20 @@ export const KEYS = {
   panels: 'panels',
   symbol: (id: string) => `symbol:${id}`,
   control: (id: string) => `control:${id}`,
+  /** Any control's design. */
+  designs: 'designs',
   live: (id: string) => `live:${id}`,
+  /** Home Assistant: any entity's state, any entity's registry row, or one entity's state or row. */
+  states: 'states',
+  registry: 'registry',
+  entity: (id: string) => `entity:${id}`,
+  /** The list of controls: one that comes, goes or changes (its name, buttons, pieces, design or revision). */
+  controls: 'controls',
+  areas: 'areas',
+  equipment: 'equipment',
+  images: 'images',
+  /** Told beside the others when it was no edit: another version of the home (`home`) or of a design was put in place. */
+  replaced: (what: string) => `replaced:${what}`,
 } as const;
 
 export interface ReadInfo extends ProductReading {
@@ -165,9 +188,17 @@ export interface HmModel {
   home(): HomeDocument;
   /**
    * Puts another version of the home in place (what the server has, the saved one, a draft). What the interface kept of
-   * each Ficha goes with the old one; the symbol on show stays if the new home has it.
+   * each Ficha goes with the old one; the symbol on show stays if the new home has it. `edit`: it is this same home,
+   * changed here (a setting, a step undone), so the Fichas stay as they are and the edits before it can still be undone.
    */
-  replaceHome(next: HomeDocument): void;
+  replaceHome(next: HomeDocument, edit?: boolean): void;
+  /**
+   * Puts what Home Assistant has now in place (the adapter's `world()`); a part that is missing stays as it was. Only
+   * the subscribers of what changed are told. The world's `home` is left alone: whoever saves decides when another
+   * version of it is shown (`replaceHome`). A design edited here stays; the others follow their control.
+   */
+  replaceWorld(next: World): void;
+  /** Home Assistant's part of the world. A new object after each `replaceWorld` that changes it. */
   ha(): WorldHa;
 
   // Symbols by id
@@ -230,6 +261,14 @@ export interface HmModel {
   designKey(symbolId: string): string;
   design(key: string): MockDesign;
   setDesign(key: string, patch: Partial<MockDesign> | ((d: MockDesign) => Partial<MockDesign>)): void;
+  /** The design as Home Assistant has it, before any edit made here: the control's own, else its type's template. */
+  savedDesign(key: string): MockDesign;
+  /** The template a control with no design of its own starts from. */
+  startingDesign(key: string): MockDesign;
+  /** The keys of the designs edited here and not the same as `savedDesign`. */
+  editedDesigns(): string[];
+  /** Puts another version of a design in place (what the server has, the saved one); `edit` as in `replaceHome`. */
+  replaceDesign(key: string, next: MockDesign, edit?: boolean): void;
   /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
   copyDesign(from: string, to: string): void;
 
@@ -278,32 +317,52 @@ export interface HmModel {
   /** The background in use with the theme's image and its address, or null when the home has none. */
   background(dark?: boolean): BackgroundInUse | null;
 
-  /** Calls `fn` after every change of `key` (KEYS); returns the function that stops it. */
-  subscribe(key: string, fn: () => void): () => void;
+  /** Calls `fn` after every change of `key` (KEYS) with all that changed; returns the function that stops it. */
+  subscribe(key: string, fn: (changed: ReadonlySet<string>) => void): () => void;
 }
 
-const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 /** The attributes Home Assistant uses to describe an entity, not to report on it (entityReadings). */
 const DESCRIBES =
   /^(friendly_name|unit_of_measurement|device_class|state_class|icon|entity_picture|attribution|supported_features|supported_color_modes|color_mode|assumed_state|restored|editable|id|options|.*_list|.*_modes|min_.*|max_.*|.*_step|target_temp_.*)$/;
+/** A Ficha nothing was kept of yet: one object, so that the same Ficha is given while nothing changes. */
+const NO_UI: Record<string, unknown> = Object.freeze({});
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** Home Assistant gives a state a new time each time it is written: that alone is no change. */
+const sameState = (a: HaState | undefined, b: HaState | undefined) =>
+  a === b || (!!a && !!b && a.state === b.state && same(a.attributes, b.attributes));
+/** The ids whose value differs between two tables, those only one of them has included. */
+const differing = <T>(
+  a: Record<string, T>,
+  b: Record<string, T>,
+  eq: (x: T | undefined, y: T | undefined) => boolean,
+): string[] => (a === b ? [] : [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(id => !eq(a[id], b[id])));
+/** The entities a symbol shows something of. */
+const entitiesUsed = (s: HomeSymbol): string[] => [
+  ...s.entities,
+  ...s.readings.map(r => r.entity),
+  s.stateSource.entity,
+  s.stateSource.sensor,
+  ...s.data.map(d => (d.source as { entity?: string }).entity || ''),
+];
 
 /** Builds the model of one home. `world` undefined (or without a home) is the empty home. */
 export function createModel(world?: World, options: ModelOptions = {}): HmModel {
   const product = withProduct({ panelTemplate, ...options.product });
   const random = options.random || Math.random;
-  const ha: WorldHa = {
+  let ha: WorldHa = {
     states: world?.ha?.states || {},
     controls: world?.ha?.controls || {},
     registry: world?.ha?.registry || {},
     equipment: world?.ha?.equipment || [],
     areas: world?.ha?.areas || {},
   };
-  const images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
+  let images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
   let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome(product);
   let sel = '';
   const uis = new Map<string, Record<string, unknown>>();
   const designs = new Map<string, MockDesign>();
+  /** Each design before any edit made here: its control's own, else its type's template. */
+  const starts = new Map<string, MockDesign>();
   const lives = new Map<string, Record<string, unknown>>();
   const fichas = new Map<
     string,
@@ -313,15 +372,17 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       palette: string[];
       design: MockDesign;
       ui: Record<string, unknown>;
+      names: string;
       state: FichaState;
     }
   >();
-  const subs = new Map<string, Set<() => void>>();
+  const subs = new Map<string, Set<(changed: ReadonlySet<string>) => void>>();
 
   const notify = (keys: Iterable<string>) => {
-    const fns = new Set<() => void>();
-    for (const k of new Set(keys)) for (const f of subs.get(k) || []) fns.add(f);
-    fns.forEach(f => f());
+    const changed = new Set(keys);
+    const fns = new Set<(changed: ReadonlySet<string>) => void>();
+    for (const k of changed) for (const f of subs.get(k) || []) fns.add(f);
+    fns.forEach(f => f(changed));
   };
 
   /** Puts a new home in place and tells whoever listens to what changed. */
@@ -391,22 +452,40 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     return typeof fn === 'string' && fn ? fn : id;
   };
 
+  const templateFor = (key: string): MockDesign => {
+    const own = key.startsWith('@') ? symbol(key.slice(1)) : null;
+    const first = own || using(key)[0] || null;
+    return templateDesign(first ? first.type : '', product, first || undefined);
+  };
+  const startOf = (key: string): MockDesign => {
+    const have = starts.get(key);
+    if (have) return have;
+    const given = key.startsWith('@') ? undefined : ha.controls[key]?.design;
+    const d = given ? clone(given) : templateFor(key);
+    starts.set(key, d);
+    return d;
+  };
   const design = (key: string): MockDesign => {
     const have = designs.get(key);
     if (have) return have;
-    const own = key.startsWith('@') ? symbol(key.slice(1)) : null;
-    const first = own || using(key)[0] || null;
-    const given = key.startsWith('@') ? undefined : ha.controls[key]?.design;
-    const d = given ? clone(given) : templateDesign(first ? first.type : '', product, first || undefined);
+    const d = clone(startOf(key));
     designs.set(key, d);
     return d;
   };
 
+  /** Who is told of a new version of a design. */
+  const designKeys = (key: string): string[] => [
+    KEYS.control(key),
+    KEYS.designs,
+    ...(key.startsWith('@') ? [KEYS.symbol(key.slice(1))] : using(key).map(s => KEYS.symbol(s.id))),
+  ];
+
   const ficha = (id: string): FichaState | null => {
     const sym = symbol(id);
     if (!sym) return null;
-    const ui = uis.get(id) || {};
+    const ui = uis.get(id) || NO_UI;
     const d = design(designKeyOf(sym, ui));
+    const names = [...sym.entities, ...sym.controls].map(nameOf).join('\n');
     const e = fichas.get(id);
     if (
       e &&
@@ -414,7 +493,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       e.rules === home.alerts.rules &&
       e.palette === home.settings.palette &&
       e.design === d &&
-      e.ui === ui
+      e.ui === ui &&
+      e.names === names
     )
       return e.state;
     const state = symbolToFicha(sym, {
@@ -425,7 +505,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       nameOf,
       valsFor: product.valsFor,
     });
-    fichas.set(id, { sym, rules: home.alerts.rules, palette: home.settings.palette, design: d, ui, state });
+    fichas.set(id, { sym, rules: home.alerts.rules, palette: home.settings.palette, design: d, ui, names, state });
     return state;
   };
 
@@ -451,7 +531,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const d = fichaToDesign(next, was, !key.startsWith('@'));
       if (!same(d, was)) {
         designs.set(key, d);
-        keys.push(KEYS.control(key), ...using(key).map(s => KEYS.symbol(s.id)));
+        keys.push(...designKeys(key));
       }
     }
     uis.set(id, ui);
@@ -506,16 +586,75 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     if (n !== s && !same(n, s)) commit(replaceSymbol({ ...n, id }));
   };
 
+  /** The images the world has, and those the home on show still names: it can be older than the server's. */
+  const withShown = (next: Readonly<Record<string, string>>): Record<string, string> => {
+    const out = { ...next };
+    for (const bg of home.plan.backgrounds)
+      for (const ref of [bg.light, bg.dark])
+        if (ref && !(ref.sha256 in out) && ref.sha256 in images) out[ref.sha256] = images[ref.sha256];
+    return out;
+  };
+
+  const replaceWorld = (next: World) => {
+    const was = ha;
+    const now: WorldHa = { ...was };
+    for (const [part, value] of Object.entries(next.ha || {})) if (value) Object.assign(now, { [part]: value });
+    const states = differing(was.states, now.states, sameState);
+    const registry = differing(was.registry, now.registry, same);
+    const controls = differing(was.controls, now.controls, same);
+    const areas = !same(was.areas, now.areas);
+    const places = areas || registry.length ? home.symbols.map(s => placeOf(s.id)) : null;
+    const entities = new Set([...states, ...registry]);
+    const keys = [...[...entities].map(KEYS.entity), ...controls.map(KEYS.control)];
+    if (states.length) keys.push(KEYS.states);
+    if (registry.length) keys.push(KEYS.registry);
+    if (controls.length) keys.push(KEYS.controls);
+    if (areas) keys.push(KEYS.areas);
+    if (!same(was.equipment, now.equipment)) keys.push(KEYS.equipment);
+    // a design nobody edited here is its control's: it follows; an edited one stays until it is saved or discarded
+    for (const id of controls) {
+      if (same(was.controls[id]?.design, now.controls[id]?.design)) continue;
+      const mine = designs.get(id);
+      if (mine && sameDesign(mine, startOf(id))) {
+        designs.delete(id);
+        keys.push(KEYS.designs, KEYS.replaced(id));
+      }
+      starts.delete(id);
+    }
+    ha = now;
+    home.symbols.forEach((s, i) => {
+      if (
+        entitiesUsed(s).some(e => entities.has(e)) ||
+        s.controls.some(c => controls.includes(c)) ||
+        (places && places[i] !== placeOf(s.id))
+      )
+        keys.push(KEYS.symbol(s.id));
+    });
+    if (next.images) {
+      const shown = withShown(next.images);
+      if (differing(images, shown, Object.is).length) {
+        images = Object.freeze(shown);
+        keys.push(KEYS.images);
+      }
+    }
+    notify(keys);
+  };
+
   const model: HmModel = {
     product,
     home: () => home,
-    replaceHome: next => {
-      uis.clear();
-      fichas.clear();
+    replaceHome: (next, edit = false) => {
+      if (!edit) {
+        uis.clear();
+        fichas.clear();
+      }
       const gone = sel !== '' && !next.symbols.some(s => s.id === sel);
       if (gone) sel = '';
-      commit(withDefaults(next), gone ? [KEYS.select, KEYS.panels] : [KEYS.panels]);
+      const keys = gone ? [KEYS.select] : [];
+      if (edit) commit(next, keys);
+      else commit(withDefaults(next), [...keys, KEYS.panels, KEYS.replaced('home')]);
     },
+    replaceWorld,
     ha: () => ha,
 
     symbols: () => home.symbols,
@@ -623,14 +762,20 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       const d = { ...was, ...(typeof patch === 'function' ? patch(was) : patch) };
       if (same(d, was)) return;
       designs.set(key, d);
-      notify([
-        KEYS.control(key),
-        ...(key.startsWith('@') ? [KEYS.symbol(key.slice(1))] : using(key).map(s => KEYS.symbol(s.id))),
-      ]);
+      notify(designKeys(key));
+    },
+    savedDesign: startOf,
+    startingDesign: templateFor,
+    editedDesigns: () => [...designs.keys()].filter(key => !sameDesign(designs.get(key)!, startOf(key))),
+    replaceDesign: (key, next, edit = false) => {
+      startOf(key);
+      designs.set(key, next);
+      notify([...designKeys(key), ...(edit ? [] : [KEYS.replaced(key)])]);
     },
     copyDesign: (from, to) => {
+      startOf(to);
       designs.set(to, clone(design(from)));
-      notify([KEYS.control(to), ...using(to).map(s => KEYS.symbol(s.id))]);
+      notify(designKeys(to));
     },
 
     live: (id, init = {}) => {

@@ -9,7 +9,8 @@ a whole home, by id. It is the second piece of stage 2, after the home document
 
 - **Code:** `src/hm-ui/model/model.ts` (`createModel`, `HmModel`, `KEYS`, `emptyHome`), with
   `ficha.ts` (the Ficha state ↔ the document), `panels.ts` (type panels and own panels),
-  `ids.ts`, `coords.ts` and `equipment.ts`. `model.ts` re-exports all of them.
+  `ids.ts`, `coords.ts` and `equipment.ts`. `model.ts` re-exports all of them. Beside it, `session.ts`, `design-session.ts`
+  and `saving.ts` ([Saving](#saving)) and `history.ts` ([Undo and redo](#undo-and-redo)).
 - **Pure:** no DOM, no React, no Home Assistant connection. It runs in Node for the tests and is
   bundled with the interface by esbuild.
 - **Tests:** `tests/model/hm-ui-model.test.mjs`, over `tests/fixtures/world-demo.json` and
@@ -35,8 +36,10 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 11. [Equipment](#equipment)
 12. [Coordinates](#coordinates)
 13. [Saving](#saving)
-14. [Tests](#tests)
-15. [Open questions](#open-questions)
+14. [Undo and redo](#undo-and-redo)
+15. [The pieces together](#the-pieces-together)
+16. [Tests](#tests)
+17. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -266,8 +269,11 @@ a new home (the old one is never edited) and tell the subscribers.
 **Home and world**
 
 - `home()`: the home document now. `ha()`: the world's Home Assistant part. `product`: the tables.
-- `replaceHome(next)`: another version of the home in its place (see [Saving](#saving)). What the interface kept of
-  each Ficha goes with the old one; the symbol on show stays if the new home has it.
+- `replaceHome(next, edit?)`: another version of the home in its place (see [Saving](#saving)). What the interface kept
+  of each Ficha goes with the old one; the symbol on show stays if the new home has it. With `edit` it is this same home,
+  changed here in a place that has no write of its own (a setting, an alert rule): the Fichas stay as they are and the
+  change can be undone ([Undo and redo](#undo-and-redo)).
+- `replaceWorld(world)`: what Home Assistant has now ([Home Assistant's changes](#home-assistants-changes)).
 - `planSize()`: the plan's size in plan pixels.
 
 **Symbols by id**
@@ -357,13 +363,32 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.home` (`home`) | Anything in the home document. |
 | `KEYS.select` (`select`) | The selected symbol. |
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
-| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol). |
-| `KEYS.control(id)` (`control:<id>`) | A control's design (also told to every symbol that uses it). |
+| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place. |
+| `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
 | `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
+| `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
+| `KEYS.designs` | Any design. |
+| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
+| `KEYS.replaced(what)` (`replaced:<what>`) | Told beside the others when it was no edit: another version of the home (`what` is `home`) or of a design (its key) was put in place. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
 or a design that changes nothing tells no one; a Ficha write always tells its symbol, since its
-interface state may have changed. `setLive` always tells.
+interface state may have changed. `setLive` always tells. The subscriber is given the set of all the keys that changed.
+
+### Home Assistant's changes
+
+`replaceWorld(world)` is the way in for what changes while the interface is open: states, controls, registry,
+equipment, areas and images. It takes the adapter's `world()` whole ([hm-ui-adapter.md](hm-ui-adapter.md)), compares it
+part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
+
+- **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
+  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and the live state stay too.
+- **Designs:** one that nobody edited here follows its control; an edited one stays. Edited means different to save:
+  opening a piece in the Editor is not an edit (`sameDesign`, `design.ts`).
+- **A state written again** with a new time and nothing else is no change.
+- **Images:** those the home on show names stay, even when the server's newer home does not name them any more.
+
+`joinHome` calls it ([The pieces together](#the-pieces-together)); the panel still opens with the world it is given.
 
 ## The Ficha state
 
@@ -515,8 +540,52 @@ one (v6-14). The model keeps one design per control id:
   (`SidePiece`, keyed by control and piece). Two symbols on one control share the design and keep
   their own placements.
 
-Designs stay in the interface until the controls list saves them (stage 3); the world can give
-them as `ha.controls[id].design`.
+- `savedDesign(key)`: the design before any edit made here. `editedDesigns()`: the keys of those that differ from it.
+  `startingDesign(key)`: the template of a control with no design of its own. `replaceDesign(key, design)`: another
+  version in its place, as `replaceHome` is for the home.
+
+The world can give a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
+did not say. The adapter leaves it missing: the server has nowhere to keep one yet. How it is saved is in
+[Saving a control's design](#saving-a-controls-design).
+
+### What the server cannot hold
+
+A control's stored `layout` (`rf_model.py` `validate_layout`, `piece_look.py`) cannot hold the interface's design
+(`ControlDesign`), so there is no conversion between them and no design is saved. Every piece of the 18 template designs
+and one of each of the 70 functions (248 pieces) was given to `validate_layout` as the closest piece it has.
+
+**Dropped without an error.** `validate_layout` keeps the fields it knows and says nothing about the rest, so a design
+saved there would look saved:
+
+- **`fn`**, what the piece does (`acMode`, `scene`…). A `layout` has 19 types of piece and no function.
+- **Of `g`:** `swipe`, `sens`, `step` and `tap`.
+- **`panel.on` and `panel.size`**, and all of `plan` that is not refused.
+- **`look.show`, and `disp`**: what shows in the middle and where the state comes from.
+- **`src`, `presets`, `progs`, `more`, `mkeys`, `corners` and `info.chips`.**
+- **Of the canvas:** `cell` and the design's `tmpl`.
+
+**Refused:**
+
+- **An empty slot.** `buttons` may hold `''` in the interface; there each one has to be a button of the control or one it
+  waits for, and each type takes a fixed number of them.
+- **Icons.** The interface has its own names (`chevUp`); there only `mdi:` ones.
+- **Forms.** Only 11 of the 30 forms of the pieces tried have a place, and each on some types only.
+- **`g.hold` `open` and `none`, `look.anim` `style`, a weight of 600, `relief` `raised`.**
+- **`sequence`** on any piece but a preset.
+- **The canvas** with rows left to grow (`rows: 0`) or a gap under 2.
+
+**Proposal.** Each stored control (`rf:`, `ir:`, `hm:`) gets a `design` beside its `layout`, which stays as it is for the
+screens that use it:
+
+- One command for the three kinds, for administrators: `homemanager/remotes/control/design/save` with `control_id`,
+  `design` (null takes it away), `expected_updated_at` and `app_version`. It answers the new `updated_at`.
+- The list of controls gives `design`, null while a control has none.
+- The server checks its size, the ids of the pieces and that every button it names is one of the control's or `''`, and
+  stores the rest as it came: a field it does not know is kept, never dropped.
+- Deleting a button leaves `''` where the design named it.
+
+Before that, the interface has to name buttons by id: its pieces still hold the mockup's command names (`cmds`), where
+`ControlDesign` has `buttons` (stage 5).
 
 ## Panels
 
@@ -696,7 +765,8 @@ does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 
 `src/hm-ui/model/session.ts` keeps, beside the model, the home as the server has it, and is the only code that saves
 it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets the home as `app/home/get` gave it and a
-`send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own.
+`send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own. The rules below are in
+`saving.ts` (`createSaving`), which each control's design uses too.
 **The screens do not use it yet:** their «Guardar» still belongs to the mockup until it is wired in stage 3.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
@@ -729,11 +799,107 @@ a save arrives before its answer, so events wait until the answer is known.
 by user and home) with the revision it started from. The next visit offers it (`recoverable()`, `recover()`,
 `forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
 
+### Saving a control's design
+
+`createDesigns({ model, store })` (`design-session.ts`) saves each control's design by itself, with the rules above and
+the control's `updated_at` as its revision. It is created with the model, before anything is edited.
+
+**Not wired, and with no server behind it:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one,
+until the server can hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved
+today.
+
+- `of(controlId)`: the saving of one design, with the home's names (`dirty`, `changes`, `save`, `takeTheirs`,
+  `keepMine`, `discard`, `state`), or null when there is no such control. Always by the whole id: `ir:lamp` and `rf:lamp`
+  are two.
+- `unsaved()`: the controls whose design is not saved. Which piece is open in the Editor does not count.
+- **Changed elsewhere:** the list of controls brings it (`replaceWorld`). With nothing pending the new design shows; with
+  changes, saving asks. A control that only changed its name or its buttons is no conflict: the design goes over its new
+  `updated_at`.
+- **A late list:** one read before a save and delivered after it has an older `updated_at` and changes nothing.
+- **Deleted elsewhere:** with changes here it is `deleted`, and only `keepMine()` creates the control again (its learned
+  signals do not come back); `discard()` lets it go. With none, it just leaves.
+- **A list that did not bring the design:** the first save looks at the server before it stores anything, so it never goes
+  over a design nobody saw.
+- **No drafts yet:** a design that is not saved is lost when the page is left.
+
+## Undo and redo
+
+`createHistory({ model })` (`src/hm-ui/model/history.ts`) keeps what can be undone, one history per context: `plan` (the
+plan and its Fichas), `panels`, `settings` and `control:<design key>`. Undoing in one leaves what was done in the others,
+whatever was done last. Create it with the model: what was edited before is no step.
+
+- **Whose edit it is.** A screen says where the owner is with `enter('plan' | 'panels' | 'settings')`, and the home's
+  edits from then on are undone there. A design's edits are always its control's, by its whole id (`ir:x` and `rf:x` are
+  two), wherever they were made: the Ficha and the Editor edit the same design.
+- **`undo(context)`, `redo(context)`** give `{ done, problems }`; `can(context)` gives `{ undo, redo }`; `subscribe(fn)`
+  tells when that may have changed.
+- **A step** is an edit; edits of the same context closer than 280 ms are one (a drag, a slider), as in the mockup. Each
+  context keeps its last 60. What changes nothing to save is no step: opening a piece, selecting, what Home Assistant
+  tells.
+- **How it goes back.** The same change is made backwards on the home as it is now (`carry`): field by field, and in a
+  list of things with an id (symbols, blocks, spaces, rules, pieces) thing by thing. What another context wrote over
+  since stays; a step with nothing left to undo is skipped and waits. A Ficha's interface state, the open pieces and
+  the symbol on show stay too.
+- **What it refuses.** An undo that would leave a home the server refuses, because of what another context did since
+  (the symbol an alert rule was then made for), is not made: `problems` says why (`validateHome`'s) and the step stays.
+- **What clears it.** Another version of the home (`discard`, `takeTheirs`, a draft recovered, another device's home when
+  nothing was unsaved here) clears the plan's, the panels' and the settings', and no control's. Another version of a
+  design clears that control's only. A save clears nothing: what was saved can be undone, and is then something to save.
+
+No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dredo`, `ctlUndo`).
+
+## The pieces together
+
+`joinHome({ connection, adapter, appVersion, model, drafts, designStore })` (`src/hm-ui/host/join.ts`) puts one open home
+together: it creates the model from what the adapter has read, the saving of the home and of the designs, and the undo.
+The rules stay in each piece; this one only says who tells whom.
+
+```ts
+const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });
+await adapter.ready;
+const { model, history, session, designs, close } = joinHome({ connection: hass.connection, adapter, appVersion });
+await session()?.save(); // the owner pressed «Guardar»
+close(); // then adapter.close()
+```
+
+- **States, controls, registry, areas, equipment and images** go from the adapter to the model (`replaceWorld`).
+- **The home** does not: the adapter says which revision there is, and the session decides (`told`). Its own save is not
+  taken for another device's. `home_not_found` is a home that was deleted.
+- **A home that cannot be read yet** (HomeManager still loading): the empty home shows and `session()` is null; when the
+  adapter gets it, it opens. Nothing should be edited until then.
+- **The connection comes back:** both savings look at what the server has, so a save whose answer was lost is known to be
+  stored. Nothing is sent again by itself: the owner saves again.
+- **Closing** stops every piece but the adapter; what was not saved stays as a draft.
+- **One home:** to open another, close this one first.
+
+What is wired today:
+
+| Piece | In the panel |
+|---|---|
+| The model (`createModel`) | yes, over the world the panel is given: an empty home |
+| The adapter, `replaceWorld` | no: only the tests connect them |
+| Saving the home, its drafts | no: no «Guardar» of the screens saves to the server |
+| Saving a design | no, and the server has no command that can hold one |
+| Undo and redo | no: the screens keep their own |
+| `joinHome` | no: `host.ts` does not call it |
+
 ## Tests
+
+`tests/model/hm-ui-joined.test.mjs` joins several devices to one stand-in server, each through the adapter's fake
+connection: opening, editing, saving, another device's event, a conflict, a lost connection and its return, a home
+deleted. No screen, and only a dry run presses anything.
+
+`tests/model/hm-ui-history.test.mjs` undoes and redoes in every context with edits of the others in between, and checks
+what clears each history.
+
+`tests/model/hm-ui-world.test.mjs` changes each part of Home Assistant's world and checks exactly who is told and that
+nothing edited here is lost.
 
 `tests/model/hm-ui-session.test.mjs` saves from several devices over a stand-in server that keeps the rules of
 app-home.md, all in memory: the round trip of the demo home, the smallest and a home at the size limits; simultaneous
-saves; lost answers; drafts. `tests/hm-ui/drafts.browser.spec.mjs` checks the drafts in a real browser.
+saves; lost answers; drafts. `tests/model/hm-ui-design-session.test.mjs` does the same with controls and their designs,
+over a stand-in that keeps the rules of `control_revision.py`. `tests/hm-ui/drafts.browser.spec.mjs` checks the drafts
+in a real browser.
 
 `tests/model/hm-ui-model.test.mjs` runs over the demo home and its Home Assistant, with a stub
 product, a seeded random and an invented equipment list:

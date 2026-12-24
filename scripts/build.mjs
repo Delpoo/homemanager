@@ -184,6 +184,7 @@ await build({
     'src/hm-ui/model/schema.ts',
     'src/hm-ui/model/model.ts',
     'src/hm-ui/model/session.ts',
+    'src/hm-ui/model/test-entry.ts',
   ],
   outbase: 'src',
   outdir: '.work',

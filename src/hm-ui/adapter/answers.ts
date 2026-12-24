@@ -108,6 +108,8 @@ export function toControls(answer: unknown): Record<string, WorldControl> {
       pieces: rows(c.layout ?? [], 'layout')
         .filter(p => p.type !== 'canvas')
         .map(p => text(p.id)),
+      // A save of the control sends it back as `expected_updated_at` (docs/app-home.md).
+      updatedAt: text(c.updated_at) || null,
     };
   }
   return out;
