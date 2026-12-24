@@ -1,9 +1,16 @@
 """Timers: «in 30 minutes, turn the air off».
 
-A timer is one Home Assistant action on one entity, run once at a set moment. It lives here and not
-in the browser, so it keeps going with the app closed, and it is saved, so a restart does not lose it.
-One missed while Home Assistant was off runs when it is back, unless it is more than 15 minutes late.
-The action runs with the context of the person who started it, so Home Assistant checks their rights.
+A timer is one thing done once at a set moment. It lives here and not in the browser, so it keeps going
+with the app closed, and it is saved, so a restart does not lose it. One missed while Home Assistant was
+off runs when it is back, unless it is more than 15 minutes late. It runs with the context of the person
+who started it, so Home Assistant checks their rights. It is either
+
+- a Home Assistant action on one entity: `{entity_id, service, data, minutes}`, or
+- a button of a control, for a symbol of a home (docs/app-schema.md, «How a timer presses a button»):
+  `{control, button, when?, home, symbol, minutes}`. It is pressed through `HmControls.async_press`, as
+  `remotes/press` does, so an RF button with a part role (no `button.*` entity) is pressed too. With
+  `when` (`off` or `on`) it is pressed only if the symbol's state (state_source.py) is that when the timer
+  fires; an unknown state presses nothing. If the home or the symbol is gone by then, nothing is pressed.
 """
 from __future__ import annotations
 
@@ -19,14 +26,17 @@ from uuid import uuid4
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
+from homeassistant.components.websocket_api import messages
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from .app_validation import SYMBOL_ID
 from .const import DOMAIN
 from .errors import ModelError
+from .model import validate_home_id
 from .remotes import _IrStore
 
 DATA_TIMERS = "homemanager_timers"
@@ -38,12 +48,48 @@ _ENTITY = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+\Z")
 _SERVICE = re.compile(r"[a-z0-9_]+\Z")
 # The values an action may carry, the same ones the automations editor offers.
 _DATA_KEYS = frozenset({"brightness_pct", "percentage", "position", "volume_level", "temperature", "hvac_mode"})
+# A control id (controls.py) and a button id (rf_model.ID), as docs/app-schema.md writes them.
+_CONTROL = re.compile(r"(?:rf|ir|hm):[a-z0-9][a-z0-9_-]{0,63}\Z")
+_BUTTON = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}\Z")
+SERVICE_KEYS = ("id", "entity_id", "service", "data", "minutes", "end")
+BUTTON_KEYS = ("id", "control", "button", "when", "home", "symbol", "minutes", "end")
+# Where state_source.py and controls.py keep their managers (read when a timer fires).
+_DATA_STATE_SOURCE = "homemanager_state_source"
+_DATA_CONTROLS = f"{DOMAIN}_controls"
+
+
+def _minutes(minutes: Any) -> int:
+    if type(minutes) is not int or not 1 <= minutes <= MAX_MINUTES:
+        raise ModelError("invalid_timer", "choose between 1 minute and 24 hours")
+    return minutes
+
+
+def button_input(raw: dict[str, Any]) -> dict[str, Any]:
+    """A timer that presses a button of a symbol's control, perhaps only if the symbol is off or on."""
+    control, button, when = raw.get("control"), raw.get("button"), raw.get("when")
+    if not isinstance(control, str) or not _CONTROL.fullmatch(control):
+        raise ModelError("invalid_timer", "select a control")
+    if not isinstance(button, str) or not _BUTTON.fullmatch(button):
+        raise ModelError("invalid_timer", "select a button")
+    if when not in (None, "off", "on"):
+        raise ModelError("invalid_timer", "press only when it is off or on")
+    try:
+        home = validate_home_id(raw.get("home"))
+    except ModelError:
+        raise ModelError("invalid_timer", "select a home") from None
+    symbol = raw.get("symbol")
+    if not isinstance(symbol, str) or not SYMBOL_ID.fullmatch(symbol):
+        raise ModelError("invalid_timer", "select a symbol")
+    return {"control": control, "button": button, "when": when, "home": home, "symbol": symbol, "minutes": _minutes(raw.get("minutes"))}
 
 
 def timer_input(raw: Any) -> dict[str, Any]:
-    """What a new timer may ask for: an entity, one of its own domain's actions, a value or two, and when."""
+    """What a new timer may ask for: an entity, one of its own domain's actions, a value or two, and when;
+    or a symbol's button (`button_input`)."""
     if not isinstance(raw, dict):
         raise ModelError("invalid_timer", "send a timer")
+    if "control" in raw:
+        return button_input(raw)
     entity_id, service, data, minutes = raw.get("entity_id"), raw.get("service"), raw.get("data", {}), raw.get("minutes")
     if not isinstance(entity_id, str) or not _ENTITY.fullmatch(entity_id) or len(entity_id) > 255:
         raise ModelError("invalid_timer", "select a device")
@@ -57,9 +103,15 @@ def timer_input(raw: Any) -> dict[str, Any]:
         or (isinstance(value, str) and len(value) > 40) for key, value in data.items()
     ):
         raise ModelError("invalid_timer", "the value is not one a timer can send")
-    if type(minutes) is not int or not 1 <= minutes <= MAX_MINUTES:
-        raise ModelError("invalid_timer", "choose between 1 minute and 24 hours")
-    return {"entity_id": entity_id, "service": service, "data": dict(data), "minutes": minutes}
+    return {"entity_id": entity_id, "service": service, "data": dict(data), "minutes": _minutes(minutes)}
+
+
+def _public(item: dict[str, Any]) -> dict[str, Any]:
+    return {key: item[key] for key in (BUTTON_KEYS if "control" in item else SERVICE_KEYS)}
+
+
+def _label(item: dict[str, Any]) -> str:
+    return f"{item['control']} {item['button']}" if "control" in item else item["entity_id"]
 
 
 def _stored(ident: str, item: Any) -> dict[str, Any]:
@@ -111,7 +163,7 @@ class Timers:
             elif now - end <= LATE_GRACE:
                 self.hass.async_create_task(self._async_due(ident, now))
             else:
-                _LOGGER.info("HomeManager timer for %s was too late after a restart and was dropped", item["entity_id"])
+                _LOGGER.info("HomeManager timer for %s was too late after a restart and was dropped", _label(item))
                 await self._async_forget(ident)
 
     async def async_close(self) -> None:
@@ -126,8 +178,7 @@ class Timers:
             self.writable = False
 
     def public(self) -> list[dict[str, Any]]:
-        return [{key: item[key] for key in ("id", "entity_id", "service", "data", "minutes", "end")}
-                for item in sorted(self.items.values(), key=lambda item: item["end"])]
+        return [_public(item) for item in sorted(self.items.values(), key=lambda item: item["end"])]
 
     @callback
     def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -147,13 +198,38 @@ class Timers:
     def _schedule(self, ident: str, end: datetime) -> None:
         self.cancels[ident] = async_track_point_in_utc_time(self.hass, partial(self._async_due, ident), end)
 
-    async def async_start(self, raw: Any, user_id: str | None) -> dict[str, Any]:
-        item = timer_input(raw)
+    def _symbol(self, home_id: str, symbol_id: str) -> dict[str, Any] | None:
+        """The symbol as its home has it now, or None when the home or the symbol is gone."""
+        home = getattr(self.hass.data.get(DOMAIN), "app", None)
+        found = home.homes.get(home_id) if home is not None else None
+        return next((symbol for symbol in found.document["symbols"] if symbol["id"] == symbol_id), None) if found else None
+
+    def _check_button(self, item: dict[str, Any]) -> None:
+        symbol = self._symbol(item["home"], item["symbol"])
+        if symbol is None:
+            raise ModelError("invalid_timer", "that symbol is not in that home")
+        if item["control"] not in symbol["controls"]:
+            raise ModelError("invalid_timer", "that control is not one of the symbol's")
+        controls = self.hass.data.get(_DATA_CONTROLS)
+        if controls is None:
+            raise ModelError("not_loaded", "the HomeManager integration is not loaded")
+        buttons = controls.control(item["control"])["buttons"]
+        if not any(row["id"] == item["button"] and row["has_signal"] is True for row in buttons):
+            raise ModelError("invalid_timer", "that button cannot be sent")
+
+    def _check_service(self, item: dict[str, Any]) -> None:
         domain = item["entity_id"].split(".")[0]
         if self.hass.states.get(item["entity_id"]) is None:
             raise ModelError("invalid_timer", "that device is not in Home Assistant")
         if not self.hass.services.has_service(domain, item["service"]):
             raise ModelError("invalid_timer", "Home Assistant has no such action for that device")
+
+    async def async_start(self, raw: Any, user_id: str | None) -> dict[str, Any]:
+        item = timer_input(raw)
+        if "control" in item:
+            self._check_button(item)
+        else:
+            self._check_service(item)
         end = dt_util.utcnow() + timedelta(minutes=item["minutes"])
         record = {"id": uuid4().hex[:12], **item, "end": end.isoformat(), "user_id": user_id}
         async with self.lock:
@@ -162,7 +238,7 @@ class Timers:
             await self._save({**self.items, record["id"]: record})
         self._schedule(record["id"], end)
         self._changed()
-        return {key: record[key] for key in ("id", "entity_id", "service", "data", "minutes", "end")}
+        return _public(record)
 
     async def async_cancel(self, ident: str) -> None:
         if ident not in self.items:
@@ -187,6 +263,9 @@ class Timers:
         if item is None:
             return
         await self._async_forget(ident)
+        if "control" in item:
+            await self._async_press(item)
+            return
         domain = item["entity_id"].split(".")[0]
         try:
             await self.hass.services.async_call(
@@ -195,6 +274,25 @@ class Timers:
             )
         except Exception as error:  # noqa: BLE001 - a timer must never stop the others
             _LOGGER.warning("HomeManager timer could not run %s.%s on %s: %s", domain, item["service"], item["entity_id"], error)
+
+    async def _async_press(self, item: dict[str, Any]) -> None:
+        """Presses the button, unless its symbol is gone or (with `when`) not off or on as it asks."""
+        if self._symbol(item["home"], item["symbol"]) is None:
+            _LOGGER.info("HomeManager timer pressed nothing: its home or symbol no longer exists")
+            return
+        if item["when"] is not None:
+            sources = self.hass.data.get(_DATA_STATE_SOURCE)
+            state = sources.state(item["home"], item["symbol"]) if sources is not None else None
+            if state != item["when"]:
+                _LOGGER.debug("HomeManager timer pressed nothing: the device is %s, not %s", state or "unknown", item["when"])
+                return
+        controls = self.hass.data.get(_DATA_CONTROLS)
+        try:
+            if controls is None:
+                raise ModelError("not_loaded", "the HomeManager integration is not loaded")
+            await controls.async_press(item["control"], item["button"], Context(user_id=item["user_id"]))
+        except Exception as error:  # noqa: BLE001 - a timer must never stop the others
+            _LOGGER.warning("HomeManager timer could not press %s: %s", _label(item), error)
 
 
 def _timers(hass: HomeAssistant, connection: websocket_api.ActiveConnection) -> Timers:
@@ -235,18 +333,47 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     push()
 
 
-@websocket_api.websocket_command({
+_SERVICE_START = {
     vol.Required("type"): "homemanager/timers/start",
     vol.Required("entity_id"): str,
     vol.Required("service"): str,
     vol.Optional("data"): dict,
     vol.Required("minutes"): int,
+}
+_BUTTON_START = {
+    vol.Required("type"): "homemanager/timers/start",
+    vol.Required("control"): str,
+    vol.Required("button"): str,
+    vol.Optional("when"): vol.In(["off", "on"]),
+    vol.Required("home"): str,
+    vol.Required("symbol"): str,
+    vol.Required("minutes"): int,
+}
+# Each shape checked as the decorator checks a command's own schema, so a message of today's shape gets
+# exactly today's answers.
+_SHAPES = {False: messages.BASE_COMMAND_MESSAGE_SCHEMA.extend(_SERVICE_START), True: messages.BASE_COMMAND_MESSAGE_SCHEMA.extend(_BUTTON_START)}
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/timers/start",
+    vol.Optional("entity_id"): str,
+    vol.Optional("service"): str,
+    vol.Optional("data"): dict,
+    vol.Required("minutes"): int,
+    **{vol.Optional(key): object for key in ("control", "button", "when", "home", "symbol")},
 })
 @websocket_api.async_response
 async def ws_start(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """`{entity_id, service, data?, minutes}` or `{control, button, when?, home, symbol, minutes}`."""
+    try:
+        _SHAPES["control" in msg](msg)
+    except vol.Invalid as error:
+        connection.async_handle_exception(msg, error)
+        return
+    keys = ("control", "button", "when", "home", "symbol", "minutes") if "control" in msg else ("entity_id", "service", "data", "minutes")
     try:
         manager = _timers(hass, connection)
-        timer = await manager.async_start({key: msg[key] for key in ("entity_id", "service", "data", "minutes") if key in msg},
+        timer = await manager.async_start({key: msg[key] for key in keys if key in msg},
                                           connection.user.id if connection.user else None)
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))

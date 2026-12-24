@@ -32,5 +32,51 @@
     "error": {
       "invalid_viewers": "Select active Home Assistant accounts."
     }
+  },
+  "services": {
+    "raise_alert": {
+      "name": "Raise an alert",
+      "description": "Shows an alert in HomeManager's Now, as its own alerts, until it is cleared or dismissed.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "What the alert says (1-80 characters)."
+        },
+        "severity": {
+          "name": "Severity",
+          "description": "info, warn or crit."
+        },
+        "home": {
+          "name": "Home",
+          "description": "The home's id; left out, every home."
+        },
+        "symbol": {
+          "name": "Symbol",
+          "description": "The id of the symbol the alert shows on; left out, none."
+        },
+        "alert_id": {
+          "name": "Alert id",
+          "description": "Raising again with the same id updates the alert; left out, made from the name."
+        },
+        "notify": {
+          "name": "Notify",
+          "description": "Also send it to the home's phones."
+        }
+      }
+    },
+    "clear_alert": {
+      "name": "Clear an alert",
+      "description": "Ends an alert raised with homemanager.raise_alert.",
+      "fields": {
+        "alert_id": {
+          "name": "Alert id",
+          "description": "The id it was raised with."
+        },
+        "home": {
+          "name": "Home",
+          "description": "The home's id; left out, every home."
+        }
+      }
+    }
   }
 }

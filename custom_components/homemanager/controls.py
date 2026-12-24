@@ -260,6 +260,8 @@ class HmControls:
         self.writable = True
         self.lock = asyncio.Lock()
         self.listeners: set[Callable[[], None]] = set()
+        # Told of each button sent by `async_press` (control id, button id): state_source.py assumes from it.
+        self.press_listeners: set[Callable[[str, str], None]] = set()
 
     async def async_load(self) -> None:
         """Unreadable data never stops HomeManager: its controls are left out and it is not written."""
@@ -426,7 +428,17 @@ class HmControls:
 
     async def async_press(self, control_id: str, button_id: str, context: Context) -> dict[str, Any]:
         """Presses a button of any control. IR and RF go through today's `remotes/ir/press` and `rf/press`
-        paths; a Home Assistant button runs its action with the context of whoever pressed it."""
+        paths; a Home Assistant button runs its action with the context of whoever pressed it. Once it is
+        sent, `press_listeners` hear of it."""
+        sent = await self._async_press(control_id, button_id, context)
+        for listener in tuple(self.press_listeners):
+            try:
+                listener(control_id, button_id)
+            except Exception:  # noqa: BLE001 - a listener never fails a press that was sent
+                _LOGGER.exception("A HomeManager press listener failed")
+        return sent
+
+    async def _async_press(self, control_id: str, button_id: str, context: Context) -> dict[str, Any]:
         source, ident, record = self._backing(control_id)
         if source == "rf":
             remote = self._rf.library.get(ident)
