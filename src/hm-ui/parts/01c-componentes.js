@@ -268,6 +268,7 @@ const homeSession = () => {
   if (session && session !== HOME_HEARD) {
     HOME_HEARD = session;
     session.subscribe(paintSoon19);
+    hmRecover20();
   }
   return session;
 };

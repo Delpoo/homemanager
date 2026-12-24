@@ -330,7 +330,51 @@ function alertsPop20() {
   });
 }
 
+async function homeRecover20() {
+  const session = homeSession();
+  const draft = session && (await session.recoverable());
+  if (!draft || !document.querySelector('.top')) return;
+  const when = new Date(draft.at).toLocaleString(lang === 'en' ? 'en' : 'es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  hmDialog19({
+    icon: 'clock',
+    title: L19('Quedaron cambios sin guardar', 'There are unsaved changes'),
+    text: when,
+    list: [...new Set(draft.changes.map(changeName19))],
+    buttons: [
+      [
+        L19('Descartar', 'Discard'),
+        'danger',
+        () => {
+          session.forget();
+          ptoast(L19('Cambios descartados', 'Changes discarded'));
+        },
+      ],
+      [
+        L19('Recuperar', 'Recover'),
+        'pri',
+        () => {
+          session.recover();
+          const parts = draft.changes.map(x => x.part);
+          const sym = draft.changes.find(x => x.part === 'symbol' && homeModel().symbol(x.id));
+          if (sym) storeSymbol(sym.id);
+          go(sym ? 'ficha' : parts.every(x => x === 'panel') ? 'paneles' : 'ajustes');
+        },
+      ],
+    ],
+  });
+}
+
 function hmRecover20() {
+  if (env.join) {
+    homeRecover20();
+    return;
+  }
   hmDialog19({
     icon: 'clock',
     title: L19('Quedaron cambios sin guardar', 'There are unsaved changes'),

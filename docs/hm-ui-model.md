@@ -779,7 +779,7 @@ initial view, background and areas (`homePut`). «Guardar» calls `save()`, «De
 marks and lists come from `dirty()` and `changes()`. Paneles writes its blocks as they change (`panelsToHome22`, by `homeWithPanels22`), and drops its copy
 when another version of the home is put in place. One save stores the whole home. While it is on its way both buttons
 are off. When a save does not finish, `cannotSave19` says why in one line: a conflict offers «Ver lo nuevo»
-and «Guardar igual», a deleted home «Guardar igual», and closing the question changes nothing. The Editor's own save stays the mockup's and says that the server does not have the control yet.
+and «Guardar igual», a deleted home «Guardar igual», and closing the question changes nothing. On opening, `hmRecover20` offers the draft an earlier visit left. The Editor's own save stays the mockup's and says that the server does not have the control yet.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
 clicks: a change that is undone by hand is no change. Both sides are compared as the server stores them (defaults filled

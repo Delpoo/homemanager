@@ -401,3 +401,73 @@ for (const fate of ['cut', 'lost'])
     expect((await server(page)).revision).toBe(2);
     expect(errors).toEqual([]);
   });
+
+/** A visit that leaves changes without saving them; the draft is written one second after the last one. */
+async function leaveUnsaved(page) {
+  const { root, errors } = await open(page, { drafts: true });
+  await expect(dialog(root)).toHaveCount(0);
+  await (await openFicha(root)).fill('Reading corner AC');
+  const kept = () =>
+    page.evaluate(async id => {
+      const { browserDrafts } = await import('/.work/hm-ui/test-entry.js');
+      return (await browserDrafts('u1').read(id))?.document.symbols.map(s => s.name) ?? [];
+    }, world.home.id);
+  await expect.poll(kept).toContain('Reading corner AC');
+  expect((await server(page)).revision).toBe(1);
+  expect(errors).toEqual([]);
+  return kept;
+}
+
+test('what was left unsaved is offered on opening, and saved once it is recovered', async ({ page }) => {
+  await leaveUnsaved(page);
+  const { root, errors } = await open(page, { drafts: true });
+  await says(root, 'There are unsaved changes');
+  await expect(dialog(root).locator('li')).toHaveText(['Sheet · Reading corner AC']);
+  await answer(root, 'Recover');
+  await expect(root.getByRole('textbox', { name: 'Device name' })).toHaveValue('Reading corner AC');
+  await expect(bar(root).changes.locator('b')).toHaveText('1');
+  expect((await symbolAt(page, AC.id)).name).toBe(AC.name);
+  await bar(root).save.click();
+  await expect.poll(async () => (await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+  expect(errors).toEqual([]);
+});
+
+test('closing the offer keeps the draft; «Discard» removes it', async ({ page }) => {
+  const kept = await leaveUnsaved(page);
+  let { root } = await open(page, { drafts: true });
+  await says(root, 'There are unsaved changes');
+  await page.keyboard.press('Escape');
+  await expect(dialog(root)).toHaveCount(0);
+  expect(await kept()).toContain('Reading corner AC');
+  ({ root } = await open(page, { drafts: true }));
+  await answer(root, 'Discard');
+  await expect.poll(kept).toEqual([]);
+  await openFicha(root);
+  await expect(bar(root).changes).toBeHidden();
+  ({ root } = await open(page, { drafts: true }));
+  await openFicha(root);
+  await expect(dialog(root)).toHaveCount(0);
+});
+
+test('a draft older than another device’s save asks before it goes over it', async ({ page }) => {
+  await leaveUnsaved(page);
+  const errors = await openPage(page);
+  await page.evaluate(
+    async ([o, id]) => {
+      const { StandInServer } = await import('/tests/browser/fixtures/hm-ui-server.js');
+      window.hm.server = new StandInServer(o.world, '1.2.3');
+      window.hm.server.edit(d => (d.symbols.find(s => s.id === id).name = 'From the tablet'));
+      await window.hm.openSaved(o);
+    },
+    [{ world, drafts: true }, AC.id],
+  );
+  const root = page.locator('homemanager-test').first();
+  await answer(root, 'Recover');
+  await bar(root).save.click();
+  await says(root, 'Another device saved first');
+  expect((await symbolAt(page, AC.id)).name).toBe('From the tablet');
+  await answer(root, 'See the new one');
+  await expect(root.getByRole('textbox', { name: 'Device name' })).toHaveValue('From the tablet');
+  expect((await server(page)).revision).toBe(2);
+  expect(errors).toEqual([]);
+});
