@@ -66,7 +66,14 @@ El programa nuevo ve todos los controles en una sola lista. Cada control tiene u
 - `ha`: cada botón ejecuta una acción de Home Assistant (`service`, `target`, `data`). Al guardar se comprueba que la acción exista, que lo nombrado en el objetivo exista y que la acción acepte el objetivo y los datos. Los datos no admiten plantillas. La acción se ejecuta con el contexto de quien pulsa, así que Home Assistant aplica los permisos de esa persona.
 - `none`: botones de una plantilla todavía sin señal. Aprender uno por IR o RF convierte el control en un control IR o RF con su mismo `hm:<id>`. Los demás botones esperan en el lienzo del diseño (`wanted`).
 
-Estos controles propios se guardan en `.storage/homemanager.controls`. Todo control lleva `updated_at`. Al guardar se puede enviar `expected_updated_at` con el valor leído. Si el control cambió mientras tanto, la respuesta es `revision_conflict` y no se guarda nada. Sin ese campo, cada guardado se comporta como antes. También lo aceptan `rf/remote/save`, `rf/parts/save`, `rf/layout/save`, `remotes/ir/remote/edit`, `remotes/ir/button/edit` y `remotes/absolute`, que entonces devuelven el `updated_at` nuevo.
+Estos controles propios se guardan en `.storage/homemanager.controls`. Todo control lleva `updated_at`. Al guardar se puede enviar `expected_updated_at` con el valor leído. Si el control cambió mientras tanto, la respuesta es `revision_conflict` y no se guarda nada. Sin ese campo, cada guardado se comporta como antes. También lo aceptan `rf/remote/save`, `rf/remote/delete`, `rf/button/save`, `rf/button/delete`, `rf/parts/save`, `rf/layout/save`, `remotes/ir/remote/edit`, `remotes/ir/button/edit`, `remotes/control/parts/save` y `remotes/absolute`, que entonces devuelven el `updated_at` nuevo, salvo cuando el control se borró.
+
+El mensaje de un `revision_conflict` es `updated_at:` seguido del valor que el control tiene ahora. `updated_at:null` dice que no hay ninguno con el que comparar:
+
+- **El control ya no existe.** Alguien lo borró después de leerlo. Es el caso habitual, igual para RF, IR y los controles propios. Reintentar con otro valor no sirve: hay que volver a leer la lista y, si se quiere conservar lo editado, guardarlo como un control nuevo.
+- **El control existe y nunca tuvo `updated_at`.** Se guardó antes de que existieran las revisiones, no cambió desde entonces y se envió un valor que nunca tuvo. Volver a leerlo da `null`, y ése es el valor que hay que enviar.
+
+Enviar `expected_updated_at: null` significa «lo leí sin `updated_at`». Sólo `rf/remote/save` con un `remote_id` propio lo toma además como «lo estoy creando», salvo que ese identificador sea de un control RF antiguo que se leía con `null` y después cambió o se borró: entonces es un conflicto y no se crea nada. Para crear a propósito un control con ese identificador, no envíes `expected_updated_at`. Un control IR antiguo leído con `null` y borrado después responde `remote_not_found`, porque sus comandos nunca crean.
 
 | Comando | Permiso | Resultado |
 | --- | --- | --- |
