@@ -434,16 +434,16 @@ test('each edit on the screen changes its own field of the document', async ({ p
     b => (b.shortcuts[1].minutes = 25),
   );
   await edit(
-    'the same device again',
-    't-timers',
-    () => choose(root, 'Device', /Lounge AC/),
-    () => {},
-  );
-  await edit(
     'what a timer does',
     't-timers',
     () => choose(root, 'What it does', /Cool/),
     b => (b.shortcuts[1].action.key = 'cool'),
+  );
+  await edit(
+    'the same device again',
+    't-timers',
+    () => choose(root, 'Device', /Lounge AC/),
+    () => {},
   );
   await edit(
     'one timer less',
