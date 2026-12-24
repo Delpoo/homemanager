@@ -1627,6 +1627,8 @@ button {
 :is(.f2, .u2, .v15) .preview .sym-badge {
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 :is(.f2, .u2, .v15) .target {
   position: absolute;
@@ -2307,6 +2309,8 @@ button {
 :is(.f2, .u2, .v15) .pctl.edit {
   cursor: grab;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 :is(.f2, .u2, .v15) .pctl.edit:hover {
   outline: 2px dashed #c77700;

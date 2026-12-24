@@ -18,18 +18,10 @@ async function start(page, world, screen, door) {
   await page.evaluate(w => window.hm.open(w ? { world: w } : {}), world);
   await page.waitForFunction(() => window.hm.root(0).querySelector('#root')?.children.length > 0);
   await page.evaluate(s => window.hm.api().tab(s), screen);
-  if (door) {
-    const sel = screen === 'paneles' ? '.pan19 .ppick .ep-cur' : '.nbrow';
-    await page.evaluate(
-      ([sel, door, panels]) => {
-        const r = window.hm.root();
-        if (panels) r.querySelector('#root ' + sel).click();
-        const pick = panels ? '#root .pan19 .pptile' : '#root ' + sel;
-        [...r.querySelectorAll(pick)].find(e => e.textContent.includes(door)).click();
-      },
-      [sel, door, screen === 'paneles'],
-    );
-  }
+  if (door && screen === 'paneles') {
+    await page.locator('homemanager-test .pan19 .ppick .ep-cur').click();
+    await page.locator('homemanager-test .pan19 .pptile', { hasText: door }).click();
+  } else if (door) await page.locator('homemanager-test .nbrow', { hasText: door }).first().click();
   await page.waitForTimeout(100);
   return page.evaluate(() => window.hm.api().navDepth());
 }
