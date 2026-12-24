@@ -378,7 +378,7 @@ const actOther20 = v => {
 function ActPick20({ value, onChange }) {
   const [open, setOpen] = useState(false);
   const acts = acts20();
-  const cur = acts.find(a => a[0] === value) || actOther20(value);
+  const cur = acts.find(a => a[0] === value) || (value ? actOther20(value) : acts[0]) || ['', '', ['', '']];
   const groups = [
     [T('Escenas', 'Scenes'), 'scene:'],
     [T('Automatizaciones', 'Automations'), 'auto:'],
