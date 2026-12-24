@@ -40,6 +40,7 @@ from .remote_resources_websocket import async_register as async_register_resourc
 from .rf import RfManager
 from .rf_websocket import DATA_RF, async_register as async_register_rf
 from .state_source import DATA_STATE_SOURCE, StateSources, async_register as async_register_state
+from . import sending
 from .store import HomeManagerStore
 from .timers import DATA_TIMERS, Timers, async_register as async_register_timers
 from .websocket import async_register
@@ -90,6 +91,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await alerts.async_load()
     hass.data[DATA_ALERTS] = alerts
     async_setup_alert_services(hass)
+    # Stage 5: «Did it respond?», the backup emitter and windows to a percentage (sending.py).
+    await sending.async_setup(hass, rf, remotes, ir, controls)
     async_register(hass)
     async_register_rf(hass)
     async_register_ir(hass)
@@ -110,6 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    await sending.async_unload(hass, hass.data.get(DATA_RF), hass.data.get(DATA_IR))
     frontend.async_remove_panel(hass, PANEL_URL_PATH, warn_if_unknown=False)
     if url := hass.data.pop(f"{DOMAIN}_module_url", None):
         frontend.remove_extra_js_url(hass, url)

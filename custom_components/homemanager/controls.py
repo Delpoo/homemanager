@@ -318,7 +318,8 @@ class HmControls:
         return (device.name_by_user or device.name or node) if device else node
 
     def _ir_name(self, emitter: str | None) -> str | None:
-        return next((row["name"] for row in self._ir.devices()["emitters"] if row["id"] == emitter), None)
+        # A disconnected emitter keeps its name (ir_proxy lists it offline).
+        return next((row["name"] for row in self._ir.devices(offline=True)["emitters"] if row["id"] == emitter), None)
 
     @staticmethod
     def _row(button_id: str, name: str, icon: str | None, fn: str | None, has_signal: bool,
@@ -444,15 +445,15 @@ class HmControls:
             remote = self._rf.library.get(ident)
             if button_id not in remote.buttons:
                 self._no_signal(remote.layout, button_id)
-            await self._rf.async_press(ident, button_id)
-            return {"result": "sent", "via": "rf", "emitter": self._rf_name(remote.transmitter)}
+            sent = await self._rf.async_press(ident, button_id)
+            return self._sent("rf", self._rf_name(remote.transmitter), sent, self._rf_name)
         if source == "ir":
             remote = self._library.ir_remote(ident)
             if (button := remote.buttons.get(button_id)) is None:
                 self._no_signal(remote.layout, button_id)
             emitter = self._ir_name(button.emitter or remote.emitter)
-            self._ir.press(ident, button_id)
-            return {"result": "sent", "via": "ir", "emitter": emitter}
+            sent = self._ir.press(ident, button_id)
+            return self._sent("ir", emitter, sent, self._ir_name)
         assert record is not None
         if (button := record["buttons"].get(button_id)) is None:
             raise ModelError("button_not_found", "unknown button")
@@ -460,6 +461,17 @@ class HmControls:
             raise ModelError("no_signal", "this button has no signal or action yet")
         await self._run(button, context)
         return {"result": "sent", "via": "ha", "emitter": None}
+
+    @staticmethod
+    def _sent(via: str, emitter: str | None, sent: dict[str, Any], name: Callable[[str], str | None]) -> dict[str, Any]:
+        """`{result, via, emitter}`; when the control's backup emitter sent it (send_settings.py), `emitter` is
+        the backup's name and `backup` says which and why (`unavailable` or `failed`)."""
+        if "backup" not in sent:
+            return {"result": "sent", "via": via, "emitter": emitter}
+        backup = sent["backup"]
+        named = name(backup["emitter"])
+        return {"result": "sent", "via": via, "emitter": named,
+                "backup": {"emitter": backup["emitter"], "name": named, "reason": backup["reason"]}}
 
     @staticmethod
     def _no_signal(layout: Any, button_id: str) -> None:

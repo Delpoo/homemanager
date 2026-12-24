@@ -9,6 +9,7 @@ import secrets
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT
@@ -46,9 +47,23 @@ class IrManager:
         self._candidates: dict[str, _Candidate] = {}
         self._save_lock = asyncio.Lock()
         self._diagnostic_receivers: set[str] = set()
+        # Stage 5 (send_settings.py, responses.py): the backup emitter of a remote, and what follows a press
+        # (the «Did it respond?» check), called with ("ir", remote id, button id, when the send began).
+        self.backup_for: Callable[[str, str], str | None] | None = None
+        self.on_pressed: Callable[[str, str, str, float], None] | None = None
 
-    def devices(self) -> dict[str, Any]:
-        return self._proxy.devices()
+    def devices(self, *, offline: bool = False) -> dict[str, Any]:
+        """The emitters and receivers that can be used now. With `offline` (the devices list), also those of
+        a disconnected node, marked `online: false`; the others are listed as before."""
+        if not offline:
+            return self._proxy.devices()
+        online, away = self._proxy.devices(), self._proxy.offline_devices()
+        return {kind: sorted([*online[kind], *({**row, "online": False} for row in away[kind])],
+                             key=lambda row: (str(row["name"]).casefold(), row["id"]))
+                for kind in ("receivers", "emitters")}
+
+    def emitter_online(self, emitter_id: str) -> bool:
+        return self._proxy.emitter_online(emitter_id)
 
     def _forget_candidate(self, candidate_id: str) -> None:
         if candidate := self._candidates.pop(candidate_id, None):
@@ -231,12 +246,32 @@ class IrManager:
                 "carrier_hz": button.signal.carrier_hz, "carrier_source": button.signal.carrier_source}
                 for button_id, button in remote.buttons.items()}}
 
-    def press(self, remote_id: str, button_id: str) -> dict[str, str]:
+    def press(self, remote_id: str, button_id: str, *, check: bool = True) -> dict[str, Any]:
+        """Every press of an IR button comes here: the websocket, the button entities (so automations and
+        timers) and the controls. Answers `{"result": "sent"}`, with `backup: {emitter, reason}` when the
+        control's backup emitter sent it because the main one is offline (`unavailable`) or its send failed
+        (`failed`). Then, unless `check` is false, the «Did it respond?» check starts (responses.py)."""
         remote = self._library.ir_remote(remote_id)
         if (button := remote.buttons.get(button_id)) is None:
             raise ModelError("button_not_found", "unknown infrared button")
-        self._proxy.send(button.emitter or remote.emitter, button.signal)
-        return {"result": "sent"}
+        main = button.emitter or remote.emitter
+        backup = self.backup_for("ir", remote_id) if self.backup_for else None
+        began = dt_util.utcnow().timestamp()
+        result: dict[str, Any] = {"result": "sent"}
+        if backup is not None and backup != main and not self._proxy.emitter_online(main):
+            self._proxy.send(backup, button.signal)
+            result["backup"] = {"emitter": backup, "reason": "unavailable"}
+        else:
+            try:
+                self._proxy.send(main, button.signal)
+            except ModelError as error:
+                if backup is None or backup == main or error.code != "ir_emitter_unavailable":
+                    raise
+                self._proxy.send(backup, button.signal)
+                result["backup"] = {"emitter": backup, "reason": "failed"}
+        if check and self.on_pressed is not None:
+            self.on_pressed("ir", remote_id, button_id, began)
+        return result
 
     def send_signal(self, emitter: str, signal: IrSignal) -> None:
         self._proxy.send(emitter, signal)

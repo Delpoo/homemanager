@@ -75,7 +75,7 @@ def _result(connection: websocket_api.ActiveConnection, msg_id: int, work: Calla
 @websocket_api.websocket_command({vol.Required("type"): "homemanager/remotes/ir/devices"})
 @callback
 def ws_devices(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    _result(connection, msg["id"], lambda: _manager(hass).devices())
+    _result(connection, msg["id"], lambda: _manager(hass).devices(offline=True))
 
 
 @websocket_api.require_admin
