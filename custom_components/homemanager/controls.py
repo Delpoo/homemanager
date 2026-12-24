@@ -452,12 +452,15 @@ class HmControls:
         paths; a Home Assistant button runs its action with the context of whoever pressed it. Once it is
         sent, `press_listeners` hear of it."""
         sent = await self._async_press(control_id, button_id, context)
+        self._tell_pressed(control_id, button_id)
+        return sent
+
+    def _tell_pressed(self, control_id: str, button_id: str) -> None:
         for listener in tuple(self.press_listeners):
             try:
                 listener(control_id, button_id)
             except Exception:  # noqa: BLE001 - a listener never fails a press that was sent
                 _LOGGER.exception("A HomeManager press listener failed")
-        return sent
 
     async def _async_press(self, control_id: str, button_id: str, context: Context) -> dict[str, Any]:
         source, ident, record = self._backing(control_id)
@@ -602,12 +605,14 @@ class HmControls:
                 "services": [f"climate.{service}" for service, _ in calls]}
 
     async def async_press_entity(self, ident: str, button_id: str, context: Context | None) -> None:
-        """A `button` entity of a Home Assistant control (button.py): the caller's context goes on."""
+        """A `button` entity of a Home Assistant control (button.py): the caller's context goes on, and
+        `press_listeners` hear of it as of a press through `async_press`."""
         record = self._record_of(ident)
         button = record["buttons"].get(button_id) if record["how"] == "ha" else None
         if button is None or "service" not in button:
             raise ModelError("no_signal", "this button has no action")
         await self._run(button, context)
+        self._tell_pressed(control_key("hm", ident), button_id)
 
     # Saving -------------------------------------------------------------
 

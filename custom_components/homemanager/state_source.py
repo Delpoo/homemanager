@@ -8,9 +8,22 @@ Alerts (alerts.py), timers that press a button only when needed (timers.py) and 
 - `measured`: on once the power sensor has stayed above the threshold (W, default 10) for 10 s, off as soon as it
   is not above it, unknown while the sensor gives no number. Exactly the threshold is not above it;
 - `sendOnly`: assumed from the last thing HomeManager sent for the symbol, as an RF entity's assumed state
-  (`rf/assume`): a button of one of its controls sent by `HmControls.async_press` (`remotes/press`, timers), a
-  turn on, off or toggle of its main entity, or a correction (`homemanager/state/assume`). It is saved, so it
-  survives a restart; a toggle from an unknown state leaves it unknown.
+  (`rf/assume`), or a correction (`homemanager/state/assume`). It is saved, so it survives a restart; a toggle
+  from an unknown state leaves it unknown. What was sent is heard once, where it happens:
+  - every RF and IR press and every full-state send of an air (SIGNAL_PRESSED, rf_model.py), whatever pressed
+    it: `remotes/press`, `rf/press`, timers, the remotes' Home Assistant `button`, fan and light entities (so
+    automations). It moves a symbol linked to that remote or air: by one of its `controls`, or by one of its
+    `entities` or `haDevices` that belongs to it (a part entity that is not the main one, a button of the remote,
+    one of the air's buttons; the schema has no control id for an air, so this is how a symbol points to one).
+    A learned button acts by its function (`press_effect`); an air's send by the power of the state it sent.
+    A retry of «Did it respond?» or a repeat of «Resend state» is not a new press;
+  - window moves (window.py, SIGNAL_WINDOW): a window symbol is on (open) at any position above 0, from the
+    move's target, or from where a press of Open, Close or Stop leaves it;
+  - a button of a Home Assistant control (`how: ha`) pressed through `remotes/press` or its `button` entity;
+  - a Home Assistant action on its main entity (turn on, off, toggle, open, close, a cover's position, a
+    climate's mode), unless that entity is HomeManager's own remote entity: what it sends is heard instead, so a
+    toggle never flips twice. A Home Assistant control's button whose action is heard that way is not counted
+    again either.
 
 A state is `on`, `off` or None (unknown). `homemanager/state/subscribe` sends a home's states, then one message
 per change of one symbol: `{home_id, deleted, symbols: {<symbol>: {state, reading_type, since} | null}}`
@@ -34,15 +47,18 @@ from homeassistant.components import websocket_api
 from homeassistant.const import EVENT_CALL_SERVICE, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_track_point_in_utc_time, async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
 from .app_validation import SYMBOL_ID, TYPE_KEYS
 from .app_websocket import _still_reader
-from .const import MAX_SUBSCRIPTIONS_TOTAL
+from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .errors import ModelError
 from .model import validate_home_id
 from .remotes import _IrStore
+from .rf_model import PRESS, SIGNAL_PRESSED, SIGNAL_WINDOW, Pressed
 from .websocket import HOME_ID, _error, _read_allowed
 
 if TYPE_CHECKING:
@@ -168,6 +184,18 @@ def press_effect(symbol_type: str, fn: str) -> str | None:
 
 _SERVICE_EFFECTS = {"turn_on": ON, "turn_off": OFF, "toggle": TOGGLE, "open_cover": ON, "close_cover": OFF,
                     "start": ON, "return_to_base": OFF}
+# HomeManager's own entities of a remote or an air (rf_entity.py, button.py), by what names it, per source.
+_OWN_ATTRIBUTES_BY_SOURCE = {"rf": ("homemanager_remote", "homemanager_remote_button"), "ir": ("homemanager_ir_remote",),
+                             "abs": ("homemanager_air",)}
+_OWN_ATTRIBUTES = frozenset(key for keys in _OWN_ATTRIBUTES_BY_SOURCE.values() for key in keys)
+# The Home Assistant device of a remote or an air (rf_entity.py, button.py).
+_DEVICE_IDS: dict[str, Callable[[str], str]] = {"rf": lambda ident: f"rf_{ident}", "ir": lambda ident: f"ir:{ident}",
+                                                 "abs": lambda ident: f"abs:{ident}"}
+
+
+def _entity_ids(value: Any) -> list[str]:
+    items = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    return [item for item in items if isinstance(item, str)]
 
 
 def service_effect(service: str, data: dict[str, Any]) -> str | None:
@@ -175,6 +203,9 @@ def service_effect(service: str, data: dict[str, Any]) -> str | None:
     if service == "set_hvac_mode":
         mode = data.get("hvac_mode")
         return None if not isinstance(mode, str) else OFF if mode == "off" else ON
+    if service == "set_cover_position":
+        position = data.get("position")
+        return None if isinstance(position, bool) or not isinstance(position, (int, float)) else ON if position > 0 else OFF
     return _SERVICE_EFFECTS.get(service)
 
 
@@ -187,6 +218,7 @@ class _Watch:
     kind: str
     entities: tuple[str, ...]
     controls: tuple[str, ...]
+    devices: tuple[str, ...]
     reading_type: str
     entity: str
     attribute: str
@@ -203,12 +235,13 @@ class _Watch:
         source = symbol["stateSource"]
         threshold = source.get("threshold", DEFAULT_THRESHOLD)
         return cls(home_id, symbol["id"], symbol["type"], tuple(symbol["entities"]), tuple(symbol["controls"]),
-                   source["readingType"], source["entity"], source["attribute"], source["sensor"],
+                   tuple(symbol.get("haDevices") or ()), source["readingType"], source["entity"], source["attribute"], source["sensor"],
                    float(DEFAULT_THRESHOLD if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) else threshold))
 
     @property
     def config(self) -> tuple[Any, ...]:
-        return (self.kind, self.entities, self.controls, self.reading_type, self.entity, self.attribute, self.sensor, self.threshold)
+        return (self.kind, self.entities, self.controls, self.devices, self.reading_type, self.entity, self.attribute, self.sensor,
+                self.threshold)
 
     @property
     def followed(self) -> str | None:
@@ -262,6 +295,8 @@ class StateSources:
         self._track()
         self._stops.append(self.homes.async_watch(self._home_changed))
         self._stops.append(self.hass.bus.async_listen(EVENT_CALL_SERVICE, self._service_called))
+        self._stops.append(async_dispatcher_connect(self.hass, SIGNAL_PRESSED, self._sent))
+        self._stops.append(async_dispatcher_connect(self.hass, SIGNAL_WINDOW, self._window))
         if self.controls is not None:
             self.controls.press_listeners.add(self._pressed)
             self._stops.append(lambda: self.controls.press_listeners.discard(self._pressed))  # type: ignore[union-attr]
@@ -477,23 +512,126 @@ class StateSources:
 
     # —— sendOnly: what was sent ——
 
+    def _send_only(self) -> list[_Watch]:
+        return [watch for watches in self.symbols.values() for watch in watches.values() if watch.reading_type == "sendOnly"]
+
     @callback
     def _pressed(self, control_id: str, button_id: str) -> None:
+        """A button of a Home Assistant control (`how: ha`) pressed through the controls. RF and IR buttons are
+        heard where they are sent (`_sent`)."""
+        if self.controls is None:
+            return
+        try:
+            _source, _ident, record = self.controls._backing(control_id)  # noqa: SLF001 - same integration
+        except ModelError:
+            return
+        if record is None:
+            return
+        button = record["buttons"].get(button_id) or {}
         rows: list[dict[str, Any]] | None = None
         now = dt_util.utcnow()
-        for watches in self.symbols.values():
-            for watch in watches.values():
-                if watch.reading_type != "sendOnly" or control_id not in watch.controls:
-                    continue
-                if rows is None:
-                    try:
-                        rows = self.controls.control(control_id)["buttons"] if self.controls else []
-                    except ModelError:
-                        rows = []
-                effects = {press_effect(watch.kind, fn) for ident, fn in usable_buttons(watch.kind, watch.entities, rows)
-                           if ident == button_id} - {None}
-                if len(effects) == 1:
-                    self._assume(watch, effects.pop(), now)
+        for watch in self._send_only():
+            if control_id not in watch.controls or self._heard_elsewhere(watch, button):
+                continue
+            if rows is None:
+                try:
+                    rows = self.controls.control(control_id)["buttons"]
+                except ModelError:
+                    rows = []
+            if (effect := self._effect(watch, rows, button_id)) is not None:
+                self._assume(watch, effect, now)
+
+    def _heard_elsewhere(self, watch: _Watch, button: dict[str, Any]) -> bool:
+        """Whether a Home Assistant control's action is heard for this symbol anyway: it acts on the symbol's main
+        entity (`_service_called`), or on one of its entities that is HomeManager's own (`_sent`)."""
+        if "service" not in button:
+            return False
+        domain, service = button["service"].split(".", 1)
+        targets = [*_entity_ids((button.get("target") or {}).get("entity_id")), *_entity_ids((button.get("data") or {}).get("entity_id"))]
+        for entity_id in targets:
+            if entity_id not in watch.entities:
+                continue
+            if self._sends_itself(entity_id):
+                return True
+            if (entity_id == watch.entities[0] and entity_id.split(".", 1)[0] == domain
+                    and service_effect(service, button.get("data") or {}) is not None):
+                return True
+        return False
+
+    def _sends_itself(self, entity_id: str) -> bool:
+        """HomeManager's own entity of a remote or an air: what it does is a send, heard by `_sent`."""
+        state = self.hass.states.get(entity_id)
+        return state is not None and any(key in state.attributes for key in _OWN_ATTRIBUTES)
+
+    @staticmethod
+    def _effect(watch: _Watch, rows: list[dict[str, Any]], button_id: str) -> str | None:
+        effects = {press_effect(watch.kind, fn) for ident, fn in usable_buttons(watch.kind, watch.entities, rows)
+                   if ident == button_id} - {None}
+        return effects.pop() if len(effects) == 1 else None
+
+    def _linked(self, watch: _Watch, source: str, remote_id: str, ids: tuple[str, ...]) -> str | None:
+        """How a symbol is linked to a remote or an air: the control id it names, the remote's own id when one of
+        its entities or devices belongs to it, or None."""
+        if named := next((ident for ident in ids if ident in watch.controls), None):
+            return named
+        attribute = _OWN_ATTRIBUTES_BY_SOURCE[source]
+        for entity_id in watch.entities:
+            state = self.hass.states.get(entity_id)
+            if state is not None and any(state.attributes.get(key) == remote_id for key in attribute):
+                return ids[-1]
+        if watch.devices:
+            registry, identifier = dr.async_get(self.hass), (DOMAIN, _DEVICE_IDS[source](remote_id))
+            for device_id in watch.devices:
+                if (device := registry.async_get(device_id)) is not None and identifier in device.identifiers:
+                    return ids[-1]
+        return None
+
+    def _control_ids(self, source: str, remote_id: str) -> tuple[str, ...]:
+        """The control ids of a learned remote: the HomeManager control that became it (`hm:`), then its own."""
+        own = f"{source}:{remote_id}"
+        if self.controls is None or source == "abs":
+            return (own,)
+        moved = tuple(f"hm:{ident}" for ident, record in self.controls.records().items()
+                      if record.get("how") == "learn" and record.get("source") == source and record.get("remote_id") == remote_id)
+        return (*moved, own)
+
+    @callback
+    def _sent(self, pressed: Pressed) -> None:
+        """Every RF or IR press and every send of an air (SIGNAL_PRESSED). HomeManager's own repeats, retries and
+        window moves are not new presses."""
+        if pressed.origin != PRESS:
+            return
+        ids = self._control_ids(pressed.source, pressed.remote_id)
+        rows: dict[str, list[dict[str, Any]]] = {}
+        now = dt_util.utcnow()
+        for watch in self._send_only():
+            if (linked := self._linked(watch, pressed.source, pressed.remote_id, ids)) is None:
+                continue
+            if pressed.source == "abs":
+                self._assume(watch, OFF if pressed.button_id == "power_off" else ON, now)
+                continue
+            if linked not in rows:
+                rows[linked] = self._rows(ids if linked == ids[-1] else (linked,))
+            if (effect := self._effect(watch, rows[linked], pressed.button_id)) is not None:
+                self._assume(watch, effect, now)
+
+    def _rows(self, ids: tuple[str, ...]) -> list[dict[str, Any]]:
+        """The buttons of a control as the list gives them, under the first of its ids the list knows."""
+        for control_id in ids:
+            try:
+                return self.controls.control(control_id)["buttons"] if self.controls else []
+            except ModelError:
+                continue
+        return []
+
+    @callback
+    def _window(self, source: str, remote_id: str, position: int) -> None:
+        """Where a window moved by HomeManager is assumed to be (window.py): a window symbol is on above 0."""
+        ids = self._control_ids(source, remote_id)
+        now = dt_util.utcnow()
+        for watch in self._send_only():
+            if press_effect(watch.kind, "coverPad.open") == ON and self._linked(watch, source, remote_id, ids) is not None:
+                self._assume(watch, ON if position > 0 else OFF, now)
 
     @callback
     def _service_called(self, event: Event[Any]) -> None:
@@ -506,8 +644,8 @@ class StateSources:
         if effect is None:
             return
         now = dt_util.utcnow()
-        for entity_id in [targets] if isinstance(targets, str) else targets if isinstance(targets, list) else []:
-            if not isinstance(entity_id, str) or entity_id.split(".", 1)[0] != domain:
+        for entity_id in _entity_ids(targets):
+            if entity_id.split(".", 1)[0] != domain or entity_id not in self._by_main or self._sends_itself(entity_id):
                 continue
             for watch in list(self._by_main.get(entity_id, ())):
                 self._assume(watch, effect, now)
