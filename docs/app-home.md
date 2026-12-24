@@ -56,10 +56,13 @@ is no longer a reader.
 - **Revision:** `expected_revision` must equal the stored revision; `null` creates the home. Every save and every move
   that changes something adds 1. Another revision is `revision_conflict` and nothing is stored. The panel then offers
   «Ver lo nuevo» or «Guardar igual» (PLAN §4.7).
+- **A home deleted and created again** never repeats a revision it had, also after a restart of Home Assistant, so a
+  tab that still holds an old one gets a conflict instead of writing over the new home. A new home starts above the
+  highest revision any deleted home had: the first one ever is revision 1, but a client must not take `1` for «new».
 - **Two people at once:** writes wait for each other, so of two that read the same revision exactly one goes through
   and the home is wholly that one's. The other gets `revision_conflict` with the revision now stored: `revision:N`
-  after a save or a move, `revision:None` after a delete, `revision:1` when both created the home. A `move` or a
-  `delete` that arrives after a delete gets `home_not_found`.
+  after a save, a move or a creation, `revision:None` after a delete. A `move` or a `delete` that arrives after a
+  delete gets `home_not_found`.
 - **Images:** a save removes, at once, the images no saved home shows any more (the image a background replaced).
   Images uploaded and never saved still wait 2 days (`UNSAVED_GRACE`). See [Images](#images).
 
@@ -131,14 +134,16 @@ Backgrounds are uploaded with `image/put`, as for the old homes (`images.py`). `
 
 ## Storage
 
-- `.storage/homemanager.app_homes`: `{home_ids: [...]}`.
+- `.storage/homemanager.app_homes`: `{home_ids: [...], revision_floor: N}`. `revision_floor` is the highest revision any
+  deleted home had, one number for all of them; it is left out until a home is deleted. If it is not a whole number, 0 or
+  more, the list counts as unreadable: nothing is written until a backup is restored.
 - `.storage/homemanager.app_home.<home_id>`: `{revision, updated_at, updated_by, document}`, the revision beside the
   document, so a save writes one file.
 
 Writes share the old homes' lock and storage accounting, because both kinds of home use the same plan images.
 
 - **Creating:** the home's file first, then the list. If the list fails, the file is taken back.
-- **Deleting:** the list first, then the file.
+- **Deleting:** the list first, with its new `revision_floor`, then the file.
 - **A failed write** is `storage_error`, and nothing changes in memory.
 - **A stored home this release cannot read** (a field it does not know, a newer storage version) is kept as it is. It
   is not listed, saving over it is refused with `storage_error`, and its backgrounds are kept.

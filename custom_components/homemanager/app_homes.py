@@ -10,6 +10,8 @@ describes the commands (app_websocket.py).
   id is the home's. Each home fits `MAX_CONFIGURATION_BYTES` (3 MiB), as the old homes do.
 - A save, a move and a delete send the revision they read (`expected_revision`); another one is refused with
   `revision_conflict` and nothing is stored.
+- A home's revision numbers never come back after it is deleted: the list keeps the highest revision any deleted
+  home had (`revision_floor`, one number for all of them), and a new home starts above it.
 - Writes share the old store's lock and storage accounting (`HomeManagerStore._lock`, `_sizes`), because plan
   images (images.py) belong to both: an image a home of the new program shows is never pruned.
 - A stored home this version cannot read is kept as it is: it is not listed, saving over it is refused, and its
@@ -220,6 +222,8 @@ class AppHomes:
         # Stored homes this version cannot read: their document when it is at hand (for its images), else None.
         self._unreadable: dict[str, dict[str, Any] | None] = {}
         self._listed = True
+        # The highest revision any deleted home had: a new home starts above it, so none comes back for its id.
+        self._revision_floor = 0
         self._listeners: dict[str, set[Listener]] = {}
         self._connection_counts: dict[int, int] = {}
         # The server's own readers of every home (state_source.py, alerts.py): not subscriptions, never counted.
@@ -247,12 +251,15 @@ class AppHomes:
         except (HomeAssistantError, NotImplementedError, OSError, KeyError, TypeError, ValueError):
             data = False
         ids = [] if data is None else data.get("home_ids") if isinstance(data, dict) else None
+        # Left out until a home is deleted.
+        floor = data.get("revision_floor", 0) if isinstance(data, dict) else 0
         if (not isinstance(ids, list) or len(ids) > MAX_HOMES or len(set(map(str, ids))) != len(ids)
-                or not all(isinstance(home_id, str) and _valid_id(home_id) for home_id in ids)):
+                or not all(isinstance(home_id, str) and _valid_id(home_id) for home_id in ids) or type(floor) is not int or floor < 0):
             # Which homes exist is unknown: nothing is listed, written or pruned until a backup is restored.
             self._listed = False
             _LOGGER.error("The list of HomeManager homes is unreadable; it is preserved, restore a backup")
             return
+        self._revision_floor = floor
         for home_id in ids:
             try:
                 raw = await self._store(home_id).async_load()
@@ -291,6 +298,11 @@ class AppHomes:
     def _ids(self, without: str | None = None, adding: str | None = None) -> list[str]:
         return sorted({*self.homes, *self._unreadable, *([adding] if adding else [])} - {without})
 
+    @staticmethod
+    def _list(ids: list[str], floor: int) -> dict[str, Any]:
+        """The list of homes as it is stored."""
+        return {"home_ids": ids, **({"revision_floor": floor} if floor else {})}
+
     def _writable(self, home_id: str) -> None:
         if not self._listed:
             raise ModelError("storage_error", "the list of homes is unreadable; restore a backup before saving")
@@ -306,7 +318,7 @@ class AppHomes:
         key = f"{APP_HOME_STORAGE_KEY_PREFIX}{home.home_id}"
         sizes = await parent._usage()
         sizes[key] = encoded_size(data)
-        index = {"home_ids": self._ids(adding=home.home_id)} if created else None
+        index = self._list(self._ids(adding=home.home_id), self._revision_floor) if created else None
         if index is not None:
             sizes[APP_STORAGE_KEY] = encoded_size(index)
         check_quota(sizes)
@@ -341,7 +353,7 @@ class AppHomes:
                 raise RevisionConflict(current.revision if current else None)
             if current is None and len(self._ids()) >= MAX_HOMES:
                 raise ModelError("too_many_homes", f"at most {MAX_HOMES} homes")
-            home = AppHome(home_id, (current.revision if current else 0) + 1, dt_util.utcnow().isoformat(), user_id, clean, home_bytes(clean))
+            home = AppHome(home_id, (current.revision if current else self._revision_floor) + 1, dt_util.utcnow().isoformat(), user_id, clean, home_bytes(clean))
             await self._write(home, current is None)
             await self._parent._prune_images()
             self._notify(home_id, home.revision)
@@ -375,12 +387,15 @@ class AppHomes:
             self._writable(home_id)
             if home.revision != expected_revision:
                 raise RevisionConflict(home.revision)
-            index = {"home_ids": self._ids(without=home_id)}
+            # In the same write as the list, so a home is never gone without its revisions being kept.
+            floor = max(self._revision_floor, home.revision)
+            index = self._list(self._ids(without=home_id), floor)
             try:
                 await self._index.async_save(index)
             except Exception as error:
                 raise ModelError("storage_error", "HomeManager could not delete; reload before retrying") from error
             del self.homes[home_id]
+            self._revision_floor = floor
             sizes = self._parent._sizes
             sizes[APP_STORAGE_KEY] = encoded_size(index)
             try:
