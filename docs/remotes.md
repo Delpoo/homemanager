@@ -6,7 +6,7 @@ La biblioteca de Remotes reúne los controles RF existentes y los controles IR a
 
 Remotes proyecta la biblioteca RF cargada por HomeManager, incluidos los datos de versión 1 convertidos por la migración existente. Lee los controles de versión 2 en su ubicación habitual, `.storage/homemanager.rf`. Conserva sus identificadores, botones, partes, roles, ajustes y diseños. Las ediciones RF aparecen en la proyección al volver a consultarla.
 
-Si el archivo RF no se puede escribir (disco lleno, por ejemplo), todo comando que cambia un control RF responde `rf_save_failed` y la biblioteca queda como estaba. Los controles IR y los propios responden `ir_save_failed` en el mismo caso.
+Si el archivo RF no se puede escribir (disco lleno, por ejemplo), todo comando que cambia un control RF responde `rf_save_failed` y la biblioteca queda como estaba. Los controles IR y los propios responden `ir_save_failed` en el mismo caso. Un control RF guardado que esta versión no puede leer queda en el archivo tal como estaba, aunque se guarden otros: no aparece en la lista ni se puede pulsar, cuenta para el límite de 64 y su identificador no se da a otro (`invalid_rf`).
 
 La API `homemanager/rf/*`, el gestor de RF, su transmisión y captura, el eco, las entidades, los vínculos y el diseñador siguen usando la biblioteca RF existente. Al volver a una versión anterior, HomeManager sigue leyendo ese mismo archivo RF.
 
