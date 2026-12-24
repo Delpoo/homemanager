@@ -1,12 +1,13 @@
 """Integration setup, websocket API, permissions, persistence and frontend registration."""
 
 import asyncio
+from collections.abc import Generator
 from pathlib import Path
 import pytest
 
 from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL, DATA_PANELS
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, get_test_config_dir
 
 from custom_components.homemanager.const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, PLAN_STORAGE_KEY_PREFIX, STORAGE_KEY
 
@@ -190,6 +191,22 @@ async def test_revoking_a_viewer_stops_existing_subscription_events(hass, setup_
 
 
 LINKED_SVG = "<svg xmlns='http://www.w3.org/2000/svg'><title>Plano</title></svg>"
+# What the linked-plan tests write in the test harness's config folder, which every test and every run shares.
+LINKED_LEFTOVERS = (("homemanager", "home.svg"), ("outside.svg",))
+
+
+@pytest.fixture(autouse=True)
+def no_linked_plan_leftovers() -> Generator[None]:
+    """Each test starts and ends without the linked-plan files, so a second run finds none."""
+    def clean() -> None:
+        for parts in LINKED_LEFTOVERS:
+            path = Path(get_test_config_dir(*parts))
+            if path.is_symlink() or path.exists():
+                path.unlink()
+
+    clean()
+    yield
+    clean()
 
 
 def _linked_file(hass: HomeAssistant, home_id: str = "home"):
