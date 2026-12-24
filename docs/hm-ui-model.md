@@ -640,7 +640,7 @@ pictures differ it draws both, `.l` and `.d`, and the panel's theme (`:host([dat
 shows one, so a theme change needs no new drawing. No background, nothing. Symbols and pieces go in the same
 layer at `planPx(position)` (`uDev`), so they keep their place on the picture at any width and zoom. Uso's
 stage is `overflow: clip`: the plan moves only with its zoom, never by the browser's scrolling (a focused symbol
-does not shift it). Uso is the first screen with it; the Ficha, Controles and Ajustes move to it in their lines.
+does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 
 ## Tests
 
@@ -674,8 +674,10 @@ own picture; and focusing every symbol leaves the stage unscrolled.
    `REMOTE_AREA`, `LEARNED22`, `missOf`): the world keeps every one of those tables by the id
    without its kind, `REMOTES` and `LEARNED22` included. The Ficha's `remote` and `links` give
    bare ids, so they work as in the mockup; code that holds a document id (`ctl`, `controlIds`,
-   a gesture's `control`, a side piece's `control`) looks them up with `bareControlId(id)`. They
-   stay world tables in stage 2; none moves to `ha.controls`.
+   a gesture's `control`, a side piece's `control`) looks them up with `bareControlId(id)`. `REMOTES`
+   and `REMOTE_KIND` are filled from `ha.controls` ([Controles](#controles)); `CONFIRM`,
+   `REMOTE_AREA` and `LEARNED22` stay world tables until stages 3 to 5. A home with `ir:x` and
+   `rf:x` keeps one of them under `x`: stage 3 keys them by the whole id before it saves.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
 4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
@@ -683,4 +685,5 @@ own picture; and focusing every symbol leaves the stage unscrolled.
 5. **Template panels** are `[]` until stage 3 writes them as document blocks.
 6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
    `name`, an entity's `friendly_name`), where `makeInit` had one per language.
-7. **No change to the home document's schema** was needed.
+7. **One change to the home document's schema:** a control's button may keep its own `label`,
+   the name the mockup gave a learned button.

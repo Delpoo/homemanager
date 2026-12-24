@@ -652,7 +652,7 @@ function Paneles() {
             ? { scene: 'window', land: 'garden', time: 'day', side: 'both' }
             : type === 'controls'
               ? {
-                  ctl: DEVKEYS20[(homeModel().symbol(psym) || {}).type] ? '' : dev20('light')[0],
+                  ctl: DEVKEYS20[(homeModel().symbol(psym) || {}).type] ? '' : keyed22(),
                   mode: pk === 'now' ? 'keys' : 'full',
                 }
               : type === 'energy'
@@ -1017,7 +1017,23 @@ const openAutos22 = () => {
   window.dispatchEvent(new CustomEvent('hm-ajustes', { detail: 'autos' }));
 };
 
-const QUICK22 = W('QUICK22', []);
+const QUICK22 = [
+  { dev: 'ac', key: 'off', min: 30 },
+  { dev: 'ac', key: 'off', min: 60 },
+  { dev: 'tv', key: 'off', min: 45 },
+];
+const quick22 = () =>
+  QUICK22.map(q => ({ ...q, dev: (devs20().find(d => d[3] === q.dev) || [''])[0] })).filter(q => q.dev);
+const keyed22 = () => {
+  const all = devs20();
+  const ks = d => homeModel().symbolKeys(d[0]).length;
+  return (all.find(d => d[3] === 'light' && ks(d)) || all.find(ks) || [''])[0];
+};
+const offDev22 = () => {
+  const all = devs20();
+  const pw = d => (DEVKEYS20[d[3]] || []).some(k => k[0] === 'power');
+  return (all.find(d => d[3] === 'light') || all.find(pw) || all[0] || [''])[0];
+};
 
 const minTx22 = m =>
   m >= 60 ? (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) : Math.floor(m / 60) + ' h') : m + ' min';
@@ -1041,7 +1057,7 @@ function TimersBlock20({ b, toast }) {
     });
     toast(T(...dev20(q.dev)[2]) + ' › ' + keyName20(q.dev, q.key) + ' · ' + T('en', 'in') + ' ' + minTx22(q.min));
   };
-  const quick = b.quick || QUICK22;
+  const quick = b.quick || quick22();
   return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div>
     ${
       A.timers.length
@@ -1070,7 +1086,7 @@ function TimersBlock20({ b, toast }) {
 }
 
 function TimersEd22({ b, upd }) {
-  const quick = b.quick || QUICK22;
+  const quick = b.quick || quick22();
   const setQ = (i, p) => upd({ quick: quick.map((q, j) => (j === i ? { ...q, ...p } : q)) });
   return html`<div className="sec"><span>${T('Atajos', 'Shortcuts')} · ${quick.length}</span></div>
     <div className="col" style=${{ gap: 8 }}>${quick.map(
@@ -1079,7 +1095,7 @@ function TimersEd22({ b, upd }) {
       <div className="tq-2"><${Drop22} compact value=${q.key} groups=${keyOpts22(q.dev)} onChange=${v => setQ(i, { key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${q.min} onChange=${v => setQ(i, { min: Math.max(1, v) })} unit="min" steps=${DUR_STEPS} /></div>
     </div>`,
     )}</div>
-    <button type="button" className="btn w" onClick=${() => upd({ quick: [...quick, { dev: 'light', key: 'off', min: 15 }] })}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar atajo', 'Add a shortcut')}</button>
+    <button type="button" className="btn w" onClick=${() => upd({ quick: [...quick, { dev: offDev22(), key: 'off', min: 15 }] })}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar atajo', 'Add a shortcut')}</button>
     <${Row} icon="plus" label=${T('Botón «Otro»', '«Other» button')}><span></span><${Tog} on=${b.other !== false} onChange=${v => upd({ other: v })} label=${T('Botón «Otro»', '«Other» button')} /><//>`;
 }
 
