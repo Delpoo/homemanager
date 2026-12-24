@@ -207,6 +207,23 @@ function readSym(s) {
       Object.entries((K || KINDS.ac).read).map(([r, R]) => [r, { ...R, src: ['', ''], v: null }]),
     );
   const all = readOf(s.kind, s.id);
+  for (const a of s.alerts)
+    if (!all[a.src]) {
+      const kind = typeof a.value === 'number' ? 'num' : 'enum';
+      const opts = kind === 'enum' ? [a.value] : [];
+      all[a.src] = {
+        n: [a.src, a.src],
+        src: ['', ''],
+        code: '',
+        v: null,
+        u: '',
+        kind,
+        min: 0,
+        max: 100,
+        opts,
+        icon: '',
+      };
+    }
   if (K) return all;
   const own = homeModel().readTable(s.id);
   const used = r => [
@@ -215,7 +232,7 @@ function readSym(s) {
   ];
   return Object.fromEntries(
     Object.entries(all)
-      .filter(([r]) => r in own || r.includes('.'))
+      .filter(([r]) => r in own || r.includes('.') || s.alerts.some(a => a.src === r))
       .map(([r, R]) => {
         const onOff = ON_OFF.test(own[r] ? own[r].entity + (own[r].attribute ? '#' : '') : r);
         const kind = onOff ? 'enum' : R.kind;

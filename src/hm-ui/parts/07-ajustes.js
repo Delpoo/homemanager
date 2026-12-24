@@ -72,8 +72,27 @@ const alGen19 = () => {
 
 const alDev19 = r => {
   const all = homeModel().symbols();
-  const s = all.find(x => x.readings.some(y => y.id === (AL_ID19[r] || r))) || all[0];
+  const s = all.find(x => x.readings.some(y => y.id === (AL_ID19[r] || r)));
   return s ? s.id : '';
+};
+
+const addAlert19 = a => {
+  const m = homeModel();
+  const rule = {
+    id: a.id,
+    name: nmOf(a),
+    src: AL_ID19[a.read] || a.read,
+    op: a.op,
+    value: vv(a.val),
+    dur: a.dur,
+    sev: a.sev,
+    notify: a.phone,
+    on: a.on,
+  };
+  m.setFicha(a.dev, f => ({ alerts: [...f.alerts, rule] }));
+  if (!STORE.s || STORE.s.id !== a.dev) return;
+  STORE.s = { ...STORE.s, alerts: [...STORE.s.alerts, m.ficha(a.dev).alerts.find(x => x.id === a.id)] };
+  STORE.subs.forEach(f => f());
 };
 
 function PlanThumb19({ dark, furn, w = 96, h = 64, accent }) {
@@ -370,7 +389,7 @@ function AjAlerts19({ toast }) {
   const types = [...new Set(al.map(a => a.read))];
   const devName = a => {
     const d = udev(a.dev);
-    return d ? T(...d.name) : '';
+    return d ? T(...d.name) : '—';
   };
   return html`<div className="aj19 v15">
     <div className="sec"><span>${T('Para toda la casa', 'For the whole home')}</span></div>
@@ -390,7 +409,7 @@ function AjAlerts19({ toast }) {
           open === a.id &&
           html`<div className="albody">
           <${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${nmOf(a)} onInput=${e => upd(a.id, { name: e.target.value })} /><//>
-          <${Row} icon="link" label=${T('Aparato', 'Device')} wide><select className="sel" value=${a.dev} onChange=${e => upd(a.id, { dev: e.target.value })}>${uDev().map(d => html`<option key=${d.id} value=${d.id}>${T(...d.name)}</option>`)}</select><//>
+          <${Row} icon="link" label=${T('Aparato', 'Device')} wide><select className="sel" value=${a.dev} onChange=${e => upd(a.id, { dev: e.target.value })}>${!a.dev && html`<option value="">${T('Elegir…', 'Choose…')}</option>`}${uDev().map(d => html`<option key=${d.id} value=${d.id}>${T(...d.name)}</option>`)}</select><//>
           ${typeof a.val === 'number' && html`<${Row} icon="gauge" label=${T('Cuando', 'When')} wide><span className="row" style=${{ gap: 6 }}><button type="button" className="opbtn" onClick=${() => upd(a.id, { op: a.op === '>' ? '<' : '>' })} title=${T('Tocá para cambiar', 'Tap to change')}>${a.op === '>' ? T('más de', 'above') : T('menos de', 'below')}</button><${Step19} value=${a.val} onChange=${v => upd(a.id, { val: v })} unit=${(AL_READS[a.dev] || []).find(x => x[0] === a.read)?.[2] || ''} steps=${null} /></span><//>`}
           <${Row} icon="clock" label=${T('Durante', 'For')}><${Step19} value=${a.dur} onChange=${v => upd(a.id, { dur: v })} unit="min" steps=${DUR_STEPS} /><//>
           <${Row} icon="sevIc" label=${T('Gravedad', 'Severity')} wide><${Seg} small value=${a.sev} options=${['info', 'warn', 'crit'].map(k => [k, T(...SEVN[k])])} onChange=${v => upd(a.id, { sev: v })} label=${T('Gravedad', 'Severity')} /><//>
@@ -403,7 +422,11 @@ function AjAlerts19({ toast }) {
               setOpen('');
             }} onNo=${() => setAsk('')} />`
           }
-          <div className="foot19"><button type="button" className="btn ghost danger" onClick=${() => setAsk(a.id)}><${Ic} n="trash" s=${15} />${T('Borrar', 'Delete')}</button><button type="button" className="btn pri" data-nav="1" onClick=${() => {
+          <div className="foot19"><button type="button" className="btn ghost danger" onClick=${() => setAsk(a.id)}><${Ic} n="trash" s=${15} />${T('Borrar', 'Delete')}</button><button type="button" className="btn pri" data-nav="1" disabled=${!a.dev} title=${a.dev ? null : T('Elegí un aparato', 'Choose a device')} onClick=${() => {
+            if (a.nw) {
+              addAlert19(a);
+              upd(a.id, { nw: false });
+            }
             setOpen('');
             toast(T('Alerta guardada.', 'Alert saved.'));
           }}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>
@@ -433,12 +456,13 @@ function AjAlerts19({ toast }) {
                   dev: alDev19(r),
                   name: T('Alerta nueva', 'New alert'),
                   read: r,
-                  op: '>',
+                  op: r === 'state' || r === 'leak' ? '=' : '>',
                   val: r === 'state' || r === 'leak' ? ['Abierta', 'Open'] : 0,
                   dur: 10,
                   sev: 'warn',
                   phone: false,
                   on: true,
+                  nw: true,
                 },
               ]);
               setOpen(id);
