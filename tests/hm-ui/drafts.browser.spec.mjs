@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
 import { test } from '../browser/local-test.mjs';
 
-// What was not saved, kept in the browser's IndexedDB (src/hm-ui/host/drafts.ts).
+// The store of drafts alone (src/hm-ui/host/drafts.ts) over a real IndexedDB. In both projects it is the test build's
+// helper: no screen uses it yet, so this does not show that the panel keeps or saves anything.
 const draft = (homeId, name) => ({ homeId, at: 1, revision: 3, base: { name: 'Before' }, document: { name } });
 
 test('a draft survives a reload, one per user and home, and goes away when removed', async ({ page }) => {
