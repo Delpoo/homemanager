@@ -182,6 +182,7 @@ await build({
     'src/maqueta/autos-model.ts',
     'src/hm-ui/model/schema.ts',
     'src/hm-ui/model/model.ts',
+    'src/hm-ui/adapter/test-entry.ts',
   ],
   outbase: 'src',
   outdir: '.work',
