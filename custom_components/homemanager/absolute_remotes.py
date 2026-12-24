@@ -3,6 +3,12 @@
 Every full-state send (`send`, running a program, «Resend state» and the control's Home Assistant buttons)
 carries Home Assistant's local time in `clock`, rounded to 10 minutes, for a profile that has a clock.
 
+Stage 5 · every signal of an air goes through `IrManager.send_air`: an air has send settings like any learned
+control (`abs:<id>`, send_settings.py), so its backup emitter sends when its own is offline (`requested.backup`
+says so), and each send is announced as a press of `power_on`, `power_off` or `powerful` (the state sent says
+which), so «Did it respond?» checks it and a symbol linked to the air follows it (state_source.py). Repeats of
+«Resend state» are not new presses.
+
 Stage 5 · the server's own schedules moved to Home Assistant automations: each full-state control has `button`
 entities (button.py: Turn on, Turn off, Send state and one per program) that an automation presses. The
 `schedule` command is gone (it answers `schedules_moved`), and so are the minute tick and each control's
@@ -31,7 +37,7 @@ from .errors import ModelError
 from .ir import IrManager
 from .ir_model import IrSignal
 from .remotes import RemotesLibrary, _IrStore
-from .rf_model import _text, validate_layout
+from .rf_model import PRESS, REPEAT, RETRY, _text, validate_layout
 
 DATA_ABSOLUTE = "homemanager_absolute"
 _LOGGER = logging.getLogger(__name__)
@@ -162,6 +168,10 @@ def example_programs(codec: Any, seed: bytes, state: dict[str, Any], language: s
     return programs
 
 
+def _backup(sent: dict[str, Any]) -> dict[str, Any]:
+    return {"backup": sent["backup"]} if "backup" in sent else {}
+
+
 def _program(program: Any) -> None:
     """A program is an id, a short name, an optional mdi icon and a whole state."""
     if (not isinstance(program, dict) or set(program) != {"id", "name", "icon", "state"}
@@ -182,6 +192,9 @@ class AbsoluteRemotes:
         self.listeners: set[Callable[[], None]] = set()
         # The pause between repeated signals (tests record it).
         self.sleep: Callable[[float], Any] = asyncio.sleep
+        # The last signal sent to each air as a press, and which (`power_on`, `power_off`, `powerful`): a retry of
+        # «Did it respond?» sends it again.
+        self.last_sent: dict[str, tuple[IrSignal, str]] = {}
 
     async def async_load(self) -> None:
         removed: dict[str, list[Any]] = {}
@@ -326,6 +339,7 @@ class AbsoluteRemotes:
                 seed = bytes.fromhex(item["seed"])
                 if command == "remove":
                     await self._save({key: value for key, value in self.items.items() if key != ident})
+                    self.last_sent.pop(ident, None)
                     return {}
                 if command in ("configure", "send", "preset"):
                     target = fields.get("state")
@@ -363,9 +377,9 @@ class AbsoluteRemotes:
                     if button is None or button.signal.fingerprint != link["fingerprint"]:
                         raise ModelError("invalid_profile", "the learned POWERFUL COOL signal has changed")
                     state = codec[2](codec[1](button.signal))
-                    self.ir.send_signal(item["emitter"], button.signal)
+                    sent = self._send_signal(item, button.signal, "powerful")
                     now = datetime.now(UTC)
-                    item["requested"] = {"state": state, "at": now.isoformat(), "status": "sent"}
+                    item["requested"] = {"state": state, "at": now.isoformat(), "status": "sent", **_backup(sent)}
                     item["powerful"] = (now + timedelta(minutes=15)).isoformat()
                 elif command == "program":
                     programs = item.setdefault("programs", {})
@@ -413,12 +427,29 @@ class AbsoluteRemotes:
             return self.public(item)
 
     async def _repeat(self, item: dict[str, Any], signal: IrSignal, times: int, gap_ms: int) -> None:
-        """The same signal again, each after the previous one ended and the pause passed."""
+        """The same signal again, each after the previous one ended and the pause passed: repeats of one press."""
         for _ in range(times):
             await self.sleep(signal_seconds(signal) + gap_ms / 1000)
             if not self.writable or self.hass.is_stopping:
                 raise ModelError("absolute_unavailable", "absolute control storage is unavailable")
-            self.ir.send_signal(item["emitter"], signal)
+            self._send_signal(item, signal, self.last_sent.get(item["id"], (signal, "power_on"))[1], origin=REPEAT)
+
+    def _send_signal(self, item: dict[str, Any], signal: IrSignal, button_id: str, *, origin: str = PRESS) -> dict[str, Any]:
+        """Every signal of an air goes out here: through its emitter or the backup of its send settings
+        (send_settings.py), announced as a press (`power_on`, `power_off` or `powerful`), so the assumed state
+        (state_source.py) and «Did it respond?» (responses.py) follow it."""
+        sent = self.ir.send_air(item["id"], item["emitter"], signal, button_id, origin=origin)
+        if origin == PRESS:
+            self.last_sent[item["id"]] = (signal, button_id)
+        return sent
+
+    def send_again(self, ident: str) -> None:
+        """«Did it respond?» sends the air's last signal once more (a retry, not a new press)."""
+        item = self.items.get(ident)
+        last = self.last_sent.get(ident)
+        if item is None or last is None:
+            raise ModelError("absolute_not_found", "nothing was sent to this air")
+        self._send_signal(item, last[0], last[1], origin=RETRY)
 
     def _check_emitter(self, emitter: Any) -> None:
         if not isinstance(emitter, str) or not any(row["id"] == emitter for row in self.ir.devices()["emitters"]):
@@ -437,9 +468,10 @@ class AbsoluteRemotes:
             raise ModelError("absolute_unavailable", "absolute control storage is unavailable")
         _, _, _, encode, waveform = PROFILES[item["profile"]]
         signal = waveform(encode(bytes.fromhex(item["seed"]), target), item["carrier"], item["carrier_source"])
-        self.ir.send_signal(item["emitter"], signal)
+        sent = self._send_signal(item, signal, "power_on" if target.get("power") else "power_off")
         item.pop("powerful", None)
-        item["requested"] = {"state": target, "at": datetime.now(UTC).isoformat(), "status": "sent"}
+        # `backup: {emitter, reason}` when the backup emitter sent it (stage 5).
+        item["requested"] = {"state": target, "at": datetime.now(UTC).isoformat(), "status": "sent", **_backup(sent)}
         return signal
 
     # The control's buttons in Home Assistant (button.py) ----------------------------------------------------

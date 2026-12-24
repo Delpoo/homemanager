@@ -2,7 +2,9 @@
 windows to a percentage (window.py). Set up and unloaded here, with their websocket commands.
 
 Readers (administrators and the viewers chosen in the options) press, so they also read the answers, follow
-them and move windows; administrators change the settings.
+them and move windows; administrators change the settings. A `control_id` is a learned control's (`rf:`, `ir:`,
+`hm:`) or a full-state air's, `abs:<air id>`, whose «buttons» are `power_on`, `power_off` and `powerful`; an air
+cannot be moved as a window (`window_buttons_unknown`).
 
 - `remotes/send_settings/get` {control_id} → `{control_id, confirm, buttons, emitter_backup, travel_s, sensors}`;
   `sensors` says how often each sensor of the settings publishes: `{entity_id: {interval_ms, slow}}`.
@@ -23,6 +25,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .absolute_remotes import DATA_ABSOLUTE
 from .const import MAX_SUBSCRIPTIONS_TOTAL
 from .controls import HmControls
 from .errors import ModelError
@@ -40,7 +43,7 @@ POSITION = vol.All(int, vol.Range(min=0, max=100))
 
 
 async def async_setup(hass: HomeAssistant, rf: RfManager, library: RemotesLibrary, ir: IrManager, controls: HmControls) -> None:
-    settings = SendSettings(hass, rf, library, ir, controls)
+    settings = SendSettings(hass, rf, library, ir, controls, hass.data[DATA_ABSOLUTE])
     await settings.async_load()
     responses = Responses(hass, settings, rf, ir)
     await responses.async_load()
@@ -48,7 +51,6 @@ async def async_setup(hass: HomeAssistant, rf: RfManager, library: RemotesLibrar
     hass.data[DATA_RESPONSES] = responses
     hass.data[DATA_WINDOW] = WindowMover(hass, settings, rf, ir, responses)
     rf.backup_for = ir.backup_for = settings.backup_for
-    rf.on_pressed = ir.on_pressed = responses.on_pressed
     for command in (ws_settings_get, ws_settings_save, ws_responses_list, ws_responses_subscribe, ws_window_move,
                     ws_window_assume, ws_window_state):
         websocket_api.async_register_command(hass, command)
@@ -58,7 +60,6 @@ async def async_unload(hass: HomeAssistant, rf: RfManager | None, ir: IrManager 
     for manager in (rf, ir):
         if manager is not None:
             manager.backup_for = None
-            manager.on_pressed = None
     if (window := hass.data.pop(DATA_WINDOW, None)) is not None:
         await window.async_close()
     if (responses := hass.data.pop(DATA_RESPONSES, None)) is not None:

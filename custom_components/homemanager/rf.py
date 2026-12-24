@@ -33,6 +33,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
@@ -42,7 +43,8 @@ from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
-from .rf_model import DEFAULTS, MAX_REMOTES, Library, Remote, fingerprint, migrate_remote_v1, validate_layout
+from .rf_model import (DEFAULTS, MAX_REMOTES, PRESS, SIGNAL_PRESSED, Library, Pressed, Remote, fingerprint, migrate_remote_v1,
+                       validate_layout)
 from .signals import prepare_rf, sample
 
 _LOGGER = logging.getLogger(__name__)
@@ -237,10 +239,8 @@ class RfManager:
         self.echoes: dict[str, dict[str, Any]] = {}
         self._echo_tasks: set[asyncio.Task[None]] = set()
         self.on_learned: Callable[[str, str, str, Candidate], None] | None = None
-        # Stage 5 (send_settings.py, responses.py): the backup node of a remote, and what follows a press
-        # (the «Did it respond?» check), called with ("rf", remote id, button id, when the send began).
+        # Stage 5 (send_settings.py): the backup node of a remote, as ("rf", remote id) → node.
         self.backup_for: Callable[[str, str], str | None] | None = None
-        self.on_pressed: Callable[[str, str, str, float], None] | None = None
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
@@ -558,10 +558,11 @@ class RfManager:
         return {tag: {"receiver": node, "status": "observed" if blocks[tag] else "not_observed" if tag in ready else "indeterminate",
                       "blocks": blocks[tag]} for tag, node in receivers.items()}
 
-    async def async_press(self, remote_id: str, button_id: str, *, check: bool = True) -> dict[str, Any]:
+    async def async_press(self, remote_id: str, button_id: str, *, origin: str = PRESS) -> dict[str, Any]:
         """Every press of an RF button comes here: the websocket, the remote's entities (so automations and
-        timers), the controls and the diagnostics. Answers `{"result": "sent"}`, with `backup` when the backup
-        transmitter sent it. Then, unless `check` is false, the «Did it respond?» check starts (responses.py)."""
+        timers), the controls, the diagnostics and window moves. Answers `{"result": "sent"}`, with `backup` when
+        the backup transmitter sent it. Once sent, it is announced (SIGNAL_PRESSED, rf_model.py) with its
+        `origin`: the assumed state, «Did it respond?» and the windows follow it."""
         remote = self.library.get(remote_id)
         button = remote.buttons.get(button_id)
         if button is None:
@@ -576,8 +577,7 @@ class RfManager:
         task = self.hass.async_create_background_task(listen.finish(remote_id), f"homemanager rf echo {remote_id}")
         self._echo_tasks.add(task)
         task.add_done_callback(self._echo_tasks.discard)
-        if check and self.on_pressed is not None:
-            self.on_pressed("rf", remote_id, button_id, began)
+        async_dispatcher_send(self.hass, SIGNAL_PRESSED, Pressed("rf", remote_id, button_id, began, origin))
         return sent.answer()
 
     async def _listen_for(self, code: str) -> _Echo:

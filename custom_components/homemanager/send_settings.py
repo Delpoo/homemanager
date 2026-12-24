@@ -1,9 +1,10 @@
 """How a learned control sends (stage 5): «Did it respond?», the backup emitter and the window's travel time.
 
 One record per learned control, under the remote that really sends it (`rf:<remote>` or `ir:<remote>`; a
-HomeManager control that learned its first button is saved under the remote it became), in the private store
-`.storage/homemanager.send_settings`. Home Assistant controls (`how: ha`) have none: Home Assistant
-confirms what they do. A record holds:
+HomeManager control that learned its first button is saved under the remote it became), and one per full-state
+air (`abs:<air>`, absolute_remotes.py, whose «buttons» are `power_on`, `power_off` and `powerful`: the state it
+sends says which), in the private store `.storage/homemanager.send_settings`. Home Assistant controls
+(`how: ha`) have none: Home Assistant confirms what they do. A record holds:
 
 - `confirm`: how to tell the device answered a press (`responses.py`):
   `{method, power_sensor, power_w, power_direction, sound_sensor, margin_db, state_entity, wait_s, on_fail}`,
@@ -36,7 +37,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
-from .controls import HmControls, control_key, split_key
+from .absolute_remotes import AbsoluteRemotes
+from .controls import HmControls, control_key
 from .errors import ModelError
 from .ir import IrManager
 from .remotes import RemotesLibrary, _IrStore
@@ -57,11 +59,22 @@ DEFAULT_CONFIRM: dict[str, Any] = {
 }
 LIMITS = {"power_w": (1, 100_000), "margin_db": (1, 60), "wait_s": (1, 30)}
 MAX_TRAVEL_S = 600
+# A full-state air (absolute_remotes.py) and the «buttons» its sends are announced as.
+AIR = "abs"
+AIR_BUTTONS = ("power_on", "power_off", "powerful")
 ENTITY = re.compile(r"[a-z][a-z0-9_]*\.[a-z0-9_]+\Z")
 NODE = re.compile(r"[a-z0-9_]{1,64}\Z")
 # What a microphone's level may be measured in: a sound pressure sensor (dB, dBA) or ESPHome's `sound_level` (dBFS).
 SOUND_UNITS = ("dB", "dBA", "dBFS")
 POWER_UNITS = ("W", "kW")
+
+
+def _split(key: str) -> tuple[str, str]:
+    """`(source, id)` of a stored record's key: `rf:`, `ir:` or `abs:`."""
+    source, _, ident = key.partition(":")
+    if source not in ("rf", "ir", AIR) or not ident:
+        raise ModelError("control_not_found", "unknown control")
+    return source, ident
 
 
 def _invalid(message: str) -> ModelError:
@@ -121,12 +134,14 @@ def _complete(confirm: dict[str, Any], where: str) -> None:
 class SendSettings:
     """The settings of every learned control and the assumed position of its window."""
 
-    def __init__(self, hass: HomeAssistant, rf: RfManager, library: RemotesLibrary, ir: IrManager, controls: HmControls) -> None:
+    def __init__(self, hass: HomeAssistant, rf: RfManager, library: RemotesLibrary, ir: IrManager, controls: HmControls,
+                 absolute: AbsoluteRemotes) -> None:
         self.hass = hass
         self.rf = rf
         self.library = library
         self.ir = ir
         self.controls = controls
+        self.absolute = absolute
         self._store = _IrStore(hass, STORAGE_VERSION, STORAGE_KEY, private=True, atomic_writes=True)
         self._data: dict[str, Any] = {"controls": {}, "positions": {}}
         self.writable = True
@@ -148,7 +163,8 @@ class SendSettings:
             self._data = {"controls": {key: record for key, record in controls.items() if self._readable(record)},
                           "positions": {key: value for key, value in positions.items()
                                         if isinstance(value, dict) and type(value.get("position")) is int}}
-        self._unsubscribe = [self.rf.async_subscribe(self._library_changed), self.library.subscribe_ir(self._library_changed)]
+        self._unsubscribe = [self.rf.async_subscribe(self._library_changed), self.library.subscribe_ir(self._library_changed),
+                             self.absolute.subscribe(self._library_changed)]
 
     @staticmethod
     def _readable(record: Any) -> bool:
@@ -173,7 +189,11 @@ class SendSettings:
     # Which remote a control is -------------------------------------------
 
     def backing(self, control_id: str) -> tuple[str, str]:
-        """The remote that sends a learned control: `("rf" | "ir", remote id)`."""
+        """The remote that sends a learned control: `("rf" | "ir", remote id)`, or a full-state air: `("abs", id)`."""
+        if isinstance(control_id, str) and control_id.startswith(f"{AIR}:"):
+            ident = control_id.removeprefix(f"{AIR}:")
+            self.buttons(AIR, ident)
+            return AIR, ident
         source, ident, record = self.controls._backing(control_id)  # noqa: SLF001 - same integration
         if record is not None:
             raise ModelError("not_a_learned_control", "only a control with learned signals has these settings")
@@ -183,6 +203,11 @@ class SendSettings:
     def buttons(self, source: str, remote_id: str) -> dict[str, str]:
         """`{button id: fingerprint of its signal}` of a remote; `control_not_found` when it is gone."""
         try:
+            if source == AIR:
+                if (item := self.absolute.items.get(remote_id)) is None:
+                    raise ModelError("absolute_not_found", "unknown air")
+                # Its signals change with every state; the air itself is what the answers belong to.
+                return dict.fromkeys(AIR_BUTTONS, fingerprint(f"{item['profile']}:{item['seed']}"))
             if source == "rf":
                 return {button_id: fingerprint(button.code) for button_id, button in self.rf.library.get(remote_id).buttons.items()}
             return {button_id: button.signal.fingerprint for button_id, button in self.library.ir_remote(remote_id).buttons.items()}
@@ -191,6 +216,8 @@ class SendSettings:
 
     def public_id(self, source: str, remote_id: str) -> str:
         """The id the list of controls gives this remote: `hm:<id>` when a HomeManager control became it."""
+        if source == AIR:
+            return f"{AIR}:{remote_id}"
         for ident, record in self.controls.records().items():
             if record.get("how") == "learn" and record.get("source") == source and record.get("remote_id") == remote_id:
                 return control_key("hm", ident)
@@ -264,7 +291,8 @@ class SendSettings:
         rows = self.ir.devices(offline=True)["emitters"]
         if not any(row["id"] == backup for row in rows):
             raise ModelError("invalid_emitter_backup", "the backup must be an infrared emitter")
-        if backup == self.library.ir_remote(remote_id).emitter:
+        own = self.absolute.items[remote_id]["emitter"] if source == AIR else self.library.ir_remote(remote_id).emitter
+        if backup == own:
             raise ModelError("invalid_emitter_backup", "the backup is another emitter than the control's own")
         return backup
 
@@ -343,7 +371,7 @@ class SendSettings:
         controls: dict[str, Any] = {}
         for key, record in self._data["controls"].items():
             try:
-                known = self.buttons(*split_key(key))
+                known = self.buttons(*_split(key))
             except ModelError:
                 continue
             kept = dict(record)
@@ -359,7 +387,7 @@ class SendSettings:
 
     def _exists(self, key: str) -> bool:
         try:
-            self.buttons(*split_key(key))
+            self.buttons(*_split(key))
         except ModelError:
             return False
         return True

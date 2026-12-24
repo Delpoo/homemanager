@@ -6,14 +6,22 @@ All names, codes and timings are synthetic.
 from __future__ import annotations
 
 from datetime import timedelta
+import itertools
 from typing import Any
+
+import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from custom_components.homemanager import ir_proxy
+from custom_components.homemanager.absolute_profiles import MITSUBISHI, decode_frame, encode_frame
+
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from .ha_fake_support import fake_call, until
+# The synthetic Mitsubishi frame of test_absolute_remotes.py: an invented state, not a real household's.
+from .test_absolute_remotes import FRAME
 
 CODE = "101101011001011001110101"
 OTHER_CODE = "111100001111000011110000"
@@ -81,3 +89,40 @@ async def done(hass: HomeAssistant, events: list[Any], count: int = 1) -> list[d
 
 async def sent(hass: HomeAssistant, kind: str = "rf") -> list[dict[str, Any]]:
     return (await fake_call(hass, "sent", kind=kind))["sent"]
+
+
+# A full-state air (absolute_remotes.py) ----------------------------------------------------
+
+
+async def no_pause(_seconds: float) -> None:
+    return None
+
+
+AIR_DOCUMENT = "uint8_t state[18] = {" + ",".join(str(byte) for byte in FRAME) + "};"
+
+
+async def make_air(client, emitter: str, name: str = "Living AC") -> dict[str, Any]:
+    imported = await ok(client, "homemanager/remotes/catalog/import", source="IRremoteESP8266", document=AIR_DOCUMENT, indexes=[0],
+                        name="Example AC", brand="Example", model="144", entry="synthetic", revision="fixture", emitter=emitter)
+    learned = next(row for row in (await ok(client, "homemanager/remotes/resources"))["learned"] if row["id"] == imported["id"])
+    return await ok(client, "homemanager/remotes/absolute", command="create", fields={
+        "profile": MITSUBISHI, "name": name, "brand": "Example", "model": "144",
+        "remote_id": learned["id"], "button_id": learned["buttons"][0]["id"], "emitter": emitter})
+
+
+async def link_powerful(client, air: dict[str, Any], emitter: str) -> None:
+    """A learned POWERFUL COOL signal: the synthetic frame, powered and cooling."""
+    frame = encode_frame(FRAME, {**decode_frame(FRAME), "power": True, "mode": "cool"})
+    document = "uint8_t state[18] = {" + ",".join(str(byte) for byte in frame) + "};"
+    imported = await ok(client, "homemanager/remotes/catalog/import", source="IRremoteESP8266", document=document, indexes=[0],
+                        name="Example powerful", brand="Example", model="144", entry="synthetic", revision="fixture", emitter=emitter)
+    learned = next(row for row in (await ok(client, "homemanager/remotes/resources"))["learned"] if row["id"] == imported["id"])
+    await ok(client, "homemanager/remotes/absolute", command="link-powerful", control_id=air["id"],
+             fields={"remote_id": learned["id"], "button_id": learned["buttons"][0]["id"]})
+
+
+@pytest.fixture
+def quick_ir(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each IR send long after the previous one: the fake emitter is never still busy."""
+    clock = itertools.count(1000.0, 10.0)
+    monkeypatch.setattr(ir_proxy, "monotonic", lambda: next(clock))

@@ -1,8 +1,10 @@
 """«Did it respond?» (stage 5): after a press, whether the device answered, and the last answers of each button.
 
 Every press of a learned button goes through `RfManager.async_press` or `IrManager.press`: the websocket, the
-remotes' Home Assistant entities (so automations and timers), the controls and the diagnostics. Both call
-`Responses.on_pressed`, which reads the button's settings (`send_settings.py`) and, unless the method is `none`,
+remotes' Home Assistant entities (so automations and timers), the controls and the diagnostics; every full-state
+send of an air goes through `IrManager.send_air` (absolute_remotes.py, «buttons» `power_on`, `power_off` and
+`powerful`). Each is announced (SIGNAL_PRESSED, rf_model.py); for a press (not a retry, a repeat or a window
+move) `Responses.on_pressed` reads the button's settings (`send_settings.py`) and, unless the method is `none`,
 watches for the time they say (`wait_s`):
 
 - `power`: the power sensor's reading just before the send is the base; it responded when a reading rises
@@ -42,6 +44,7 @@ from typing import Any
 
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_state_report_event
 from homeassistant.util import dt as dt_util
 
@@ -50,6 +53,7 @@ from .errors import ModelError
 from .ir import IrManager
 from .remotes import _IrStore
 from .rf import RfManager
+from .rf_model import PRESS, RETRY, SIGNAL_PRESSED, Pressed
 from .send_settings import SendSettings
 
 DATA_RESPONSES = f"{DOMAIN}_responses"
@@ -202,7 +206,9 @@ class Responses:
                           if isinstance(record, dict) and isinstance(record.get("responses"), list)}
         self._follow()
         self._unsubscribe = [self.settings.subscribe(self._follow), self.rf.async_subscribe(self._library_changed),
-                             self.settings.library.subscribe_ir(self._library_changed)]
+                             self.settings.library.subscribe_ir(self._library_changed),
+                             self.settings.absolute.subscribe(self._library_changed),
+                             async_dispatcher_connect(self.hass, SIGNAL_PRESSED, self.on_pressed)]
 
     async def async_close(self) -> None:
         for unsubscribe in self._unsubscribe:
@@ -247,14 +253,18 @@ class Responses:
     # A press ---------------------------------------------------------------------
 
     @callback
-    def on_pressed(self, source: str, remote_id: str, button_id: str, began: float) -> None:
-        """Called by rf.py and ir.py after every press that went out."""
+    def on_pressed(self, pressed: Pressed) -> None:
+        """Every send that went out (SIGNAL_PRESSED): a press starts a check; HomeManager's own sends (a retry, a
+        repeat, a window move) do not."""
+        if pressed.origin != PRESS:
+            return
+        source, remote_id, button_id = pressed.source, pressed.remote_id, pressed.button_id
         key = f"{source}:{remote_id}"
         self.cancel(source, remote_id)
         confirm = self.settings.confirm_for(source, remote_id, button_id)
         if confirm["method"] == "none":
             return
-        check = _Check(source, remote_id, button_id, began, confirm)
+        check = _Check(source, remote_id, button_id, pressed.began, confirm)
         self._checks[key] = check
         check.task = self.hass.async_create_background_task(self._run(check), f"HomeManager response {key}")
 
@@ -298,9 +308,11 @@ class Responses:
 
     async def _press_again(self, check: _Check) -> None:
         if check.source == "rf":
-            await self.rf.async_press(check.remote_id, check.button_id, check=False)
+            await self.rf.async_press(check.remote_id, check.button_id, origin=RETRY)
+        elif check.source == "abs":
+            self.settings.absolute.send_again(check.remote_id)
         else:
-            self.ir.press(check.remote_id, check.button_id, check=False)
+            self.ir.press(check.remote_id, check.button_id, origin=RETRY)
 
     async def _watch(self, confirm: dict[str, Any], began: float) -> dict[str, Any]:
         """Watches from `began` for `wait_s` seconds, or until it is clear the device answered."""

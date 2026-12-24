@@ -37,6 +37,7 @@ from .errors import ModelError
 from .ir import IrManager
 from .responses import Responses
 from .rf import RfManager
+from .rf_model import WINDOW
 from .send_settings import SendSettings
 
 DATA_WINDOW = f"{DOMAIN}_window"
@@ -105,6 +106,8 @@ class WindowMover:
     # The buttons ----------------------------------------------------------------
 
     def _buttons(self, source: str, remote_id: str, given: dict[str, str]) -> dict[str, str]:
+        if source not in ("rf", "ir"):
+            raise ModelError("window_buttons_unknown", "only a learned control moves a window")
         if source == "rf":
             functions = {button_id: button.fn for button_id, button in self.rf.library.get(remote_id).buttons.items()}
         else:
@@ -201,8 +204,8 @@ class WindowMover:
 
     async def _press(self, source: str, remote_id: str, button_id: str) -> dict[str, Any]:
         if source == "rf":
-            return await self.rf.async_press(remote_id, button_id, check=False)
-        return self.ir.press(remote_id, button_id, check=False)
+            return await self.rf.async_press(remote_id, button_id, origin=WINDOW)
+        return self.ir.press(remote_id, button_id, origin=WINDOW)
 
     async def _run(self, key: str, source: str, remote_id: str, move: _Move) -> None:
         end: int | None = move.legs[-1].end
