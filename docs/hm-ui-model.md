@@ -34,8 +34,9 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 10. [Ids](#ids)
 11. [Equipment](#equipment)
 12. [Coordinates](#coordinates)
-13. [Tests](#tests)
-14. [Open questions](#open-questions)
+13. [Saving](#saving)
+14. [Tests](#tests)
+15. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -254,6 +255,8 @@ a new home (the old one is never edited) and tell the subscribers.
 **Home and world**
 
 - `home()`: the home document now. `ha()`: the world's Home Assistant part. `product`: the tables.
+- `replaceHome(next)`: another version of the home in its place (see [Saving](#saving)). What the interface kept of
+  each Ficha goes with the old one; the symbol on show stays if the new home has it.
 - `planSize()`: the plan's size in plan pixels.
 
 **Symbols by id**
@@ -649,7 +652,48 @@ layer at `planPx(position)` (`uDev`), so they keep their place on the picture at
 stage is `overflow: clip`: the plan moves only with its zoom, never by the browser's scrolling (a focused symbol
 does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 
+## Saving
+
+`src/hm-ui/model/session.ts` keeps, beside the model, the home as the server has it, and is the only code that saves
+it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets the home as `app/home/get` gave it and a
+`send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own.
+**The screens do not use it yet:** their «Guardar» still belongs to the mockup until it is wired in stage 3.
+
+**What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
+clicks: a change that is undone by hand is no change. Both sides are compared as the server stores them (defaults filled
+in, shares rounded to 5 decimals). `changes()` names each place: a symbol, a space, a panel, an alert…
+
+**Two devices.** A save sends the revision it started from. When the server answers `revision_conflict`, the session
+reads the home there and decides:
+
+| On the server | What happens |
+|---|---|
+| This same home, or an earlier save of this session whose answer was lost | It is this session's own: it goes on without asking |
+| The home the edits started from | The save is sent again over its new revision |
+| Anything else | `problem.kind` is `conflict`, with `mine` and `others`; nothing is sent until the owner chooses |
+
+- `takeTheirs()` («Ver lo nuevo») shows the other home and leaves the changes made here.
+- `keepMine()` («Guardar igual») saves over the home the conflict showed, and only over that one: a newer save is a new
+  conflict.
+- Another device's save shows by itself when nothing is pending here; with changes, `behind` turns true and saving asks.
+- A home deleted elsewhere is `deleted`; only `keepMine()` creates it again.
+
+**Other problems** keep the changes too: `reload` (this tab runs another release), `invalid` (nothing was sent),
+`refused` (the server's code) and `offline` (no answer: the next save finds out whether it was stored). A home that this
+release cannot read whole is never shown nor saved over, so that what it does not know is not lost.
+
+**One save at a time.** What is changed while a save is on its way stays unsaved and goes in the next one. The event of
+a save arrives before its answer, so events wait until the answer is known.
+
+**Drafts.** One second after a change, what is not saved is kept in this browser (`src/hm-ui/host/drafts.ts`, IndexedDB,
+by user and home) with the revision it started from. The next visit offers it (`recoverable()`, `recover()`,
+`forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
+
 ## Tests
+
+`tests/model/hm-ui-session.test.mjs` saves from several devices over a stand-in server that keeps the rules of
+app-home.md, all in memory: the round trip of the demo home, the smallest and a home at the size limits; simultaneous
+saves; lost answers; drafts. `tests/hm-ui/drafts.browser.spec.mjs` checks the drafts in a real browser.
 
 `tests/model/hm-ui-model.test.mjs` runs over the demo home and its Home Assistant, with a stub
 product, a seeded random and an invented equipment list:

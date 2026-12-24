@@ -163,6 +163,11 @@ export interface HmModel {
   readonly product: Product;
   /** The home as it is now (immutable: every change makes a new one, sharing what did not change). */
   home(): HomeDocument;
+  /**
+   * Puts another version of the home in place (what the server has, the saved one, a draft). What the interface kept of
+   * each Ficha goes with the old one; the symbol on show stays if the new home has it.
+   */
+  replaceHome(next: HomeDocument): void;
   ha(): WorldHa;
 
   // Symbols by id
@@ -504,6 +509,13 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   const model: HmModel = {
     product,
     home: () => home,
+    replaceHome: next => {
+      uis.clear();
+      fichas.clear();
+      const gone = sel !== '' && !next.symbols.some(s => s.id === sel);
+      if (gone) sel = '';
+      commit(withDefaults(next), gone ? [KEYS.select, KEYS.panels] : [KEYS.panels]);
+    },
     ha: () => ha,
 
     symbols: () => home.symbols,
