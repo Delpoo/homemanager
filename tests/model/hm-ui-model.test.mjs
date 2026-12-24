@@ -42,6 +42,7 @@ import {
   viewTransform,
   wholeView,
   zoneBox,
+  panelTemplate,
 } from '../../.work/hm-ui/model/model.js';
 import { validateHome, withDefaults } from '../../.work/hm-ui/model/schema.js';
 import { block, symbolId } from '../fixtures/app-schema/make.mjs';
@@ -176,7 +177,9 @@ test('the empty world works: an empty home, no symbol, every call answers', () =
     canvas: { cols: 4, rows: 0, gap: 8, radius: 26, style: '', body: '', accent: '' },
     tmpl: '',
   });
-  assert.deepEqual(bare.panel('type:ac').blocks, []);
+  // without a product table of its own it has the interface's template panels
+  assert.deepEqual(bare.panel('type:ac').blocks, panelTemplate('ac'));
+  assert.deepEqual(bare.home().panels.now.blocks, panelTemplate('now'));
 });
 
 test('a new symbol in the empty home: the product part of KINDS plus the world part given', () => {

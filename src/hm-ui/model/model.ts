@@ -39,6 +39,7 @@ import {
   type ProductReading,
 } from './ficha.js';
 import {
+  panelTemplate,
   blockIds,
   giveOwnPanel,
   panelRefOf,
@@ -108,8 +109,7 @@ export interface ModelOptions {
 /**
  * The home with nothing in it: what the interface shows with no world (`docs/app-schema.md` minimal home). Its Now
  * panel starts with the product's Now template: the document cannot tell a Now never set from one emptied, so Now
- * is always the home's. Until stage 3 writes the product templates (empty now) and Paneles saves, a Now with no
- * blocks shows the interface's template (`docs/hm-ui-model.md`); from then on an emptied Now stays empty.
+ * is always the home's, and an emptied Now stays empty (`docs/hm-ui-model.md`).
  */
 export function emptyHome(product?: Pick<Product, 'panelTemplate'>): HomeDocument {
   return {
@@ -290,7 +290,7 @@ const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.s
 
 /** Builds the model of one home. `world` undefined (or without a home) is the empty home. */
 export function createModel(world?: World, options: ModelOptions = {}): HmModel {
-  const product = withProduct(options.product);
+  const product = withProduct({ panelTemplate, ...options.product });
   const random = options.random || Math.random;
   const ha: WorldHa = {
     states: world?.ha?.states || {},

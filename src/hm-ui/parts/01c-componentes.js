@@ -247,7 +247,6 @@ function homeModel() {
         kindColor: KIND_COLOR,
         fromTemplate,
         valsFor,
-        panelTemplate: () => [],
       },
     });
     loadRemotes(HM_MODEL);

@@ -770,7 +770,7 @@ own picture; and focusing every symbol leaves the stage unscrolled.
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
 4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
    Home Assistant gives them (stage 4).
-5. **Template panels** are `[]` until stage 3 writes them as document blocks.
+5. **Template panels** exist for Now and six types; the other types have `[]` until stage 4 (see [Panels](#panels)).
 6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
    `name`, an entity's `friendly_name`), where `makeInit` had one per language.
 7. **One change to the home document's schema:** a control's button may keep its own `label`,
