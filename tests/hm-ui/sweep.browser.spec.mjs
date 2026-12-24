@@ -9,7 +9,7 @@ import { demoWorld } from './demo-world.mjs';
 // tile, and the block catalogue on Now and on one type's panel.
 const WORLDS = { empty: null, demo: demoWorld() };
 const SCREENS = ['uso', 'ficha', 'controles', 'disenador', 'paneles', 'ajustes'];
-const PANELS = ['Now', 'Purifier', 'Fan', 'Light', 'AC', 'Cover', 'Plant'];
+const PANELS = ['Now panel', 'Purifier', 'Fan', 'Light', 'AC', 'Curtain', 'Plant'];
 const NEW = /^(New|Add)\b/;
 
 async function start(page, world, screen, door) {
@@ -20,7 +20,9 @@ async function start(page, world, screen, door) {
   await page.evaluate(s => window.hm.api().tab(s), screen);
   if (door && screen === 'paneles') {
     await page.locator('homemanager-test .pan19 .ppick .ep-cur').click();
-    await page.locator('homemanager-test .pan19 .pptile', { hasText: door }).click();
+    await page
+      .locator('homemanager-test .pan19 .pptile', { has: page.locator('b', { hasText: new RegExp(`^${door}$`) }) })
+      .click();
   } else if (door) await page.locator('homemanager-test .nbrow', { hasText: door }).first().click();
   await page.waitForTimeout(100);
   return page.evaluate(() => window.hm.api().navDepth());
@@ -100,7 +102,7 @@ for (const [name, world] of Object.entries(WORLDS))
         let base = await start(page, world, screen, door);
         const where = `${screen} › ${door || 'its first view'}`;
         await check(where);
-        for (const t of await targets(page, ['Now', 'AC'].includes(door))) {
+        for (const t of await targets(page, ['Now panel', 'AC'].includes(door))) {
           if (!(await press(page, t.w))) {
             base = await start(page, world, screen, door);
             if (!(await press(page, t.w))) continue;

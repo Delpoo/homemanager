@@ -142,12 +142,15 @@ test("a Home Assistant light has a Control tab, and «Open in Controls» opens t
 
 // Dragging a piece of the plan selects none of the page's text (stage 2, round 2: the browser painted the symbol's
 // name, its space, Edit, Use and the top bar blue while a piece moved, also in the mockup); a tap on it still opens
-// its control's card, and a text field still takes typing
+// its control's card, and a text field still takes typing. The empty home's Ficha has a control on its plan (the
+// demo home's controls are learned remotes, read from stage 3)
 test('dragging a piece selects no text, and a tap on it still opens its control', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'a mouse drag, once');
-  const errors = await openUso(page, demoWorld());
-  const root = await openFicha(page, 'Office AC');
+  const errors = await openUso(page, undefined);
+  await page.evaluate(() => window.hm.api().go('ficha'));
+  const root = page.locator('homemanager-test');
   const piece = root.locator('.f2:not(.cp2) .stage .pctl.edit').first();
+  await expect(piece).toBeVisible();
   await piece.scrollIntoViewIfNeeded();
   const b = await piece.boundingBox();
   const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
@@ -161,11 +164,10 @@ test('dragging a piece selects no text, and a tap on it still opens its control'
   for (let k = 1; k <= 10; k++) await page.mouse.move(x - 40 * k, y + 12 * k);
   await page.mouse.up();
   expect(await selected()).toBe('');
-  await page.keyboard.press('Control+z');
   await piece.click();
   await expect(root.locator('.f2:not(.cp2) .item.flash.open')).toHaveCount(1);
   const name = root.getByRole('textbox', { name: 'Device name' });
-  await name.fill('Office AC 2');
-  await expect(name).toHaveValue('Office AC 2');
+  await name.fill('Hall AC');
+  await expect(name).toHaveValue('Hall AC');
   expect(errors).toEqual([]);
 });
