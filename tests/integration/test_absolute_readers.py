@@ -55,8 +55,6 @@ async def air(hass, bundle_dir, hass_ws_client, local_auth, monkeypatch):
         "profile": MITSUBISHI, "name": "Synthetic AC", "brand": "Example", "model": "144",
         "remote_id": imported["id"], "button_id": learned["buttons"][0]["id"], "emitter": TX,
     }))["result"]
-    await _call(admin, "homemanager/remotes/absolute", command="schedule", control_id=created["id"], fields={
-        "days": [2], "zone": "UTC", "time": "12:30", "power": True, "state": created["state"]})
     send.reset_mock()
     return {"admin": admin, "reader": await hass_ws_client(hass, reader_token), "outsider": await hass_ws_client(hass, outsider_token),
             "control": created, "send": send, "entry": entry}
@@ -75,13 +73,16 @@ async def test_readers_read_the_state_without_signals_or_configuration(hass, air
     assert (await _call(air["outsider"], "homemanager/remotes/absolute/state"))["error"]["code"] == "unauthorized"
 
 
-async def test_readers_send_apply_programs_resend_and_save_the_favourite(hass, air) -> None:
+async def test_readers_send_apply_programs_resend_and_save_the_favourite(hass, air, freezer) -> None:
+    # Frozen time: a resend carries the same clock as the send before it.
     reader, send, ident = air["reader"], air["send"], air["control"]["id"]
     before = hass.data[DATA_ABSOLUTE].items[ident]["updated_at"]
     warm = {**air["control"]["state"], "power": True, "mode": "heat", "temperature": 23, "econo_cool": False}
     sent = await _call(reader, "homemanager/remotes/absolute/send", control_id=ident, command="send", fields={"state": warm})
-    assert sent["result"]["state"] == warm and sent["result"]["requested"]["status"] == "sent"
-    assert send.call_count == 1 and decode_frame(decode_signal(send.call_args.args[1]))["mode"] == "heat"
+    # Stage 5 · the clock carries Home Assistant's local time (test_absolute_buttons.py checks the time itself).
+    frame = decode_frame(decode_signal(send.call_args.args[1]))
+    assert sent["result"]["state"] == {**warm, "clock": frame["clock"]} and sent["result"]["requested"]["status"] == "sent"
+    assert send.call_count == 1 and frame["mode"] == "heat"
     assert set(sent["result"]) == STATE_KEYS
 
     again = await _call(reader, "homemanager/remotes/absolute/send", control_id=ident, command="resend")
@@ -89,7 +90,8 @@ async def test_readers_send_apply_programs_resend_and_save_the_favourite(hass, a
 
     program = air["control"]["programs"][0]
     ran = await _call(reader, "homemanager/remotes/absolute/send", control_id=ident, command="run-program", fields={"program_id": program["id"]})
-    assert ran["result"]["state"] == program["state"] and send.call_count == 3
+    clock = decode_frame(decode_signal(send.call_args.args[1]))["clock"]
+    assert ran["result"]["state"] == {**program["state"], "clock": clock} and send.call_count == 3
 
     favourite = await _call(reader, "homemanager/remotes/absolute/send", control_id=ident, command="preset", fields={"state": warm})
     assert favourite["result"]["preset"] == warm and send.call_count == 3

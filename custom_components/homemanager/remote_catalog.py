@@ -1,10 +1,25 @@
-"""Bounded adapters for local, user-supplied infrared catalog files."""
+"""Bounded adapters for local, user-supplied infrared catalog files.
+
+Stage 5 · `Broadlink`: codes learned by a Broadlink device, each a base64 packet (an IR packet starts with 0x26;
+its pulses are in units of 269/8192 ms). A file is JSON or text:
+
+- JSON: an object whose string leaves are codes, named by their path (`tv · power`); a list of codes is one
+  code per item (`fan · speed · 1`). Home Assistant's own Broadlink file (`.storage/broadlink_remote_*_codes`,
+  `{"version", "key", "data": {device: {command: code}}}`) and a SmartIR file (`{"commands": ...}`) are read the
+  same way, from their `data` or `commands`;
+- text: one code per line, alone or after a name (`power: JgB…`, also with `=`, `,`, `;`, a tab or a space); lines
+  starting with `#` are comments.
+
+RF packets (0xb2, 0xd7) and packets that repeat are not infrared signals this library can keep: they are listed
+as unsupported.
+"""
 from __future__ import annotations
 
 import base64
 from binascii import Error as Base64Error
 import json
 import re
+import string
 from typing import Any
 
 from .absolute_profiles import encode_signal
@@ -13,7 +28,9 @@ from .ir_model import IrSignal
 
 MAX_DOCUMENT = 512_000
 MAX_ENTRIES = 1024
-SOURCES = ("Flipper-IRDB", "SmartIR", "IRremoteESP8266")
+SOURCES = ("Flipper-IRDB", "SmartIR", "IRremoteESP8266", "Broadlink")
+_BASE64 = re.compile(r"[A-Za-z0-9+/]+={0,2}")
+_BASE64_CHARACTERS = frozenset(string.ascii_letters + string.digits + "+/")
 
 
 def _raw(numbers: Any, frequency: int = 38000, source: str = "estimated") -> IrSignal:
@@ -43,6 +60,23 @@ def _broadlink(value: str) -> IrSignal:
             index += 2
         values.append(round(value * 269 / 8192 * 1000))
     return _raw(values)
+
+
+def _broadlink_code(value: Any) -> IrSignal:
+    """A code of a Broadlink file: base64, around which spaces are dropped and whose missing padding is added."""
+    if not isinstance(value, str) or not _BASE64.fullmatch(value := value.strip()):
+        raise ModelError("invalid_catalog", "a Broadlink code is base64")
+    return _broadlink(value + "=" * (-len(value) % 4))
+
+
+def _named_code(line: str) -> tuple[str, str]:
+    """`name: code`, `name = code`, `name code` or a code alone: the code is the last word. Read from the end,
+    one character at a time, so a long line costs no more than its length."""
+    body = line.rstrip("=")
+    start = len(body)
+    while start and body[start - 1] in _BASE64_CHARACTERS:
+        start -= 1
+    return line[:start].rstrip(" \t:=,;").strip(), line[start:]
 
 
 def _flipper(text: str):
@@ -89,6 +123,37 @@ def _smartir(value: Any, path: tuple[str, ...] = ()):
         yield from _smartir(item, (*path, key))
 
 
+def _broadlink_json(value: Any, path: tuple[str, ...] = ()):
+    """The codes of a Broadlink JSON file, named by their path; a list is one code per item."""
+    if isinstance(value, str):
+        yield " · ".join(path), value
+    elif isinstance(value, list) and len(path) < 6:
+        for index, item in enumerate(value, start=1):
+            yield from _broadlink_json(item, (*path, str(index)))
+    elif isinstance(value, dict) and len(path) < 6:
+        for key, item in value.items():
+            yield from _broadlink_json(item, (*path, str(key)))
+    else:
+        yield " · ".join(path), value
+
+
+def _broadlink_entries(text: str):
+    stripped = text.lstrip()
+    if stripped.startswith(("{", "[")):
+        document = json.loads(text)
+        if isinstance(document, dict) and isinstance(document.get("data"), dict) and "key" in document:
+            document = document["data"]
+        elif isinstance(document, dict) and isinstance(document.get("commands"), dict):
+            document = document["commands"]
+        yield from _broadlink_json(document)
+        return
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        yield _named_code(line)
+
+
 def _dump(text: str):
     for match in re.finditer(r"(rawData|state)\s*\[\s*\d*\s*\]\s*=\s*\{([^}]+)\}", text):
         name, body = match.groups()
@@ -107,6 +172,8 @@ def parse_catalog(source: str, text: str) -> list[tuple[str, IrSignal | None, st
             if not isinstance(document, dict) or not isinstance(document.get("commands"), dict):
                 raise ValueError("missing commands")
             entries = _smartir(document["commands"])
+        elif source == "Broadlink":
+            entries = _broadlink_entries(text)
         else:
             entries = _dump(text)
         result = []
@@ -119,6 +186,8 @@ def parse_catalog(source: str, text: str) -> list[tuple[str, IrSignal | None, st
                     signal = _flipper_signal(entry)
                 elif source == "SmartIR":
                     signal = _broadlink(entry) if isinstance(entry, str) else _raw(entry)
+                elif source == "Broadlink":
+                    signal = _broadlink_code(entry)
                 else:
                     kind, values = entry
                     signal = encode_signal(bytes(values)) if kind == "state" else _raw(values)

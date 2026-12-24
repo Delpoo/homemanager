@@ -15,7 +15,7 @@ from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp, stored
-from .ir_model import IrRemote, IrSignal
+from .ir_model import IrRemote, IrSignal, parts_input
 from .model import ModelError
 from .piece_look import wanted_function
 from .rf import RfManager
@@ -306,6 +306,11 @@ class RemotesLibrary:
             patch["retired_buttons"] = [*_retired(raw.get("retired_buttons"))[-511:], button_id]
             if remote.layout is not None:
                 patch["layout"] = remove_layout_button(remote.layout, button_id)
+            if remote.parts:
+                # Stage 5 · a deleted button leaves the parts it had a role in, as an RF button does.
+                patch["parts"] = {part_id: {**part.as_dict(), "roles": {role: button for role, button in part.roles.items()
+                                                                        if button != button_id}}
+                                  for part_id, part in remote.parts.items()}
         else:
             fields = dict(changes)
             function = _function(fields.pop("fn")) if "fn" in fields else KEEP
@@ -316,6 +321,16 @@ class RemotesLibrary:
         updated = await self._replace_ir(remote_id, {**raw, **patch}, expected)
         assert updated is not None
         return updated.public()
+
+    async def async_put_ir_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> IrRemote:
+        """Stage 5 · replaces the parts of an IR remote (the whole list; entries without an id are new parts).
+        Each role names a button of this remote; a remote left without parts stores none."""
+        remote = self.ir_remote(remote_id)
+        raw = {key: value for key, value in self._ir_data["remotes"][remote_id].items() if key != "parts"}
+        stored_parts = parts_input(parts, {part_id: None for part_id in remote.parts})
+        updated = await self._replace_ir(remote_id, {**raw, "parts": stored_parts} if stored_parts else raw, expected)
+        assert updated is not None
+        return updated
 
     def public(self) -> dict[str, Any]:
         """Project RF in place so its IDs, storage and rollback remain intact."""
