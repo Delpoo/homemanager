@@ -222,9 +222,11 @@ function storeSet(p) {
 }
 
 let HM_MODEL = null;
+let HM_JOINED = null;
+let HOME_GEN = 0;
 function homeModel() {
   if (!HM_MODEL) {
-    HM_MODEL = env.createModel(env.world, {
+    const options = {
       product: {
         kinds: Object.fromEntries(
           Object.entries(KINDS).map(([k, K]) => [
@@ -248,10 +250,25 @@ function homeModel() {
         fromTemplate,
         valsFor,
       },
-    });
+    };
+    if (env.join) HM_JOINED = env.join(options);
+    HM_MODEL = HM_JOINED ? HM_JOINED.model : env.createModel(env.world, options);
     loadRemotes(HM_MODEL);
+    if (HM_JOINED) HM_MODEL.subscribe('replaced:home', homeReplaced);
   }
   return HM_MODEL;
+}
+
+const homeSession = () => (env.join ? (homeModel(), HM_JOINED.session()) : null);
+
+const homeGiven = () => (env.join ? !!homeSession() : !!(env.world && env.world.home));
+
+function homeReplaced() {
+  HOME_GEN++;
+  for (const kept of [USO_S, RDES23]) for (const id of Object.keys(kept)) delete kept[id];
+  if (homeModel().symbol(STORE.sel)) storeSymbol(STORE.sel);
+  else storeKind(STORE.kind);
+  draw();
 }
 
 function fnCmd(fn) {
@@ -3348,7 +3365,7 @@ function draw() {
     $(id).title = lang === 'es' ? es : en;
     $(id).setAttribute('aria-label', $(id).title);
   }
-  $('#home-name').textContent = env.world ? homeModel().home().name : '';
+  $('#home-name').textContent = env.world || env.join ? homeModel().home().name : '';
   root.render(
     h(
       React.Fragment,

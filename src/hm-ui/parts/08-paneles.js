@@ -137,7 +137,7 @@ function template19(k) {
 function homePanel22(k) {
   const tmpl = template19(k);
   const v = homeModel().panel(panelRef22(k));
-  const unset = k === 'now' ? !(env.world && env.world.home) : v.template;
+  const unset = k === 'now' ? !homeGiven() : v.template;
   return unset ? tmpl : v.blocks.map(d => fromDoc22(d, k));
 }
 
