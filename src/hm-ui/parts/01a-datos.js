@@ -2519,9 +2519,18 @@ const fmt19 = v =>
 
 const tname = t => (Array.isArray(t) ? T(...t) : t);
 
-const DEV20 = W('DEV20', []);
+const devs20 = () =>
+  homeModel()
+    .home()
+    .symbols.filter(s => DEVKEYS20[s.type])
+    .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'grid4', [s.name, s.name], s.type]);
 
-const dev20 = k => DEV20.find(d => d[0] === k) || DEV20[0] || ['', '', ['', '']];
+const dev20 = k => {
+  const all = devs20();
+  return all.find(d => d[0] === k) || all.find(d => d[3] === k) || all[0] || ['', '', ['', ''], ''];
+};
+
+const devType20 = k => dev20(k)[3] || k;
 
 const DEVKEYS20 = {
   ac: [
@@ -2529,13 +2538,13 @@ const DEVKEYS20 = {
     ['cool', 'snow', ['Frío', 'Cool']],
     ['heat', 'fire', ['Calor', 'Heat']],
     ['dry', 'water', ['Seco', 'Dry']],
-    ['fanm', 'fan', ['Ventilar', 'Fan']],
-    ['up', 'plus', ['Temp +', 'Temp +']],
-    ['down', 'minus', ['Temp −', 'Temp −']],
+    ['fan_only', 'fan', ['Ventilar', 'Fan']],
+    ['temp_up', 'plus', ['Temp +', 'Temp +']],
+    ['temp_down', 'minus', ['Temp −', 'Temp −']],
     ['turbo', 'flash', ['Turbo', 'Turbo']],
     ['eco', 'leaf', ['Ahorro', 'Eco']],
     ['swing', 'sync', ['Oscilar', 'Swing']],
-    ['send', 'sendState', ['Reenviar', 'Resend']],
+    ['resend', 'sendState', ['Reenviar', 'Resend']],
   ],
   light: [
     ['power', 'power', ['Prender', 'Power']],
@@ -2545,29 +2554,29 @@ const DEVKEYS20 = {
   ],
   fan: [
     ['power', 'power', ['Prender', 'Power']],
-    ['s1', 'fan', ['Vel. 1', 'Speed 1']],
-    ['s3', 'fan', ['Vel. 3', 'Speed 3']],
-    ['s6', 'fan', ['Vel. 6', 'Speed 6']],
+    ['speed_1', 'fan', ['Vel. 1', 'Speed 1']],
+    ['speed_3', 'fan', ['Vel. 3', 'Speed 3']],
+    ['speed_6', 'fan', ['Vel. 6', 'Speed 6']],
     ['light', 'bulb', ['Luz', 'Light']],
-    ['dir', 'sync', ['Dirección', 'Direction']],
+    ['direction', 'sync', ['Dirección', 'Direction']],
   ],
   cover: [
     ['open', 'chevUp', ['Abrir', 'Open']],
     ['stop', 'stopSq', ['Parar', 'Stop']],
     ['close', 'chevDown', ['Cerrar', 'Close']],
-    ['fav', 'star', ['Favorita', 'Favourite']],
+    ['favorite', 'star', ['Favorita', 'Favourite']],
   ],
   purifier: [
     ['power', 'power', ['Prender', 'Power']],
     ['auto', 'auto', ['Auto', 'Auto']],
     ['night', 'moon', ['Noche', 'Night']],
-    ['fav', 'star', ['Favorito', 'Favourite']],
+    ['favorite', 'star', ['Favorito', 'Favourite']],
   ],
   tv: [
     ['power', 'power', ['Prender', 'Power']],
-    ['volup', 'volume', ['Volumen +', 'Volume +']],
+    ['volume_up', 'volume', ['Volumen +', 'Volume +']],
     ['mute', 'volumeOff', ['Silencio', 'Mute']],
-    ['yt', 'play', ['YouTube', 'YouTube']],
+    ['youtube', 'play', ['YouTube', 'YouTube']],
     ['home', 'home', ['Inicio', 'Home']],
   ],
   robot: [
@@ -2578,9 +2587,27 @@ const DEVKEYS20 = {
   ],
 };
 
-const ACTS20 = W('ACTS20', []);
+const acts20 = () => {
+  const st = homeModel().ha().states;
+  const ents = pre =>
+    Object.keys(st)
+      .filter(e => e.startsWith(pre))
+      .map(e => [e.slice(pre.length), (st[e].attributes || {}).friendly_name || e]);
+  const devs = devs20();
+  return [
+    ...ents('scene.').map(([id, n]) => ['scene:' + id, 'star', ['Escena · ' + n, 'Scene · ' + n]]),
+    ...ents('automation.').map(([id, n]) => ['auto:' + id, 'clock', ['Automatización · ' + n, 'Automation · ' + n]]),
+    ...devs.map(([k, ic, n]) => ['open:' + k, ic, [T('Abrir ', 'Open ') + n[0], 'Open ' + n[1]]]),
+    ...devs.flatMap(([k, , n, type]) =>
+      (DEVKEYS20[type] || [])
+        .filter(kk => homeModel().symbolKeys(k).includes(kk[0]))
+        .slice(0, 2)
+        .map(([kk, ic, kn]) => ['key:' + k + ':' + kk, ic, [n[0] + ' › ' + kn[0], n[1] + ' › ' + kn[1]]]),
+    ),
+  ];
+};
 
-const devOpts22 = () => [[null, DEV20.map(([k, ic, n]) => [k, ic, T(...n)])]];
+const devOpts22 = () => [[null, devs20().map(([k, ic, n]) => [k, ic, T(...n)])]];
 
 const keyOpts22 = dev => [[null, AKEYS20(dev).map(([k, ic, n]) => [k, ic, T(...n)])]];
 
@@ -2758,7 +2785,7 @@ const autoSet = fn => {
 
 const AKEYS20 = dev => [
   ['off', 'tmOff', ['Apagar', 'Turn off']],
-  ...(DEVKEYS20[dev] || []).map(k => (k[0] === 'power' ? ['power', 'power', ['Prender', 'Turn on']] : k)),
+  ...(DEVKEYS20[devType20(dev)] || []).map(k => (k[0] === 'power' ? ['power', 'power', ['Prender', 'Turn on']] : k)),
 ];
 
 const keyName20 = (dev, key) => {

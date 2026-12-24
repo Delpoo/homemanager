@@ -54,18 +54,44 @@ function PlanThumb19({ dark, furn, w = 96, h = 64, accent }) {
   return html`<svg width=${w} height=${h} viewBox="0 0 96 64" aria-hidden="true" className="pthumb"><rect x="0" y="0" width="96" height="64" fill=${bg} /><rect x="6" y="6" width="84" height="52" fill="none" stroke=${wall} strokeWidth="3" /><path d=${'M52 6v52M52 34h38'} stroke=${wall} strokeWidth="2.4" />${furn && html`<rect x="12" y="12" width="16" height="9" rx="2" fill=${f} /><rect x="12" y="40" width="22" height="12" rx="2" fill=${f} /><rect x="60" y="40" width="22" height="12" rx="2" fill=${f} /><circle cx="70" cy="18" r="6" fill=${f} />`}${accent && html`<circle cx="30" cy="30" r="3" fill=${accent} /><circle cx="70" cy="24" r="3" fill=${accent} /><circle cx="66" cy="48" r="3" fill=${accent} />`}</svg>`;
 }
 
-const SETS0 = W('SETS0', []);
+const imgUrl19 = ref => (ref && homeModel().images()[ref.sha256]) || '';
 
-const SPACES0 = W('SPACES0', []);
+const sets19 = () =>
+  homeModel()
+    .home()
+    .plan.backgrounds.map(b => ({
+      id: b.id,
+      name: [b.name, b.name],
+      light: !!b.light,
+      dark: !!b.dark,
+      lightUrl: imgUrl19(b.light),
+      darkUrl: imgUrl19(b.dark),
+      furn: false,
+      bg: b.color,
+      fit: { k: b.fit.scale, x: Math.round(b.fit.x * 300), y: Math.round(b.fit.y * 200), r: b.fit.rotate },
+    }));
 
-const HA_AREAS19 = W('HA_AREAS19', []);
+const spaces19 = () =>
+  homeModel()
+    .home()
+    .spaces.map(s => ({ id: s.id, name: [s.name, s.name], icon: s.icon, zone: !!s.zone, area: s.area }));
+
+const haAreas19 = () =>
+  Object.entries(homeModel().ha().areas || {}).map(([id, a]) => [id, [a.name || id, a.name || id]]);
+
+function BgThumb19({ x, dark, w, h }) {
+  const url = dark ? x.darkUrl : x.lightUrl;
+  return url
+    ? html`<img className="pthumb" src=${url} alt="" width=${w} height=${h} style=${{ objectFit: 'cover', background: x.bg }} />`
+    : html`<${PlanThumb19} dark=${dark} furn=${x.furn} w=${w} h=${h} />`;
+}
 
 function AjFondo19({ toast }) {
-  const [sets, setSets] = useState(() => SETS0.map(x => ({ ...x, fit: { ...x.fit } })));
-  const [active, setActive] = useState('orig');
+  const [sets, setSets] = useState(sets19);
+  const [active, setActive] = useState(() => homeModel().home().plan.active);
   const [edit, setEdit] = useState(null);
   const [mode, setMode] = useState('light');
-  const [spaces, setSpaces] = useState(() => SPACES0.map(x => ({ ...x })));
+  const [spaces, setSpaces] = useState(spaces19);
   const [review, setReview] = useState(false);
   const [moveTo, setMoveTo] = useState(W('AjFondo19.5804', {}));
   const [ask, setAsk] = useState('');
@@ -110,7 +136,7 @@ function AjFondo19({ toast }) {
     ].map(
       ([k, n, ic]) => html`<div key=${k} className=${cx('slot19', mode === k && 'on')} onClick=${() => setMode(k)}>
       <span className="slot-h"><${Ic} n=${ic} s=${14} />${n}</span>
-      ${edit[k] ? html`<${PlanThumb19} dark=${k === 'dark'} furn=${edit.furn} w=${120} h=${78} />` : html`<span className="slot-empty"><${Ic} n="imageIc" s=${22} /></span>`}
+      ${edit[k] ? html`<${BgThumb19} x=${edit} dark=${k === 'dark'} w=${120} h=${78} />` : html`<span className="slot-empty"><${Ic} n="imageIc" s=${22} /></span>`}
       <span className="row" style=${{ gap: 4 }}><label className="btn sm"><${Ic} n="upload" s=${14} />${edit[k] ? T('Cambiar', 'Change') : T('Subir', 'Upload')}<input type="file" hidden accept="image/*,.svg" onChange=${() => updE({ [k]: true })} /></label>${
         edit[k] &&
         html`<button type="button" className="ib sm danger" onClick=${e => {
@@ -126,7 +152,7 @@ function AjFondo19({ toast }) {
       e.preventDefault();
       updE(o => ({ fit: { ...o.fit, k: Math.max(50, Math.min(200, o.fit.k + (e.deltaY < 0 ? 2 : -2))) } }));
     }}>
-      <div className="al-img" style=${{ transform: `translate(${edit.fit.x}px, ${edit.fit.y}px) scale(${edit.fit.k / 100}) rotate(${edit.fit.r}deg)`, background: edit.bg }}><${PlanThumb19} dark=${mode === 'dark'} furn=${edit.furn} w=${300} h=${200} /></div>
+      <div className="al-img" style=${{ transform: `translate(${edit.fit.x}px, ${edit.fit.y}px) scale(${edit.fit.k / 100}) rotate(${edit.fit.r}deg)`, background: edit.bg }}><${BgThumb19} x=${edit} dark=${mode === 'dark'} w=${300} h=${200} /></div>
       <div className="al-box"><svg className="al-walls" viewBox="0 0 96 64" preserveAspectRatio="none" aria-hidden="true"><rect x="6" y="6" width="84" height="52" fill="none" /><path d="M52 6v52M52 34h38" /></svg>
       ${[
         [30, 30],
@@ -167,7 +193,7 @@ function AjFondo19({ toast }) {
         setActive(x.id);
         toast(T(`Fondo «${tname(x.name)}» en el plano.`, `Background «${tname(x.name)}» on the plan.`));
       }} aria-pressed=${active === x.id}>
-        <span className="set-th"><span className=${cx('half', !x.light && 'none')}>${x.light ? html`<${PlanThumb19} furn=${x.furn} w=${58} h=${46} />` : html`<${Ic} n="sun" s=${14} />`}</span><span className=${cx('half', !x.dark && 'none')}>${x.dark ? html`<${PlanThumb19} dark=${true} furn=${x.furn} w=${58} h=${46} />` : html`<${Ic} n="moon" s=${14} />`}</span></span>
+        <span className="set-th"><span className=${cx('half', !x.light && 'none')}>${x.light ? html`<${BgThumb19} x=${x} w=${58} h=${46} />` : html`<${Ic} n="sun" s=${14} />`}</span><span className=${cx('half', !x.dark && 'none')}>${x.dark ? html`<${BgThumb19} x=${x} dark=${true} w=${58} h=${46} />` : html`<${Ic} n="moon" s=${14} />`}</span></span>
         <span className="set-n"><b className="ell">${tname(x.name)}</b><span className="sub">${x.light && x.dark ? T('Claro y oscuro', 'Light and dark') : x.light ? T('Sólo claro', 'Light only') : T('Sólo oscuro', 'Dark only')}</span></span>
         <span className="radio"><i></i></span>
       </button>
@@ -185,7 +211,7 @@ function AjFondo19({ toast }) {
     <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(T('Abre el editor de zonas; ‹ vuelve acá.', 'Opens the area editor; ‹ comes back here.'))}><${Ic} n="planIc" s=${15} />${T('Editar zonas', 'Edit areas')}</button><button type="button" className="btn" data-nav="1" onClick=${() => setReview(true)}><${Ic} n="eye" s=${15} />${T('Revisar espacios', 'Review spaces')}<i className="cnt">${W('AjFondo19.toReview', '')}</i></button></div>
     <div className="sec"><span>${T('Áreas de Home Assistant', 'Home Assistant areas')}</span>${hq('ha')}</div>
     ${help === 'ha' && html`<${HelpBox} text=${T('Cada espacio del plano se corresponde con un área de Home Assistant. Así los aparatos nuevos aparecen en su espacio y las automatizaciones usan los mismos nombres. Un espacio sin área no se pierde: sólo no se comparte con Home Assistant.', 'Each space on the plan matches a Home Assistant area. New devices then show up in their space and automations use the same names. A space with no area is not lost: it is just not shared with Home Assistant.')} onClose=${() => setHelp('')} />`}
-    <div className="card">${spaces.map(r => html`<div key=${r.id} className="li harea"><i className=${cx('led', r.area ? 'ok' : 'off')}></i><span className="ell">${T(...r.name)}</span><select className="sel sm" value=${r.area || ''} onChange=${e => setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area: e.target.value === '@new' ? r.id : e.target.value } : x)))} aria-label=${T('Área de', 'Area of') + ' ' + T(...r.name)}><option value="">${T('Sin área', 'No area')}</option>${HA_AREAS19.map(([v, n]) => html`<option key=${v} value=${v}>${T(...n)}</option>`)}<option value="@new">+ ${T('Crear', 'Create')} «${T(...r.name)}»</option></select></div>`)}</div>
+    <div className="card">${spaces.map(r => html`<div key=${r.id} className="li harea"><i className=${cx('led', r.area ? 'ok' : 'off')}></i><span className="ell">${T(...r.name)}</span><select className="sel sm" value=${r.area || ''} onChange=${e => setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area: e.target.value === '@new' ? r.id : e.target.value } : x)))} aria-label=${T('Área de', 'Area of') + ' ' + T(...r.name)}><option value="">${T('Sin área', 'No area')}</option>${haAreas19().map(([v, n]) => html`<option key=${v} value=${v}>${T(...n)}</option>`)}<option value="@new">+ ${T('Crear', 'Create')} «${T(...r.name)}»</option></select></div>`)}</div>
     ${
       missing.length > 0 &&
       html`<button type="button" className="btn w" onClick=${() => {

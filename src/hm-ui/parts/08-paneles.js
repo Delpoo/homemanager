@@ -86,7 +86,7 @@ function template19(k) {
   if (k === 'purifier')
     return [
       nb('hero', ['Aire', 'Air'], { scene: 'purifier', src: W('template19.purifier.hero.src', '') }),
-      nb('controls', ['Control', 'Control'], { ctl: 'purifier' }),
+      nb('controls', ['Control', 'Control'], { ctl: '' }),
       nb('tiles', ['Lecturas', 'Readings'], {
         items: [
           { name: ['Temperatura', 'Temperature'], src: W('template19.purifier.tiles.0.src', '') },
@@ -111,7 +111,7 @@ function template19(k) {
   if (k === 'fan')
     return [
       nb('hero', ['Ventilador', 'Fan'], { scene: 'fan' }),
-      nb('controls', ['Control', 'Control'], { ctl: 'fan' }),
+      nb('controls', ['Control', 'Control'], { ctl: '' }),
       nb('chart', ['Encendido · 7 días', 'On time · 7 days'], {
         src: W('template19.fan.chart.src', ''),
         period: '7d',
@@ -122,7 +122,7 @@ function template19(k) {
   if (k === 'light')
     return [
       nb('hero', ['Luz', 'Light'], { scene: 'light' }),
-      nb('controls', ['Control', 'Control'], { ctl: 'light' }),
+      nb('controls', ['Control', 'Control'], { ctl: '' }),
       nb('chart', ['Consumo · 24 h', 'Power · 24 h'], {
         src: W('template19.light.chart.src', ''),
         period: '24h',
@@ -132,7 +132,7 @@ function template19(k) {
   if (k === 'ac')
     return [
       nb('hero', ['Aire', 'AC'], { scene: 'ac' }),
-      nb('controls', ['Control', 'Control'], { ctl: 'ac' }),
+      nb('controls', ['Control', 'Control'], { ctl: '' }),
       nb('tiles', ['Adentro', 'Inside'], {
         items: [
           { name: ['Temperatura', 'Temperature'], src: W('template19.ac.tiles.0.src', '') },
@@ -148,7 +148,7 @@ function template19(k) {
   if (k === 'cover')
     return [
       nb('hero', ['Ventana', 'Window'], { scene: 'window', land: 'garden', time: 'auto', side: 'both' }),
-      nb('controls', ['Control', 'Control'], { ctl: 'cover' }),
+      nb('controls', ['Control', 'Control'], { ctl: '' }),
       nb('tiles', ['Lecturas', 'Readings'], {
         items: [
           { name: ['Luz en la ventana', 'Light at the window'], src: W('template19.cover.tiles.0.src', '') },
@@ -188,11 +188,104 @@ const CATALOG19 = [
 
 const ALERTS_DEMO20 = W('ALERTS_DEMO20', []);
 
-const ON_DEMO20 = W('ON_DEMO20', []);
+const PAN_ST0 = {
+  pos: 60,
+  fanOn: true,
+  speed: 3,
+  fanLight: true,
+  lightOn: true,
+  bri: 70,
+  ct: 3000,
+  acOn: true,
+  acMode: 'cool',
+  acSet: 24,
+  pOn: true,
+  pm: 4,
+  pmode: 'auto',
+  plevel: 2,
+  sw: { 0: true, 2: true },
+};
+
+const PAN_LIVE = {
+  ac: { acOn: 'on', acMode: 'mode', acSet: 'set' },
+  light: { lightOn: 'on', bri: 'bri', ct: 'ct' },
+  cover: { pos: 'pos' },
+  fan: { fanOn: 'on', speed: 'speed', fanLight: 'light' },
+  purifier: { pOn: 'on', pm: 'pm', pmode: 'mode', plevel: 'level' },
+};
+
+const NOW_ST20 = { st: {}, subs: new Set() };
+
+const stOf = sid => {
+  if (!sid) return { ...PAN_ST0, ...NOW_ST20.st };
+  const L = liveOf(sid);
+  const out = { ...PAN_ST0, ...L };
+  for (const [p, l] of Object.entries(PAN_LIVE[typeOf(sid)] || {})) if (l in L) out[p] = L[l];
+  return out;
+};
+
+const setStOf = sid => p => {
+  const patch = typeof p === 'function' ? p(stOf(sid)) : p;
+  if (!sid) {
+    NOW_ST20.st = { ...NOW_ST20.st, ...patch };
+    NOW_ST20.subs.forEach(f => f());
+    return;
+  }
+  const map = PAN_LIVE[typeOf(sid)] || {};
+  setLiveOf(sid)(Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k] || k, v])));
+};
+
+const symName = id => (homeModel().symbol(id) || {}).name || id;
+
+const ctlSym20 = (b, sym) => (b.ctl ? dev20(b.ctl)[0] : sym);
+
+const ON_TYPES20 = ['ac', 'light', 'fan', 'purifier', 'tv'];
+
+const OFF_STATES20 = ['off', 'unavailable', 'unknown', 'closed', 'idle', 'standby', 'docked', 'paused', ''];
+
+const haOn20 = s => {
+  const e = homeModel().ha().states[s.entities[0]];
+  return !!e && !OFF_STATES20.includes(String(e.state));
+};
+
+const onText20 = s => {
+  const L = stOf(s.id);
+  if (s.type === 'ac')
+    return (
+      T(
+        ...({ cool: ['Frío', 'Cool'], heat: ['Calor', 'Heat'], dry: ['Seco', 'Dry'], fan: ['Ventilar', 'Fan'] }[
+          L.acMode
+        ] || ['', '']),
+      ) +
+      ' ' +
+      L.acSet +
+      '°'
+    );
+  if (s.type === 'light') return L.bri + ' %';
+  if (s.type === 'fan') return T('Velocidad', 'Speed') + ' ' + L.speed;
+  if (s.type === 'purifier')
+    return T(
+      ...({
+        auto: ['Auto', 'Auto'],
+        night: ['Noche', 'Night'],
+        fav: ['Favorito', 'Favourite'],
+        manual: ['Manual', 'Manual'],
+      }[L.pmode] || ['', '']),
+    );
+  const r = readOf(s.type, s.id).input;
+  return r && r.v != null ? (STATE_NAME[r.v] ? T(...STATE_NAME[r.v]) : String(r.v)) : '';
+};
+
+const onNow20 = () =>
+  homeModel()
+    .home()
+    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && liveOf(s.id).on !== false)
+    .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
 function ActPick20({ value, onChange }) {
   const [open, setOpen] = useState(false);
-  const cur = ACTS20.find(a => a[0] === value) || ACTS20[0] || ['', '', ['', '']];
+  const acts = acts20();
+  const cur = acts.find(a => a[0] === value) || acts[0] || ['', '', ['', '']];
   const groups = [
     [T('Escenas', 'Scenes'), 'scene:'],
     [T('Automatizaciones', 'Automations'), 'auto:'],
@@ -205,13 +298,15 @@ function ActPick20({ value, onChange }) {
       open &&
       html`<div className="ep-list">${groups.map(
         ([gn, pre]) =>
-          html`<div key=${pre}><span className="mini ep-g">${gn}</span>${ACTS20.filter(a => a[0].startsWith(pre)).map(
-            a =>
-              html`<button key=${a[0]} type="button" className=${cx('ep-row', a[0] === value && 'on')} onClick=${() => {
-                onChange(a[0], a);
-                setOpen(false);
-              }}><span className="ep-ic"><${Ic} n=${a[1]} s=${16} /></span><span className="col ep-tx"><b className="ell">${T(...a[2])}</b></span><span></span></button>`,
-          )}</div>`,
+          html`<div key=${pre}><span className="mini ep-g">${gn}</span>${acts
+            .filter(a => a[0].startsWith(pre))
+            .map(
+              a =>
+                html`<button key=${a[0]} type="button" className=${cx('ep-row', a[0] === value && 'on')} onClick=${() => {
+                  onChange(a[0], a);
+                  setOpen(false);
+                }}><span className="ep-ic"><${Ic} n=${a[1]} s=${16} /></span><span className="col ep-tx"><b className="ell">${T(...a[2])}</b></span><span></span></button>`,
+            )}</div>`,
       )}</div>`
     }
   </div>`;
@@ -251,7 +346,10 @@ function LiveChart19({ src, color = '#4F7A5A', style = 'line', period = '24h', l
   </div>`;
 }
 
-function Block19({ b, st, set, toast, onOpen }) {
+function Block19({ b, sym, toast, onOpen, canOpen }) {
+  const cs = b.type === 'controls' ? ctlSym20(b, sym) : sym;
+  const st = stOf(cs);
+  const set = setStOf(cs);
   const t = tname(b.title);
   const head = html`<div className="bk-h"><span className="mini">${t}</span></div>`;
   if (b.type === 'hero') {
@@ -337,25 +435,19 @@ function Block19({ b, st, set, toast, onOpen }) {
     return html`<div className="bk">${head}<div className="card">${list.length ? list.map((a, i) => html`<button key=${i} type="button" className="li rli" onClick=${() => toast(T('Abre la pantalla del aparato.', 'Opens the device screen.'))}><i className=${cx('led', a[0] === 'crit' ? 'bad' : a[0] === 'warn' ? 'warn' : 'ha')}></i><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...a[2])}</b><span className="sub">${T(...a[3])}</span></span><span></span><${Ic} n="chevRight" s=${15} w=${2} c="#8A968F" /></button>`) : html`<div className="li"><i className="led ok"></i><span className="sub">${T('Nada para revisar', 'Nothing to check')}</span><span></span></div>`}</div></div>`;
   }
   if (b.type === 'on') {
-    const DK = { ac: 'ac', bulb: 'light', fan: 'fan' };
-    const FLAG = { ac: 'acOn', bulb: 'lightOn', fan: 'fanOn' };
-    const isOn = o => (FLAG[o[0]] ? !!st[FLAG[o[0]]] : !(st.offs || {})[o[0]]);
-    const offP = os =>
-      Object.assign(
-        { offs: { ...(st.offs || {}), ...Object.fromEntries(os.filter(o => !FLAG[o[0]]).map(o => [o[0], true])) } },
-        ...os.filter(o => FLAG[o[0]]).map(o => ({ [FLAG[o[0]]]: false })),
-      );
-    const list = ON_DEMO20.filter(o => (!b.room || o[3] === b.room) && isOn(o));
+    const can = o => !!(canOpen && canOpen(o[0]));
+    const list = onNow20().filter(o => !b.room || o[4] === b.room);
+    const offAll = os => os.forEach(o => setLiveOf(o[0])({ on: false }));
     const off = o => {
-      set(offP([o]));
-      toast(T('Apagado', 'Turned off') + ' · ' + T(...o[1]));
+      offAll([o]);
+      toast(T('Apagado', 'Turned off') + ' · ' + T(...o[2]));
     };
     const inner = o =>
-      html`<${Ic} n=${o[0]} s=${17} /><span className="ell">${T(...o[1])}</span><b className="sub">${T(...o[2])}</b>${DK[o[0]] ? html`<${Ic} n="chevRight" s=${14} w=${2} c="#8A968F" />` : html`<span></span>`}`;
-    return html`<div className="bk">${head}<div className="card">${list.length ? list.map(o => html`<div key=${o[0]} className="li onrow22">${DK[o[0]] ? html`<button type="button" className="onr-b" onClick=${() => onOpen && onOpen(DK[o[0]])} title=${T('Abrir su pantalla', 'Open its screen')}>${inner(o)}</button>` : html`<span className="onr-b">${inner(o)}</span>`}<button type="button" className="pwr19 sm on" onClick=${() => off(o)} title=${T('Apagar', 'Turn off')} aria-label=${T('Apagar', 'Turn off') + ' ' + T(...o[1])}><${Ic} n="power" s=${16} w=${2.2} /></button></div>`) : html`<div className="li"><i className="led ok"></i><span className="sub">${T('Nada prendido', 'Nothing on')}</span><span></span></div>`}</div>${
+      html`<${Ic} n=${o[1]} s=${17} /><span className="ell">${T(...o[2])}</span><b className="sub">${o[3]}</b>${can(o) ? html`<${Ic} n="chevRight" s=${14} w=${2} c="#8A968F" />` : html`<span></span>`}`;
+    return html`<div className="bk">${head}<div className="card">${list.length ? list.map(o => html`<div key=${o[0]} className="li onrow22">${can(o) ? html`<button type="button" className="onr-b" onClick=${() => onOpen && onOpen(o[0])} title=${T('Abrir su pantalla', 'Open its screen')}>${inner(o)}</button>` : html`<span className="onr-b">${inner(o)}</span>`}<button type="button" className="pwr19 sm on" onClick=${() => off(o)} title=${T('Apagar', 'Turn off')} aria-label=${T('Apagar', 'Turn off') + ' ' + T(...o[2])}><${Ic} n="power" s=${16} w=${2.2} /></button></div>`) : html`<div className="li"><i className="led ok"></i><span className="sub">${T('Nada prendido', 'Nothing on')}</span><span></span></div>`}</div>${
       b.allOff !== false && list.length > 1
         ? html`<button type="button" className="btn w" onClick=${() => {
-            set(offP(list));
+            offAll(list);
             toast(T('Se apagó todo', 'Everything was turned off'));
           }}><${Ic} n="power" s=${15} />${T('Apagar todo', 'Turn all off')}</button>`
         : null
@@ -374,14 +466,14 @@ function Block19({ b, st, set, toast, onOpen }) {
   if (b.type === 'autos') return html`<${AutosBlock20} b=${b} toast=${toast} />`;
   if (b.type === 'timers') return html`<${TimersBlock20} b=${b} toast=${toast} />`;
   if (b.type === 'controls') {
-    const c = b.ctl;
-    const D = dev20(c);
-    if ((b.mode || 'full') === 'full' && keysOf22(b).length)
-      return html`<div className="ctlx22">${Block19({ b: { ...b, keys: [] }, st, set, toast, onOpen })}${keysRow22(b, toast)}</div>`;
+    const D = dev20(cs);
+    const c = D[3];
+    if ((b.mode || 'full') === 'full' && keysOf22(b, cs).length)
+      return html`<div className="ctlx22">${Block19({ b: { ...b, keys: [] }, sym, toast, onOpen, canOpen })}${keysRow22(b, toast, cs)}</div>`;
     if (b.mode === 'one')
-      return html`<div className="bk">${head}<button type="button" className="onekey" onClick=${() => onOpen && onOpen(c)}><span className="ok-ic"><${Ic} n=${b.icon || D[1]} s=${24} /></span><span className="col" style=${{ minWidth: 0, alignItems: 'flex-start' }}><b className="ell">${T(...D[2])}</b><span className="sub">${T('Abre su control', 'Opens its remote')}</span></span><${Ic} n="chevRight" s=${18} w=${2} /></button></div>`;
+      return html`<div className="bk">${head}<button type="button" className="onekey" onClick=${() => onOpen && onOpen(cs)}><span className="ok-ic"><${Ic} n=${b.icon || D[1]} s=${24} /></span><span className="col" style=${{ minWidth: 0, alignItems: 'flex-start' }}><b className="ell">${T(...D[2])}</b><span className="sub">${T('Abre su control', 'Opens its remote')}</span></span><${Ic} n="chevRight" s=${18} w=${2} /></button></div>`;
     if (b.mode === 'keys')
-      return html`<div className="bk">${head}<span className="sub">${T(...D[2])}</span>${keysRow22(b, toast)}</div>`;
+      return html`<div className="bk">${head}<span className="sub">${T(...D[2])}</span>${keysRow22(b, toast, cs)}</div>`;
     if (c === 'tv')
       return html`<div className="bk ctl19">${head}<div className="row" style=${{ gap: 8 }}><button type="button" className="pwr19 on" title=${T('Prender / apagar', 'On / off')} aria-label=${T('Prender / apagar', 'On / off')}><${Ic} n="power" s=${20} w=${2.2} /></button><${Seg} value="yt" options=${W('Block19.tvSources', [])} onChange=${() => {}} label=${T('Entrada', 'Input')} /></div><div className="row stepper19"><button type="button" aria-label="−"><${Ic} n="minus" s=${18} w=${2.2} /></button><b>${W('Block19.tvVolume', '')}</b><button type="button" aria-label="+"><${Ic} n="plus" s=${18} w=${2.2} /></button></div></div>`;
     if (c === 'robot')
@@ -430,27 +522,18 @@ function Paneles() {
   const [pickOpen, setPickOpen] = useState(false);
   const [ask, setAsk] = useState(null);
   const [toastMsg, setToast] = useState('');
-  const [st, setSt] = useState(
-    () =>
-      PANS23.st || {
-        pos: 60,
-        fanOn: true,
-        speed: 3,
-        fanLight: true,
-        lightOn: true,
-        bri: 70,
-        ct: 3000,
-        acOn: true,
-        acMode: 'cool',
-        acSet: 24,
-        pOn: true,
-        pm: 4,
-        pmode: 'auto',
-        plevel: 2,
-        sw: { 0: true, 2: true },
-      },
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force(x => x + 1);
+    NOW_ST20.subs.add(f);
+    return () => NOW_ST20.subs.delete(f);
+  }, []);
+  useLives(
+    homeModel()
+      .home()
+      .symbols.map(s => s.id),
   );
-  const set = p => setSt(o => ({ ...o, ...(typeof p === 'function' ? p(o) : p) }));
+  const [psel, setPsel] = useState(() => PANS23.psel || {});
   useEffect(() => {
     if (!toastMsg) return;
     const t = setTimeout(() => setToast(''), 2400);
@@ -481,7 +564,10 @@ function Paneles() {
           : type === 'hero'
             ? { scene: 'window', land: 'garden', time: 'day', side: 'both' }
             : type === 'controls'
-              ? { ctl: DEV20.some(d => d[0] === pk) ? pk : 'light', mode: pk === 'now' ? 'keys' : 'full' }
+              ? {
+                  ctl: DEVKEYS20[(homeModel().symbol(psym) || {}).type] ? '' : dev20('light')[0],
+                  mode: pk === 'now' ? 'keys' : 'full',
+                }
               : type === 'energy'
                 ? { src: W('Paneles.newBlock.energy', '') }
                 : type === 'shortcuts'
@@ -505,10 +591,36 @@ function Paneles() {
   const cur = blocks.find(b => b.id === sel);
   const PK = PANEL_KINDS.find(p => p[0] === pk);
   const [from, setFrom] = useState('');
-  const USES = W('Paneles.uses', {});
-  const [uses, setUses] = useState(() => PANS23.uses || USES);
+  const [uses, setUses] = useState(
+    () =>
+      PANS23.uses ||
+      Object.fromEntries(
+        PANEL_KINDS.filter(([k]) => k !== 'now').map(([k]) => [
+          k,
+          homeModel()
+            .symbolsWithPanel('type:' + k)
+            .map(s => s.id),
+        ]),
+      ),
+  );
+  const psym = pk === 'now' ? '' : (uses[pk] || []).includes(psel[pk]) ? psel[pk] : (uses[pk] || [])[0] || '';
+  const canOpen = sid => {
+    const s = homeModel().symbol(sid);
+    return !!(s && panels[s.type] && (uses[s.type] || []).includes(sid));
+  };
+  const openSym = sid => {
+    if (!canOpen(sid)) {
+      setToast(T('Abre su control', 'Opens its remote') + ' · ' + T(...dev20(sid)[2]));
+      return;
+    }
+    const k = homeModel().symbol(sid).type;
+    setFrom(pk);
+    setPk(k);
+    setPsel(o => ({ ...o, [k]: sid }));
+    setSel('');
+  };
   useEffect(() => {
-    Object.assign(PANS23, { pk, panels, mode, st, uses });
+    Object.assign(PANS23, { pk, panels, mode, uses, psel });
   });
   const catalog = at =>
     html`<div className="cat19">${CATALOG19.map(([t, ic, n]) => html`<button key=${t} type="button" className="gtile" onClick=${() => addAt(t, at)}><${Ic} n=${ic} s=${19} /><span>${T(...n)}</span></button>`)}</div>`;
@@ -548,7 +660,7 @@ function Paneles() {
                 setFrom('');
               }} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button>`
             : html`<span className="sym-icon-btn sm"><${Ic} n=${PK[1]} s=${20} /></span>`
-        }<div className="col" style=${{ minWidth: 0 }}><b className="ell">${pk === 'now' ? T('Ahora', 'Now') : T(...USES[pk][0])}</b><span className="sub">${pk === 'now' ? T('Casa entera', 'Whole home') : T(...PK[2]) + ' · ' + (uses[pk] || []).length + ' ' + T('símbolos', 'symbols')}</span></div></div>
+        }<div className="col" style=${{ minWidth: 0 }}><b className="ell">${pk === 'now' ? T('Ahora', 'Now') : psym ? symName(psym) : T(...PK[2])}</b><span className="sub">${pk === 'now' ? T('Casa entera', 'Whole home') : T(...PK[2]) + ' · ' + (uses[pk] || []).length + ' ' + T('símbolos', 'symbols')}</span></div></div>
         <div className="pf-body">
           ${blocks
             .filter(b => mode === 'edit' || b.show)
@@ -566,15 +678,7 @@ function Paneles() {
                   : null
               }>
             ${mode === 'edit' && html`<span className="bw-tag"><${Ic} n=${(CATALOG19.find(c => c[0] === b.type) || [0, 'grid4'])[1]} s=${12} />${tname(b.title)}</span>`}
-            <div className=${cx(mode === 'edit' && 'inert')}><${Block19} b=${b} st=${st} set=${set} toast=${setToast} onOpen=${k => {
-              if (!panels[k]) {
-                setToast(T('Abre su control', 'Opens its remote') + ' · ' + T(...dev20(k)[2]));
-                return;
-              }
-              setFrom(pk);
-              setPk(k);
-              setSel('');
-            }} /></div>
+            <div className=${cx(mode === 'edit' && 'inert')}><${Block19} b=${b} sym=${psym} toast=${setToast} onOpen=${openSym} canOpen=${canOpen} /></div>
             ${
               mode === 'edit' &&
               html`<button type="button" className="bw-add" onClick=${e => {
@@ -648,14 +752,14 @@ function Paneles() {
         }
         ${
           cur.type === 'controls' &&
-          html`<div className="sec"><span>${T('Qué control', 'Which remote')}</span></div><${Drop22} wide value=${cur.ctl} groups=${ctlGroups22(pk)} onChange=${v => upd(cur.id, { ctl: v, keys: null, names: {}, icons: {} })} label=${T('Qué control', 'Which remote')} />
+          html`<div className="sec"><span>${T('Qué control', 'Which remote')}</span></div><${Drop22} wide value=${cur.ctl} groups=${ctlGroups22(psym)} onChange=${v => upd(cur.id, { ctl: v, keys: null, names: {}, icons: {} })} label=${T('Qué control', 'Which remote')} />
           <${Row} icon="eye" label=${T('Cómo se ve', 'How it looks')} wide><${Seg} value=${cur.mode || 'full'} options=${[
             ['full', T('Completo', 'Full')],
             ['keys', T('Botones', 'Buttons')],
             ['one', T('Un acceso', 'A shortcut')],
           ]} onChange=${v => upd(cur.id, { mode: v, keys: null })} label=${T('Cómo se ve', 'How it looks')} /><//>
-          ${(cur.mode || 'full') === 'one' ? html`<${Row} icon="shape" label=${T('Símbolo', 'Symbol')}><${IconPick} value=${cur.icon || dev20(cur.ctl)[1]} onChange=${v => upd(cur.id, { icon: v })} /><//>` : html`<${KeysEd22} b=${cur} upd=${p => upd(cur.id, p)} />`}
-          ${KIND_LIST.includes(cur.ctl) && html`<button type="button" className="btn w" data-nav="1" onClick=${() => openCtl22(cur.ctl)}><${Ic} n="design" s=${15} />${T('Editar el control', 'Edit the remote')}</button>`}`
+          ${(cur.mode || 'full') === 'one' ? html`<${Row} icon="shape" label=${T('Símbolo', 'Symbol')}><${IconPick} value=${cur.icon || dev20(ctlSym20(cur, psym))[1]} onChange=${v => upd(cur.id, { icon: v })} /><//>` : html`<${KeysEd22} b=${cur} sid=${ctlSym20(cur, psym)} upd=${p => upd(cur.id, p)} />`}
+          ${KIND_LIST.includes(dev20(ctlSym20(cur, psym))[3]) && html`<button type="button" className="btn w" data-nav="1" onClick=${() => openCtl22(ctlSym20(cur, psym))}><${Ic} n="design" s=${15} />${T('Editar el control', 'Edit the remote')}</button>`}`
         }
         ${
           cur.type === 'alerts' &&
@@ -674,7 +778,7 @@ function Paneles() {
       <div className="sheet-head cp-head"><button type="button" className="ib" onClick=${() => navBack(() => go('uso'))} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Paneles', 'Panels')}</b><span className="sub">${T('Ahora y la pantalla de cada aparato', 'Now and each device’s screen')}</span></div><button type="button" className="ib tour-btn" onClick=${() => tour20('paneles')} title=${T('Guía', 'Guide')} aria-label=${T('Guía', 'Guide')}><${Ic} n="help" s=${18} /></button></div>
       <div className="panel-body" data-view=${'list:' + pk}>
         <div className="ppick">
-          <button type="button" className=${cx('ep-cur', pickOpen && 'on')} onClick=${() => setPickOpen(!pickOpen)} aria-expanded=${pickOpen}><span className="ep-ic"><${Ic} n=${PK[1]} s=${18} /></span><span className="col ep-tx"><b>${T(...PK[2])}</b><span className="sub ell">${(uses[pk] || []).map(u => T(...u)).join(' · ')}</span></span><${Ic} n=${pickOpen ? 'chevUp' : 'chevDown'} s=${16} w=${2} /></button>
+          <button type="button" className=${cx('ep-cur', pickOpen && 'on')} onClick=${() => setPickOpen(!pickOpen)} aria-expanded=${pickOpen}><span className="ep-ic"><${Ic} n=${PK[1]} s=${18} /></span><span className="col ep-tx"><b>${T(...PK[2])}</b><span className="sub ell">${pk === 'now' ? homeModel().home().name : (uses[pk] || []).map(symName).join(' · ')}</span></span><${Ic} n=${pickOpen ? 'chevUp' : 'chevDown'} s=${16} w=${2} /></button>
           ${
             pickOpen &&
             html`<div className="ppgrid">${PANEL_KINDS.map(
@@ -703,23 +807,25 @@ function Paneles() {
           html`<div className="sec"><span>${T('Símbolos con este panel', 'Symbols with this panel')} · ${(uses[pk] || []).length}</span></div>
         <div className="card">${(uses[pk] || []).map(
           (u, i) =>
-            html`<div key=${u[0]} className="li use22"><span className="tile"><${Ic} n=${PK[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...u)}</b></span><button type="button" className="ib sm" onClick=${() => {
+            html`<div key=${u} className="li use22"><span className="tile"><${Ic} n=${PK[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${symName(u)}</b></span><button type="button" className="ib sm" onClick=${() => {
               setUses(o => ({ ...o, [pk]: o[pk].filter((x, j) => j !== i) }));
               setToast(
                 '«' +
-                  T(...u) +
+                  symName(u) +
                   '» ' +
                   T('queda con su propio panel, copiado de este.', 'keeps its own panel, copied from this one.'),
               );
             }} title=${T('Que tenga su propio panel', 'Give it its own panel')} aria-label=${T('Que tenga su propio panel', 'Give it its own panel')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,
         )}${!(uses[pk] || []).length && html`<div className="li"><i className="led off"></i><span className="sub">${T('Ningún símbolo lo usa', 'No symbol uses it')}</span><span></span></div>`}</div>
         ${(() => {
-          const free = (SYMS22[pk] || []).filter(x => !(uses[pk] || []).some(u => u[0] === x[0]));
+          const free = homeModel()
+            .home()
+            .symbols.filter(s => s.type === pk && !(uses[pk] || []).includes(s.id))
+            .map(s => s.id);
           return free.length
-            ? html`<${Drop22} wide value="" icon="plus" placeholder=${T('Usar en otro símbolo', 'Use on another symbol')} groups=${[[T('Símbolos del mismo tipo', 'Symbols of the same kind'), free.map(x => [x[0], PK[1], T(...x), T('Tiene su propio panel', 'Has its own panel')])]]} onChange=${v => {
-                const x = free.find(q => q[0] === v);
-                setUses(o => ({ ...o, [pk]: [...(o[pk] || []), x] }));
-                setToast('«' + T(...x) + '» ' + T('ahora usa este panel', 'now uses this panel'));
+            ? html`<${Drop22} wide value="" icon="plus" placeholder=${T('Usar en otro símbolo', 'Use on another symbol')} groups=${[[T('Símbolos del mismo tipo', 'Symbols of the same kind'), free.map(x => [x, PK[1], symName(x), T('Tiene su propio panel', 'Has its own panel')])]]} onChange=${v => {
+                setUses(o => ({ ...o, [pk]: [...(o[pk] || []), v] }));
+                setToast('«' + symName(v) + '» ' + T('ahora usa este panel', 'now uses this panel'));
               }} label=${T('Usar en otro símbolo', 'Use on another symbol')} />`
             : null;
         })()}
@@ -740,42 +846,45 @@ function Paneles() {
   </div>`;
 }
 
-const LEARNED22 = W('LEARNED22', {});
+const learned22 = sid => {
+  const c = ((homeModel().symbol(sid) || {}).controls || []).find(x => /^(ir|rf):/.test(x));
+  return c ? c.slice(0, 2).toUpperCase() : '';
+};
 
-function ctlGroups22(pk) {
-  const opt = ([k, ic, n]) => [
-    k,
+function ctlGroups22(sym) {
+  const opt = ([k, ic, n], v = k) => [
+    v,
     ic,
     T(...n),
-    LEARNED22[k] ? T('Aprendido', 'Learned') + ' · ' + LEARNED22[k] : 'Home Assistant',
+    learned22(k) ? T('Aprendido', 'Learned') + ' · ' + learned22(k) : 'Home Assistant',
   ];
-  const own = DEV20.filter(d => d[0] === pk);
-  const rest = DEV20.filter(d => d[0] !== pk);
+  const own = sym && DEVKEYS20[(homeModel().symbol(sym) || {}).type] ? [opt(dev20(sym), '')] : [];
+  const rest = devs20().filter(d => d[0] !== sym);
   return [
-    ...(own.length ? [[T('Este aparato', 'This device'), own.map(opt)]] : []),
-    [T('Controles aprendidos', 'Learned remotes'), rest.filter(d => LEARNED22[d[0]]).map(opt)],
-    [T('De Home Assistant', 'From Home Assistant'), rest.filter(d => !LEARNED22[d[0]]).map(opt)],
+    ...(own.length ? [[T('Este aparato', 'This device'), own]] : []),
+    [T('Controles aprendidos', 'Learned remotes'), rest.filter(d => learned22(d[0])).map(d => opt(d))],
+    [T('De Home Assistant', 'From Home Assistant'), rest.filter(d => !learned22(d[0])).map(d => opt(d))],
   ];
 }
 
-const FULLHAS22 = W('FULLHAS22', {});
+const keysAll22 = (b, sid) => {
+  const type = devType20(sid);
+  const can = homeModel().symbolKeys(sid);
+  const all = (DEVKEYS20[type] || []).filter(k => can.includes(k[0]));
+  return (b.mode || 'full') === 'full' ? all.filter(k => !homeModel().fullKeys(type).includes(k[0])) : all;
+};
 
-const keysAll22 = b =>
-  (b.mode || 'full') === 'full'
-    ? (DEVKEYS20[b.ctl] || []).filter(k => !(FULLHAS22[b.ctl] || []).includes(k[0]))
-    : DEVKEYS20[b.ctl] || [];
-
-const keysOf22 = b => {
-  const all = keysAll22(b);
+const keysOf22 = (b, sid) => {
+  const all = keysAll22(b, sid);
   const ids = b.keys || ((b.mode || 'full') === 'keys' ? all.slice(0, 3).map(x => x[0]) : []);
   return ids.map(id => all.find(x => x[0] === id)).filter(Boolean);
 };
 
 const keyNm22 = (b, k) => (b.names || {})[k[0]] || T(...k[2]);
 
-function keysRow22(b, toast) {
-  const ks = keysOf22(b);
-  const D = dev20(b.ctl);
+function keysRow22(b, toast, sid) {
+  const ks = keysOf22(b, sid);
+  const D = dev20(sid);
   if (!ks.length) return null;
   return html`<div className=${cx('keys20', ks.length > 4 && 'many')}>${ks.map(k => {
     const nm = keyNm22(b, k);
@@ -783,10 +892,10 @@ function keysRow22(b, toast) {
   })}</div>`;
 }
 
-function KeysEd22({ b, upd }) {
-  const all = keysAll22(b);
+function KeysEd22({ b, sid, upd }) {
+  const all = keysAll22(b, sid);
   if (!all.length) return null;
-  const on = keysOf22(b).map(k => k[0]);
+  const on = keysOf22(b, sid).map(k => k[0]);
   const setOn = ids => upd({ keys: ids });
   const mv = (i, d) => {
     const n = [...on];
@@ -809,14 +918,12 @@ function KeysEd22({ b, upd }) {
     })}</div>`;
 }
 
-function openCtl22(kind) {
-  if (!KIND_LIST.includes(kind)) return;
-  if (STORE.kind !== kind) storeKind(kind);
+function openCtl22(sid) {
+  if (!KIND_LIST.includes(devType20(sid))) return;
+  if (STORE.sel !== sid) storeSymbol(sid);
   storeSet({ dsel: '', dtab: 'ctl' });
   go('disenador');
 }
-
-const SYMS22 = W('SYMS22', {});
 
 const openAutos22 = () => {
   go('ajustes');
@@ -940,10 +1047,13 @@ function AutosEd22({ b, upd }) {
 
 const roomGroups23 = () => [
   [null, [['', 'home', T('Toda la casa', 'Whole home')]]],
-  [T('Espacios', 'Spaces'), ROOMS23.map(([id, n]) => [id, ROOM_ICON20(id), T(...n)])],
+  [
+    T('Espacios', 'Spaces'),
+    homeModel()
+      .home()
+      .spaces.map(s => [s.id, ROOM_ICON20(s.id), s.name]),
+  ],
 ];
-
-const ROOMS23 = W('ROOMS23', []);
 
 const heroDrag24 = (b, set) => e => {
   if (e.button !== undefined && e.button !== 0) return;

@@ -221,6 +221,18 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
       page.go(-k);
     }
   }
+  // The interface writes its screen (replaceState) before it draws it, and a step can show and hide things over
+  // several mutations: counting then would see the new steps over the old screen, and a push and a Back of the
+  // page's history would race. One count once the interface has drawn, for all that asked since.
+  let soon = 0;
+  function syncSoon(): void {
+    if (soon) return;
+    soon = window.setTimeout(() => {
+      soon = 0;
+      syncNav();
+    }, 0);
+  }
+  undo.add(() => window.clearTimeout(soon));
   const onPop = (e: PopStateEvent): void => {
     if (landing) {
       landing = 0;
@@ -262,7 +274,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   // Whatever Back closes before the screen (a notice, the guide, a popover, a list, a picker, a sheet: navDepth counts
   // it) is an entry of the page's history that comes and goes with it. Most open by adding nodes and the rest say so
   // with aria-expanded, anywhere in the panel: one observer on the whole shadow root sees both.
-  const overlays = new MutationObserver(() => syncNav());
+  const overlays = new MutationObserver(() => syncSoon());
   undo.add(() => overlays.disconnect());
 
   // The interface keeps its screen in location.hash; the panel keeps it here instead.
@@ -282,11 +294,11 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   const hist = {
     replaceState(_s: unknown, _t: string, url?: string | URL | null) {
       if (typeof url === 'string' && url.startsWith('#')) hash = url;
-      syncNav();
+      syncSoon();
     },
     pushState(_s: unknown, _t: string, url?: string | URL | null) {
       if (typeof url === 'string' && url.startsWith('#')) hash = url;
-      syncNav();
+      syncSoon();
     },
   };
 

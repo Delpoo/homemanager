@@ -157,6 +157,47 @@ const model = createModel(world, { product, random });
   lists the entities a symbol can show (`ADDABLE_DOMAINS`), by place: the home's spaces in their
   order, then other areas, then «No space»; one that a symbol already has says «On the plan».
 
+### Paneles
+
+- **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
+  the one opened from «On now». Its header names that symbol; its scene and its Control block read
+  that symbol's state.
+- **One state per symbol**, the live bag Uso uses (`liveOf`, `setLiveOf`): Paneles' names
+  (`acOn`, `fanOn`, `pOn`…) are mapped to the bag's (`on`, `mode`, `set`…), so turning a
+  device off in Paneles turns it off in Uso, and two fans never share one. A value the bag does not
+  have yet starts as the mockup's (until stage 4). Now's own scene and switches keep a bag of Now's.
+- **«Symbols with this panel»** comes from the model; «Give it its own panel» takes a symbol off the
+  list and «Use on another symbol» offers the symbols of the type that open another panel. Both
+  change the working copy only, like the blocks (saving them is stage 3: `giveOwnPanel`, `useOn`).
+- **The Control block names its symbol** (`ctl`: a symbol id); `''` is «Este aparato», the panel's
+  symbol, as in the type templates. A new one in Now takes the first light. «Which remote» lists
+  «This device», then the symbols with a learned control (IR or RF), then the others.
+- **Its keys** are the type's (`DEVKEYS20`, with the document's ids) that the symbol can do
+  (`symbolKeys`, resolveKey); a full block's extra keys leave out `fullKeys`. «Off» is offered only
+  in timers and automations.
+- **«On now»** lists the symbols of the types with a power key whose main entity is on in Home
+  Assistant and that were not turned off here, in the home's order, each with its state in words
+  from its bag; a row opens the symbol's panel when it uses its type's panel.
+- **The space menus** («Space» of Alerts and On now) list the home's spaces.
+- **A shortcut's actions** are Home Assistant's scenes (`scene.*`) and automations
+  (`automation.*`), «Open» each symbol with keys, and the first two keys of each that it can do.
+- **Stays until later:** the type templates' sources (stage 3 writes the templates), the active
+  alerts (`ALERTS_DEMO20`, stage 4: the server's alerts), and the Control block drawn as the
+  mockup's simple control in «Full» (the real control with its design: stage 3).
+
+### Ajustes
+
+- **The mini plan** draws the home's background (`PlanBg`), the names of the spaces with a zone and
+  the home's symbols in their place, each with its icon, its layer (`layerOf`) and its link mark
+  (linked when it has an entity or a Home Assistant device). The room button is the first space
+  with a zone, and zooming on it grows the plan from that space's corner.
+- **Spaces** lists the home's spaces with their Home Assistant area; the area menu lists
+  `ha.areas`.
+- **Backgrounds** lists `home.plan.backgrounds`, the active one marked; a background with an image
+  shows it in its thumbnail.
+- **Stays until later:** saving what Ajustes changes (stage 3) and the host reading the areas from
+  `hass` (stage 4).
+
 ## What it replaces
 
 | Mockup | Model | Notes |
@@ -243,6 +284,9 @@ a new home (the old one is never edited) and tell the subscribers.
 **Ids**
 
 - `newBlockId(type, from?, ref?)`, `newId(prefix, taken?)` ([Ids](#ids)).
+- `resolveKey(symbolId, key, use?)`: what a key does on the symbol (resolveKey, with its controls'
+  buttons from `ha.controls`); `symbolKeys(symbolId)`: the type's keys that do something on it;
+  `fullKeys(type)`: what a full Control block draws for a symbol with no control (`FULL_KEYS`).
 
 **Equipment**
 

@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { test } from '../browser/local-test.mjs';
+import { demoWorld } from './demo-world.mjs';
 
 // The HomeManager panel (src/hm-ui) without a home: it must start, draw every screen and bridge the page
 // (PLAN §4.1 «Pruebas de CI», §4.2, §4.3, §4.4).
@@ -403,14 +404,14 @@ test('Back of the browser does what the nearest way back does: first the open se
   await expect.poll(state).toMatchObject({ screen: 'uso', depth: 1, hash: '#hm/uso' });
   await page.goBack();
   await expect.poll(() => page.evaluate(() => !!window.hm?.root().querySelector('.hpop19'))).toBe(false);
-  expect(page.url()).toBe(at);
+  await expect.poll(() => page.url()).toBe(at);
   await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
   // a popover closed on the screen takes its step with it
   await page.evaluate(() => window.hm.root().querySelector('#top-home').click());
   await expect.poll(state).toMatchObject({ depth: 1 });
   await page.evaluate(() => window.hm.root().querySelector('.hpop19').remove());
   await expect.poll(state).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
-  expect(page.url()).toBe(at);
+  await expect.poll(() => page.url()).toBe(at);
 });
 
 test('Back closes an open list first, also on the first screen, and stays in HomeManager', async ({ page }) => {
@@ -434,7 +435,7 @@ test('Back closes an open list first, also on the first screen, and stays in Hom
   await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: true });
   await page.goBack();
   await expect.poll(state).toEqual({ screen: 'ficha', depth: 0, hash: '', open: false });
-  expect(page.url()).toBe(at);
+  await expect.poll(() => page.url()).toBe(at);
   // with a screen behind: the list, then the screen
   await page.evaluate(() => window.hm.api().tab('uso'));
   await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
@@ -449,7 +450,34 @@ test('Back closes an open list first, also on the first screen, and stays in Hom
   await page.evaluate(() => window.hm.root().querySelector('.dd22.open .dd-row:not(.on)').click());
   await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
   // (that choice is a change: the next Back asks before leaving the Ficha, as the other tests show)
-  expect(page.url()).toBe(at + '#hm/ficha');
+  await expect.poll(() => page.url()).toBe(at + '#hm/ficha');
+});
+
+test('a symbol, its Ficha, Back and «Back to Now» walk back to the first screen and stay in HomeManager', async ({
+  page,
+}, info) => {
+  test.skip(!!info.project.use.isMobile, 'on a phone the symbol is reached by moving the plan');
+  // the screen is written before it is drawn: counting the steps then saw one too many going in and one too few
+  // coming out, and the page went back past HomeManager
+  await openPanel(page, { world: demoWorld('en') });
+  const at = page.url();
+  const state = () =>
+    page.evaluate(() =>
+      window.hm ? { screen: window.hm.api().screen(), depth: window.hm.api().navDepth(), hash: location.hash } : null,
+    );
+  const root = page.locator('homemanager-test');
+  await root.locator('.u2 .usym-body[aria-label="Lounge TV"]').click();
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 1, hash: '#hm/uso' });
+  await root.getByRole('button', { name: 'Edit symbol' }).click();
+  // the Ficha takes the place of the symbol's sheet: still one step, the same entry
+  await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/uso' });
+  await root.locator('.f2:not(.cp2)').getByRole('button', { name: 'Back', exact: true }).first().click();
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 1, hash: '#hm/uso' });
+  await root.getByRole('button', { name: 'Back to Now' }).click();
+  await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
+  await page.waitForTimeout(300);
+  expect(await state()).toEqual({ screen: 'uso', depth: 0, hash: '' });
+  await expect.poll(() => page.url()).toBe(at);
 });
 
 test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
@@ -486,7 +514,7 @@ test('Back closes what a button opened before the screen: the layers, a colour p
     await expect.poll(() => state(sel), sel).toEqual({ screen, depth: 1, hash: '#hm/' + screen, open: true });
     await page.goBack();
     await expect.poll(() => state(sel), sel).toEqual({ screen, depth: 0, hash: '', open: false });
-    expect(page.url()).toBe(at);
+    await expect.poll(() => page.url()).toBe(at);
   }
   // with a screen behind: the picker, then the screen
   await page.evaluate(() => window.hm.api().tab('uso'));
@@ -502,7 +530,7 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
   await page.goBack();
   await expect.poll(() => state('.cbtn')).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
-  expect(page.url()).toBe(at);
+  await expect.poll(() => page.url()).toBe(at);
 });
 
 test('Back closes a view with its own ‹ or × before the screen, also on the first screen', async ({ page }) => {
@@ -542,7 +570,7 @@ test('Back closes a view with its own ‹ or × before the screen, also on the f
     await expect.poll(state, screen).toEqual({ screen, depth: 1, hash: '#hm/' + screen, views: 1 });
     await page.goBack();
     await expect.poll(state, screen).toEqual({ screen, depth: 0, hash: '', views: 0 });
-    expect(page.url()).toBe(at);
+    await expect.poll(() => page.url()).toBe(at);
   }
   // with a screen behind: the view, then the screen
   await page.evaluate(() => window.hm.api().tab('uso'));
@@ -553,7 +581,7 @@ test('Back closes a view with its own ‹ or × before the screen, also on the f
   await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', views: 0 });
   await page.goBack();
   await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '', views: 0 });
-  expect(page.url()).toBe(at);
+  await expect.poll(() => page.url()).toBe(at);
 });
 
 test('two steps of Back at once go back two steps', async ({ page }) => {
@@ -620,7 +648,7 @@ test('Back closes what closes in its own way first, and leaves what is under it 
     await expect.poll(() => state(shows), screen).toEqual({ screen, depth, shown: false });
     expect((await state(stays)).shown, screen).toBe(true);
     // still in the panel: with something left open under it, the address keeps the screen
-    expect(page.url()).toBe(at + (depth ? '#hm/' + screen : ''));
+    await expect.poll(() => page.url()).toBe(at + (depth ? '#hm/' + screen : ''));
   }
 });
 
@@ -1108,7 +1136,7 @@ test('a question closed without an answer loses nothing: Back, Escape and a tap 
         q.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
       });
     await expect.poll(state, close).toEqual({ screen: 'uso', depth: 0, open: false, discarded: false });
-    expect(page.url(), close).toBe(at);
+    await expect.poll(() => page.url(), close).toBe(at);
   }
 });
 
@@ -1192,7 +1220,7 @@ test('after reloading on a step the panel starts on its first entry: each Back i
   await expect.poll(state).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha' });
   await page.goBack();
   await expect.poll(state).toEqual({ screen: 'uso', depth: 0, hash: '' });
-  expect(page.url()).toBe(start);
+  await expect.poll(() => page.url()).toBe(start);
 });
 
 test('a list near the bottom of what scrolls opens upward and stays inside the panel', async ({ page }) => {

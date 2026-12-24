@@ -8,7 +8,7 @@
  * Pure TypeScript, no DOM: the host bundles it with the interface; tests run it in Node.
  */
 import type { AlertRule, Block, ControlButton, HomeDocument, HomeSymbol, SymbolTypeId } from './schema.js';
-import { SCHEMA_VERSION, withDefaults } from './schema.js';
+import { FULL_KEYS, SCHEMA_VERSION, TYPE_KEYS, resolveKey, withDefaults, type ResolvedKey } from './schema.js';
 import { blockIdFor, randomId, symbolIdFor, type Random } from './ids.js';
 import {
   backgroundInUse,
@@ -241,6 +241,14 @@ export interface HmModel {
   /** `<prefix>-<random>` that none of `taken` uses (a new data item, alert rule or side piece). */
   newId(prefix: string, taken?: Iterable<string>): string;
 
+  // Keys of a symbol (a Control block's buttons, a timer's action)
+  /** What `key` does on the symbol (resolveKey with its controls' buttons from `ha.controls`); null: nothing. */
+  resolveKey(symbolId: string, key: string, use?: 'block' | 'timer'): ResolvedKey;
+  /** The keys of the symbol's type (TYPE_KEYS, in order) that do something on it: a Control block offers only these. */
+  symbolKeys(symbolId: string): string[];
+  /** The keys a full Control block draws for a symbol of the type with no control (FULL_KEYS). */
+  fullKeys(type: string): string[];
+
   // The one list of equipment (EMIT19, MICS20, MICS)
   equipment(): Equipment[];
   emitters(): Equipment[];
@@ -322,6 +330,10 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   const symbol = (id: string) => home.symbols.find(s => s.id === id) || null;
   const replaceSymbol = (sym: HomeSymbol) => ({ ...home, symbols: home.symbols.map(s => (s.id === sym.id ? sym : s)) });
   const using = (controlId: string) => home.symbols.filter(s => s.controls.includes(controlId));
+  const keyOn = (id: string, key: string, use: 'block' | 'timer'): ResolvedKey => {
+    const s = home.symbols.find(x => x.id === id);
+    return s ? resolveKey(s, key, control => ha.controls[control]?.buttons, use) : null;
+  };
   const template = (type: string) => product.panelTemplate(type);
 
   const areaName = (area: string): string => (area && ha.areas[area]?.name) || '';
@@ -642,6 +654,13 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
         random,
       ),
     newId: (prefix, taken = []) => randomId(prefix, taken, random),
+
+    resolveKey: (id, key, use = 'block') => keyOn(id, key, use),
+    symbolKeys: id => {
+      const s = home.symbols.find(x => x.id === id);
+      return s ? Object.keys(TYPE_KEYS[s.type] || {}).filter(k => keyOn(id, k, 'block')) : [];
+    },
+    fullKeys: type => [...(FULL_KEYS[type] || [])],
 
     equipment: () => ha.equipment,
     emitters: () => emitters(ha.equipment),
