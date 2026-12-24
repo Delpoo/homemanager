@@ -36,6 +36,8 @@ ALLOWED = frozenset({
     "app_validation.py", "app_homes.py", "app_websocket.py",
     # On/off of each symbol, alerts of each home and their actions for automations, on the server.
     "state_source.py", "alerts.py", "services.yaml",
+    # «Did it respond?», the backup emitter and windows to a percentage.
+    "sending.py", "send_settings.py", "responses.py", "window.py",
 })
 SENSITIVE = re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b|\beyJ[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\.[A-Za-z0-9_-]{12,}\b")
 
