@@ -221,7 +221,7 @@ const placeName19 = () =>
 
 function markDirty19() {
   const c = ctxNow();
-  if (!c) return;
+  if (!c || homeCtx19(c)) return;
   DIRTY[c].add(placeName19());
   paintEdit19();
 }

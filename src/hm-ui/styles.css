@@ -9323,6 +9323,10 @@ button {
   color: #24332b;
   position: relative;
 }
+.te-b:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
 .te-b.save.dirty::after {
   content: '';
   position: absolute;

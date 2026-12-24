@@ -380,7 +380,7 @@ function Ficha() {
   useEffect(() => {
     READ = readSym(S.s);
   });
-  return html`<${FichaInner} key=${S.kind} kind=${S.kind} setKind=${storeKind} s=${S.s} />`;
+  return html`<${FichaInner} key=${S.kind + HOME_GEN} kind=${S.kind} setKind=${storeKind} s=${S.s} />`;
 }
 
 function FichaInner({ kind, setKind, s }) {

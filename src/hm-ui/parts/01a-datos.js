@@ -2644,9 +2644,34 @@ const ctxWhat = c =>
       ? L19('los paneles', 'the panels')
       : L19('el plano', 'the plan');
 
-const isDirty = c => !!(c && DIRTY[c].size);
+const homeCtx19 = c => !!env.join && c === 'plan';
 
-const dirtyList19 = (c = ctxNow()) => [...(DIRTY[c] || [])];
+const homeDirty19 = () => {
+  const s = homeSession();
+  return !!s && s.dirty();
+};
+
+const isDirty = c => (homeCtx19(c) ? homeDirty19() : !!(c && DIRTY[c].size));
+
+const changeName19 = ({ part, id, name }) => {
+  const of = (es, en) => L19(es, en) + (name ? ' · ' + name : '');
+  if (part === 'symbol') return of('Ficha', 'Sheet');
+  if (part === 'alert') return of('Alertas', 'Alerts');
+  if (part === 'space') return of('Espacios', 'Spaces');
+  if (part === 'plan') return L19('Fondo del plano', 'Plan background');
+  if (part === 'automation') return L19('Automatizaciones', 'Automations');
+  if (part !== 'panel') return L19('Ajustes', 'Settings');
+  if (id === 'now') return L19('Panel Ahora', 'Now panel');
+  const kind = KIND_NAME[id.replace(/^type:/, '')];
+  return of('Paneles', 'Panels') + (!name && kind ? ' · ' + L19(...kind) : '');
+};
+
+const dirtyList19 = (c = ctxNow()) =>
+  homeCtx19(c)
+    ? homeDirty19()
+      ? [...new Set(homeSession().changes().map(changeName19))]
+      : []
+    : [...(DIRTY[c] || [])];
 
 const ROOM_ICON20 = id =>
   /sala|living/.test(id)

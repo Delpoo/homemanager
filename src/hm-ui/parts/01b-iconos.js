@@ -396,9 +396,10 @@ Object.assign(ICONS, {
     else if (k === 'undo') ptoast(L19('Deshace el último cambio.', 'Undoes the last change.'));
     else if (k === 'redo') ptoast(L19('Rehace lo último que deshiciste.', 'Redoes what you undid.'));
     else if (k === 'save') {
-      saveCtx19(c);
-      if (c === 'plan') go('uso', true);
-      else navBack(() => go('uso', true));
+      saveCtx19(c, () => {
+        if (c === 'plan') go('uso', true);
+        else navBack(() => go('uso', true));
+      });
     } else if (k === 'discard') {
       const out = () => (c === 'plan' ? go('uso', true) : navBack(() => go('uso', true)));
       if (!isDirty(c)) {
@@ -416,7 +417,7 @@ Object.assign(ICONS, {
             L19('Descartar', 'Discard'),
             'danger pri',
             () => {
-              clearDirty19(c);
+              discardCtx19(c);
               out();
             },
           ],

@@ -218,6 +218,7 @@ function useStore() {
 
 function storeSet(p) {
   STORE.s = { ...STORE.s, ...(typeof p === 'function' ? p(STORE.s) : p) };
+  fichaToHome();
   STORE.subs.forEach(f => f());
 }
 
@@ -259,7 +260,35 @@ function homeModel() {
   return HM_MODEL;
 }
 
-const homeSession = () => (env.join ? (homeModel(), HM_JOINED.session()) : null);
+let HOME_HEARD = null;
+const homeSession = () => {
+  if (!env.join) return null;
+  homeModel();
+  const session = HM_JOINED.session();
+  if (session && session !== HOME_HEARD) {
+    HOME_HEARD = session;
+    session.subscribe(paintSoon19);
+  }
+  return session;
+};
+
+const homePut = patch => homeModel().replaceHome({ ...homeModel().home(), ...patch }, true);
+
+function fichaToHome() {
+  const s = STORE.s;
+  if (!env.join || !s || !homeModel().symbol(s.id)) return;
+  homeModel().setFicha(s.id, s);
+  if (!s.controls.some(c => c.plan.on && !c.plan.id)) return;
+  const ids = new Map(
+    homeModel()
+      .ficha(s.id)
+      .controls.map(c => [c.id, c.plan.id]),
+  );
+  const controls = s.controls.map(c =>
+    c.plan.on && !c.plan.id && ids.get(c.id) ? { ...c, plan: { ...c.plan, id: ids.get(c.id) } } : c,
+  );
+  STORE.s = { ...s, controls };
+}
 
 const homeGiven = () => (env.join ? !!homeSession() : !!(env.world && env.world.home));
 
@@ -2782,9 +2811,39 @@ function clearDirty19(c = ctxNow()) {
   paintEdit19();
 }
 
-function saveCtx19(c = ctxNow()) {
+function saveCtx19(c = ctxNow(), then) {
+  if (homeCtx19(c)) {
+    saveHome19(c, then);
+    return;
+  }
   clearDirty19(c);
+  ptoast(
+    (env.join
+      ? L19('Todavía sin guardar en el servidor · ', 'Not stored on the server yet · ')
+      : L19('Guardado ✓ · ', 'Saved ✓ · ')) + ctxWhat(c),
+  );
+  if (then) then();
+}
+
+async function saveHome19(c, then) {
+  const session = homeSession();
+  if (!session || session.state().saving) return;
+  const at = screen;
+  const saved = await session.save();
+  paintEdit19();
+  if (!saved) {
+    ptoast(L19('No se pudo guardar', 'It could not be saved'));
+    return;
+  }
   ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + ctxWhat(c));
+  if (then && screen === at && !session.dirty()) then();
+}
+
+function discardCtx19(c = ctxNow()) {
+  if (homeCtx19(c)) {
+    const session = homeSession();
+    if (session) session.discard();
+  } else clearDirty19(c);
 }
 
 function askLeave19(c, then) {
@@ -2799,7 +2858,7 @@ function askLeave19(c, then) {
         L19('Descartar', 'Discard'),
         'danger',
         () => {
-          clearDirty19(c);
+          discardCtx19(c);
           ptoast(L19('Cambios descartados', 'Changes discarded'));
           then();
         },
@@ -2807,10 +2866,7 @@ function askLeave19(c, then) {
       [
         L19('Guardar', 'Save'),
         'pri',
-        () => {
-          saveCtx19(c);
-          then();
-        },
+        () => saveCtx19(c, then),
       ],
     ],
   });
@@ -2824,6 +2880,15 @@ function leaveEdit19(then) {
     return;
   }
   askLeave19(c, done);
+}
+
+let PAINT_SOON = 0;
+function paintSoon19() {
+  if (PAINT_SOON) return;
+  PAINT_SOON = setTimeout(() => {
+    PAINT_SOON = 0;
+    paintEdit19();
+  }, 0);
 }
 
 function paintEdit19() {
@@ -2852,10 +2917,17 @@ function paintEdit19() {
   if (sv) {
     sv.classList.toggle('dirty', isDirty(c));
     sv.textContent = c ? ctxSave(c) : '';
+    if (env.join) {
+      const session = homeCtx19(c) ? homeSession() : null;
+      const saving = !!session && session.state().saving;
+      for (const b of [sv, discard]) if (b) b.disabled = saving;
+      sv.classList.toggle('saving', saving);
+      sv.title = saving ? L19('Guardando…', 'Saving…') : '';
+    }
   }
   const ch = document.getElementById('tedit-chg');
   if (ch) {
-    const n = c ? DIRTY[c].size : 0;
+    const n = c ? dirtyList19(c).length : 0;
     ch.hidden = !n;
     ch.querySelector('b').textContent = n;
     ch.querySelector('span').textContent =

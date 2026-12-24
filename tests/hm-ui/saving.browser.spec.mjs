@@ -6,7 +6,7 @@ import { demoWorld } from './demo-world.mjs';
 // fake connection to a stand-in server (tests/browser/fixtures/hm-ui-server.js). What was saved is read from that
 // server's document, never from the screen alone. The real panel passes no saving yet, so it is not what this shows.
 const world = demoWorld();
-const LAMP = 'desk-lamp';
+const AC = world.home.symbols.find(s => s.id === 'lounge-ac');
 
 async function openPage(page) {
   const errors = [];
@@ -24,6 +24,36 @@ async function open(page, options = {}) {
 }
 /** The home as the server has it. */
 const server = page => page.evaluate(() => window.hm.server.home);
+const symbolAt = async (page, id) => (await server(page)).document.symbols.find(s => s.id === id);
+const saves = (page, k = 0) => page.evaluate(n => window.hm.devices[n].saves(), k);
+/** Keeps the answers to the saves back; `release` lets them go. */
+const holdSaves = page =>
+  page.evaluate(() => void (window.hm.release = window.hm.devices[0].connection.hold('homemanager/app/home/save')));
+const release = page => page.evaluate(() => window.hm.release());
+
+const bar = root => ({
+  save: root.locator('#tedit-save'),
+  discard: root.locator('[data-te="discard"]'),
+  changes: root.locator('#tedit-chg'),
+});
+const dialog = root => root.locator('.dlg19');
+/** From Uso, as a person does: the symbol on the plan, then «Edit symbol». Gives the Ficha's name field. */
+async function openFicha(root, name = AC.name) {
+  await root.locator(`.u2 .usym-body[aria-label="${name}"]`).click();
+  await root.getByRole('button', { name: 'Edit symbol' }).click();
+  const field = root.getByRole('textbox', { name: 'Device name' });
+  await expect(field).toHaveValue(name);
+  return field;
+}
+async function openSection(page, root, name) {
+  await page.evaluate(() => window.hm.api().tab('ajustes'));
+  const row = root.locator('.nbrow', { hasText: name });
+  // Ajustes stays on the section it was on
+  if (!(await row.isVisible()))
+    await root.locator('.sc-ajustes').getByRole('button', { name: 'Back', exact: true }).first().click();
+  await row.click();
+}
+const screen = page => page.evaluate(() => window.hm.api().screen());
 
 test('the interface shows the home of the server, joined with its saving', async ({ page }) => {
   const { root, errors } = await open(page);
@@ -35,5 +65,144 @@ test('the interface shows the home of the server, joined with its saving', async
   await page.evaluate(() => window.hm.server.edit(d => (d.name = 'Renamed elsewhere')));
   await expect(root.locator('#home-name')).toHaveText('Renamed elsewhere');
   expect(await page.evaluate(() => window.hm.devices[0].saves())).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('«Save» stores the Ficha on the server; a change undone by hand leaves nothing unsaved', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const field = await openFicha(root);
+  const { save, changes } = bar(root);
+  await expect(changes).toBeHidden();
+  await expect(save).not.toHaveClass(/dirty/);
+  await field.fill('Reading corner AC');
+  await expect(save).toHaveClass(/dirty/);
+  await expect(changes.locator('b')).toHaveText('1');
+  await field.fill(AC.name);
+  await expect(changes).toBeHidden();
+  await expect(save).not.toHaveClass(/dirty/);
+  expect((await server(page)).revision).toBe(1);
+
+  await field.fill('Reading corner AC');
+  await expect(save).toHaveClass(/dirty/);
+  await save.click();
+  await expect.poll(() => screen(page)).toBe('uso');
+  const { document, revision } = await server(page);
+  expect(revision).toBe(2);
+  // that name, and nothing else of the home
+  const want = structuredClone(world.home);
+  want.symbols.find(s => s.id === AC.id).name = 'Reading corner AC';
+  expect(document.symbols).toEqual(want.symbols);
+  expect(document.panels).toEqual(want.panels);
+  await openFicha(root, 'Reading corner AC');
+  await expect(changes).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('while it saves the button shows it and cannot be pressed twice', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const field = await openFicha(root);
+  const { save, discard } = bar(root);
+  await field.fill('Reading corner AC');
+  await holdSaves(page);
+  await save.click();
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAttribute('title', 'Saving…');
+  await expect(save).toHaveCSS('opacity', '0.5');
+  await expect(discard).toBeDisabled();
+  await page.keyboard.press('Control+s');
+  // what is changed meanwhile is not taken for saved, and the screen stays
+  await field.fill('Reading corner AC 2');
+  await release(page);
+  await expect(save).toBeEnabled();
+  await expect(save).toHaveClass(/dirty/);
+  expect(await screen(page)).toBe('ficha');
+  expect(await saves(page)).toBe(1);
+  expect((await symbolAt(page, AC.id)).name).toBe('Reading corner AC');
+  await save.click();
+  await expect.poll(async () => (await symbolAt(page, AC.id)).name).toBe('Reading corner AC 2');
+  expect(errors).toEqual([]);
+});
+
+test('«Discard» shows the saved home again and stores nothing', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const field = await openFicha(root);
+  const { discard, changes } = bar(root);
+  await field.fill('Reading corner AC');
+  await expect(changes).toBeVisible();
+  await discard.click();
+  await expect(dialog(root).locator('li')).toHaveText(['Sheet · Reading corner AC']);
+  await dialog(root).getByRole('button', { name: 'Discard' }).click();
+  await expect.poll(() => screen(page)).toBe('uso');
+  await openFicha(root);
+  await expect(changes).toBeHidden();
+  expect((await server(page)).revision).toBe(1);
+  expect(await saves(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('alerts and settings are saved, and «Discard» shows the saved ones on the open screen', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { save, changes } = bar(root);
+  const rule = world.home.alerts.rules[0];
+  await openSection(page, root, 'Alerts');
+  const row = root.locator('.alrow', { has: page.locator('.tbtn b', { hasText: rule.name }) }).first();
+  await row.locator('.tog').click();
+  await expect(changes.locator('b')).toHaveText('1');
+  await row.locator('.tog').click();
+  await expect(changes).toBeHidden();
+  await row.locator('.tog').click();
+  await openSection(page, root, 'Size');
+  const whole = root.getByRole('slider', { name: 'Whole house' });
+  await whole.fill('130');
+  await expect(changes.locator('b')).toHaveText('2');
+  await save.click();
+  await expect.poll(async () => (await server(page)).revision).toBe(2);
+  const { document } = await server(page);
+  const on = !rule.on;
+  expect(document.alerts).toEqual({
+    ...world.home.alerts,
+    rules: world.home.alerts.rules.map((r, i) => (i ? r : { ...r, on })),
+  });
+  expect(document.settings).toEqual({
+    ...world.home.settings,
+    size: { ...world.home.settings.size, whole: 130 },
+  });
+
+  await openSection(page, root, 'Size');
+  await whole.fill('200');
+  await expect(changes).toBeVisible();
+  // it is discarded from the leaving question, and the section opens with the saved one
+  await page.evaluate(() => window.hm.api().go('uso'));
+  await dialog(root).getByRole('button', { name: 'Discard' }).click();
+  await openSection(page, root, 'Size');
+  await expect(whole).toHaveValue('130');
+  expect((await server(page)).revision).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('the background in use and a space’s area are saved', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { plan, spaces } = world.home;
+  const other = plan.backgrounds.find(b => b.id !== plan.active);
+  await openSection(page, root, 'Plan and spaces');
+  await root.locator('.set-b', { hasText: other.name }).click();
+  const space = spaces.find(s => s.area);
+  await root.locator('.harea', { hasText: space.name }).first().locator('select').selectOption('');
+  await expect(bar(root).changes.locator('b')).toHaveText('2');
+  await bar(root).save.click();
+  await expect.poll(async () => (await server(page)).revision).toBe(2);
+  const { document } = await server(page);
+  expect(document.plan).toEqual({ ...plan, active: other.id });
+  expect(document.spaces).toEqual(spaces.map(s => (s.id === space.id ? { ...s, area: '' } : s)));
+  expect(errors).toEqual([]);
+});
+
+test('the Editor’s own save does not say the server has it', async ({ page }) => {
+  const { root, errors } = await open(page);
+  await openFicha(root);
+  await page.evaluate(() => window.hm.api().go('disenador'));
+  await page.keyboard.press('Control+s');
+  await expect(root.locator('#ptoast')).toContainText('Not stored on the server yet');
+  expect(await saves(page)).toBe(0);
   expect(errors).toEqual([]);
 });

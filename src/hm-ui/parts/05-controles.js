@@ -1001,7 +1001,7 @@ const kindLinks = kind => {
 
 const designOf23 = (rid, rkind) => {
   if (STORE.s && STORE.s.remote === rid) return STORE.s;
-  if (RDES23[rid]) return RDES23[rid];
+  if (RDES23[rid] && !(env.join && RDES23[rid].id)) return RDES23[rid];
   const owner = homeModel()
     .symbols()
     .find(

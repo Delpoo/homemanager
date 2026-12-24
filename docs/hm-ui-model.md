@@ -773,7 +773,11 @@ does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets the home as `app/home/get` gave it and a
 `send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own. The rules below are in
 `saving.ts` (`createSaving`), which each control's design uses too.
-**The screens do not use it yet:** their «Guardar» still belongs to the mockup until it is wired in stage 3.
+**In the screens**, only when the host passes the joined home (`env.join`); otherwise «Guardar» counts clicks, as in the
+mockup. The Ficha on show is written to the model on each edit (`fichaToHome`), and Ajustes writes its alerts, sizes,
+initial view, background and areas (`homePut`). «Guardar» calls `save()`, «Descartar» `discard()`, and the «unsaved»
+marks and lists come from `dirty()` and `changes()`. One save stores the whole home. While it is on its way both buttons
+are off. The Editor's own save stays the mockup's and says that the server does not have the control yet.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
 clicks: a change that is undone by hand is no change. Both sides are compared as the server stores them (defaults filled
@@ -884,7 +888,7 @@ What is wired today:
 |---|---|
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
 | The adapter, `replaceWorld` | no: only the tests connect them |
-| Saving the home, its drafts | no: no «Guardar» of the screens saves to the server |
+| Saving the home, its drafts | no: only the tests pass the joined home, whose «Guardar» then saves it |
 | Saving a design | no, and the server has no command that can hold one |
 | Undo and redo | no: the screens keep their own |
 | `joinHome` | no: `host.ts` does not call it |
