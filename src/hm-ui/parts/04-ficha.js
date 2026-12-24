@@ -338,7 +338,7 @@ function SymBody({ s, size, onPart, drag, dragId, showTargets, fx }) {
     <div className=${cx('sym-ring', dragId === ring?.id && 'drag')} style=${{ width: W, height: H, padding: pad, borderRadius: s.shape === 'pill' ? 999 : rad, background: ringBg }} onClick=${ring ? part('data', ring.id) : undefined}>
       <button type="button" className="sym-body" onClick=${part('body')} aria-label=${s.name} title=${s.name} style=${{ width: w, height: h, borderRadius: rad, border, background: s.shape === 'icon' ? 'transparent' : auto ? sk.bg : hexA(base, s.opacity / 100), opacity: auto && s.shape !== 'icon' ? Math.max(0.35, s.opacity / 100) : undefined, color: fg, boxShadow: s.shape === 'icon' ? 'none' : auto ? sk.sh : '0 1px 4px rgba(0,0,0,.25)', overflow: fillEl ? 'hidden' : undefined, fontFamily: auto ? sk.font : undefined, backdropFilter: auto && sk.blur ? 'blur(6px)' : undefined }}>
         ${fillEl}
-        ${s.shape !== 'dot' && html`<${Ic} n=${kindIc(s.kind)} s=${iz} />`}
+        ${s.shape !== 'dot' && html`<${Ic} n=${symIc(s)} s=${iz} />`}
         ${centre && s.shape !== 'dot' && html`<span className="sym-c" onClick=${part('data', centre.id)} style=${{ fontSize: Math.max(9, Math.round(h * { s: 0.18, m: 0.22, l: 0.27 }[centre.size])), color: itemColor(centre, readValue(s, centre)) === '#1F2A24' ? (auto ? sk.fg : isDark(base) ? '#FFFFFF' : '#1F2A24') : itemColor(centre, readValue(s, centre)) }}>${itemText(centre, readValue(s, centre))}</span>`}
       </button>
     </div>
@@ -1515,7 +1515,7 @@ function symParts(s, S0) {
   parts.push({
     id: 'body',
     n: T('Ícono y fondo', 'Icon and background'),
-    icon: kindIc(s.kind),
+    icon: symIc(s),
     color: '#5F6E66',
     what: T(
       `El ícono dice qué aparato es. Estilo ${T(...STYLES[pickStyle(s.symStyle)].n)}${s.color ? ', color ' + s.color : ''}.`,
@@ -1605,7 +1605,7 @@ function SymbolMap({ s, fx, onClose, onEdit }) {
   }} role="dialog" aria-modal="true" aria-label=${T('Partes del símbolo', 'Parts of the symbol')}>
     <div className="smap">
       <div className="smap-h">
-        <span className="tile g"><${Ic} n=${kindIc(s.kind)} s=${18} /></span>
+        <span className="tile g"><${Ic} n=${symIc(s)} s=${18} /></span>
         <div className="col" style=${{ minWidth: 0 }}><b>${T('Partes del símbolo', 'Parts of the symbol')}</b><span className="sub ell">${s.name} · ${parts.length} ${T('partes', 'parts')} · ${T('tocá un número', 'tap a number')}</span></div>
         <button type="button" className="ib" onClick=${onClose} title=${T('Cerrar', 'Close')} aria-label=${T('Cerrar', 'Close')}><${Ic} n="close" s=${18} w=${2} /></button>
       </div>

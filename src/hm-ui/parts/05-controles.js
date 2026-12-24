@@ -273,13 +273,13 @@ function Controles() {
       const r = (x.controls || []).find(c => /^(ir|rf):/.test(c));
       if (!r || !REMOTES[r] || !x.position) return [];
       const p = planPx(x.position);
-      return [[x.id, KINDS[x.type] ? x.type : REMOTE_KIND[r], p.x, p.y, r]];
+      return [[x.id, KINDS[x.type] ? KINDS[x.type].icon : x.icon, p.x, p.y, r]];
     });
   return html`<div className="f2 cp2">
     <div className="stage">
       <${PlanBg} />
       ${rooms3().map(([id, n, , at]) => html`<span key=${id} className="room" style=${{ left: at[0], top: at[1] }}>${T(...n)}</span>`)}
-      ${stageDev.map(([id, k, x, y, r]) => html`<button key=${id} type="button" className=${cx('psym btnsym', (view === 'remote' || view === 'history' || view === 'confirm') && rid === r && 'picked')} style=${{ left: x, top: y }} onClick=${() => go2('remote', { cpRemote: r })} title=${T(...REMOTES[r][1])}><${Ic} n=${KINDS[k].icon} s=${20} /></button>`)}
+      ${stageDev.map(([id, ic, x, y, r]) => html`<button key=${id} type="button" className=${cx('psym btnsym', (view === 'remote' || view === 'history' || view === 'confirm') && rid === r && 'picked')} style=${{ left: x, top: y }} onClick=${() => go2('remote', { cpRemote: r })} title=${T(...REMOTES[r][1])}><${Ic} n=${ic} s=${20} /></button>`)}
       <span className="stage-hint">${T('Tocá un aparato para abrir su control aprendido', 'Tap a device to open its learned remote')}</span>
       ${toastMsg && html`<div className="toast">${toastMsg}</div>`}
     </div>
