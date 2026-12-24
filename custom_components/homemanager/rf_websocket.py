@@ -16,6 +16,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .app_validation import MAX_FUNCTION
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .model import ModelError
@@ -25,7 +26,7 @@ from .rf_model import MAX_DESCRIPTION, MAX_NAME
 DATA_RF = f"{DOMAIN}_rf"
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
 # A button's function (docs/app-schema.md): checked against the schema's catalogue by the model.
-FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=MAX_FUNCTION)))
 SETTINGS = {
     vol.Optional("transmitter"): vol.All(str, vol.Length(max=64)),
     vol.Optional("protocol"): int,
@@ -196,11 +197,11 @@ async def ws_remote_duplicate(hass: HomeAssistant, connection: websocket_api.Act
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): "homemanager/rf/remote/delete", vol.Required("remote_id"): ITEM_ID})
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/rf/remote/delete", vol.Required("remote_id"): ITEM_ID, **REVISION})
 @websocket_api.async_response
 async def ws_remote_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def work() -> None:
-        await _rf(hass).async_delete_remote(msg["remote_id"])
+        await _rf(hass).async_delete_remote(msg["remote_id"], msg.get("expected_updated_at", NOT_SENT))
 
     await _run(connection, msg["id"], work())
 
@@ -258,22 +259,26 @@ async def ws_layout_save(hass: HomeAssistant, connection: websocket_api.ActiveCo
         # existing catalogue and is never echoed back.
         vol.Exclusive("candidate_id", "code"): vol.All(str, vol.Length(max=32)),
         vol.Exclusive("code", "code"): vol.All(str, vol.Length(max=64)),
+        **REVISION,
     }
 )
 @websocket_api.async_response
 async def ws_button_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     async def work() -> dict[str, Any]:
-        return await _rf(hass).async_put_button(msg["remote_id"], msg.get("button_id"), msg["button"], msg.get("candidate_id"), msg.get("code"), msg.get("role"))
+        result = await _rf(hass).async_put_button(msg["remote_id"], msg.get("button_id"), msg["button"], msg.get("candidate_id"), msg.get("code"), msg.get("role"),
+                                                  msg.get("expected_updated_at", NOT_SENT))
+        return _revised(hass, msg, result, msg["remote_id"])
 
     await _run(connection, msg["id"], work())
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): "homemanager/rf/button/delete", vol.Required("remote_id"): ITEM_ID, vol.Required("button_id"): ITEM_ID})
+@websocket_api.websocket_command({vol.Required("type"): "homemanager/rf/button/delete", vol.Required("remote_id"): ITEM_ID, vol.Required("button_id"): ITEM_ID, **REVISION})
 @websocket_api.async_response
 async def ws_button_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    async def work() -> None:
-        await _rf(hass).async_delete_button(msg["remote_id"], msg["button_id"])
+    async def work() -> dict[str, Any] | None:
+        await _rf(hass).async_delete_button(msg["remote_id"], msg["button_id"], msg.get("expected_updated_at", NOT_SENT))
+        return _revised(hass, msg, {}, msg["remote_id"]) or None
 
     await _run(connection, msg["id"], work())
 

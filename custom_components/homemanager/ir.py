@@ -226,8 +226,13 @@ class IrManager:
                 if self._hass.is_stopping:
                     raise ModelError("ir_save_failed", "Home Assistant is shutting down")
                 if button_id is not None:
-                    return await self._library.async_edit_ir_button(remote_id, button_id, changes, expected)
-                return await self._library.async_edit_ir_remote(remote_id, changes, expected)
+                    result = await self._library.async_edit_ir_button(remote_id, button_id, changes, expected)
+                else:
+                    result = await self._library.async_edit_ir_remote(remote_id, changes, expected)
+                if result is None or expected is NOT_SENT:
+                    return result
+                # Read before the next save may start: its revision must not answer this one.
+                return {**result, "updated_at": self._library.ir_updated_at(remote_id)}
 
         return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR edit"))
 

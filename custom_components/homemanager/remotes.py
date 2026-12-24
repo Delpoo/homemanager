@@ -123,10 +123,16 @@ class RemotesLibrary:
         self._ir_listeners.add(listener)
         return lambda: self._ir_listeners.discard(listener)
 
-    async def _replace_ir(self, remote_id: str, raw: dict[str, Any] | None, expected: Any = NOT_SENT) -> IrRemote | None:
+    def _check_ir(self, remote_id: str, expected: Any) -> None:
+        """Before anything else of a change: a remote deleted since it was read is a conflict too
+        (`updated_at:null`); without a revision it stays `remote_not_found`."""
         if not self._ir_writable:
             raise ModelError("ir_save_failed", "the infrared library is unavailable for editing")
         check(expected, self.ir_updated_at(remote_id))
+
+    async def _replace_ir(self, remote_id: str, raw: dict[str, Any] | None) -> IrRemote | None:
+        if not self._ir_writable:
+            raise ModelError("ir_save_failed", "the infrared library is unavailable for editing")
         previous = self._ir_data["remotes"].get(remote_id)
         if raw is not None and (not isinstance(previous, dict) or _content(previous) != _content(raw)):
             raw = {**raw, "updated_at": stamp(stored(raw.get("updated_at")))}
@@ -288,13 +294,15 @@ class RemotesLibrary:
 
     async def async_edit_ir_remote(self, remote_id: str, changes: dict[str, Any] | None,
                                    expected: Any = NOT_SENT) -> dict[str, Any] | None:
+        self._check_ir(remote_id, expected)
         self.ir_remote(remote_id)
         raw = self._ir_data["remotes"][remote_id]
-        remote = await self._replace_ir(remote_id, {**raw, **changes} if changes is not None else None, expected)
+        remote = await self._replace_ir(remote_id, {**raw, **changes} if changes is not None else None)
         return remote.public() if remote else None
 
     async def async_edit_ir_button(self, remote_id: str, button_id: str,
                                    changes: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
+        self._check_ir(remote_id, expected)
         remote = self.ir_remote(remote_id)
         if button_id not in remote.buttons:
             raise ModelError("button_not_found", "unknown infrared button")
@@ -318,17 +326,18 @@ class RemotesLibrary:
             buttons[button_id] = {**buttons[button_id], **fields, "signal": signal}
             if function is not KEEP:
                 _set_function(buttons[button_id], function)
-        updated = await self._replace_ir(remote_id, {**raw, **patch}, expected)
+        updated = await self._replace_ir(remote_id, {**raw, **patch})
         assert updated is not None
         return updated.public()
 
     async def async_put_ir_parts(self, remote_id: str, parts: list[dict[str, Any]], expected: Any = NOT_SENT) -> IrRemote:
         """Stage 5 · replaces the parts of an IR remote (the whole list; entries without an id are new parts).
         Each role names a button of this remote; a remote left without parts stores none."""
+        self._check_ir(remote_id, expected)
         remote = self.ir_remote(remote_id)
         raw = {key: value for key, value in self._ir_data["remotes"][remote_id].items() if key != "parts"}
         stored_parts = parts_input(parts, {part_id: None for part_id in remote.parts})
-        updated = await self._replace_ir(remote_id, {**raw, "parts": stored_parts} if stored_parts else raw, expected)
+        updated = await self._replace_ir(remote_id, {**raw, "parts": stored_parts} if stored_parts else raw)
         assert updated is not None
         return updated
 

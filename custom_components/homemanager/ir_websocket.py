@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .app_validation import MAX_FUNCTION
 from .const import MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .errors import ModelError
@@ -23,7 +24,7 @@ TARGET_ID = vol.All(str, vol.Length(min=1, max=255))
 NAME = vol.All(str, vol.Length(min=1, max=MAX_NAME))
 # A button's function (docs/app-schema.md): left out keeps it, null or "" takes it away; checked against
 # the schema's catalogue when saved.
-FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=MAX_FUNCTION)))
 SIGNAL = {
     vol.Required("candidate_id"): ITEM_ID,
     vol.Required("emitter_id"): TARGET_ID,
@@ -143,14 +144,11 @@ def ws_press(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 
 async def _edit(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     try:
-        manager = _manager(hass)
-        result = await manager.async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"],
-                                          msg.get("expected_updated_at", NOT_SENT))
+        result = await _manager(hass).async_edit(msg["remote_id"], msg.get("button_id"), msg["changes"],
+                                                 msg.get("expected_updated_at", NOT_SENT))
     except ModelError as error:
         connection.send_error(msg["id"], error.code, str(error))
         return
-    if "expected_updated_at" in msg and result is not None:
-        result = {**result, "updated_at": manager._library.ir_updated_at(msg["remote_id"])}
     connection.send_result(msg["id"], result)
 
 

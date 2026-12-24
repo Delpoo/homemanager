@@ -1058,7 +1058,16 @@
       "speed",
       "fanMode",
       "sendState",
-      "favorite"
+      "favorite",
+      "rooms",
+      "rooms.kitchen",
+      "rooms.living",
+      "rooms.bed",
+      "rooms.bath",
+      "rooms.dining-room",
+      "rooms.sala-2",
+      "rooms.16",
+      "rooms.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-ssssssssssssssssssssssssssssssss"
     ],
     "invalid": [
       "",
@@ -1082,6 +1091,21 @@
       "constructor",
       "__proto__",
       "power.on ",
+      "rooms.",
+      "rooms.Dining",
+      "rooms.dining_room",
+      "rooms.dining room",
+      "rooms.-dining",
+      "rooms.dining-",
+      "rooms.a--b",
+      "rooms.a.b",
+      "rooms.24.5",
+      "rooms.kitchen\n",
+      "rooms.dining-room\n",
+      "rooms.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr-sssssssssssssssssssssssssssssssst",
+      "scene.dining-room",
+      "source.dining-room",
+      "cleanRooms.dining-room",
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     ]
   }

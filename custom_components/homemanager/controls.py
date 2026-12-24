@@ -435,6 +435,19 @@ class HmControls:
             raise ModelError("control_not_found", "unknown control")
         return found
 
+    def _check(self, control_id: str, expected: Any) -> None:
+        """Before anything else of a change: the revision the client read against the one the list gives this
+        control now. A control deleted since then is a conflict too (`updated_at:null`)."""
+        if expected is NOT_SENT:
+            return
+        try:
+            current = self.control(control_id)["updated_at"]
+        except ModelError as error:
+            if error.code != "control_not_found":
+                raise
+            current = None
+        check(expected, current)
+
     # Pressing -----------------------------------------------------------
 
     def _backing(self, control_id: str) -> tuple[str, str, dict[str, Any] | None]:
@@ -674,6 +687,7 @@ class HmControls:
         async with self.lock:
             controls = dict(self._data["controls"])
             if control_id is None:
+                check(expected, None)
                 if len(controls) + len(self._unreadable) >= MAX_CONTROLS:
                     raise ModelError("too_many_controls", f"at most {MAX_CONTROLS} controls")
                 ident = slug(_text(changes.get("name"), "name"), self._taken_ids())
@@ -683,11 +697,11 @@ class HmControls:
                 source, ident = split_key(control_id)
                 if source != "hm":
                     raise ModelError("control_is_learned", "change a learned control with its IR or RF commands")
+                self._check(control_id, expected)
                 previous = self._record_of(ident)
                 if previous["how"] == "learn":
                     raise ModelError("control_is_learned", "change a learned control with its IR or RF commands")
                 base = previous
-            check(expected, previous["updated_at"] if previous else None)
             how = changes.get("how", base["how"])
             if how not in ("ha", "none"):
                 raise _invalid("a control sends with Home Assistant (ha) or has no signals yet (none)")
@@ -710,10 +724,11 @@ class HmControls:
         or RF commands; once its remote is gone, this takes away the id it kept."""
         async with self.lock:
             source, ident = split_key(control_id)
+            if source == "hm":
+                self._check(control_id, expected)
             record = self._record_of(ident) if source == "hm" else None
             if record is None or (record["how"] == "learn" and self._own(ident, record) is not None):
                 raise ModelError("control_is_learned", "delete a learned control with its IR or RF commands")
-            check(expected, record.get("updated_at"))
             controls = {key: value for key, value in self._data["controls"].items() if key != ident}
             await self._save(controls, [*_retired(self._data.get("retired"))[-4095:], ident])
 
@@ -722,6 +737,7 @@ class HmControls:
         `rf/parts/save` takes it (entries without an id are new parts; each role names a button of the control).
         A fan has 2 to 12 speeds and a control at most 8 parts. A control of Home Assistant (`ha`) or without
         signals has none (`control_has_no_parts`). Answers the control as the list gives it."""
+        self._check(control_id, expected)
         source, ident, _record = self._backing(control_id)
         if source == "rf":
             check_speed_counts(parts)
@@ -744,10 +760,11 @@ class HmControls:
             if not self.writable or self.hass.is_stopping:
                 raise ModelError("controls_unavailable", "controls cannot be saved right now")
             source, ident = split_key(control_id)
+            if source == "hm":
+                self._check(control_id, expected)
             record = self._record_of(ident) if source == "hm" else None
             if record is None or record["how"] != "none":
                 raise ModelError("control_has_signals", "only a control without signals becomes IR or RF by learning")
-            check(expected, record["updated_at"])
             if (button := record["buttons"].get(button_id)) is None:
                 raise ModelError("button_not_found", "unknown button")
             base = {"name": record["name"], "icon": record["icon"], "description": record["description"],

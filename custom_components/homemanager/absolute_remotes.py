@@ -332,6 +332,8 @@ class AbsoluteRemotes:
                 item["updated_at"] = stamp()
             else:
                 if ident not in self.items:
+                    # Deleted since it was read: a conflict, as for every control (control_revision.py).
+                    check(expected, None)
                     raise ModelError("absolute_not_found", "unknown absolute control")
                 check(expected, stored(self.items[ident].get("updated_at")))
                 item = deepcopy(self.items[ident])
@@ -424,7 +426,8 @@ class AbsoluteRemotes:
             await self._save({**self.items, ident: item})
             if repeat is not None:
                 await self._repeat(item, *repeat)
-            return self.public(item)
+            # The revision of this save, read before the next one may start.
+            return {**self.public(item), **({} if expected is NOT_SENT else {"updated_at": stored(item.get("updated_at"))})}
 
     async def _repeat(self, item: dict[str, Any], signal: IrSignal, times: int, gap_ms: int) -> None:
         """The same signal again, each after the previous one ended and the pause passed: repeats of one press."""

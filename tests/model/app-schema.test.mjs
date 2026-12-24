@@ -30,12 +30,20 @@ import {
   validateHome,
   withDefaults,
 } from '../../.work/hm-ui/model/schema.js';
-import { attributeReadingId, readingId, readingsOf, sizeHome, symbolId } from '../fixtures/app-schema/make.mjs';
+import {
+  attributeReadingId,
+  fullHome,
+  readingId,
+  readingsOf,
+  sizeHome,
+  symbolId,
+} from '../fixtures/app-schema/make.mjs';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const BASES = {
   minimal: 'app-schema/valid/minimal.json',
   size: 'app-schema/valid/size.json',
+  full: 'app-schema/valid/full.json',
   'world-demo': 'world-demo.json',
 };
 const CASES = read('app-schema/cases.json');
@@ -156,6 +164,142 @@ test('the size fixture is what make.mjs builds and stays well under the limit', 
   assert.equal(doc.symbols.length, 40);
   assert.equal(doc.panels.own.length, 10);
   assert.ok(homeBytes(doc) < LIMITS.homeBytes / 8, `size home is ${homeBytes(doc)} bytes`);
+});
+
+/** Every place of a document as `path → the values found there`, list positions and map keys as `*`. */
+function places(doc) {
+  const MAPS = ['types', 'names', 'icons', 'states', 'data'];
+  const out = new Map();
+  const visit = (value, path) => {
+    if (!out.has(path)) out.set(path, new Set());
+    out.get(path).add(value !== null && typeof value === 'object' ? (Object.keys(value).length ? '…' : '∅') : value);
+    if (value === null || typeof value !== 'object') return;
+    const parent = path.split('.').at(-1);
+    for (const [key, item] of Object.entries(value)) {
+      const map = !Array.isArray(value) && MAPS.includes(parent);
+      if (map) out.set(`${path}#`, (out.get(`${path}#`) || new Set()).add(key));
+      visit(item, `${path}.${Array.isArray(value) || map ? '*' : key}`);
+    }
+  };
+  visit(doc, '');
+  return out;
+}
+
+/** Where the values of each list of allowed values go in a document. */
+const PLACES = {
+  SYMBOL_TYPE_IDS: '.symbols.*.type',
+  STYLE_IDS: '.symbols.*.look.style',
+  POS9: '.symbols.*.data.*.pos',
+  POS8: '.symbols.*.pieces.*.at',
+  MOBILITY: '.symbols.*.mobility',
+  READING_TYPES: '.symbols.*.stateSource.readingType',
+  MODULES: '.symbols.*.modules.*',
+  SHAPES: '.symbols.*.look.shape',
+  SHOW_TYPES: '.symbols.*.data.*.show',
+  SINGLE_SHOW: '.symbols.*.data.*.show',
+  COLOR_MODES: '.symbols.*.data.*.colorMode',
+  SIZES3: '.symbols.*.data.*.width',
+  FILL_FROM: '.symbols.*.data.*.from',
+  ANIM_ON: '.symbols.*.anim.on',
+  ANIM_WHILE: '.symbols.*.anim.while',
+  ANIM_CHANGE: '.symbols.*.anim.change',
+  ANIM_SPEED: '.symbols.*.anim.speed',
+  ALERT_ANIM: '.symbols.*.alertLook.anim',
+  ALERT_MARK: '.symbols.*.alertLook.mark',
+  SEVERITIES: '.alerts.rules.*.severity',
+  GESTURE_DO: '.symbols.*.gestures.tap.do',
+  CHOICE_DO: '.symbols.*.gestures.*.options.*.do',
+  FALLBACKS: '.symbols.*.gestures.tap.fallback',
+  PIECE_SIZES: '.symbols.*.pieces.*.size',
+  PIECE_SHOW: '.symbols.*.pieces.*.show',
+  PIECE_VIS: '.symbols.*.pieces.*.vis',
+  CORNERS: '.symbols.*.pieces.*.corners',
+  RELIEF: '.symbols.*.pieces.*.relief',
+  ORIENT: '.symbols.*.pieces.*.o',
+  ROTATIONS: '.plan.backgrounds.*.fit.rotate',
+  IMAGE_FORMATS: '.plan.backgrounds.*.*.format',
+  BLOCK_TYPES: '.panels.now.blocks.*.type',
+  BLOCK_SIZES: '.panels.now.blocks.*.size',
+  SCENES: '.panels.now.blocks.*.scene',
+  WINDOWS: '.panels.now.blocks.*.win',
+  WINDOW_SIDES: '.panels.now.blocks.*.winSide',
+  LANDS: '.panels.now.blocks.*.land',
+  SKIES: '.panels.now.blocks.*.time',
+  PERIODS: '.panels.now.blocks.*.period',
+  CHART_STYLES: '.panels.now.blocks.*.style',
+  CONTROL_MODES: '.panels.now.blocks.*.mode',
+  ALERT_SCOPES: '.panels.now.blocks.*.scope',
+  SHORTCUT_DO: '.panels.now.blocks.*.items.*.action.do',
+  ACTION_DATA_KEYS: '.panels.now.blocks.*.items.*.action.data#',
+  RULE_OPS: '.alerts.rules.*.op',
+};
+
+test('the full fixture is what make.mjs builds and uses every value the schema allows', () => {
+  const doc = read(BASES.full);
+  assert.equal(JSON.stringify(doc), JSON.stringify(fullHome()));
+  const at = places(doc);
+  const found = place => {
+    const parts = place.split('.');
+    const hits = [...at].filter(
+      ([path]) =>
+        path.split('.').length === parts.length && path.split('.').every((p, k) => parts[k] === '*' || parts[k] === p),
+    );
+    return new Set(hits.flatMap(([, values]) => [...values]));
+  };
+  for (const [name, values] of Object.entries(VOCABULARIES)) {
+    // the browser's own schemes are refused, and a timer's actions are two of a shortcut's
+    if (name === 'WEB_SCHEMES' || name === 'DEVICE_DO') continue;
+    assert.ok(PLACES[name], `${name}: say where its values go`);
+    const seen = found(PLACES[name]);
+    for (const value of values) assert.ok(seen.has(value), `${name} ${JSON.stringify(value)}`);
+  }
+  // every field with a default is there with a value that is not the default, and with the default itself
+  for (const [type, fields] of Object.entries(FIELD_DEFAULTS.blocks))
+    for (const [field, value] of Object.entries(fields)) {
+      const seen = new Set(doc.panels.now.blocks.filter(b => b.type === type).map(b => b[field]));
+      assert.ok(seen.has(value) && seen.size > 1, `${type}.${field}`);
+    }
+  assert.deepEqual(
+    doc.panels.own.map(own => own.name),
+    ['', ' Vacío '],
+  );
+  // the values that look like nothing, where the schema takes them
+  for (const [place, nothing] of [
+    ['.panels.now.blocks.*.keys', null],
+    ['.panels.now.blocks.*.keys', '∅'],
+    ['.panels.now.blocks.*.names', '∅'],
+    ['.panels.now.blocks.*.items.*.action.data.*', 0],
+    ['.panels.now.blocks.*.items.*.action.data.*', ''],
+    ['.panels.now.blocks.*.items.*.sub', null],
+    ['.panels.types.*.blocks', '∅'],
+    ['.panels.own.*.blocks.*.source', null],
+    ['.symbols.*.modules', '∅'],
+    ['.symbols.*.data.*.decimals', null],
+    ['.symbols.*.data.*.decimals', 0],
+    ['.symbols.*.data.*.unit', false],
+    ['.symbols.*.stateSource.threshold', 0],
+    ['.symbols.*.look.opacity', 0],
+    ['.symbols.*.position.x', 0],
+    ['.symbols.*.space', ''],
+    ['.spaces.*.zone', null],
+    ['.plan.backgrounds.*.dark', null],
+    ['.alerts.rules.*.value', 0],
+    ['.alerts.rules.*.minutes', 0],
+  ])
+    assert.ok(found(place).has(nothing), `${place} ${JSON.stringify(nothing)}`);
+});
+
+test('saving a home changes nothing of it, however many times', () => {
+  // as text, so that the order of the keys counts too
+  for (const [name, rel] of Object.entries(BASES)) {
+    const text = JSON.stringify(read(rel));
+    assert.equal(JSON.stringify(normalizeHome(withDefaults(read(rel)))), text, name);
+  }
+  // every share with 5 decimals is already what it rounds to
+  const points = Array.from({ length: 100001 }, (_, n) => [n / 100000, n / 100000]);
+  const [space] = read(BASES['world-demo']).spaces;
+  const doc = { ...read(BASES['world-demo']), spaces: [{ ...space, zone: [points] }] };
+  assert.deepEqual(normalizeHome(doc).spaces[0].zone[0], points);
 });
 
 test('the demo home has two symbols of each type and two on each type panel', () => {

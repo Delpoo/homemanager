@@ -16,14 +16,14 @@ import voluptuous as vol
 
 from custom_components.homemanager.const import CONF_VIEWER_USER_IDS, DOMAIN
 from custom_components.homemanager.control_revision import STAMP
-from custom_components.homemanager.controls import DATA_CONTROLS, _record, learned_layout
+from custom_components.homemanager.controls import DATA_CONTROLS, _record, learned_layout, split_key
 from custom_components.homemanager.errors import ModelError
 from custom_components.homemanager.ir_model import IrButton, IrSignal
 from custom_components.homemanager.ir_proxy import IrProxy
 from custom_components.homemanager.rf import RAW_EVENT
 from custom_components.homemanager.rf_websocket import DATA_RF
 from custom_components.homemanager.rf_codec import encode_timings
-from custom_components.homemanager.rf_model import Remote
+from custom_components.homemanager.rf_model import ID, Remote
 
 RF_CODE = "010110010011101001010110"
 TX = "esphome:22222222222222222222222222222222"
@@ -554,6 +554,72 @@ async def test_home_assistant_and_infrared_buttons_keep_their_function(hass, wor
     stored = hass_storage["homemanager.ir"]["data"]["remotes"]["demo-fan"]["buttons"]
     assert (stored["mute"]["fn"], stored["input"]["fn"]) == ("mute", "source.hdmi1") and "fn" not in stored["power"]
     assert world["ir_send"].call_count == 0
+
+
+async def test_a_robots_button_cleans_a_room_of_the_home(hass, world, hass_storage) -> None:
+    """`rooms.<a space's id>`: any room, the mockup's four included, through every command that takes a function,
+    with the longest id a space may have."""
+    admin, longest = world["admin"], f"rooms.{'r' * 31}-{'s' * 32}"
+    rooms = ["rooms.dining-room", "rooms.kitchen", "rooms.16", longest]
+    robot = await _call(admin, "homemanager/remotes/control/save", control={"name": "Robot", "how": "none", "buttons": [
+        {"id": f"room-{number}", "name": f"Room {number}", "fn": fn} for number, fn in enumerate(rooms)]})
+    assert [button["fn"] for button in robot["result"]["buttons"]] == rooms
+    for fn in rooms:
+        saved = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="power", button={"name": "Room", "fn": fn})
+        assert saved["success"], saved
+        saved = await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"fn": fn})
+        assert saved["success"], saved
+    # A design that waits for the button of a room.
+    layout = [{**CANVAS, "wanted": [{"id": "dining", "name": "Dining room", "fn": longest}]}]
+    assert (await _call(admin, "homemanager/rf/layout/save", remote_id="demo-fan", layout=layout))["success"]
+    # What is no room's id is refused, and nothing changes.
+    for fn in ("rooms.dining_room", "rooms.Dining", "rooms.", "rooms.dining-room\n"):
+        refused = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="power", button={"name": "Room", "fn": fn})
+        assert refused["error"]["code"] == "invalid_function", fn
+    # They are stored, and a restart keeps them.
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    listed = {row["id"]: row["buttons"] for row in (await _call(admin, "homemanager/remotes/controls"))["result"]["controls"]}
+    assert [button["fn"] for button in listed["hm:robot"]] == rooms
+    for control_id in ("rf:demo-fan", "ir:demo-fan"):
+        assert next(button for button in listed[control_id] if button["id"] == "power")["fn"] == longest
+    assert next(button for button in listed["rf:demo-fan"] if button["id"] == "dining")["fn"] == longest
+
+
+async def test_an_id_that_ends_in_a_newline_is_no_id(hass, world, hass_storage) -> None:
+    """`$` also matches before a last newline: ids are matched whole (rf_model.py `ID`), so none is stored with one
+    and none reaches the thing it looks like."""
+    admin = world["admin"]
+    before = deepcopy({key: hass_storage[key]["data"] for key in ("homemanager.rf", "homemanager.ir")})
+    assert ID.fullmatch("demo-fan") and not ID.fullmatch("demo-fan\n")
+    with pytest.raises(ModelError):
+        split_key("rf:demo-fan\n")
+    code = "010110010011101001010101"
+    for command, fields in (
+        ("homemanager/rf/remote/save", {"remote_id": "new\n", "remote": {"name": "New", "transmitter": "demo_tx"}}),
+        ("homemanager/rf/remote/save", {"remote_id": "demo-fan\n", "remote": {"name": "Other"}}),
+        ("homemanager/rf/remote/delete", {"remote_id": "demo-fan\n"}),
+        ("homemanager/rf/button/save", {"remote_id": "demo-fan", "button_id": "new\n", "button": {"name": "New"}, "code": code}),
+        ("homemanager/rf/button/save", {"remote_id": "demo-fan", "button_id": "power\n", "button": {"name": "Other"}}),
+        ("homemanager/rf/button/delete", {"remote_id": "demo-fan", "button_id": "power\n"}),
+        ("homemanager/rf/parts/save", {"remote_id": "demo-fan", "parts": [{"id": "fan\n", "name": "Fan", "kind": "fan", "roles": {"toggle": "power"}}]}),
+        ("homemanager/rf/press", {"remote_id": "demo-fan", "button_id": "power\n"}),
+        ("homemanager/remotes/ir/remote/edit", {"remote_id": "demo-fan\n", "changes": None}),
+        ("homemanager/remotes/ir/button/edit", {"remote_id": "demo-fan", "button_id": "power\n", "changes": None}),
+        ("homemanager/remotes/control/get", {"control_id": "rf:demo-fan\n"}),
+        ("homemanager/remotes/press", {"control_id": "rf:demo-fan\n", "button_id": "power"}),
+        ("homemanager/remotes/press", {"control_id": "ir:demo-fan", "button_id": "power\n"}),
+        ("homemanager/remotes/control/save", {"control": {"name": "New", "how": "none", "buttons": [{"id": "on\n", "name": "On"}]}}),
+        ("homemanager/remotes/control/parts/save",
+         {"control_id": "ir:demo-fan", "parts": [{"id": "fan\n", "name": "Fan", "kind": "fan", "roles": {"toggle": "power"}}]}),
+        ("homemanager/remotes/send_settings/save", {"control_id": "rf:demo-fan\n", "travel_s": 10}),
+    ):
+        answer = await _call(admin, command, **fields)
+        assert not answer["success"], (command, fields)
+    await hass.async_block_till_done()
+    assert {key: hass_storage[key]["data"] for key in before} == before
+    assert world["ir_send"].call_count == 0 and not world["rf_sent"]
 
 
 def test_a_stored_function_the_catalogue_does_not_have_is_dropped_and_the_control_still_loads() -> None:

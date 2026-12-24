@@ -297,14 +297,18 @@ RF_ROLE_FUNCTIONS = {
 _ROLE_NAMES = frozenset(name for roles in RF_ROLE_FUNCTIONS.values() for name in roles.values())
 # A level of a value sent by level: a number, a decimal one keeping its dot (temp.24.5).
 FUNCTION_LEVEL = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,2})?")
+# The function whose part may be a room of the home besides the catalogue's four: ROOMS_FUNCTION in schema.ts.
+ROOMS_FUNCTION = "rooms"
+# The longest name of a function: a room with the longest id (`rooms.` and 64).
+MAX_FUNCTION = len(ROOMS_FUNCTION) + 1 + 64
 
 
 def is_button_function(name: Any) -> bool:
     """Whether a button may have this function (isButtonFunction in schema.ts): the function's id is before
     the first dot and its part after it. A bare id is a toggle, an action, or a value or options sent by one
-    button that advances; a part is one of the function's, or a level of a value; an RF role's name always is.
-    '' is no function."""
-    if not isinstance(name, str) or len(name) > 64:
+    button that advances; a part is one of the function's, a level of a value, or a room (a space's id, as `rooms.dining-room`); an RF role's
+    name always is. '' is no function."""
+    if not isinstance(name, str) or len(name) > MAX_FUNCTION:
         return False
     if name in _ROLE_NAMES:
         return True
@@ -314,6 +318,8 @@ def is_button_function(name: Any) -> bool:
     kind, parts = BUTTON_FUNCTIONS[ident]
     if not dot:
         return kind in ("toggle", "action", "value", "options")
+    if ident == ROOMS_FUNCTION and len(part) <= 64 and ID.fullmatch(part):
+        return True
     return part in parts or (kind == "value" and FUNCTION_LEVEL.fullmatch(part) is not None)
 
 

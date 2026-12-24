@@ -30,6 +30,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
 from .absolute_remotes import DATA_ABSOLUTE, SEND_COMMANDS, AbsoluteRemotes
+from .app_validation import MAX_FUNCTION
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .controls import DATA_CONTROLS, HmControls
@@ -52,7 +53,7 @@ BUTTON = {
     vol.Optional("target"): vol.Any(None, dict),
     vol.Optional("data"): vol.Any(None, dict),
     # What the button does (docs/app-schema.md), from the schema's catalogue; null or "" for none.
-    vol.Optional("fn"): vol.Any(None, vol.All(str, vol.Length(max=64))),
+    vol.Optional("fn"): vol.Any(None, vol.All(str, vol.Length(max=MAX_FUNCTION))),
 }
 CONTROL = {
     vol.Optional("name"): vol.All(str, vol.Length(max=MAX_NAME)),
