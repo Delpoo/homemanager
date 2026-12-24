@@ -78,12 +78,29 @@ test('a new alert that is not accepted does not reach the document', async ({ pa
   expect(errors).toEqual([]);
 });
 
-// `lounge-ac` is the symbol the Ficha holds from the start and the one proposed; `freezer` is one it has not opened
-// yet; `fern` has no temperature, and its Ficha still opens
+// the document refuses an alert whose device lacks the reading, and with it the save of the whole home
+test('the device menu lets only those with the reading be chosen, in a new alert and in a saved one', async ({
+  page,
+}) => {
+  const world = demoWorld();
+  const { root, errors } = await openAlerts(page, world);
+  const without = reading => world.home.symbols.filter(s => !s.readings.some(r => r.id === reading)).map(s => s.id);
+  const shut = select => select.locator('option:disabled').evaluateAll(l => l.map(o => o.value).filter(Boolean));
+  const { row, device } = await newAlert(root, 'Temperature');
+  expect(without('temperature')).toContain('fern');
+  expect((await shut(device)).sort()).toEqual(without('temperature').sort());
+  await row.locator('.tbtn').click();
+  const saved = world.home.alerts.rules[0];
+  const kept = rowNamed(root, saved.name);
+  await kept.locator('.tbtn').click();
+  expect((await shut(kept.locator('select.sel').first())).sort()).toEqual(without(saved.source.reading).sort());
+  expect(errors).toEqual([]);
+});
+
+// `lounge-ac` is the symbol the Ficha holds from the start and the one proposed; `freezer` is one it has not opened yet
 for (const [id, reading] of [
   ['lounge-ac', 'Temperature'],
   ['freezer', 'temperature'],
-  ['fern', 'temperature'],
 ])
   test(`once accepted, the document holds the chosen device: ${id}`, async ({ page }) => {
     const world = demoWorld();

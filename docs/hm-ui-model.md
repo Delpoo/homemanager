@@ -235,7 +235,9 @@ const model = createModel(world, { product, random });
   shows it in its thumbnail.
 - **Alerts** lists `alerts.rules`, one list with the Fichas' (`docs/app-schema.md` «Alerts»), grouped
   by reading (`temperature` and `humidity` keep the screen's `temp` and `hum`), and `alerts.general`.
-  A new alert names the home's first symbol that offers the chosen reading.
+  A new alert names the home's first symbol that offers the chosen reading. A kind of alert that no
+  symbol can give is off, and so is, in the device menu, each symbol without the alert's reading: the document
+  refuses such a rule, and with it the save of the whole home.
 - **Stays until later:** saving what Ajustes changes (stage 3), the units of a rule's value from the
   symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
   areas from `hass` (stage 4).
