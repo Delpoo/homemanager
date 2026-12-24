@@ -505,6 +505,30 @@ const homeWithPanels22 = () =>
     LANG,
   );
 
+function panelsToHome22() {
+  if (!env.join || PANS23.put === PANS23.panels) return;
+  PANS23.put = PANS23.panels;
+  const next = homeWithPanels22();
+  if (next !== homeModel().home()) homeModel().replaceHome(next, true);
+}
+
+const ownPanel22 = sid => {
+  panelsToHome22();
+  homeModel().giveOwnPanel(sid);
+  fichaTake('panel');
+};
+
+const typePanel22 = (sid, kind) => {
+  const m = homeModel();
+  const own = m.symbol(sid).panel;
+  m.useOn(sid, 'type:' + kind);
+  const { panels } = m.home();
+  const had = homeSession().saved().document.panels.own;
+  if (!had.some(p => p.id === own) && !m.symbols().some(s => s.panel === own))
+    homePut({ panels: { ...panels, own: panels.own.filter(p => p.id !== own) } });
+  fichaTake('panel');
+};
+
 const cut22 = (text, n) => [...text].slice(0, n).join('');
 
 const minutes22 = v => Math.max(1, Math.min(1440, Math.round(v)));
@@ -617,8 +641,11 @@ function Paneles() {
     setPsel(o => ({ ...o, [k]: sid }));
     setSel('');
   };
+  const gen = HOME_GEN;
   useEffect(() => {
+    if (gen !== HOME_GEN) return;
     Object.assign(PANS23, { pk, panels, mode, uses, psel });
+    panelsToHome22();
   });
   const catalog = at =>
     html`<div className="cat19">${CATALOG19.map(([t, ic, n]) => html`<button key=${t} type="button" className="gtile" onClick=${() => addAt(t, at)}><${Ic} n=${ic} s=${19} /><span>${T(...n)}</span></button>`)}</div>`;
@@ -806,6 +833,7 @@ function Paneles() {
         <div className="card">${(uses[pk] || []).map(
           (u, i) =>
             html`<div key=${u} className="li use22"><span className="tile"><${Ic} n=${PK[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${symName(u)}</b></span><button type="button" className="ib sm" onClick=${() => {
+              if (env.join) ownPanel22(u);
               setUses(o => ({ ...o, [pk]: o[pk].filter((x, j) => j !== i) }));
               setToast(
                 '«' +
@@ -822,6 +850,7 @@ function Paneles() {
             .map(s => s.id);
           return free.length
             ? html`<${Drop22} wide value="" icon="plus" placeholder=${T('Usar en otro símbolo', 'Use on another symbol')} groups=${[[T('Símbolos del mismo tipo', 'Symbols of the same kind'), free.map(x => [x, PK[1], symName(x), T('Tiene su propio panel', 'Has its own panel')])]]} onChange=${v => {
+                if (env.join) typePanel22(v, pk);
                 setUses(o => ({ ...o, [pk]: [...(o[pk] || []), v] }));
                 setToast('«' + symName(v) + '» ' + T('ahora usa este panel', 'now uses this panel'));
               }} label=${T('Usar en otro símbolo', 'Use on another symbol')} />`

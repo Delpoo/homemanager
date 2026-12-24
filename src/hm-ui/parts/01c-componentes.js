@@ -274,6 +274,13 @@ const homeSession = () => {
 
 const homePut = patch => homeModel().replaceHome({ ...homeModel().home(), ...patch }, true);
 
+function fichaTake(field) {
+  const f = STORE.s && homeModel().ficha(STORE.s.id);
+  if (!f) return;
+  STORE.s = { ...STORE.s, [field]: f[field] };
+  STORE.subs.forEach(fn => fn());
+}
+
 function fichaToHome() {
   const s = STORE.s;
   if (!env.join || !s || !homeModel().symbol(s.id)) return;
@@ -295,6 +302,7 @@ const homeGiven = () => (env.join ? !!homeSession() : !!(env.world && env.world.
 function homeReplaced() {
   HOME_GEN++;
   for (const kept of [USO_S, RDES23]) for (const id of Object.keys(kept)) delete kept[id];
+  for (const k of ['panels', 'uses', 'put']) delete PANS23[k];
   if (homeModel().symbol(STORE.sel)) storeSymbol(STORE.sel);
   else storeKind(STORE.kind);
   draw();
@@ -2829,13 +2837,15 @@ async function saveHome19(c, then) {
   const session = homeSession();
   if (!session || session.state().saving) return;
   const at = screen;
+  panelsToHome22();
+  const what = ctxWhat(c);
   const saved = await session.save();
   paintEdit19();
   if (!saved) {
     ptoast(L19('No se pudo guardar', 'It could not be saved'));
     return;
   }
-  ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + ctxWhat(c));
+  ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + what);
   if (then && screen === at && !session.dirty()) then();
 }
 
@@ -2935,10 +2945,16 @@ function paintEdit19() {
   }
 }
 
+const asks19 = (from, to) =>
+  from !== to &&
+  isDirty(from) &&
+  (from !== 'plan' || !to) &&
+  !(homeCtx19(from) && homeCtx19(to) && !homeCtxHas19(from));
+
 go = function (id, force) {
   const from = CTX_OF[screen] || '',
     to = CTX_OF[id] || '';
-  if (id !== screen && from && from !== to && isDirty(from) && (from !== 'plan' || !to)) {
+  if (id !== screen && from && asks19(from, to)) {
     askLeave19(from, () => goPlain20(id, force));
     return;
   }
@@ -2954,7 +2970,7 @@ function navBack(fallback) {
     if (p) goBase(p, true);
     else if (fallback) fallback();
   };
-  if (prev && from && from !== to && isDirty(from) && (from !== 'plan' || !to)) {
+  if (prev && from && asks19(from, to)) {
     askLeave19(from, run);
     return;
   }
@@ -3446,7 +3462,7 @@ function draw() {
         h(
           'div',
           { key: id, className: 'screen ' + cls, style: { display: id === screen ? 'flex' : 'none' } },
-          h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { lang })),
+          h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { key: id === 'paneles' ? HOME_GEN : 0, lang })),
         ),
       ),
     ),

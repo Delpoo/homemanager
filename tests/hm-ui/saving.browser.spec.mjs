@@ -206,3 +206,83 @@ test('the Editor’s own save does not say the server has it', async ({ page }) 
   expect(await saves(page)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+const openPanels = async (page, root) => {
+  await page.evaluate(() => window.hm.api().tab('paneles'));
+  await expect(root.locator('.pan19 .pf-head')).toContainText('Now');
+};
+const openBlock = root => root.locator('.pan19 .blk-b').first().click();
+const title = root => root.locator('.pan19 .panel-body input.tx').first();
+const nowTitles = async page => (await server(page)).document.panels.now.blocks.map(b => b.title);
+
+test('«Save the panels» stores them, and a title typed back leaves nothing unsaved', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { save, changes } = bar(root);
+  await openPanels(page, root);
+  await openBlock(root);
+  const was = await title(root).inputValue();
+  await title(root).fill('Right now');
+  await expect(changes.locator('b')).toHaveText('1');
+  await title(root).fill(was);
+  await expect(changes).toBeHidden();
+  await title(root).fill('Right now');
+  // pressed at once after the edit
+  await save.click();
+  await expect.poll(async () => (await server(page)).revision).toBe(2);
+  const want = structuredClone(world.home);
+  want.panels.now.blocks[0].title = 'Right now';
+  const { document } = await server(page);
+  expect(document.panels).toEqual(want.panels);
+  expect(document.symbols).toEqual(want.symbols);
+  expect(errors).toEqual([]);
+});
+
+test('the panels of another version of the home are shown, and the old ones never go over them', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { save, discard, changes } = bar(root);
+  await openPanels(page, root);
+  await openBlock(root);
+  await title(root).fill('Never saved');
+  await expect(changes).toBeVisible();
+  await discard.click();
+  await dialog(root).getByRole('button', { name: 'Discard' }).click();
+  await page.evaluate(() =>
+    window.hm.server.edit(d => {
+      d.panels.now.blocks[0].title = 'From the kitchen tablet';
+    }),
+  );
+  await expect.poll(() => page.evaluate(() => window.hm.devices[0].joined.session().saved().revision)).toBe(2);
+  await openPanels(page, root);
+  await openBlock(root);
+  await expect(title(root)).toHaveValue('From the kitchen tablet');
+  await expect(changes).toBeHidden();
+  await root.locator('.pan19 .panel-body').getByRole('radio', { name: 'Half' }).first().click();
+  await expect(changes).toBeVisible();
+  await save.click();
+  await expect.poll(async () => (await server(page)).revision).toBe(3);
+  expect((await nowTitles(page))[0]).toBe('From the kitchen tablet');
+  expect(errors).toEqual([]);
+});
+
+test('a symbol given its own panel has it on the server, and undone by hand it is no change', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { save, changes } = bar(root);
+  const fan = world.home.symbols.find(s => s.id === 'ceiling-fan');
+  await openPanels(page, root);
+  await root.locator('.pan19 .ppick .ep-cur').click();
+  await root.locator('.pan19 .pptile', { hasText: 'Fan' }).click();
+  const own = root
+    .locator('.pan19 .use22', { hasText: fan.name })
+    .getByRole('button', { name: 'Give it its own panel' });
+  await own.click();
+  await expect(changes).toBeVisible();
+  await root.getByRole('button', { name: 'Use on another symbol' }).click();
+  await root.getByRole('option', { name: fan.name }).click();
+  await expect(changes).toBeHidden();
+  await own.click();
+  await save.click();
+  await expect.poll(async () => (await server(page)).revision).toBe(2);
+  const { panel } = await symbolAt(page, fan.id);
+  expect((await server(page)).document.panels.own.find(p => p.id === panel)?.type).toBe('fan');
+  expect(errors).toEqual([]);
+});

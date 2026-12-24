@@ -2638,13 +2638,20 @@ const ctxSave = c =>
       : L19('Guardar el plano', 'Save the plan');
 
 const ctxWhat = c =>
-  c === 'control'
-    ? L19('el control «', 'the remote «') + (STORE.s ? STORE.s.name : '') + '»'
-    : c === 'panel'
-      ? L19('los paneles', 'the panels')
-      : L19('el plano', 'the plan');
+  homeCtx19(c) && isDirty(c) && homeCtxHas19(c === 'panel' ? 'plan' : 'panel')
+    ? L19('el hogar', 'the home')
+    : c === 'control'
+      ? L19('el control «', 'the remote «') + (STORE.s ? STORE.s.name : '') + '»'
+      : c === 'panel'
+        ? L19('los paneles', 'the panels')
+        : L19('el plano', 'the plan');
 
-const homeCtx19 = c => !!env.join && c === 'plan';
+const homeCtx19 = c => !!env.join && (c === 'plan' || c === 'panel');
+
+const homeCtxHas19 = c =>
+  homeSession()
+    .changes()
+    .some(x => (x.part === 'panel') === (c === 'panel'));
 
 const homeDirty19 = () => {
   const s = homeSession();

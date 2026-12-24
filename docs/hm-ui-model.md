@@ -776,7 +776,8 @@ it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets th
 **In the screens**, only when the host passes the joined home (`env.join`); otherwise «Guardar» counts clicks, as in the
 mockup. The Ficha on show is written to the model on each edit (`fichaToHome`), and Ajustes writes its alerts, sizes,
 initial view, background and areas (`homePut`). «Guardar» calls `save()`, «Descartar» `discard()`, and the «unsaved»
-marks and lists come from `dirty()` and `changes()`. One save stores the whole home. While it is on its way both buttons
+marks and lists come from `dirty()` and `changes()`. Paneles writes its blocks as they change (`panelsToHome22`, by `homeWithPanels22`), and drops its copy
+when another version of the home is put in place. One save stores the whole home. While it is on its way both buttons
 are off. The Editor's own save stays the mockup's and says that the server does not have the control yet.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting

@@ -93,10 +93,7 @@ const homeAlerts19 = list => {
     ...[...mine.values()].filter(a => !had.has(a.id)).map(a => ruleOf(a)),
   ];
   homePut({ alerts: { ...alerts, rules } });
-  const f = STORE.s && homeModel().ficha(STORE.s.id);
-  if (!f) return;
-  STORE.s = { ...STORE.s, alerts: f.alerts };
-  STORE.subs.forEach(fn => fn());
+  fichaTake('alerts');
 };
 
 const homeGeneral19 = g => {
