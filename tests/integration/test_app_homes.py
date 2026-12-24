@@ -292,10 +292,10 @@ async def test_a_delete_wins_over_a_save_at_once(hass, hass_storage, setup_integ
     # The home does not come back; the message says that there is none to compare with.
     assert saved["error"] == {"code": "revision_conflict", "message": "revision:None"}
     assert (await _ask(ana, {"type": "homemanager/app/homes"}))["result"]["homes"] == []
-    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": []}
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": [], "revision_floor": 1}
     assert f"{APP_HOME_STORAGE_KEY_PREFIX}demo" not in hass_storage
-    # Saving it again on purpose creates it.
-    assert (await _ask(ana, _save(expected=None, document=_by("Ana"))))["result"]["revision"] == 1
+    # Saving it again on purpose creates it, with a revision it never had.
+    assert (await _ask(ana, _save(expected=None, document=_by("Ana"))))["result"]["revision"] == 2
 
 
 async def test_two_homes_created_at_once_with_one_id(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
@@ -324,6 +324,80 @@ async def test_after_a_write_that_failed_the_other_save_is_whole(hass, hass_stor
     assert failed["error"]["code"] == "storage_error"
     assert saved["result"]["revision"] == 2
     assert await _stored(ana, hass_storage) == (2, _by("Bea"))
+
+
+# —— a home deleted and created again ——————————————————————————————————————————————
+
+
+async def _restart(hass, entry, hass_ws_client):
+    """HomeManager loaded again from what is stored; answers a new connection."""
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return await hass_ws_client(hass)
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+async def test_a_home_created_again_never_brings_a_revision_back(hass, hass_storage, setup_integration, hass_ws_client, restarted):
+    """A tab that still holds a revision of the deleted home cannot save, move or delete the new one."""
+    tab = await hass_ws_client(hass)
+    fan = [{"symbol": "tower-fan", "x": 0.3, "y": 0.3}]
+    assert (await _ask(tab, _save(document=_by("Ana"))))["result"]["revision"] == 1
+    # The first home had revisions 1 and 2, the second one 3 and 4 (the second of each is a move).
+    for first in (1, 3):
+        assert (await _ask(tab, _move(fan, first)))["result"]["revision"] == first + 1
+        assert (await _ask(tab, _delete(first + 1)))["success"]
+        assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": [], "revision_floor": first + 1}
+        if restarted:
+            tab = await _restart(hass, setup_integration, hass_ws_client)
+        again = await _ask(tab, _save(document=_by("Bea")))
+        assert again["success"] and again["result"]["revision"] == first + 2
+        conflict = {"code": "revision_conflict", "message": f"revision:{first + 2}"}
+        for held in range(1, first + 2):
+            for message in (_save(expected=held, document=_by("Ana")), _move(fan, held), _delete(held)):
+                assert (await _ask(tab, message)).get("error") == conflict, (message["type"], held)
+        assert await _stored(tab, hass_storage) == (first + 2, _by("Bea"))
+
+
+async def test_what_is_kept_of_deleted_homes_is_one_number(hass, hass_storage, setup_integration, hass_ws_client):
+    """However many homes were deleted: the highest revision any of them had. A home that stays keeps its count."""
+    admin = await hass_ws_client(hass)
+    assert (await _ask(admin, _save("kept", document=_minimal("kept"))))["result"]["revision"] == 1
+    revisions = []
+    for number in range(MAX_HOMES + 5):
+        home_id = f"home-{number}"
+        revisions.append((await _ask(admin, _save(home_id, document=_minimal(home_id))))["result"]["revision"])
+        assert (await _ask(admin, _delete(revisions[-1], home_id)))["success"]
+    assert revisions == list(range(1, MAX_HOMES + 6))
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": ["kept"], "revision_floor": MAX_HOMES + 5}
+    assert (await _ask(admin, _save("kept", expected=1, document=_minimal("kept"))))["result"]["revision"] == 2
+    # Deleting a home with a lower revision never lowers it.
+    assert (await _ask(admin, _delete(2, "kept")))["success"]
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": [], "revision_floor": MAX_HOMES + 5}
+
+
+async def test_a_delete_that_cannot_be_written_keeps_the_home_and_its_revision(hass, hass_storage, setup_integration, hass_ws_client, slow_disk):
+    admin = await hass_ws_client(hass)
+    assert (await _ask(admin, _save()))["success"]
+    slow_disk.fail_next.add(APP_STORAGE_KEY)
+    assert (await _ask(admin, _delete(1)))["error"]["code"] == "storage_error"
+    assert hass_storage[APP_STORAGE_KEY]["data"] == {"home_ids": ["demo"]}
+    assert await _stored(admin, hass_storage) == (1, _demo())
+    # Nothing was deleted, so another new home still starts at 1.
+    assert (await _ask(admin, _save("other", document=_minimal("other"))))["result"]["revision"] == 1
+
+
+@pytest.mark.parametrize("floor", ["7", -1, True, None])
+async def test_an_unreadable_revision_floor_stops_the_writes_and_keeps_the_file(hass, hass_storage, floor):
+    """Starting again at 1 could bring a revision back: nothing is written until a backup is restored."""
+    kept = {"version": 1, "minor_version": 1, "key": APP_STORAGE_KEY, "data": {"home_ids": [], "revision_floor": floor}}
+    hass_storage[APP_STORAGE_KEY] = deepcopy(kept)
+    store = HomeManagerStore(hass)
+    await store.async_load()
+    with pytest.raises(ModelError) as caught:
+        await store.app.async_save("demo", None, _demo(), None)
+    assert caught.value.code == "storage_error"
+    assert hass_storage[APP_STORAGE_KEY] == kept
 
 
 async def test_each_home_fits_three_mebibytes(hass, setup_integration, hass_ws_client):

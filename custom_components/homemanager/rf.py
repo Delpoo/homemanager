@@ -38,12 +38,14 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
-from .control_revision import NOT_SENT, check, stamp
+from .control_revision import NOT_SENT, ControlConflict, check, stamp
 from .model import ModelError
 from .rf_codec import decode, is_static, summarize
-from .rf_model import (DEFAULTS, MAX_REMOTES, PRESS, SIGNAL_PRESSED, Library, Pressed, Remote, fingerprint, migrate_remote_v1,
+from .rf_model import (DEFAULTS, ID, MAX_REMOTES, PRESS, SIGNAL_PRESSED, Library, Pressed, Remote, fingerprint, migrate_remote_v1,
                        validate_layout)
 from .signals import prepare_rf, sample
 
@@ -172,6 +174,14 @@ class _RfStore(Store[dict[str, Any]]):
                 remotes[remote_id] = raw
         return {"remotes": remotes, "default_receiver": None}
 
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        # The HA store logs these errors and returns by default: the save would answer success and be gone at the
+        # next restart. Raised here, `_commit` puts the library back as it was.
+        try:
+            await super()._async_write_data(data)
+        except (OSError, SerializationError, WriteError):
+            raise ModelError("rf_save_failed", "could not save the RF library") from None
+
 
 class _Echo:
     """Listens for one transmitted code on the receivers' raw events."""
@@ -255,6 +265,8 @@ class RfManager:
             self.library.set_default_receiver(data.get("default_receiver"))
         except ModelError:
             self.library.default_receiver = None
+        kept = data.get("had_no_revision")
+        self.library.had_no_revision = {item for item in kept if isinstance(item, str) and ID.fullmatch(item)} if isinstance(kept, list) else set()
 
     async def _commit(self, change: Callable[[], Any]) -> Any:
         """Applies a change and persists it, restoring the previous state on failure.
@@ -270,6 +282,10 @@ class RfManager:
                     previous = before.remotes.get(remote_id)
                     if previous is None or _content(previous) != _content(remote):
                         remote.updated_at = stamp(previous.updated_at if previous else remote.updated_at)
+                for remote_id, previous in before.remotes.items():
+                    remote = self.library.remotes.get(remote_id)
+                    if previous.updated_at is None and (remote is None or remote.updated_at is not None):
+                        self.library.had_no_revision.add(remote_id)
                 await self._store.async_save(self.library.as_dict())
             except Exception:
                 self.library = before
@@ -387,8 +403,11 @@ class RfManager:
 
     def _check(self, remote_id: str | None, expected: Any) -> None:
         """Before anything else of a change: a remote deleted since it was read is a conflict too
-        (`updated_at:null`); without a revision it stays `remote_not_found`."""
+        (`updated_at:null`); without a revision it stays `remote_not_found`. A null for a remote that is not there
+        creates it, unless it is one that was read with `updated_at: null`: then it was deleted since."""
         current = self.library.remotes.get(remote_id) if remote_id is not None else None
+        if expected is None and current is None and remote_id in self.library.had_no_revision:
+            raise ControlConflict(None)
         check(expected, current.updated_at if current else None)
 
     async def async_put_remote(self, remote_id: str | None, raw: dict[str, Any], expected: Any = NOT_SENT) -> Remote:

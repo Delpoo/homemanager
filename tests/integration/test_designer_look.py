@@ -50,10 +50,12 @@ def test_deleting_a_learned_button_keeps_what_still_makes_sense():
 
 
 def test_a_waiting_button_may_carry_only_a_function_of_the_schema():
-    """The browser checks the shape of a waiting button's `fn`; Home Assistant also checks the catalogue."""
+    """A waiting button's `fn` is one of the catalogue's, as the browser checks (tests/ha/designer-look.test.mjs)."""
     canvas = {"id": "grid", "type": "canvas", "x": 0, "y": 0, "w": 3, "h": 6, "buttons": [], "label": None, "icon": None,
               "wanted": [{"id": "w-1", "name": "Uno", "fn": "acMode.cool"}]}
     assert validate_layout([deepcopy(canvas)], BUTTONS)[0]["wanted"] == [{"id": "w-1", "name": "Uno", "fn": "acMode.cool"}]
+    room = [{**canvas, "wanted": [{"id": "w-1", "name": "Uno", "fn": "rooms.dining-room"}]}]
+    assert validate_layout(deepcopy(room), BUTTONS) == room
     for fn in ("light.on", "acMode.cool.x", "coverPad"):
         with pytest.raises(ModelError):
             validate_layout([{**canvas, "wanted": [{"id": "w-1", "name": "Uno", "fn": fn}]}], BUTTONS)

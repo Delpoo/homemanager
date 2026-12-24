@@ -3,6 +3,8 @@
 from copy import deepcopy
 from unittest.mock import Mock
 
+import pytest
+
 from custom_components.homemanager.absolute_profiles import MITSUBISHI, checksum
 from custom_components.homemanager.absolute_remotes import DATA_ABSOLUTE
 from custom_components.homemanager.const import DOMAIN
@@ -112,6 +114,78 @@ async def test_controls_saved_before_revisions_load_without_one_and_unchanged(ha
     assert plain["success"] and "updated_at" not in plain["result"]
 
     saved = await _call(admin, "homemanager/rf/layout/save", remote_id="old", layout=LAYOUT, expected_updated_at=None)
+    assert saved["success"] and STAMP.fullmatch(saved["result"]["updated_at"])
+
+
+async def _restart(hass, entry, hass_ws_client):
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return await hass_ws_client(hass)
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+@pytest.mark.parametrize("changed", [False, True])
+async def test_an_old_rf_control_deleted_meanwhile_is_not_created_again(hass, hass_storage, bundle_dir, hass_ws_client, changed, restarted) -> None:
+    """A tab read `updated_at: null` of a control saved before revisions existed. Someone else deletes it (perhaps
+    after a change, which gave it a revision): the tab's save is a conflict, not a creation."""
+    old = {"name": "Old fan", "transmitter": "test_tx", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5, "wait_us": 0,
+           "buttons": {"power": {"name": "Power", "code": CODE, "icon": None}}, "parts": {}, "layout": None}
+    hass_storage["homemanager.rf"] = {"version": 2, "minor_version": 1, "key": "homemanager.rf",
+                                      "data": {"remotes": {"old": deepcopy(old), "other": deepcopy(old)}, "default_receiver": None}}
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+    listed = {item["id"]: item for item in (await _call(admin, "homemanager/remotes/controls"))["result"]["controls"]}
+    assert listed["rf:old"]["updated_at"] is None
+    if changed:
+        assert (await _call(admin, "homemanager/rf/remote/save", remote_id="old", remote={"name": "Renamed"}))["success"]
+    assert (await _call(admin, "homemanager/rf/remote/delete", remote_id="old"))["success"]
+    if restarted:
+        admin = await _restart(hass, entry, hass_ws_client)
+
+    save = {"remote_id": "old", "remote": {"name": "Old fan", "transmitter": "test_tx"}}
+    gone = {"code": "revision_conflict", "message": "updated_at:null"}
+    assert (await _call(admin, "homemanager/rf/remote/save", **save, expected_updated_at=None)).get("error") == gone
+    # The other writes that read `null` say the same.
+    assert (await _call(admin, "homemanager/rf/layout/save", remote_id="old", layout=LAYOUT, expected_updated_at=None)).get("error") == gone
+    assert (await _call(admin, "homemanager/rf/remote/delete", remote_id="old", expected_updated_at=None)).get("error") == gone
+    data = hass_storage["homemanager.rf"]["data"]
+    assert list(data["remotes"]) == ["other"] and "updated_at" not in data["remotes"]["other"]
+    assert data["had_no_revision"] == ["old"]
+
+    # Really creating: an id no old control had, or without `remote_id` or `expected_updated_at`, as always.
+    assert (await _call(admin, "homemanager/rf/remote/save", **{**save, "remote_id": "new"}, expected_updated_at=None))["success"]
+    assert (await _call(admin, "homemanager/rf/remote/save", remote=save["remote"], expected_updated_at=None))["result"]["id"] == "old-fan"
+    created = await _call(admin, "homemanager/rf/remote/save", **save)
+    assert created["success"]
+    # The control of that id has a revision now, and `null` still never stands for it, there or deleted.
+    current = hass.data[DATA_RF].library.get("old").updated_at
+    refused = await _call(admin, "homemanager/rf/remote/save", **save, expected_updated_at=None)
+    assert refused.get("error") == {"code": "revision_conflict", "message": f"updated_at:{current}"}
+    assert (await _call(admin, "homemanager/rf/remote/delete", remote_id="old", expected_updated_at=current))["success"]
+    assert (await _call(admin, "homemanager/rf/remote/save", **save, expected_updated_at=None)).get("error") == gone
+    # An id is kept once, and only of controls that had no revision: `new` can be created again.
+    assert (await _call(admin, "homemanager/rf/remote/delete", remote_id="new"))["success"]
+    assert (await _call(admin, "homemanager/rf/remote/save", **{**save, "remote_id": "new"}, expected_updated_at=None))["success"]
+    assert hass_storage["homemanager.rf"]["data"]["had_no_revision"] == ["old"]
+
+
+async def test_an_old_rf_control_whose_delete_failed_can_still_be_saved(hass, hass_storage, bundle_dir, hass_ws_client, slow_disk) -> None:
+    old = {"name": "Old fan", "transmitter": "test_tx", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5, "wait_us": 0,
+           "buttons": {}, "parts": {}, "layout": None}
+    hass_storage["homemanager.rf"] = {"version": 2, "minor_version": 1, "key": "homemanager.rf",
+                                      "data": {"remotes": {"old": old}, "default_receiver": None}}
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=DOMAIN)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    admin = await hass_ws_client(hass)
+    slow_disk.fail_next.add("homemanager.rf")
+    assert not (await _call(admin, "homemanager/rf/remote/delete", remote_id="old", expected_updated_at=None))["success"]
+    saved = await _call(admin, "homemanager/rf/remote/save", remote_id="old", remote={"name": "Renamed"}, expected_updated_at=None)
     assert saved["success"] and STAMP.fullmatch(saved["result"]["updated_at"])
 
 

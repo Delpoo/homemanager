@@ -572,6 +572,10 @@ class Library:
     remotes: dict[str, Remote] = field(default_factory=dict)
     # Receiver preselected when learning buttons.
     default_receiver: str | None = None
+    # Ids of the remotes saved before revisions existed that changed or were deleted since: someone may still hold
+    # the `updated_at: null` they read, so null never means «create» for these (rf.py `_check`). Every remote gets a
+    # revision when it is saved, so no new id comes here: at most one per old remote.
+    had_no_revision: set[str] = field(default_factory=set)
 
     def get(self, remote_id: str) -> Remote:
         remote = self.remotes.get(remote_id)
@@ -615,10 +619,13 @@ class Library:
         return [f"{remote.name} · {button.name}" for remote in self.remotes.values() for button in remote.buttons.values() if button.code == code]
 
     def copy(self) -> Library:
-        return Library({key: Remote.from_dict(key, remote.as_dict()) for key, remote in self.remotes.items()}, self.default_receiver)
+        return Library({key: Remote.from_dict(key, remote.as_dict()) for key, remote in self.remotes.items()}, self.default_receiver, set(self.had_no_revision))
 
     def as_dict(self) -> dict[str, Any]:
-        return {"remotes": {key: remote.as_dict() for key, remote in self.remotes.items()}, "default_receiver": self.default_receiver}
+        data = {"remotes": {key: remote.as_dict() for key, remote in self.remotes.items()}, "default_receiver": self.default_receiver}
+        if self.had_no_revision:
+            data["had_no_revision"] = sorted(self.had_no_revision)
+        return data
 
     def public(self) -> dict[str, Any]:
         return {"remotes": [remote.public() for remote in self.remotes.values()]}
