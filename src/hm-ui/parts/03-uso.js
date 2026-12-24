@@ -422,12 +422,13 @@ function Uso() {
       openCtl(d);
     }, 550);
   };
+  const tap = d => {
+    setSel(d.id);
+    setPtab('screen');
+  };
   const upFn = d => () => {
     clearTimeout(holdTimer.current);
-    if (!held.current) {
-      setSel(d.id);
-      setPtab('screen');
-    }
+    if (!held.current) tap(d);
   };
   const animOf = d => {
     const L = liveOf(d.id);
@@ -508,7 +509,7 @@ function Uso() {
                   : 'transparent';
             return html`<div key=${d.id} className=${cx('usym', sel === d.id && 'picked', d.kind === 'door' && GS.anim !== 'none' && 'alerting', d.kind === 'light' && L.on && 'glow', animOf(d))} style=${{ left: d.x, top: d.y }}>
             <span className="usym-ring" style=${{ background: ring }}>
-              <button type="button" className="usym-body" onPointerDown=${down(d)} onPointerUp=${upFn(d)} onPointerLeave=${() => clearTimeout(holdTimer.current)} onContextMenu=${e => {
+              <button type="button" className="usym-body" onPointerDown=${down(d)} onPointerUp=${upFn(d)} onPointerLeave=${() => clearTimeout(holdTimer.current)} onClick=${e => e.detail === 0 && tap(d)} onContextMenu=${e => {
                 e.preventDefault();
                 openCtl(d);
               }} aria-label=${T(...d.name)} title=${T(...d.name)} style=${{ color: on ? '#1F2A24' : '#9AA59F', '--uc': colorOf(d.id) }}><${Ic} n=${d.icon} s=${21} /></button>
