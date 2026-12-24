@@ -1102,3 +1102,18 @@ test('a control button’s label is kept as the world gives it, and only a set l
   assert.equal(buttonLabel({ label: '', fn: 'power' }, fnName), '<power>');
   assert.equal(buttonLabel({ fn: '' }, fnName), '');
 });
+
+test('a symbol offers the keys its controls or its entity can do (resolveKey)', () => {
+  const m = createModel({ home: structuredClone(DEMO), ha: structuredClone(HA) });
+  assert.deepEqual(m.symbolKeys('lounge-ac'), ['off', 'power', 'cool', 'heat', 'temp_up', 'temp_down']);
+  assert.deepEqual(m.symbolKeys('office-ac'), ['off', 'power', 'temp_up', 'temp_down'], 'two ACs of one type differ');
+  assert.deepEqual(m.symbolKeys('tower-fan'), ['off', 'power'], 'a fan only of HA: its entity turns on and off');
+  assert.deepEqual(m.symbolKeys('ceiling-fan'), ['off', 'power', 'speed_1', 'speed_3', 'light']);
+  assert.deepEqual(m.symbolKeys('lounge-blind'), ['off', 'open', 'stop', 'close']);
+  assert.deepEqual(m.symbolKeys('nobody'), []);
+  assert.deepEqual(m.resolveKey('lounge-ac', 'power'), { control: 'ir:lounge-ac', button: 'power' });
+  assert.deepEqual(m.resolveKey('tower-fan', 'power'), { entity: 'fan.tower_fan', service: 'toggle' });
+  assert.equal(m.resolveKey('lounge-ac', 'dry'), null);
+  assert.deepEqual(m.fullKeys('fan'), ['power', 'speed_1', 'speed_3', 'speed_6', 'light']);
+  assert.deepEqual(m.fullKeys('plant'), []);
+});
