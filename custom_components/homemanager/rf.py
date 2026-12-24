@@ -38,6 +38,8 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
 from .control_revision import NOT_SENT, check, stamp
@@ -171,6 +173,14 @@ class _RfStore(Store[dict[str, Any]]):
                 _LOGGER.error("Could not migrate stored RF remote %s; it is kept as it was", remote_id)
                 remotes[remote_id] = raw
         return {"remotes": remotes, "default_receiver": None}
+
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        # The HA store logs these errors and returns by default: the save would answer success and be gone at the
+        # next restart. Raised here, `_commit` puts the library back as it was.
+        try:
+            await super()._async_write_data(data)
+        except (OSError, SerializationError, WriteError):
+            raise ModelError("rf_save_failed", "could not save the RF library") from None
 
 
 class _Echo:
