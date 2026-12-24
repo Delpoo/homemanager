@@ -86,6 +86,11 @@ before revisions existed.
 - **A new control** whose id the server makes from its name never writes over another one: two with one name get two
   ids (`lamp`, `lamp-2`). `rf/remote/save` with a `remote_id` of the caller's own creates with
   `expected_updated_at: null`.
+- **`null` of an old RF control:** a control saved before revisions existed is read with `updated_at: null` until it
+  changes. If it was changed or deleted meanwhile, `null` is a conflict (`updated_at:null` once it is deleted), never a
+  creation. The RF library keeps the ids of those controls for it (`had_no_revision` in `.storage/homemanager.rf`, at
+  most one per old control). To create a control with such an id on purpose, leave `expected_updated_at` out; without
+  `remote_id` the server chooses the id, as always.
 - **The settings of how a control sends** (`remotes/send_settings/save`) have no revision. Two saves at once are both
   kept, field by field; the last one wins only where both changed the same field.
 
