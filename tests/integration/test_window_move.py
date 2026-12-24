@@ -293,3 +293,28 @@ async def test_a_press_elsewhere_follows_the_buttons_a_move_named(
     later(hass, 30)
     await hass.async_block_till_done()
     assert len(hass.data["hm_fake"].sent("rf")) == 2
+
+
+async def test_a_press_while_the_position_is_saved_takes_over_too(
+        hass: HomeAssistant, admin, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = [1000.0]
+    monkeypatch.setattr(window, "_now", lambda: clock[0])
+    await ok(admin, f"{WINDOW}/assume", control_id="rf:blind", position=0)
+    settings = hass.data["homemanager_window"].settings
+    save, pressed_open = settings.async_set_position, []
+
+    async def slow_save(source: str, remote_id: str, value: dict[str, Any] | None) -> None:
+        await save(source, remote_id, value)
+        if not pressed_open:
+            # The move was sent and is being saved: someone presses Open.
+            pressed_open.append(True)
+            await hass.data["homemanager_window"].rf.async_press("blind", "up")
+
+    monkeypatch.setattr(settings, "async_set_position", slow_save)
+    await ok(admin, f"{WINDOW}/move", control_id="rf:blind", position=40)
+    # It runs to the end: the Stop at 40 % never comes.
+    assert (await state(admin))["moving"]["to"] == 100
+    later(hass, 30)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert await presses(hass) == ["Up", "Up"]
+    assert (await state(admin))["position"] == 100

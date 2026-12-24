@@ -222,8 +222,10 @@ class WindowMover:
             move = _Move((_Leg(role, start, end, abs(end - start) / 100 * travel, False),), roles, began=_now())
             self._moves[key] = move
             await self.settings.async_set_position(source, remote_id, {"position": end, "at": _stamp()})
-            self._announce(source, remote_id, end)
-            move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
+            # Another press may have taken over while the position was saved.
+            if self._moves.get(key) is move:
+                self._announce(source, remote_id, end)
+                move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
         except (HomeAssistantError, ModelError):
             _LOGGER.warning("Could not follow a press of the window %s", key)
 
@@ -269,9 +271,11 @@ class WindowMover:
         # Saved as the end it runs to: where it stops if the Stop never comes.
         await self.settings.async_set_position(source, remote_id, {"position": 100 if legs[-1].direction == "open" else 0,
                                                                    "at": _stamp()})
-        # Its symbols take the target now, as a press would.
-        self._announce(source, remote_id, position)
-        move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
+        # A press from elsewhere may have taken over while the position was saved: then no Stop follows it.
+        if self._moves.get(key) is move:
+            # Its symbols take the target now, as a press would.
+            self._announce(source, remote_id, position)
+            move.task = self.hass.async_create_background_task(self._run(key, source, remote_id, move), f"HomeManager window {key}")
         return {**sent, "via": source, "from": start, "to": position, "direction": legs[0].direction,
                 "seconds": round(sum(leg.seconds for leg in legs), 1), "stop": legs[-1].stop, "calibrating": len(legs) > 1}
 
