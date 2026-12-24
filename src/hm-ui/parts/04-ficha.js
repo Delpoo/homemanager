@@ -1785,11 +1785,12 @@ function PerifStage19({
   ];
   useEffect(() => {
     const h = H.current;
-    if (h.kind !== s.kind) {
+    if (h.kind !== s.kind || h.sel !== STORE.sel) {
       h.list = [];
       h.i = -1;
       h.first = null;
       h.kind = s.kind;
+      h.sel = STORE.sel;
     }
     if (h.applying) {
       h.applying = false;

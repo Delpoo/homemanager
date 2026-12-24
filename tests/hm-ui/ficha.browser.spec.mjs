@@ -28,11 +28,12 @@ async function openFicha(page, name) {
   return root;
 }
 
-// Back to Uso with no symbol picked: on a phone the picked symbol's sheet covers the plan
+// Back to Uso with no symbol picked, as a person does: the Ficha's Back, then «Back to Now»
 async function backToUso(page) {
-  await page.evaluate(() => window.hm.api().tab('uso'));
-  const back = page.locator('homemanager-test').getByRole('button', { name: 'Back to Now' });
-  if (await back.isVisible()) await back.click();
+  const root = page.locator('homemanager-test');
+  await root.locator('.f2:not(.cp2)').getByRole('button', { name: 'Back', exact: true }).first().click();
+  await root.getByRole('button', { name: 'Back to Now' }).click();
+  await expect.poll(() => page.evaluate(() => window.hm.api().navDepth())).toBe(0);
 }
 
 const fixed = n => String(Math.round(n * 100) / 100);
@@ -50,6 +51,7 @@ const xyOf = root => root.locator('.f2:not(.cp2) input.tx.n[type="number"]');
 const twoTvs = world => world.home.symbols.filter(s => ['lounge-tv', 'kitchen-tv'].includes(s.id));
 const PHONE = 'the second symbol is reached by moving the plan';
 
+// Opening the second one changes nothing: its Ficha starts with no unsaved change, so Back asks nothing
 test('two symbols of one type each open their own Ficha', async ({ page }, info) => {
   test.skip(!!info.project.use.isMobile, PHONE);
   const world = demoWorld('en');
@@ -59,6 +61,7 @@ test('two symbols of one type each open their own Ficha', async ({ page }, info)
   for (const s of tvs) {
     const root = await openFicha(page, s.name);
     await expect(root.getByRole('combobox', { name: 'Space' })).toHaveValue(s.space);
+    await expect(root.locator('#tedit-chg')).toBeHidden();
     await section(root, 'More options');
     const xy = xyOf(root);
     await expect(xy.nth(0)).toHaveValue(fixed(s.position.x));
