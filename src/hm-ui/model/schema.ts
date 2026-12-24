@@ -850,14 +850,20 @@ export const RF_ROLE_FUNCTIONS: Readonly<Record<string, Readonly<Record<string, 
 /** A level of a value sent by level (`sendBy: 'level'`): a number, a decimal one keeping its dot (`temp.24.5`). */
 const FUNCTION_LEVEL = /^[0-9]{1,5}(?:\.[0-9]{1,2})?$/;
 
+/** The function whose part may be a room of the home besides the catalogue's four: `rooms.<a space's id>`. */
+const ROOMS_FUNCTION = 'rooms';
+
+/** The longest name of a function: a room with the longest id (`rooms.` and 64). */
+const MAX_FUNCTION = ROOMS_FUNCTION.length + 1 + 64;
+
 /**
  * Whether a button may have this function: a function's id is before the first dot and its part after it. A
  * bare id is a toggle, an action, or a value or options sent by one button that advances; a part is one of
- * the function's, or a level of a value (`speed.2`, `temp.24.5`); an RF role's name always is
- * (RF_ROLE_FUNCTIONS). `''` is no function.
+ * the function's, a level of a value (`speed.2`, `temp.24.5`), or a room (a space's id, as
+ * `rooms.dining-room`); an RF role's name always is (RF_ROLE_FUNCTIONS). `''` is no function.
  */
 export function isButtonFunction(name: unknown): boolean {
-  if (typeof name !== 'string' || name.length > 64) return false;
+  if (typeof name !== 'string' || name.length > MAX_FUNCTION) return false;
   if (Object.values(RF_ROLE_FUNCTIONS).some(roles => Object.values(roles).includes(name))) return true;
   const dot = name.indexOf('.');
   const id = dot < 0 ? name : name.slice(0, dot);
@@ -865,6 +871,7 @@ export function isButtonFunction(name: unknown): boolean {
   const [kind, parts] = BUTTON_FUNCTIONS[id];
   if (dot < 0) return ['toggle', 'action', 'value', 'options'].includes(kind);
   const part = name.slice(dot + 1);
+  if (id === ROOMS_FUNCTION && part.length <= 64 && ID.test(part)) return true;
   return parts.includes(part) || (kind === 'value' && FUNCTION_LEVEL.test(part));
 }
 

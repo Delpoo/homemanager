@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .app_validation import MAX_FUNCTION
 from .const import MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .errors import ModelError
@@ -23,7 +24,7 @@ TARGET_ID = vol.All(str, vol.Length(min=1, max=255))
 NAME = vol.All(str, vol.Length(min=1, max=MAX_NAME))
 # A button's function (docs/app-schema.md): left out keeps it, null or "" takes it away; checked against
 # the schema's catalogue when saved.
-FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=MAX_FUNCTION)))
 SIGNAL = {
     vol.Required("candidate_id"): ITEM_ID,
     vol.Required("emitter_id"): TARGET_ID,

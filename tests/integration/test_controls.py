@@ -556,6 +556,37 @@ async def test_home_assistant_and_infrared_buttons_keep_their_function(hass, wor
     assert world["ir_send"].call_count == 0
 
 
+async def test_a_robots_button_cleans_a_room_of_the_home(hass, world, hass_storage) -> None:
+    """`rooms.<a space's id>`: any room, the mockup's four included, through every command that takes a function,
+    with the longest id a space may have."""
+    admin, longest = world["admin"], f"rooms.{'r' * 31}-{'s' * 32}"
+    rooms = ["rooms.dining-room", "rooms.kitchen", "rooms.16", longest]
+    robot = await _call(admin, "homemanager/remotes/control/save", control={"name": "Robot", "how": "none", "buttons": [
+        {"id": f"room-{number}", "name": f"Room {number}", "fn": fn} for number, fn in enumerate(rooms)]})
+    assert [button["fn"] for button in robot["result"]["buttons"]] == rooms
+    for fn in rooms:
+        saved = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="power", button={"name": "Room", "fn": fn})
+        assert saved["success"], saved
+        saved = await _call(admin, "homemanager/remotes/ir/button/edit", remote_id="demo-fan", button_id="power", changes={"fn": fn})
+        assert saved["success"], saved
+    # A design that waits for the button of a room.
+    layout = [{**CANVAS, "wanted": [{"id": "dining", "name": "Dining room", "fn": longest}]}]
+    assert (await _call(admin, "homemanager/rf/layout/save", remote_id="demo-fan", layout=layout))["success"]
+    # What is no room's id is refused, and nothing changes.
+    for fn in ("rooms.dining_room", "rooms.Dining", "rooms.", "rooms.dining-room\n"):
+        refused = await _call(admin, "homemanager/rf/button/save", remote_id="demo-fan", button_id="power", button={"name": "Room", "fn": fn})
+        assert refused["error"]["code"] == "invalid_function", fn
+    # They are stored, and a restart keeps them.
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    listed = {row["id"]: row["buttons"] for row in (await _call(admin, "homemanager/remotes/controls"))["result"]["controls"]}
+    assert [button["fn"] for button in listed["hm:robot"]] == rooms
+    for control_id in ("rf:demo-fan", "ir:demo-fan"):
+        assert next(button for button in listed[control_id] if button["id"] == "power")["fn"] == longest
+    assert next(button for button in listed["rf:demo-fan"] if button["id"] == "dining")["fn"] == longest
+
+
 def test_a_stored_function_the_catalogue_does_not_have_is_dropped_and_the_control_still_loads() -> None:
     raw = {"name": "Demo", "transmitter": "demo_tx", "protocol": 1, "nbits": 24, "pulse_us": 350, "repeats": 5, "wait_us": 0,
            "buttons": {"a": {"name": "A", "code": RF_CODE, "fn": "light.on"}, "b": {"name": "B", "code": RF_CODE, "fn": "power"}},

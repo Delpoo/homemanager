@@ -16,6 +16,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 
+from .app_validation import MAX_FUNCTION
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .model import ModelError
@@ -25,7 +26,7 @@ from .rf_model import MAX_DESCRIPTION, MAX_NAME
 DATA_RF = f"{DOMAIN}_rf"
 ITEM_ID = vol.All(str, vol.Length(min=1, max=64))
 # A button's function (docs/app-schema.md): checked against the schema's catalogue by the model.
-FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=64)))
+FUNCTION = vol.Any(None, vol.All(str, vol.Length(max=MAX_FUNCTION)))
 SETTINGS = {
     vol.Optional("transmitter"): vol.All(str, vol.Length(max=64)),
     vol.Optional("protocol"): int,

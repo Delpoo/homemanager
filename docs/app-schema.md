@@ -508,6 +508,7 @@ button of a function of several commands has `<fn>.<part>`:
 |---|---|---|
 | a toggle or an action of one command | the function's id | `power`, `lightOn`, `turbo`, `sendState` |
 | options | `<fn>.<option id>` | `acMode.cool`, `purMode.sleep`, `scene.read` |
+| a room a robot cleans | `rooms.<room>`: the id of the space (`Id`, ≤ 64), or one of the mockup's `kitchen`, `living`, `bed`, `bath` | `rooms.dining-room` |
 | a pad | `<fn>.<command>`: the command in lowercase, other signs as `_` | `coverPad.open`, `dpad.ok`, `media.play_pause` |
 | a value or a level with two commands | `<fn>.up`, `<fn>.down` | `temp.up`, `acStep.down`, `volume.up` |
 | a value sent by level (`sendBy: 'level'`, one command per level, m:4187) | `<fn>.<level>`; a level with decimals keeps its dot | `fanSpeed6.3`, `speed.2`, `temp.24.5` |
@@ -526,9 +527,11 @@ role. IR parts (stage 5) are named as RF parts.
 seven types with keys (`FN_CAT` m:3934, m:5142–5145, m:5273–5274; the real pieces m:7820–7824; the
 brands m:3967, m:5150) with its kind and the parts a button of it may be; `RF_ROLE_FUNCTIONS` holds the
 roles above. `isButtonFunction(name)` applies the table: a bare id is a toggle, an action, or a value
-or options sent by one button that advances (`speed`, `fanMode`); a part is one of the function's, or
-a level of a value (`speed.2`, `fanSpeed6.3`, `temp.24.5`: up to 5 digits and 2 decimals); every RF
-role's function is one. The information pieces, the custom pieces and a colour's options are not in
+or options sent by one button that advances (`speed`, `fanMode`); a part is one of the function's, a
+level of a value (`speed.2`, `fanSpeed6.3`, `temp.24.5`: up to 5 digits and 2 decimals), or, for `rooms`
+only, any room's id: rooms are the home's own, so the catalogue's four are examples that keep working, and
+the id is checked by its shape, not against the spaces of a home (a control belongs to no home). Every RF
+role's function is one. A name has at most 70 characters (`rooms.` and an id of 64). The information pieces, the custom pieces and a colour's options are not in
 it (no key uses them): stage 5 adds what «Qué botón es» needs. `app_validation.py` has the same
 catalogue (`BUTTON_FUNCTIONS`, `RF_ROLE_FUNCTIONS`, `is_button_function`) and the server stores only
 the functions it allows; both test suites check them against `functions` in `limits.json`.
