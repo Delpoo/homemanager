@@ -172,3 +172,36 @@ test('dragging a piece selects no text, and a tap on it still opens its control'
   await expect(name).toHaveValue('Hall AC');
   expect(errors).toEqual([]);
 });
+
+// The gesture walk «a piece in the Ficha, dropped outside the panel» presses the preview board where no piece takes
+// the pointer, and leaves past the panel's left edge: the browser selected the board's spaces, the panel and the top
+// bar (also in the mockup). The board starts no selection
+test('a drag that starts on the preview board selects no text', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'a mouse drag, once');
+  const errors = await openUso(page, undefined);
+  await page.evaluate(() => window.hm.api().go('ficha'));
+  const board = page.locator('homemanager-test .f2:not(.cp2) .ps-board');
+  await expect(board).toBeVisible();
+  await board.scrollIntoViewIfNeeded();
+  const at = await page.evaluate(() => {
+    const r = window.hm.root();
+    const q = r.querySelector('.f2:not(.cp2) .ps-board').getBoundingClientRect();
+    for (let y = q.top + 40; y < q.bottom - 10; y += 8)
+      for (let x = q.left + 10; x < q.right - 10; x += 8) {
+        const e = r.elementFromPoint(x, y);
+        if (e && (e.classList.contains('ps-zoom') || e.classList.contains('ps-board'))) return { x, y };
+      }
+    return null;
+  });
+  expect(at, 'a spot of the board with nothing on it').not.toBeNull();
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  for (let k = 1; k <= 12; k++) await page.mouse.move(at.x - ((at.x - 1) * k) / 12, at.y + 3 * k);
+  await page.mouse.up();
+  const selected = await page.evaluate(() => {
+    const r = window.hm.root();
+    return String((r.getSelection && r.getSelection()) || '') + String(document.getSelection() || '');
+  });
+  expect(selected).toBe('');
+  expect(errors).toEqual([]);
+});

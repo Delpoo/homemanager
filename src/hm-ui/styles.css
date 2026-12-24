@@ -11374,6 +11374,8 @@ button {
     #ffffff;
   border: 1px solid #e3e7df;
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .f2 .ps-guides {
   position: absolute;

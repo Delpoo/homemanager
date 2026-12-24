@@ -108,7 +108,8 @@ export interface ModelOptions {
 /**
  * The home with nothing in it: what the interface shows with no world (`docs/app-schema.md` minimal home). Its Now
  * panel starts with the product's Now template: the document cannot tell a Now never set from one emptied, so Now
- * is always the home's, and an emptied Now stays empty.
+ * is always the home's. Until stage 3 writes the product templates (empty now) and Paneles saves, a Now with no
+ * blocks shows the interface's template (`docs/hm-ui-model.md`); from then on an emptied Now stays empty.
  */
 export function emptyHome(product?: Pick<Product, 'panelTemplate'>): HomeDocument {
   return {
