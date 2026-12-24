@@ -102,7 +102,7 @@ here is invented.
 | Attribute | any text of 1–80 characters, as HA stores it (`current_position`, `batteryLevel`, `Last Update`), or `''` for the main state | readings, sources, state source |
 | HA area id | `^[a-z0-9_]{1,64}$`, or `''` | spaces |
 | HA device id | `^[A-Za-z0-9_-]{1,64}$` | symbols |
-| Icon | `^[a-zA-Z][a-zA-Z0-9]{0,39}$`: a name of the mockup's icon set (`ICONS`, m:3593) | spaces, symbols, data items, blocks |
+| Icon | `^[a-zA-Z][a-zA-Z0-9]{0,39}$`: a name of the mockup's icon set (`ICONS`, m:3593). Only the form is checked; a name the set lacks draws `shape` | spaces, symbols, data items, blocks |
 | Colour | `#RRGGBB` | everything coloured; `''` where «automatic» is allowed |
 | HA page path | `/…` without spaces or hidden characters ([Text](#rules-for-every-field)), ≤ 512 | gestures |
 | Link | `https://` and a host (the first character after `//` is a letter or a digit, or `[` and a hex digit or `:`), or an app's own link (`tel:`, `intent://…`, `someapp:…`), without spaces or hidden characters, ≤ 2048 | gestures |

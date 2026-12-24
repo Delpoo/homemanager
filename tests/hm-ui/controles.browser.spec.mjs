@@ -84,3 +84,31 @@ test('a new remote for a fan with no light waits for the light keys to be learne
   expect(dimmed.Brightness).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// A purifier and a type outside the six drawn ones (the demo home's boiler, «custom»), each with a learned control of
+// its own: Controles draws both on its plan, each opens its remote, and its Edit reaches the Editor. Stage 2's first
+// audit found the screen fell over: such a control's kind was the symbol's type, which no drawing knows.
+test('a learned control of a type outside the six drawn ones opens like any other', async ({ page }, info) => {
+  test.skip(!!info.project.use.isMobile, "the plan's buttons, on a wide screen");
+  const world = demoWorld();
+  const ir = structuredClone(world.ha.controls['ir:den-ac']);
+  ir.name = 'Purifier remote';
+  if (ir.design) delete ir.design.tmpl;
+  world.ha.controls['ir:purifier-remote'] = ir;
+  const rf = structuredClone(world.ha.controls['rf:desk-light']);
+  rf.name = 'Boiler remote';
+  world.ha.controls['rf:boiler-remote'] = rf;
+  world.home.symbols.find(s => s.id === 'den-purifier').controls = ['ir:purifier-remote'];
+  world.home.symbols.find(s => s.id === 'boiler').controls = ['rf:boiler-remote'];
+  const root = page.locator('homemanager-test');
+  for (const name of ['Purifier remote', 'Boiler remote']) {
+    const errors = await openControles(page, world);
+    // drawn on the plan (the purifier's sits under another one's there), opened from the list
+    await expect(root.locator(`.cp2 .stage .btnsym[title="${name}"]`)).toHaveCount(1);
+    await root.locator('.cp2 .panel .li.rli', { hasText: name }).click();
+    await expect(root.locator('.cp2 .panel').first()).toContainText(name);
+    await root.locator('.cp2 .panel').getByRole('button', { name: /^Edit/ }).first().click();
+    await expect.poll(() => page.evaluate(() => window.hm.api().screen())).toBe('disenador');
+    expect(errors).toEqual([]);
+  }
+});

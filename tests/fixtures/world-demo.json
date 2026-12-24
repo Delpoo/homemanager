@@ -85,7 +85,7 @@
     {
       "id": "office",
       "name": "Office",
-      "icon": "desk",
+      "icon": "screen",
       "zone": [
         [
           [
@@ -2356,7 +2356,7 @@
       "id": "side_window",
       "type": "door",
       "name": "Side window",
-      "icon": "window",
+      "icon": "windowIc",
       "space": "hall",
       "position": {
         "x": 0.72,

@@ -2,7 +2,7 @@
 
   <div style="flex: 1; min-height: 0; display: flex; flex-direction: row">
     <sc-if value="{{ showMini }}" hint-placeholder-val="{{ true }}">
-    <div style="flex: 1; min-width: 0; position: relative; overflow: hidden; background: {{ plan.bg }}">
+    <div style="flex: 1; min-width: 0; position: relative; overflow: hidden; background: {{ plan.bg }}; -webkit-user-select: none; user-select: none">
       <div style="position: absolute; left: 50%; top: 50%; margin: -350px 0 0 -376px; width: 940px; height: 868px; transform: scale(0.8); transform-origin: 0 0">
       <div style="position: absolute; left: 0; top: 0; width: 940px; height: 868px; transform: {{ plan.tf }}; transform-origin: {{ plan.origin }}">
         <sc-react value="{{ planBg }}"></sc-react>

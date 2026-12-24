@@ -205,3 +205,53 @@ test('a drag that starts on the preview board selects no text', async ({ page },
   expect(selected).toBe('');
   expect(errors).toEqual([]);
 });
+
+// The same press on the other empty surfaces: a spot of each screen's plan (the Editor's board) where nothing takes
+// the pointer and no text is drawn, dragged out past the left edge, selects nothing either
+for (const screen of ['uso', 'ficha', 'controles', 'disenador', 'paneles', 'ajustes'])
+  test(`a drag from an empty spot of ${screen}'s plan selects no text`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'a mouse drag, once');
+    const errors = await openUso(page, demoWorld('en'));
+    await page.evaluate(s => window.hm.api().tab(s), screen);
+    await page.waitForTimeout(400);
+    const at = await page.evaluate(() => {
+      const r = window.hm.root();
+      const bg = [...r.querySelectorAll('#root [data-hm-plan-bg]')].find(i => i.checkVisibility());
+      const stage =
+        (bg && (bg.closest('.stage') || bg.parentElement)) ||
+        [...r.querySelectorAll('.stage')].find(e => e.offsetParent !== null && e.getBoundingClientRect().width > 100);
+      if (!stage) return null;
+      const q = stage.getBoundingClientRect();
+      const busy =
+        'button, a, input, textarea, select, [role="button"], [role="slider"], [role="switch"], [role="tab"], .pctl, .usym, .cel, .sym-tag, .sym-led, .sym-badge, .stage-hint';
+      for (let y = q.top + 20; y < q.bottom - 20; y += 10)
+        for (let x = q.left + 20; x < q.right - 20; x += 10) {
+          const e = r.elementFromPoint(x, y);
+          if (!e || !stage.contains(e) || e.closest(busy)) continue;
+          if ([...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+          return {
+            x,
+            y,
+            in: String(stage.className).trim().replace(/\s+/g, '.'),
+            what:
+              e.tagName.toLowerCase() +
+              '.' +
+              String(e.className.baseVal ?? e.className)
+                .trim()
+                .replace(/\s+/g, '.'),
+          };
+        }
+      return null;
+    });
+    expect(at, `an empty spot of ${screen}'s plan`).not.toBeNull();
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    for (let k = 1; k <= 12; k++) await page.mouse.move(at.x - ((at.x - 1) * k) / 12, at.y + 3 * k);
+    await page.mouse.up();
+    const selected = await page.evaluate(() => {
+      const r = window.hm.root();
+      return String((r.getSelection && r.getSelection()) || '') + String(document.getSelection() || '');
+    });
+    expect(selected, `pressed on ${at.what} at ${Math.round(at.x)},${Math.round(at.y)}, in ${at.in}`).toBe('');
+    expect(errors).toEqual([]);
+  });

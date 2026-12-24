@@ -138,7 +138,7 @@ const ICONS = {
 };
 
 function Ic({ n, s = 18, w = 1.8, c }) {
-  return html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c || 'currentColor'} strokeWidth=${w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d=${ICONS[n] || ''}></path></svg>`;
+  return html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke=${c || 'currentColor'} strokeWidth=${w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d=${ICONS[n] || (n ? ICONS.shape : '')}></path></svg>`;
 }
 
 const PICK_ICONS = [
