@@ -574,6 +574,51 @@ async def test_new_homes_survive_a_restart_and_old_homes_are_untouched(hass, set
     assert (await _ask(reloaded, {"type": "homemanager/home/get", "home_id": "demo"}))["result"]["revision"] == 1
 
 
+# What is read and saved back is what was read. Compared as text, not as Python values: `0` and `false`, `1` and
+# `1.0`, or another order of a list or of an object's keys are differences too.
+ROUND_TRIPS = {
+    "world-demo": DEMO,
+    **{name: json.loads((FIXTURES / "app-schema" / "valid" / f"{name}.json").read_text(encoding="utf-8")) for name in ("minimal", "size", "full")},
+}
+
+
+def _text(document):
+    return json.dumps(document, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("name", list(ROUND_TRIPS))
+async def test_a_home_read_and_saved_back_is_identical(hass, setup_integration, hass_ws_client, hass_storage, name):
+    document = ROUND_TRIPS[name]
+    home_id, wanted = document["id"], _text(document)
+    get = {"type": "homemanager/app/home/get", "home_id": home_id}
+    client = await hass_ws_client(hass)
+    assert (await _ask(client, _save(home_id, document=document)))["result"]["revision"] == 1
+    # Read, save what was read, read: three times over, with a restart after each one.
+    for revision in range(1, 4):
+        read = (await _ask(client, get))["result"]
+        assert read["revision"] == revision and _text(read["document"]) == wanted
+        saved = await _ask(client, _save(home_id, expected=revision, document=read["document"]))
+        assert saved["result"]["revision"] == revision + 1
+        assert _text(hass_storage[f"{APP_HOME_STORAGE_KEY_PREFIX}{home_id}"]["data"]["document"]) == wanted
+        assert await hass.config_entries.async_unload(setup_integration.entry_id)
+        assert await hass.config_entries.async_setup(setup_integration.entry_id)
+        await hass.async_block_till_done()
+        client = await hass_ws_client(hass)
+        again = (await _ask(client, get))["result"]
+        assert again["revision"] == revision + 1 and _text(again["document"]) == wanted
+
+
+async def test_moving_a_symbol_leaves_the_rest_of_a_home_identical(hass, setup_integration, hass_ws_client):
+    document = deepcopy(ROUND_TRIPS["full"])
+    client = await hass_ws_client(hass)
+    await _ask(client, _save("full", document=document))
+    number, symbol = next((number, symbol) for number, symbol in enumerate(document["symbols"]) if symbol["mobility"] == "portable")
+    moved = await _ask(client, _move([{"symbol": symbol["id"], "x": 0.25, "y": 0.25}], 1, home_id="full"))
+    assert moved["success"], moved
+    document["symbols"][number] = {**symbol, "position": {"x": 0.25, "y": 0.25}, "space": "sala-2"}
+    assert _text((await _ask(client, {"type": "homemanager/app/home/get", "home_id": "full"}))["result"]["document"]) == _text(document)
+
+
 async def test_a_failed_write_stores_and_lists_nothing(hass, hass_storage, monkeypatch):
     store = HomeManagerStore(hass)
     await store.async_load()

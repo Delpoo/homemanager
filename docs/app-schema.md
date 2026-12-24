@@ -909,6 +909,7 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 |---|---|
 | `tests/fixtures/app-schema/valid/minimal.json` | the smallest valid home |
 | `tests/fixtures/app-schema/valid/size.json` | 25 spaces, 40 symbols (6 data items each, 2 side pieces on those with a control), 10 own panels: about 180 KB, well under 3 MiB; built by `make.mjs` |
+| `tests/fixtures/app-schema/valid/full.json` | the home that uses everything: every field, every value of every list, and `''`, `0`, `false`, `null` and empty lists or maps where they are allowed; what the schema checks by shape only names things that do not exist. Saved and read back it must be identical; built by `make.mjs` |
 | `tests/fixtures/world-demo.json` | an invented demo home: 6 spaces, 2 backgrounds, 30 symbols with at least two of each type and two on each type's panel (on the cover panel one with a control and one without; an IR-only air; a tv whose main entity is a `remote`; two purifiers whose switches the type's panel shows; a climate with the humidity first; a plant whose main entity is `plant.*`; a ceiling fan whose remote has a fan part and a light part), every block type, 2 own panels, 4 alert rules |
 | `tests/fixtures/world-demo-ha.json` | the demo's invented Home Assistant: the state and attributes of every entity the demo names (the blinds and a tv with a device class), the registry's translation keys, and every control with its buttons as the controls list gives them (`ControlButton`) and pieces; `equipment`, the single list of transmitters, receivers and microphones (`docs/hm-ui-model.md`) |
 | `tests/fixtures/plan-images/` | the demo's invented plan images (its two backgrounds, light and dark), drawn from its spaces by `make.mjs`, which also writes their `sha256` into `world-demo.json` |
@@ -916,7 +917,7 @@ are the cases of `cases.json`; there is no folder of invalid homes.
 | `tests/fixtures/app-schema/cases.json` | edits to those homes, each with the exact problems (path and code) it must give; a case with none must stay valid. An edit sets, deletes or pushes a value, or `zones` fills every space with the biggest zones; a case with `"defaults": true` runs `withDefaults` before the check |
 | `tests/fixtures/app-schema/limits.json` | `LIMITS`, every list of allowed values, `FIELD_DEFAULTS`, `TYPE_KEYS` and the button functions (`functions`: the catalogue, the RF roles, and names each side must take or refuse), read by both test suites |
 | `tests/fixtures/app-schema/rounding.json` | shares and their rounding, which `normalizeHome` and `normalize_home` must both give |
-| `tests/fixtures/app-schema/make.mjs` | builders with the defaults of a new symbol, block and home; `node tests/fixtures/app-schema/make.mjs` rewrites `size.json` |
+| `tests/fixtures/app-schema/make.mjs` | builders with the defaults of a new symbol, block and home; `node tests/fixtures/app-schema/make.mjs` rewrites `size.json` and `full.json` |
 
 `tests/model/app-schema.test.mjs` (Node, part of `npm test`) and
 `tests/integration/test_app_validation.py` (pytest) run both validators over every fixture and

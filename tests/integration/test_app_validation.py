@@ -25,6 +25,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures"
 BASES = {
     "minimal": "app-schema/valid/minimal.json",
     "size": "app-schema/valid/size.json",
+    "full": "app-schema/valid/full.json",
     "world-demo": "world-demo.json",
 }
 CASES = json.loads((FIXTURES / "app-schema" / "cases.json").read_text(encoding="utf-8"))
@@ -173,6 +174,55 @@ def test_with_defaults_fills_a_copy_and_never_raises():
     assert with_defaults({"panels": {"own": [None, {"blocks": [1, {"type": "hero"}]}]}}) == {
         "panels": {"own": [None, {"name": "", "blocks": [1, {"type": "hero", **FIELD_DEFAULTS["blocks"]["hero"]}]}]}
     }
+
+
+def _as_stored(document):
+    """What the server does to a document before it is checked and stored, as text: `0` is not `false`."""
+    return json.dumps(normalize_home(with_defaults(document)), ensure_ascii=False)
+
+
+@pytest.mark.parametrize("name", sorted(BASES))
+def test_storing_a_home_changes_nothing_of_it(name):
+    assert _as_stored(_read(BASES[name])) == json.dumps(_read(BASES[name]), ensure_ascii=False)
+
+
+def test_a_rounded_share_is_never_rounded_again():
+    """Every share with 5 decimals is already what it rounds to, so a home saved twice does not drift."""
+    for number in range(100_001):
+        share = number / 100_000
+        assert app_validation._round5(share) == share
+
+
+def test_a_value_that_looks_like_nothing_is_never_filled_nor_dropped():
+    """`''`, `0`, `false`, `null` and empty lists and objects are values: put in any place of the home that uses every
+    field, they are stored as they came (validate_home says which places take them)."""
+    document = _read(BASES["full"])
+    places = 0
+
+    def visit(node):
+        nonlocal places
+        for key in list(node) if isinstance(node, dict) else range(len(node)):
+            before = node[key]
+            for nothing in ("", 0, 0.0, False, None, [], {}):
+                if nothing == {} and path == ["panels", "own"]:
+                    continue  # not a value: a panel without its fields, refused for the ones it lacks
+                node[key] = nothing
+                assert repr(_found_at(normalize_home(with_defaults(document)), path + [key])) == repr(nothing), [*path, key]
+            node[key] = before
+            places += 1
+            if isinstance(before, (dict, list)):
+                path.append(key)
+                visit(before)
+                path.pop()
+
+    def _found_at(node, keys):
+        for key in keys:
+            node = node[key]
+        return node
+
+    path: list = []
+    visit(document)
+    assert places > 3000 and _as_stored(document) == json.dumps(_read(BASES["full"]), ensure_ascii=False)
 
 
 def test_normalize_home_rounds_the_shares_as_normalize_home_in_typescript():

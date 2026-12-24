@@ -46,7 +46,9 @@ is no longer a reader.
   3. `validate_home` must find no problem;
   4. the document's `id` must be its `home_id`.
 
-  What is stored is the document after these steps.
+  What is stored is the document after these steps. A document read from the server has nothing left to fill or round,
+  so saving it back stores the same document, down to the order of its lists and keys, and so does a restart.
+  Nothing else is changed: `''`, `0`, `false`, `null` and empty lists stay as they came.
 - **The size cap:** each home fits `MAX_CONFIGURATION_BYTES` (3 MiB, `const.py`), measured as compact JSON in UTF-8,
   the same cap as the old homes.
 - **Limits:** at most 20 homes (`MAX_HOMES`, counted apart from the old homes). The storage quota (64 MiB) counts the
