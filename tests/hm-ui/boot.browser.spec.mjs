@@ -1147,6 +1147,16 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
   await openPanel(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--bar', '200px'));
   await page.evaluate(() => window.hm.api().tab('ficha'));
+  await expect.poll(() => page.evaluate(() => !!window.hm.screen().querySelector('.f2 .cbtn'))).toBe(true);
+  // a screen gets its scroll back in the frame after it is drawn (watchScroll23): a tap before that is on a Ficha that
+  // is about to move, and takes the popover out of the window
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // an open popover is an entry of the page's history, and closing it goes back one: the browser does that later, so
+  // the next tap waits until the page is on the entry of what is open
+  const followed = what =>
+    expect
+      .poll(() => page.evaluate(() => (history.state?.hmDepth ?? 0) - window.hm.api().navDepth()), what + ': history')
+      .toBe(0);
   // a spot of the panel where a tap only closes: nothing there to press, and away from what is open
   const calm = away =>
     page.evaluate(away => {
@@ -1178,16 +1188,23 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
     if (opener === '#tedit-chg') {
       // the list of changes needs one: a choice in the Ficha's list
       await page.evaluate(() => window.hm.root().querySelector('.dd22 > .dd-cur').click());
+      await followed('the list open');
       await page.evaluate(() => window.hm.root().querySelector('.dd22.open .dd-row:not(.on)').click());
       await expect.poll(() => page.evaluate(() => !window.hm.root().querySelector('#tedit-chg').hidden)).toBe(true);
+      await followed('the list closed');
     }
     await press();
     await expect.poll(shown, opener).toBe(true);
+    await followed(opener);
     if (inside) {
       const r = await page.evaluate(sel => {
-        const b = window.hm.root().querySelector(sel).getBoundingClientRect();
-        return { x: b.left + 4, y: b.top + 4 };
+        const e = window.hm.root().querySelector(sel);
+        const b = e.getBoundingClientRect();
+        const x = b.left + 4;
+        const y = b.top + 4;
+        return { x, y, hit: e.contains(window.hm.root().elementFromPoint(x, y)) };
       }, inside);
+      expect(r.hit, opener + ': the tap is inside').toBe(true);
       await page.mouse.click(r.x, r.y);
       expect(await shown(), opener + ' inside').toBe(true);
     }
@@ -1195,10 +1212,13 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
     expect(spot, opener).not.toBeNull();
     await page.mouse.click(spot.x, spot.y);
     await expect.poll(shown, opener + ' in the panel').toBe(false);
+    await followed(opener + ' closed in the panel');
     await press();
     await expect.poll(shown, opener).toBe(true);
+    await followed(opener);
     await page.mouse.click(100, 400);
     await expect.poll(shown, opener + ' on HA’s bar').toBe(false);
+    await followed(opener + ' closed on HA’s bar');
   }
 });
 
