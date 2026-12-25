@@ -29,7 +29,7 @@ ALLOWED = frozenset({
     "ir.py", "ir_model.py", "ir_proxy.py", "ir_websocket.py", "remotes.py", "signals.py",
     "diagnostics.py", "diagnostic_websocket.py",
     "absolute_profiles.py", "absolute_remotes.py", "remote_catalog.py", "remote_resources_websocket.py",
-    "ir_libraries.py", "timers.py",
+    "ir_libraries.py", "timers.py", "automations.py",
     # Controls of the new panel: one list, press, Home Assistant controls (docs/remotes.md).
     "controls.py", "controls_websocket.py", "control_revision.py", "control_design.py",
     # The home document of the new panel (docs/app-schema.md) and its commands (docs/app-home.md).
