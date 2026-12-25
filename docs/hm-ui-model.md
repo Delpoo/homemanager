@@ -32,17 +32,19 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 7. [Designs by control](#designs-by-control)
 8. [Panels](#panels)
 9. [Live values](#live-values)
-10. [Orders](#orders)
-11. [Timers](#timers)
-12. [Automations](#automations)
-13. [Ids](#ids)
-14. [Equipment](#equipment)
-15. [Coordinates](#coordinates)
-16. [Saving](#saving)
-17. [Undo and redo](#undo-and-redo)
-18. [The pieces together](#the-pieces-together)
-19. [Tests](#tests)
-20. [Open questions](#open-questions)
+10. [Records](#records)
+11. [Indicators](#indicators)
+12. [Orders](#orders)
+13. [Timers](#timers)
+14. [Automations](#automations)
+15. [Ids](#ids)
+16. [Equipment](#equipment)
+17. [Coordinates](#coordinates)
+18. [Saving](#saving)
+19. [Undo and redo](#undo-and-redo)
+20. [The pieces together](#the-pieces-together)
+21. [Tests](#tests)
+22. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -264,7 +266,8 @@ const model = createModel(world, { product, random });
 - **«Automations»** lists the ones that Home Assistant has, and then this page's drafts. The star is the home's
   (`automationsInNow`): a change to save.
 - **«Timers»** are the server's, whoever started them ([Timers](#timers)).
-- **What nobody has said is «No data»** and `—`: the state of the home (`HEALTH19`), the timers until the server lists them, the symbols outside the
+- **«Home status»** is counted from Home Assistant's states ([Indicators](#indicators)).
+- **What nobody has said is «No data»** and `—`: the timers until the server lists them, the symbols outside the
   spaces, and a condition over an entity that nobody has. Day or night is Home Assistant's `sun.sun`, not this device's
   clock.
 
@@ -730,6 +733,25 @@ What Home Assistant recorded of a value, for the charts of Uso and Paneles (`rec
   there is none. They are read while they are on screen. `1h` is the last hour, by its five minutes, out of the last 24.
 - **In Controles** nobody records the pulses of a learned signal: its «Signal» says «No data» in a joined home.
 
+## Indicators
+
+What the interface says of the home without being asked. Each comes from the states or from the [records](#records), and
+is «No data» or `—` without them; nothing here is kept or sent.
+
+| Where | What | From |
+| --- | --- | --- |
+| Energy, «Who uses the most» | Every other symbol with a recorded power, most first, with its line when tapped. Its share only when the home has one meter and all of it was recorded. | the record of `power`: its reading, else the plug its state is measured by. No kWh of what was not recorded whole. |
+| Now, the curve of «Energy» | The meter's power in the block's period; none for one space. | the record of `power` |
+| «Today's activity», Paneles' `log` | What it was at since midnight, the last first, twelve at most and how many more. A value that is only measured has none. | the record of `on` |
+| A door's «Since» | When its state began. Nothing when the record has a gap just before. | the record of `on` |
+| The mark on an open door | How many of the server's alerts are its own | the alerts (`alerts()`) |
+| A robot's «Last clean» | When the last one began and how long it cleaned, without its pauses, in the last seven days | the record of its state |
+| Paneles' `readings` | Every reading of the symbol now | `readTable(id)` |
+| «Home status» | Devices with an entity that is `unavailable`, that Home Assistant does not have, or with a battery below the home's own limit (`alerts.general.battery`). Without a connection, «No data». | the states |
+
+Not backed by anything, so they stay at `—`: a robot's rooms, a curtain's next automation, and what was sent, answered or
+learned of each signal in Controles.
+
 ## Orders
 
 What a person asks of a device from Uso or from Paneles' «Use», and what became of it (`orders.ts`, `createOrders`; `Joined.orders`). It is a
@@ -1147,7 +1169,8 @@ asked of a real core in `tests/integration/test_automations.py`.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the
-stand-in server's invented recorder.
+stand-in server's invented recorder, and those of a control's pieces. `tests/hm-ui/indicators.browser.spec.mjs` does it with what
+«Indicators» lists, with a part unrecorded and with the connection lost.
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its

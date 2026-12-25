@@ -12,6 +12,8 @@ const HOUR = 3_600_000;
 const NOON = new Date(2026, 0, 15, 12, 0).getTime();
 const POWER = 'sensor.main_meter_power';
 const HALL = 'sensor.hall_temperature';
+/** What Now asks for as soon as the home opens: the curve under the meter's power. */
+const NOW = [['history', POWER]];
 
 async function open(page, { past = {}, means = {}, set = {}, lang = 'en', edit } = {}) {
   await page.clock.install({ time: new Date(NOON) });
@@ -22,10 +24,10 @@ async function open(page, { past = {}, means = {}, set = {}, lang = 'en', edit }
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/tests/browser/fixtures/hm-ui.html');
   await page.waitForFunction(() => window.hm?.ready);
-  await page.evaluate(o => window.hm.openReal(o), { world, version, lang, config: { saving: true } });
+  const recorder = { past, means, ...set };
+  await page.evaluate(o => window.hm.openReal(o), { world, version, lang, config: { saving: true }, recorder });
   const root = page.locator('homemanager-test').first();
   await expect(root.locator('.u2 .usym')).toHaveCount(world.home.symbols.length);
-  await page.evaluate(given => void Object.assign(window.hm.server, given), { past, means, ...set });
   return { root, errors };
 }
 const ago = (hours, ...what) => [NOON - hours * HOUR, ...what];
@@ -48,7 +50,7 @@ const line = at => at.locator('.chart svg path[fill="none"]').first();
 test('a chart draws what was recorded, leaves its gaps, and goes on with what is reported', async ({ page }) => {
   const past = { [HALL]: [ago(30, '20'), ago(12, 'unavailable'), ago(8, '23')] };
   const { root, errors } = await open(page, { past });
-  expect(await reads(page)).toEqual([]);
+  await expect.poll(() => reads(page)).toEqual(NOW);
   const body = await device(root, 'Hall sensor');
   await expect(body.locator('.chart').first().locator('.none')).toHaveCount(0);
   expect(await pieces(line(body))).toBe(2);
@@ -84,7 +86,7 @@ test('energy: a total only of what was recorded whole, and a month by its hourly
   await body.getByRole('radio', { name: '30 days' }).click();
   await expect(body.locator('.kpis')).toHaveText('30 days—Peak24.00 kWh');
   await expect(body).toContainText('Highest: 24.00 kWh · 14');
-  expect(await reads(page)).toEqual([
+  expect((await reads(page)).filter(r => r[1] === POWER)).toEqual([
     ['history', POWER],
     ['history', POWER],
     ['statistics', POWER],
@@ -117,10 +119,9 @@ test('on time and openings are the ones that were recorded; what is only assumed
 });
 
 test('waiting, nothing recorded and refused are each told, and no line is made up', async ({ page }) => {
-  const { root, errors } = await open(page, {
-    set: { readFates: ['home_assistant_error'] },
-    past: { [HALL]: [ago(30, '20')] },
-  });
+  const { root, errors } = await open(page, { past: { [HALL]: [ago(30, '20')] } });
+  await expect.poll(() => reads(page)).toEqual(NOW);
+  await page.evaluate(() => void (window.hm.server.readFates = ['home_assistant_error']));
   const body = await device(root, 'Hall sensor');
   const chart = body.locator('.chart').first();
   await expect(chart.locator('.none')).toHaveText('Could not be read');
@@ -255,7 +256,7 @@ test('a chart on a remote draws what was recorded of its reading, in its editor 
   await expect(chart).toContainText('No data');
   await expect(chart).toContainText('max —');
   await expect(chart.locator('path')).toHaveCount(0);
-  expect(await reads(page)).toEqual([]);
+  await expect.poll(() => reads(page)).toEqual(NOW);
 
   await editor.locator('.blrow', { hasText: 'Chart' }).getByRole('button', { name: 'Edit the button' }).click();
   await editor.getByText('What it shows').click();
@@ -267,7 +268,7 @@ test('a chart on a remote draws what was recorded of its reading, in its editor 
   await expect(chart).toContainText('1 h');
   expect(await pieces(drawn)).toBe(1);
   // the hours it asked for hold the last one: it is not read again
-  expect(await reads(page)).toEqual([['history', ROOM]]);
+  expect(await reads(page)).toEqual([...NOW, ['history', ROOM]]);
   await report(page, ROOM, { state: '31' });
   await expect(chart).toContainText('max 31');
 
@@ -293,14 +294,14 @@ test('a chart on a remote is read when its screen is opened, and behind a button
       ac.readings.push({ id: 'power', entity: SPENT, attribute: '' });
     },
   });
-  expect(await reads(page)).toEqual([]);
+  await expect.poll(() => reads(page)).toEqual(NOW);
   await page.evaluate(() => window.hm.api().tab('disenador'));
   const chart = root.locator('.key.info', { hasText: 'max' }).filter({ visible: true }).first();
   await expect(chart.locator('path[fill="none"]')).toHaveCount(1);
   // in the unit Home Assistant gives it in
   await expect(chart).toContainText('0.9 kW');
   await expect(chart).toContainText('max 1.2');
-  expect(await reads(page)).toEqual([['history', SPENT]]);
+  expect(await reads(page)).toEqual([...NOW, ['history', SPENT]]);
 
   const editor = root.locator('.panel-body').filter({ visible: true });
   await editor.locator('.blrow', { hasText: 'Power' }).getByRole('button', { name: 'Edit the button' }).first().click();

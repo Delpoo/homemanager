@@ -286,6 +286,8 @@ export function recorded(
   };
   const r = own.find(x => now(x) !== null) ?? own[0];
   if (r) return recordedValue(r.entity, r.attribute, states);
+  // what its state is measured by is its power, as `liveValues` takes it
+  if (field === 'power') return readingType === 'measured' && sensor ? recordedValue(sensor, '', states) : null;
   const climate = symbol.entities.find(e => ['climate', 'humidifier'].includes(domain(e)));
   const part = { temp: 'current_temperature', humidity: 'current_humidity', set: 'temperature', power: '' }[field];
   return climate && part ? recordedValue(climate, part, states) : null;

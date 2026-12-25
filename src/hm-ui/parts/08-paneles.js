@@ -529,11 +529,14 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
     })}</div></div>`;
   }
   if (b.type === 'readings') {
-    const RD = W('Block19.diagnostics', []);
-    return html`<div className="bk">${head}<details className="rd19" open=${!!b.openList}><summary><span>${T(...dev20(b.dev || 'purifier')[2])} · ${RD.length + W('Block19.moreReadings', 0)} ${T('lecturas', 'readings')}</span><${Ic} n="chevDown" s=${16} w=${2} /></summary>${RD.map(([ic, n, v, id]) => html`<div key=${id} className="rd-row"><${Ic} n=${ic} s=${16} c="#5F6E66" /><span className="col" style=${{ minWidth: 0 }}><span>${T(...n)}</span><code className="sub">${id}</code></span><b>${v}</b></div>`)}</details></div>`;
+    const own = env.join ? dev20(b.dev || sym)[0] : '';
+    const RD = own
+      ? Object.values(homeModel().readTable(own)).map(x => [x.icon || 'gauge', x.n, readingNow(x), x.entity + (x.attribute ? ' · ' + x.attribute : '')])
+      : W('Block19.diagnostics', []);
+    return html`<div className="bk">${head}<details className="rd19" open=${!!b.openList}><summary><span>${T(...dev20(own || b.dev || 'purifier')[2])} · ${RD.length + (own ? 0 : W('Block19.moreReadings', 0))} ${T('lecturas', 'readings')}</span><${Ic} n="chevDown" s=${16} w=${2} /></summary>${RD.map(([ic, n, v, id]) => html`<div key=${id} className="rd-row"><${Ic} n=${ic} s=${16} c="#5F6E66" /><span className="col" style=${{ minWidth: 0 }}><span>${T(...n)}</span><code className="sub">${id}</code></span><b>${v}</b></div>`)}</details></div>`;
   }
   if (b.type === 'log')
-    return html`<div className="bk">${head}${b.dev ? html`<span className="sub">${T(...dev20(b.dev)[2])}</span>` : null}<div className="dex-log">${W('Block19.log', []).map(([tm, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${tm}</span><span>${T(...x)}</span></div>`)}</div></div>`;
+    return html`<div className="bk">${head}${b.dev ? html`<span className="sub">${T(...dev20(b.dev)[2])}</span>` : null}${env.join ? html`<${ActivityLog} id=${dev20(b.dev || sym)[0]} at="paneles" />` : html`<div className="dex-log">${W('Block19.log', []).map(([tm, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${tm}</span><span>${T(...x)}</span></div>`)}</div>`}</div>`;
   if (b.type === 'autos') return html`<${AutosBlock20} b=${b} use=${use} toast=${toast} />`;
   if (b.type === 'timers') return html`<${TimersBlock20} b=${b} sym=${sym} use=${use} toast=${toast} />`;
   if (b.type === 'controls') {
