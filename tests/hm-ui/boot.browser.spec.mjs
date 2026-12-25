@@ -480,9 +480,7 @@ test('a symbol, its Ficha, Back and «Back to Now» walk back to the first scree
   await expect.poll(() => page.url()).toBe(at);
 });
 
-test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
-  page,
-}) => {
+async function backClosesWhatOpened(page) {
   await openPanel(page);
   const at = page.url();
   const state = sel =>
@@ -492,7 +490,8 @@ test('Back closes what a button opened before the screen: the layers, a colour p
         screen: window.hm.api().screen(),
         depth: window.hm.api().navDepth(),
         hash: location.hash,
-        open: t?.getAttribute('aria-expanded') === 'true',
+        // the panel says its new screen before it draws it: a button that is not there yet is not a closed one
+        open: t ? t.getAttribute('aria-expanded') === 'true' : 'not drawn',
       };
     }, sel);
   const press = sel =>
@@ -519,6 +518,7 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   // with a screen behind: the picker, then the screen
   await page.evaluate(() => window.hm.api().tab('uso'));
   await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
   await press('.cbtn');
   await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha', open: true });
   await page.goBack();
@@ -531,6 +531,25 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   await page.goBack();
   await expect.poll(() => state('.cbtn')).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
   await expect.poll(() => page.url()).toBe(at);
+}
+
+test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
+  page,
+}) => {
+  await backClosesWhatOpened(page);
+});
+
+test('Back closes what a button opened before the screen, also when each screen is drawn late', async ({ page }) => {
+  // React draws through setImmediate where there is one: here it comes late, as on a busy device
+  await page.addInitScript(() => {
+    window.late = 0;
+    window.setImmediate = draw => {
+      window.late++;
+      return setTimeout(draw, 60);
+    };
+  });
+  await backClosesWhatOpened(page);
+  expect(await page.evaluate(() => window.late)).toBeGreaterThan(0);
 });
 
 test('Back closes a view with its own ‹ or × before the screen, also on the first screen', async ({ page }) => {
