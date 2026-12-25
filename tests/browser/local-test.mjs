@@ -23,7 +23,7 @@ export { maxwOf, prefixedStorage, browserDesignDrafts, browserDrafts, MAXW } fro
 export const test = base.extend({
   cardBuild: ['published', { option: true }],
   panelBuild: ['test', { option: true }],
-  page: async ({ page, cardBuild, panelBuild }, use) => {
+  page: async ({ page, cardBuild, panelBuild }, use, testInfo) => {
     if (process.env.HM_TEST_IN_PROCESS === '1') {
       const root = process.cwd();
       await page.route('**/*', async route => {
@@ -70,7 +70,12 @@ export const test = base.extend({
         route.fulfill({ status: 200, contentType: 'text/javascript', body: PUBLISHED_PANEL }),
       );
     else if (panelBuild !== 'test') throw new Error('panelBuild: test or published');
+    // Playwright says «Execution context was destroyed, most likely because of a navigation» of other errors too: a test
+    // that fails tells where its page really went.
+    const went = [];
+    page.on('framenavigated', frame => frame === page.mainFrame() && went.push(frame.url()));
     await use(page);
+    if (testInfo.status !== testInfo.expectedStatus) console.log(`The page went to: ${went.join(' → ') || 'nowhere'}`);
   },
 });
 export { expect };
