@@ -71,6 +71,7 @@ hm.openReal = async ({
   el.panel = { config };
   el.hass = {
     connection,
+    callApi: (...asked) => hm.server.rest(connection, ...asked),
     states: hm.server.ha.states,
     language: lang,
     themes: { darkMode: false },

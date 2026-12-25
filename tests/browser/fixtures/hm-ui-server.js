@@ -59,6 +59,12 @@ export class StandInServer {
     this.traces = {};
     this.configs = {};
     this.admin = true;
+    /** `automations.yaml`, by id, and what the next writes of it do: a status, 'lost' or 'cut' as `fates`. */
+    this.automations = {};
+    this.fileFates = [];
+    /** How long Home Assistant takes to show what changed in it, and every call to it that writes. */
+    this.showTakes = 0;
+    this.written = [];
     /** Until when each alert is silenced, by its id. */
     this.silenced = {};
     this.states = Object.fromEntries(
@@ -391,6 +397,51 @@ export class StandInServer {
     if (!one) throw refusal('not_found');
     return one;
   }
+  /** `config/automation/config/<id>`, as Home Assistant's own editor uses it (test_automation_config.py). */
+  async rest(connection, method, path, body) {
+    const id = decodeURIComponent(path.replace('config/automation/config/', ''));
+    const fail = (status_code, message) => ({
+      error: `Response error: ${status_code}`,
+      status_code,
+      body: { message },
+    });
+    const away = { error: 'Request error', status_code: undefined, body: undefined };
+    if (!this.admin) throw fail(401, 'Unauthorized');
+    if (method === 'GET') {
+      if (!this.automations[id]) throw fail(404, 'Resource not found');
+      return copy(this.automations[id]);
+    }
+    const fate = this.fileFates.shift();
+    if (fate === 'cut') connection.drop();
+    if (fate === 'cut') throw away;
+    if (fate && fate !== 'lost') throw fail(fate, 'Message malformed');
+    if (/"(entity_id|action|at|after|before)":":?(00)?"/.test(JSON.stringify(body ?? {})))
+      throw fail(400, 'Message malformed');
+    this.written.push([method, id]);
+    this.keepAutomation(id, method === 'POST' ? copy(body) : null);
+    if (fate === 'lost') connection.drop();
+    if (fate === 'lost') throw away;
+    return { result: 'ok' };
+  }
+  /** The file changes, here or in Home Assistant's own editor; its state follows. */
+  keepAutomation(id, config) {
+    if (config) this.automations[id] = { ...config, id };
+    else delete this.automations[id];
+    const show = () => {
+      const [entity] = Object.entries(this.ha.states).find(([, s]) => s.attributes.id === id) ?? [];
+      const { [entity]: was, ...rest } = this.ha.states;
+      const attributes = { id, last_triggered: null, current: 0, ...was?.attributes, friendly_name: config?.alias };
+      const name =
+        entity ??
+        `automation.${String(config?.alias)
+          .toLowerCase()
+          .replaceAll(/[^a-z0-9]+/g, '_')}`;
+      this.ha = { ...this.ha, states: config ? { ...rest, [name]: { state: was?.state ?? 'on', attributes } } : rest };
+      this.watchers.forEach(fn => fn(this.ha.states));
+    };
+    if (this.showTakes) setTimeout(show, this.showTakes);
+    else show();
+  }
   /** Another device's save. */
   edit(change) {
     const document = copy(this.home.document);
@@ -462,8 +513,9 @@ export class StandInServer {
       'trace/list': m => this.traceOf(m),
       'trace/get': m => this.traceOf(m),
       'automation/config': ({ entity_id }) => {
-        if (!this.configs[entity_id]) throw refusal('not_found');
-        return { config: this.configs[entity_id] };
+        const config = this.configs[entity_id] ?? this.automations[this.ha.states[entity_id]?.attributes.id];
+        if (!config) throw refusal('not_found');
+        return { config };
       },
       [TIMERS]: () => ({ timers: copy(this.timers) }),
       'homemanager/timers/start': write(

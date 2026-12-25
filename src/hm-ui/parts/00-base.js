@@ -107,6 +107,11 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     saveCtx19(c);
   }
+  const back = { z: e.shiftKey ? 'redo' : 'undo', y: 'redo' }[e.key.toLowerCase()];
+  if ((e.ctrlKey || e.metaKey) && back && undoes19() && !e.target.closest('.dd-q')) {
+    e.preventDefault();
+    undo19(back);
+  }
 });
 
 document.addEventListener(

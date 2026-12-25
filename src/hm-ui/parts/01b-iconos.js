@@ -393,8 +393,7 @@ Object.assign(ICONS, {
     const k = b.dataset.te,
       c = ctxNow();
     if (k === 'changes') changesPop19();
-    else if (k === 'undo') ptoast(L19('Deshace el último cambio.', 'Undoes the last change.'));
-    else if (k === 'redo') ptoast(L19('Rehace lo último que deshiciste.', 'Redoes what you undid.'));
+    else if (k === 'undo' || k === 'redo') undo19(k);
     else if (k === 'save') {
       saveCtx19(c, () => {
         if (c === 'plan') go('uso', true);

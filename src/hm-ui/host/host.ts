@@ -4,6 +4,8 @@ import { createPortal, flushSync } from 'react-dom';
 import htm from 'htm';
 import { start as builtStart, CSS, FRAME, MAXW, type HmApi, type HmEnv } from 'hm-ui:app';
 import fontUrl from '@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2';
+import * as automationCatalog from '../model/automation-catalog.js';
+import * as automationDraft from '../model/automation-draft.js';
 import { createModel, type ModelOptions, type World } from '../model/model.js';
 import type { Joined } from './join.js';
 
@@ -375,6 +377,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     world: opts.world,
     createModel,
     join: opts.join && (model => (joined = opts.join!(model))),
+    automations: { ...automationCatalog, ...automationDraft },
     onError:
       opts.onError ?? ((screen, error) => console.error('HomeManager: the screen', screen, 'could not draw', error)),
     expose: opts.expose,

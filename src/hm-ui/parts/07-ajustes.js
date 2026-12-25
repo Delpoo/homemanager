@@ -188,6 +188,19 @@ const timerRows19 = (A, toast) => [
 const noAutos19 = () =>
   T('Todavía no se crean ni se editan automatizaciones acá', 'Automations are not created or edited here yet');
 
+const autoUnread = code =>
+  code === 'connection_lost' || code === 'closed'
+    ? T('Sin conexión', 'No connection')
+    : code === 'unauthorized'
+      ? T('Sin permiso', 'Not allowed')
+      : T('Home Assistant no la pudo leer', 'Home Assistant could not read it');
+
+const autoElsewhere = () => T('Se edita en Home Assistant', 'It is edited in Home Assistant');
+
+const autoNotShown = () => T('Guardada, Home Assistant todavía no la muestra', 'Saved, Home Assistant does not show it yet');
+
+const autoSaveFirst = () => T('Primero guardala', 'Save it first');
+
 const autoWhy = code =>
   code === 'off'
     ? notSent()
@@ -894,18 +907,20 @@ function StyleLook22() {
   </div>`;
 }
 
-const AREA23 = W('AREA23', []);
-
 const entOpt23 = e => [
   e.id,
   e.ic,
   T(...e.n),
   e.id,
   false,
-  e.k === 'num' ? fmt19(e.st) + (e.unit ? ' ' + e.unit : '') : e.opts ? stName23(e.id, e.st) : '',
+  e.st == null ? '' : e.k === 'num' ? fmt19(e.st) + (e.unit ? ' ' + e.unit : '') : stName23(e.id, e.st),
 ];
 
-const entGroups23 = f => AREA23.map(([a, n]) => [T(...n), E23.filter(e => e.area === a && f(e)).map(entOpt23)]);
+const entGroups23 = f => {
+  const list = things23().filter(f);
+  const areas = [...new Set(list.map(e => e.area))].sort((a, b) => !a - !b || a.localeCompare(b));
+  return areas.map(a => [T(...placeOrNone(a)), list.filter(e => e.area === a).map(entOpt23)]);
+};
 
 const stGroups23 = id => {
   const e = ent23(id);
@@ -944,36 +959,31 @@ const KEYIC23 = [
 
 const keyIc23 = k => (KEYIC23.find(([r]) => r.test(k)) || [0, 'push'])[1];
 
-const slug23 = s =>
-  String(s)
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-
-const keyEnt23 = (rid, key) => 'button.' + slug23(REMOTES[rid] ? REMOTES[rid][1][0] : remName23(rid)) + '_' + slug23(key);
-
-const ctlGroups23 = () => {
-  const ids = Object.keys(REMOTES);
-  const o = id => [
-    id,
-    KIND_IC23[REMOTE_KIND[id]] || 'remote',
-    T(...REMOTES[id][1]),
-    REMOTES[id][0] === 'ha'
-      ? 'Home Assistant'
-      : REMOTES[id][0].toUpperCase() + ' · ' + REMOTES[id][2].length + ' ' + T('botones', 'buttons'),
-  ];
-  return [
-    [T('Aprendidos', 'Learned'), ids.filter(i => REMOTES[i][0] !== 'ha').map(o)],
-    [
-      T('Con comandos de Home Assistant', 'With Home Assistant commands'),
-      ids.filter(i => REMOTES[i][0] === 'ha').map(o),
-    ],
-  ];
+const remotes23 = () => {
+  const kept = fresh23();
+  if (!kept.remotes) kept.remotes = env.automations.remotesOf(homeModel());
+  return kept.remotes;
 };
 
-const keyGroups23 = rid => [[null, (REMOTES[rid] ? REMOTES[rid][2] : []).map(k => [k, keyIc23(k), cmdLabel(k)])]];
+const keysOf23 = rid => (remotes23().find(r => r.id === rid) || { keys: [] }).keys;
+
+const ctlGroups23 = () => [
+  [
+    T('Aprendidos', 'Learned'),
+    remotes23().map(({ id, keys }) => [
+      id,
+      KIND_IC23[REMOTE_KIND[id]] || 'remote',
+      remName23(id),
+      (id.startsWith('hm:') ? 'Home Assistant' : id.slice(0, 2).toUpperCase()) +
+        ' · ' +
+        keys.length +
+        ' ' +
+        (keys.length === 1 ? T('botón', 'button') : T('botones', 'buttons')),
+    ]),
+  ],
+];
+
+const keyGroups23 = rid => [[null, keysOf23(rid).map(([k, name]) => [k, keyIc23(name), name])]];
 
 const C23 = {
   state: ['state', ['Un estado', 'A state']],
@@ -1003,14 +1013,14 @@ const newWhen23 = k =>
     : k === 'sun'
       ? { k, ev: 'sunset', min: 0, dir: 'before' }
       : k === 'state'
-        ? { k, e: W('newWhen23.state', ''), to: 'on', for: 0 }
-        : { k, e: W('newWhen23.num', ''), op: 'above', v: 28, for: 10 };
+        ? { k, e: '', to: '', for: 0 }
+        : { k, e: '', op: 'above', v: 0, for: 0 };
 
 const newCond23 = k =>
   k === 'state'
-    ? { k, e: W('newCond23.state', ''), is: 'home', for: 0 }
+    ? { k, e: '', is: '', for: 0 }
     : k === 'num'
-      ? { k, e: W('newCond23.num', ''), op: 'above', v: 26 }
+      ? { k, e: '', op: 'above', v: 0 }
       : k === 'time'
         ? { k, after: '08:00', before: '23:00', days: [0, 1, 2, 3, 4, 5, 6] }
         : k === 'sun'
@@ -1019,105 +1029,23 @@ const newCond23 = k =>
 
 const newAct23 = k =>
   k === 'key'
-    ? { k, rid: W('newAct23.key.remote', ''), key: W('newAct23.key.button', '') }
+    ? { k, rid: '', key: '' }
     : k === 'svc'
-      ? { k, e: W('newAct23.svc', ''), svc: 'turn_off' }
+      ? { k, e: '', svc: '' }
       : k === 'notify'
-        ? { k, to: W('newAct23.notify', ''), msg: '' }
+        ? { k, to: '', msg: '' }
         : k === 'wait'
           ? { k, min: 5 }
           : { k, cond: { op: 'and', items: [] }, then: [], else: [] };
 
 const at23 = (arr, i, p) => arr.map((x, j) => (j === i ? (typeof p === 'function' ? p(x) : { ...x, ...p }) : x));
 
-const DOW23 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const firstOf23 = id => ((ent23(id).opts[0] || [''])[0]);
 
-const hhmmss23 = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') + ':00';
-
-const forHa23 = m => (m ? { for: { minutes: m } } : {});
-
-function trigHa23(w, i) {
-  if (w.k === 'time')
-    return { trigger: 'time', at: w.at + ':00', ...(w.days.length < 7 ? { id: 'hora_' + (i + 1) } : {}) };
-  if (w.k === 'sun')
-    return {
-      trigger: 'sun',
-      event: w.ev,
-      ...(w.min ? { offset: (w.dir === 'before' ? '-' : '') + hhmmss23(w.min) } : {}),
-    };
-  if (w.k === 'state') return { trigger: 'state', entity_id: w.e, to: w.to, ...forHa23(w.for) };
-  return { trigger: 'numeric_state', entity_id: w.e, [w.op]: w.v, ...forHa23(w.for) };
-}
-
-function condHa23(c) {
-  if (c.items) return { condition: c.op, conditions: c.items.map(condHa23) };
-  if (c.k === 'state') return { condition: 'state', entity_id: c.e, state: c.is, ...forHa23(c.for) };
-  if (c.k === 'num') return { condition: 'numeric_state', entity_id: c.e, [c.op]: c.v };
-  if (c.k === 'time')
-    return {
-      condition: 'time',
-      after: c.after + ':00',
-      before: c.before + ':00',
-      ...(c.days.length < 7 ? { weekday: c.days.map(d => DOW23[d]) } : {}),
-    };
-  return { condition: 'state', entity_id: 'sun.sun', state: c.is === 'day' ? 'above_horizon' : 'below_horizon' };
-}
-
-function actHa23(a, u) {
-  if (a.k === 'key') return { action: 'button.press', target: { entity_id: keyEnt23(a.rid, a.key) } };
-  if (a.k === 'svc') {
-    const s = svcOf23(a.e, a.svc);
-    const d = a.e.split('.')[0];
-    return {
-      action: d + '.' + a.svc,
-      target: { entity_id: a.e },
-      ...(s && s[3]
-        ? { data: { [s[3][0]]: s[3][0] === 'volume_level' ? (a.val ?? s[3][4]) / 100 : (a.val ?? s[3][4]) } }
-        : {}),
-    };
-  }
-  if (a.k === 'notify')
-    return a.to === 'hm'
-      ? {
-          action: 'persistent_notification.create',
-          data: { notification_id: 'homemanager:alert:' + slug23(nmOf(u)), message: a.msg },
-        }
-      : { action: a.to, data: { message: a.msg } };
-  if (a.k === 'wait') return { delay: { minutes: a.min } };
-  return {
-    if: [condHa23(a.cond)],
-    then: a.then.map(x => actHa23(x, u)),
-    ...(a.else.length ? { else: a.else.map(x => actHa23(x, u)) } : {}),
-  };
-}
-
-function toHa23(u) {
-  const conds = [];
-  const timed = u.when.map((w, i) => [w, i]).filter(([w]) => w.k === 'time' && w.days.length < 7);
-  timed.forEach(([w, i]) => {
-    const wd = { condition: 'time', weekday: w.days.map(d => DOW23[d]) };
-    conds.push(
-      u.when.length === 1
-        ? wd
-        : {
-            condition: 'or',
-            conditions: [{ condition: 'not', conditions: [{ condition: 'trigger', id: 'hora_' + (i + 1) }] }, wd],
-          },
-    );
-  });
-  if (u.only.items.length) {
-    if (u.only.op === 'and') conds.push(...u.only.items.map(condHa23));
-    else conds.push(condHa23(u.only));
-  }
-  return {
-    id: 'homemanager_' + slug23(nmOf(u)),
-    alias: nmOf(u),
-    mode: 'single',
-    triggers: u.when.map(trigHa23),
-    conditions: conds,
-    actions: u.acts.map(a => actHa23(a, u)),
-  };
-}
+const near23 = (id, v) => {
+  const { st } = ent23(id);
+  return typeof st === 'number' ? Math.round(st) : v;
+};
 
 const ys23 = s =>
   typeof s !== 'string'
@@ -1162,7 +1090,7 @@ const NumOp23 = ({ x, set }) =>
   html`<${Seg} small value=${x.op} options=${[
     ['above', T('más de', 'above')],
     ['below', T('menos de', 'below')],
-  ]} onChange=${v => set({ op: v })} label=${T('Límite', 'Limit')} /><${Step19} value=${x.v} onChange=${v => set({ v })} unit=${(ent23(x.e) || {}).unit || ''} steps=${null} />`;
+  ]} onChange=${v => set({ op: v })} label=${T('Límite', 'Limit')} /><${Step19} value=${x.v} onChange=${v => set({ v })} unit=${(ent23(x.e) || {}).unit || ''} steps=${null} low=${-Infinity} />`;
 
 const For23 = ({ x, set }) =>
   html`<span className="for23"><span className="sub">${T('durante', 'for')}</span><${Step19} value=${x.for || 0} onChange=${v => set({ for: v })} unit="min" steps=${DUR_STEPS} /></span>`;
@@ -1189,12 +1117,12 @@ function WhenRow23({ w, set, del }) {
     }
     ${
       w.k === 'state' &&
-      html`<${Drop23} wide search value=${w.e} groups=${entGroups23(e => e.k === 'state')} onChange=${v => set({ e: v, to: ent23(v).opts[0][0] })} label=${T('Qué cambia', 'What changes')} />
-      <div className="au-f"><span className="sub">${T('pasa a', 'becomes')}</span><${Drop23} compact value=${w.to} groups=${stGroups23(w.e)} onChange=${v => set({ to: v })} label=${T('Pasa a', 'Becomes')} /><${For23} x=${w} set=${set} /></div>`
+      html`<${Drop23} wide search value=${w.e} groups=${entGroups23(e => e.k === 'state')} placeholder=${entName23(w.e)} onChange=${v => set({ e: v, to: firstOf23(v) })} label=${T('Qué cambia', 'What changes')} />
+      <div className="au-f"><span className="sub">${T('pasa a', 'becomes')}</span><${Drop23} compact value=${w.to} groups=${stGroups23(w.e)} placeholder=${stName23(w.e, w.to)} onChange=${v => set({ to: v })} label=${T('Pasa a', 'Becomes')} /><${For23} x=${w} set=${set} /></div>`
     }
     ${
       w.k === 'num' &&
-      html`<${Drop23} wide search value=${w.e} groups=${entGroups23(e => e.k === 'num')} onChange=${v => set({ e: v, v: Math.round(ent23(v).st) })} label=${T('Qué valor', 'Which value')} />
+      html`<${Drop23} wide search value=${w.e} groups=${entGroups23(e => e.k === 'num')} placeholder=${entName23(w.e)} onChange=${v => set({ e: v, v: near23(v, w.v) })} label=${T('Qué valor', 'Which value')} />
       <div className="au-f"><${NumOp23} x=${w} set=${set} /><${For23} x=${w} set=${set} /></div>`
     }
   </div>`;
@@ -1219,10 +1147,10 @@ function CondRow23({ c, set, del, depth }) {
     <div className="au-rh"><span className="tile"><${Ic} n=${C23[c.k][0]} s=${15} /></span><b>${T(...C23[c.k][1])}</b><span className="row" style=${{ gap: 4 }}>${condLed23(ok)}${trashBtn23(del)}</span></div>
     ${
       c.k === 'state' &&
-      html`<${Drop23} wide search value=${c.e} groups=${entGroups23(e => e.k === 'state')} onChange=${v => set({ e: v, is: ent23(v).opts[0][0] })} label=${T('Qué', 'What')} />
-      <div className="au-f"><span className="sub">${T('está', 'is')}</span><${Drop23} compact value=${c.is} groups=${stGroups23(c.e)} onChange=${v => set({ is: v })} label=${T('Está', 'Is')} /><${For23} x=${c} set=${set} /></div>`
+      html`<${Drop23} wide search value=${c.e} groups=${entGroups23(e => e.k === 'state')} placeholder=${entName23(c.e)} onChange=${v => set({ e: v, is: firstOf23(v) })} label=${T('Qué', 'What')} />
+      <div className="au-f"><span className="sub">${T('está', 'is')}</span><${Drop23} compact value=${c.is} groups=${stGroups23(c.e)} placeholder=${stName23(c.e, c.is)} onChange=${v => set({ is: v })} label=${T('Está', 'Is')} /><${For23} x=${c} set=${set} /></div>`
     }
-    ${c.k === 'num' && html`<${Drop23} wide search value=${c.e} groups=${entGroups23(e => e.k === 'num')} onChange=${v => set({ e: v, v: Math.round(ent23(v).st) })} label=${T('Qué valor', 'Which value')} /><div className="au-f"><${NumOp23} x=${c} set=${set} /></div>`}
+    ${c.k === 'num' && html`<${Drop23} wide search value=${c.e} groups=${entGroups23(e => e.k === 'num')} placeholder=${entName23(c.e)} onChange=${v => set({ e: v, v: near23(v, c.v) })} label=${T('Qué valor', 'Which value')} /><div className="au-f"><${NumOp23} x=${c} set=${set} /></div>`}
     ${c.k === 'time' && html`<div className="au-f"><span className="sub">${T('entre', 'between')}</span><input type="time" className="tx tm" value=${c.after} onInput=${e => set({ after: e.target.value })} aria-label=${T('Desde', 'From')} /><span className="sub">${T('y', 'and')}</span><input type="time" className="tx tm" value=${c.before} onInput=${e => set({ before: e.target.value })} aria-label=${T('Hasta', 'To')} /></div><div className="au-f"><${Days23} days=${c.days} set=${d => set({ days: d })} /></div>`}
     ${
       c.k === 'sun' &&
@@ -1256,30 +1184,34 @@ function CondGroup23({ g, set, depth = 0, del }) {
 function ActRow23({ a, set, del, i, up, depth }) {
   const [ic, n] = A23[a.k];
   const s = a.k === 'svc' ? svcOf23(a.e, a.svc) : null;
-  const e = a.k === 'svc' ? ent23(a.e) : null;
+  const v = s && (takes23(a.e, a.svc) || (a.val === undefined ? null : s[3]));
+  const does = a.k === 'svc' ? svcs23(a.e).filter(x => x === s || offers23(a.e).includes(x)) : [];
+  const start = (e, svc) => set({ e, svc, val: valOf23(e, svc) });
   return html`<div className=${cx('au-row', a.k === 'if' && 'if23')}>
     <div className="au-rh"><span className="au-n">${i + 1}</span><b><${Ic} n=${ic} s=${15} /> ${T(...n)}</b><span className="row" style=${{ gap: 0 }}>${i > 0 && html`<button type="button" className="ib sm" onClick=${up} title=${T('Antes', 'Earlier')} aria-label=${T('Antes', 'Earlier')}><${Ic} n="chevUp" s=${15} w=${2} /></button>`}${trashBtn23(del)}</span></div>
-    ${a.k === 'key' && html`<${Drop23} wide value=${a.rid} groups=${ctlGroups23()} onChange=${v => set({ rid: v, key: REMOTES[v][2][0] })} label=${T('Qué control', 'Which remote')} /><${Drop23} wide value=${a.key} groups=${keyGroups23(a.rid)} onChange=${v => set({ key: v })} label=${T('Qué botón', 'Which button')} />`}
+    ${a.k === 'key' && html`<${Drop23} wide value=${a.rid} groups=${ctlGroups23()} placeholder=${a.rid ? remName23(a.rid) : T('Elegir', 'Choose')} onChange=${id => set({ rid: id, key: keysOf23(id)[0][0] })} label=${T('Qué control', 'Which remote')} /><${Drop23} wide value=${a.key} groups=${keyGroups23(a.rid)} placeholder=${keyName23(a.key)} onChange=${key => set({ key })} label=${T('Qué botón', 'Which button')} />`}
     ${
       a.k === 'svc' &&
-      html`<${Drop23} wide search value=${a.e} groups=${entGroups23(x => !!x.svc)} onChange=${v => set({ e: v, svc: SVC23[ent23(v).svc][0][0], val: undefined })} label=${T('Qué aparato', 'Which device')} />
-      <div className="au-f"><${Drop23} compact value=${a.svc} groups=${[[null, (e ? SVC23[e.svc] : []).map(x => [x[0], x[2], T(...x[1])])]]} onChange=${v => set({ svc: v, val: undefined })} label=${T('Qué hace', 'What it does')} />
-      ${s && s[3] && (s[3][1] === 'mode' ? html`<${Drop23} compact value=${a.val ?? 'cool'} groups=${stGroups23(a.e)} onChange=${v => set({ val: v })} label=${T('Modo', 'Mode')} />` : html`<${Step19} value=${a.val ?? s[3][4]} onChange=${v => set({ val: Math.max(s[3][2], Math.min(s[3][3], v)) })} unit=${s[3][1]} steps=${null} />`)}</div>`
+      html`<${Drop23} wide search value=${a.e} groups=${entGroups23(x => offers23(x.id).length)} placeholder=${entName23(a.e)} onChange=${id => start(id, offers23(id)[0][0])} label=${T('Qué aparato', 'Which device')} />
+      <div className="au-f"><${Drop23} compact value=${a.svc} groups=${[[null, does.map(x => [x[0], x[2], T(...x[1])])]]} placeholder=${T('Elegir', 'Choose')} onChange=${svc => start(a.e, svc)} label=${T('Qué hace', 'What it does')} />
+      ${v && (v[1] === 'mode' ? html`<${Drop23} compact value=${a.val} groups=${stGroups23(a.e)} placeholder=${stName23(a.e, a.val)} onChange=${val => set({ val })} label=${T('Modo', 'Mode')} />` : html`<${Step19} value=${a.val ?? ''} onChange=${val => set({ val: Math.max(v[2], Math.min(v[3], val)) })} unit=${v[1]} steps=${null} start=${v[4]} />`)}</div>`
     }
     ${
       a.k === 'notify' &&
       html`<${Drop23} wide value=${a.to} groups=${[
-        [T('Teléfonos', 'Phones'), NOTIFY23.filter(x => x[0] !== 'hm').map(([v, ic2, nm]) => [v, ic2, T(...nm), v])],
+        [
+          T('Teléfonos', 'Phones'),
+          notifiers23()
+            .filter(x => x[0] !== 'hm')
+            .map(([id, ic2, nm]) => [id, ic2, T(...nm), id]),
+        ],
         [
           T('En HomeManager', 'In HomeManager'),
-          NOTIFY23.filter(x => x[0] === 'hm').map(([v, ic2, nm]) => [
-            v,
-            ic2,
-            T(...nm),
-            T('Bloque Alertas', 'Alerts block'),
-          ]),
+          notifiers23()
+            .filter(x => x[0] === 'hm')
+            .map(([id, ic2, nm]) => [id, ic2, T(...nm), T('Bloque Alertas', 'Alerts block')]),
         ],
-      ]} onChange=${v => set({ to: v })} label=${T('A quién', 'To whom')} /><input className="tx" value=${a.msg || ''} placeholder=${T('Mensaje', 'Message')} onInput=${ev => set({ msg: ev.target.value })} aria-label=${T('Mensaje', 'Message')} />`
+      ]} placeholder=${a.to ? notifyName23(a.to) : T('Elegir', 'Choose')} onChange=${to => set({ to, sends: ent23(to) ? true : undefined, more: to === 'hm' || a.to === 'hm' ? undefined : a.more })} label=${T('A quién', 'To whom')} /><input className="tx" value=${a.msg || ''} maxLength=${a.to === 'hm' ? 80 : undefined} placeholder=${T('Mensaje', 'Message')} onInput=${ev => set({ msg: ev.target.value })} aria-label=${T('Mensaje', 'Message')} />`
     }
     ${a.k === 'wait' && html`<div className="au-f"><${Step19} value=${a.min} onChange=${v => set({ min: v })} unit="min" steps=${DUR_STEPS} /></div>`}
     ${
@@ -1315,6 +1247,61 @@ function ActList23({ list, set, depth = 0 }) {
   </div>`;
 }
 
+const KNOWS23 = {
+  remoteOf: entity => env.automations.remoteOf(homeModel(), entity),
+  acts: (entity, service) => !!svcOf23(entity, service),
+};
+
+const draft23 = id => {
+  const x = edits19().of(id);
+  return x && x.config ? x.draft || env.automations.draftOf(x.config, KNOWS23) : null;
+};
+
+const newAuto23 = () => ({
+  name: T('Automatización nueva', 'New automation'),
+  when: [],
+  only: { op: 'and', items: [] },
+  acts: [],
+});
+
+const autoWhen23 = u =>
+  (u.when.length ? u.when.map(trigText20).join(' · ') : T('Sólo con el botón en Ahora', 'Only with the button in Now')) +
+  ' → ' +
+  u.acts.length +
+  ' ' +
+  (u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions'));
+
+function useEdits23(open) {
+  const [, setBeat] = useState(0);
+  const [codes, setCodes] = useState({});
+  useEffect(() => {
+    AUTO20.shown = true;
+    paintSoon19();
+    const beat = () => setBeat(n => n + 1);
+    let soon = 0;
+    const states = () => {
+      soon ||= setTimeout(() => {
+        soon = 0;
+        beat();
+      }, 250);
+    };
+    const offs = [homeModel().subscribe('states', states), ...(edits19() ? [edits19().subscribe(beat)] : [])];
+    return () => {
+      AUTO20.shown = false;
+      paintSoon19();
+      clearTimeout(soon);
+      offs.forEach(off => off());
+    };
+  }, []);
+  useEffect(() => {
+    if (open && edits19())
+      edits19()
+        .open(open.startsWith('automation.') ? '' : open)
+        .then(code => setCodes(c => ({ ...c, [open]: code })));
+  }, [open]);
+  return codes;
+}
+
 function AjAutos20({ toast }) {
   const A = useAuto20();
   const [open, setOpenRaw] = useState(() => AUTO20.open || '');
@@ -1330,79 +1317,169 @@ function AjAutos20({ toast }) {
     if (a.from === 'ajustes' && a.phase === 'done') setNt(null);
     toast(timerSays(a));
   });
-  const HA = useAutos19('ajustes', a => toast(autoSaid(a)));
-  const live = a => html`<div className="au-ed au23">
-    <${Row} icon="star" label=${T('Botón en Ahora', 'Button in Now')}><span></span><${Tog} on=${starred19().includes(a.entity)} onChange=${v => star19(a.entity, v)} label=${T('Botón en Ahora', 'Button in Now')} /><//>
-    ${hist === a.entity && html`<${AutoRuns19} entity=${a.entity} />`}
-    ${code === a.entity && html`<${AutoCode19} entity=${a.entity} />`}
-    <div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}><${AutoRun19} a=${a} from="ajustes" toast=${toast} look="btn" /><button type="button" className=${cx('btn', hist === a.entity && 'on')} data-nav="1" onClick=${() => setHist(hist === a.entity ? '' : a.entity)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === a.entity && 'on')} data-nav="1" onClick=${() => setCode(code === a.entity ? '' : a.entity)} title=${T('Cómo está en Home Assistant', 'How it is in Home Assistant')} aria-label=${T('Cómo está en Home Assistant', 'How it is in Home Assistant')}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => toast(noAutos19())} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
-  </div>`;
-  const upd = (id, p) =>
-    autoSet(S => {
-      S.list = S.list.map(u => (u.id === id ? { ...u, ...(typeof p === 'function' ? p(u) : p) } : u));
-    });
+  const all = useAutos19('ajustes', a => toast(autoSaid(a)));
+  const codes = useEdits23(open);
+  const edits = edits19();
+  const edit = id => (edits && id ? edits.of(id) : null);
+  const HA = all.filter(a => !edit(a.id) || edit(a.id).config);
+  const mine = edits ? edits.list().filter(x => x.config && !all.some(a => a.id === x.id)) : [];
+  const count = HA.length + mine.length + A.list.length;
+  const unsaved = id => unsavedAutos19().includes(id);
+  const toggleRow = key => {
+    setOpen(open === key ? '' : key);
+    setCode('');
+    setAsk('');
+  };
   const card = (n, title, body) =>
     html`<div className="au-card"><div className="au-h"><i>${n}</i><b>${title}</b></div>${body}</div>`;
-  const editor = u => html`<div className="au-ed au23">
-    <${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${nmOf(u)} onInput=${e => upd(u.id, { name: e.target.value })} /><//>
-    <${Row} icon="star" label=${T('Botón en Ahora', 'Button in Now')}><span></span><${Tog} on=${u.star} onChange=${v => upd(u.id, { star: v })} label=${T('Botón en Ahora', 'Button in Now')} /><//>
-    ${card(1, T('Cuando', 'When'), html`<${WhenList23} list=${u.when} set=${fn => upd(u.id, x => ({ when: fn(x.when) }))} />`)}
-    ${card(2, T('Sólo si', 'Only if'), html`<${CondGroup23} g=${u.only} set=${fn => upd(u.id, x => ({ only: typeof fn === 'function' ? fn(x.only) : { ...x.only, ...fn } }))} depth=${0} />`)}
-    ${card(3, T('Hacer', 'Do'), html`<${ActList23} list=${u.acts} set=${fn => upd(u.id, x => ({ acts: fn(x.acts) }))} depth=${0} />`)}
-    ${hist === u.id && html`<div className="tl19">${u.runs.length ? u.runs.map(([t, r], i) => html`<div key=${i} className="tl-row"><i className=${cx('led', r === 'ok' ? 'ok' : 'bad')}></i><b>${t}</b><span className=${cx('vchip', r === 'ok' ? 'yes' : 'no')}>${r === 'ok' ? T('Bien', 'Fine') : T('Falló', 'Failed')}</span></div>`) : html`<div className="tl-row"><i className="led off"></i><span className="sub">${T('Todavía no corrió.', 'It has not run yet.')}</span><span></span></div>`}</div>`}
-    ${code === u.id && html`<pre className="yaml23" aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}>${yaml23(toHa23(u))}</pre>`}
-    <div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn" data-nav="1" disabled=${!u.acts.length} onClick=${() => toast(noAutos19())}><${Ic} n="play" s=${15} />${T('Probar ahora', 'Run now')}</button><button type="button" className=${cx('btn', hist === u.id && 'on')} data-nav="1" onClick=${() => setHist(hist === u.id ? '' : u.id)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === u.id && 'on')} data-nav="1" onClick=${() => setCode(code === u.id ? '' : u.id)} title=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')} aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => setAsk(u.id)} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
+  const never = () =>
+    html`<div className="tl19"><div className="tl-row"><i className="led off"></i><span className="sub">${T('Todavía no corrió.', 'It has not run yet.')}</span><span></span></div></div>`;
+  const runBtn = (off, fn) =>
+    html`<button type="button" className="btn" data-nav="1" disabled=${off} onClick=${fn}><${Ic} n="play" s=${15} />${T('Probar ahora', 'Run now')}</button>`;
+  const foot = ({ key, name, run, codeSays, remove, gone }) =>
+    html`<div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}>${run}<button type="button" className=${cx('btn', hist === key && 'on')} data-nav="1" onClick=${() => setHist(hist === key ? '' : key)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === key && 'on')} data-nav="1" onClick=${() => setCode(code === key ? '' : key)} title=${codeSays} aria-label=${codeSays}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => (gone ? setAsk(key) : remove())} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
     ${
-      ask === u.id &&
-      html`<${ConfirmBar} text=${(LANG === 'es' ? '¿Borrar «' : 'Delete «') + nmOf(u) + '»?'} yes=${T('Borrar', 'Delete')} onYes=${() => {
-        autoSet(S => {
-          S.list = S.list.filter(x => x.id !== u.id);
-        });
+      gone &&
+      ask === key &&
+      html`<${ConfirmBar} text=${(LANG === 'es' ? '¿Borrar «' : 'Delete «') + name + '»?'} yes=${T('Borrar', 'Delete')} onYes=${() => {
+        gone();
         setAsk('');
         setOpen('');
       }} onNo=${() => setAsk('')} />`
-    }
+    }`;
+  const star = (on, set) =>
+    html`<${Row} icon="star" label=${T('Botón en Ahora', 'Button in Now')}><span></span><${Tog} on=${on} onChange=${set} label=${T('Botón en Ahora', 'Button in Now')} /><//>`;
+  const live = (a, key) => {
+    const x = edit(a.id);
+    const why = !edits || x ? '' : codes[key];
+    const says = why === 'elsewhere' || x ? autoElsewhere() : why === undefined ? '…' : why && autoUnread(why);
+    return html`<div className="au-ed au23">
+    ${star(starred19().includes(a.entity), v => star19(a.entity, v))}
+    ${says && html`<span className="sub">${says}</span>`}
+    ${hist === key && html`<${AutoRuns19} entity=${a.entity} />`}
+    ${code === key && html`<${AutoCode19} entity=${a.entity} />`}
+    ${foot({
+      key,
+      name: a.name,
+      run: html`<${AutoRun19} a=${a} from="ajustes" toast=${toast} look="btn" />`,
+      codeSays: T('Cómo está en Home Assistant', 'How it is in Home Assistant'),
+      remove: () => toast(edits ? says || autoElsewhere() : noAutos19()),
+      gone: x && (() => edits.change(a.id, null)),
+    })}
   </div>`;
+  };
+  const editor = ({ key, u, upd, starRow, run, runs, config, gone }) => html`<div className="au-ed au23">
+    <${Row} icon="text" label=${T('Nombre', 'Name')} wide><input className="tx" value=${nmOf(u)} onInput=${e => upd({ name: e.target.value })} /><//>
+    ${starRow}
+    ${card(1, T('Cuando', 'When'), html`<${WhenList23} list=${u.when} set=${fn => upd(x => ({ when: fn(x.when) }))} />`)}
+    ${card(2, T('Sólo si', 'Only if'), html`<${CondGroup23} g=${u.only} set=${fn => upd(x => ({ only: typeof fn === 'function' ? fn(x.only) : { ...x.only, ...fn } }))} depth=${0} />`)}
+    ${card(3, T('Hacer', 'Do'), html`<${ActList23} list=${u.acts} set=${fn => upd(x => ({ acts: fn(x.acts) }))} depth=${0} />`)}
+    ${hist === key && runs}
+    ${code === key && html`<pre className="yaml23" aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}>${yaml23(config)}</pre>`}
+    ${foot({ key, name: nmOf(u), run, codeSays: T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant'), gone })}
+  </div>`;
+  const stored = (id, u, a) => {
+    const notYet = () => toast(unsaved(id) ? autoSaveFirst() : autoNotShown());
+    return editor({
+      key: id,
+      u,
+      upd: p => {
+        const now = draft23(id);
+        if (!now) return;
+        const next = { ...now, ...(typeof p === 'function' ? p(now) : p) };
+        const { config, saved } = edits.of(id);
+        edits.change(id, env.automations.configOf(next, config, saved), next);
+      },
+      starRow: a ? star(starred19().includes(a.entity), v => star19(a.entity, v)) : star(false, notYet),
+      run:
+        a && !unsaved(id)
+          ? html`<${AutoRun19} a=${a} from="ajustes" toast=${toast} look="btn" />`
+          : runBtn(!u.acts.length, notYet),
+      runs: a ? html`<${AutoRuns19} entity=${a.entity} />` : never(),
+      config: edits.of(id).config,
+      gone: () => edits.change(id, null),
+    });
+  };
+  const page = u =>
+    editor({
+      key: u.id,
+      u,
+      upd: p =>
+        autoSet(S => {
+          S.list = S.list.map(x => (x.id === u.id ? { ...x, ...(typeof p === 'function' ? p(x) : p) } : x));
+        }),
+      starRow: star(u.star, v =>
+        autoSet(S => {
+          S.list = S.list.map(x => (x.id === u.id ? { ...x, star: v } : x));
+        }),
+      ),
+      run: runBtn(!u.acts.length, () => toast(noAutos19())),
+      runs: never(),
+      config: env.automations.configOf({ ...u, name: nmOf(u) }, { id: u.id, mode: 'single' }, null),
+      gone: () =>
+        autoSet(S => {
+          S.list = S.list.filter(x => x.id !== u.id);
+        }),
+    });
+  const row = ({ key, icon, name, sub, side, body }) =>
+    html`<div key=${key} className=${cx('alrow', open === key && 'open')}>
+      <div className="li alr aur"><span className="tile"><${Ic} n=${icon} s=${15} /></span><button type="button" className="t tbtn" onClick=${() => toggleRow(key)} aria-expanded=${open === key}><b className="ell">${name}</b><small className="ell">${sub}</small></button>${side}</div>
+      ${open === key && body()}
+    </div>`;
+  const rows = [
+    ...HA.map(a => {
+      const key = a.id || a.entity;
+      const u = edit(a.id) && draft23(a.id);
+      return row({
+        key,
+        icon: 'routine',
+        name: u ? u.name : a.name,
+        sub: autoSub19(a),
+        side: html`<span className="row" style=${{ gap: 6 }}><${AutoMark} entity=${a.entity} /><${AutoTog19} a=${a} from="ajustes" toast=${toast} /></span>`,
+        body: () => (u ? stored(a.id, u, a) : live(a, key)),
+      });
+    }),
+    ...mine
+      .map(x => [x.id, draft23(x.id)])
+      .filter(([, u]) => u)
+      .map(([id, u]) =>
+        row({
+          key: id,
+          icon: whenIc23(u),
+          name: u.name,
+          sub: unsaved(id) ? autoWhen23(u) : autoNotShown(),
+          side: html`<${Tog} on=${false} onChange=${() => toast(unsaved(id) ? autoSaveFirst() : autoNotShown())} label=${T('Activa', 'Active') + ' · ' + u.name} />`,
+          body: () => stored(id, u, null),
+        }),
+      ),
+    ...A.list.map(u =>
+      row({
+        key: u.id,
+        icon: whenIc23(u),
+        name: nmOf(u),
+        sub: autoWhen23(u),
+        side: html`<${Tog} on=${u.on} onChange=${() => toast(noAutos19())} label=${T('Activa', 'Active') + ' · ' + nmOf(u)} />`,
+        body: () => page(u),
+      }),
+    ),
+  ];
+  const create = () => {
+    const id = 'homemanager_' + Date.now();
+    const u = newAuto23();
+    if (edits) edits.create(env.automations.configOf(u, { id, mode: 'single' }, null), u);
+    else {
+      autoSet(S => {
+        S.list = [...S.list, { ...u, id, on: false, star: false }];
+      });
+      toast(noAutos19());
+    }
+    setOpen(id);
+  };
   const tmRows = timerRows19(TM, toast);
   return html`<div className="aj19 v15">
-    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${HA.length + A.list.length}</span></div>
-    <div className="card">${HA.map(
-      a => html`<div key=${a.entity} className=${cx('alrow', open === a.entity && 'open')}>
-      <div className="li alr aur"><span className="tile"><${Ic} n="routine" s=${15} /></span><button type="button" className="t tbtn" onClick=${() => {
-        setOpen(open === a.entity ? '' : a.entity);
-        setCode('');
-      }} aria-expanded=${open === a.entity}><b className="ell">${a.name}</b><small className="ell">${autoSub19(a)}</small></button><span className="row" style=${{ gap: 6 }}><${AutoMark} entity=${a.entity} /><${AutoTog19} a=${a} from="ajustes" toast=${toast} /></span></div>
-      ${open === a.entity && live(a)}
-    </div>`,
-    )}${!HA.length && !A.list.length && html`<div className="li"><i className="led off"></i><span className="sub">${T('Ninguna en Home Assistant', 'None in Home Assistant')}</span><span></span></div>`}${A.list.map(
-      u => html`<div key=${u.id} className=${cx('alrow', open === u.id && 'open')}>
-      <div className="li alr aur"><span className="tile"><${Ic} n=${whenIc23(u)} s=${15} /></span><button type="button" className="t tbtn" onClick=${() => {
-        setOpen(open === u.id ? '' : u.id);
-        setCode('');
-      }} aria-expanded=${open === u.id}><b className="ell">${nmOf(u)}</b><small className="ell">${u.when.length ? u.when.map(trigText20).join(' · ') : T('Sólo con el botón en Ahora', 'Only with the button in Now')} → ${u.acts.length} ${u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions')}</small></button><${Tog} on=${u.on} onChange=${() => toast(noAutos19())} label=${T('Activa', 'Active') + ' · ' + nmOf(u)} /></div>
-      ${open === u.id && editor(u)}
-    </div>`,
-    )}</div>
-    <button type="button" className="btn w" onClick=${() => {
-      const id = 'u' + Date.now();
-      autoSet(S => {
-        S.list = [
-          ...S.list,
-          {
-            id,
-            name: T('Automatización nueva', 'New automation'),
-            on: false,
-            star: false,
-            when: [],
-            only: { op: 'and', items: [] },
-            acts: [],
-            runs: [],
-          },
-        ];
-      });
-      setOpen(id);
-      toast(noAutos19());
-    }}><${Ic} n="plus" s=${16} w=${2.2} />${T('Nueva automatización', 'New automation')}</button>
+    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${count}</span></div>
+    <div className="card">${rows.length ? rows : html`<div className="li"><i className="led off"></i><span className="sub">${T('Ninguna en Home Assistant', 'None in Home Assistant')}</span><span></span></div>`}</div>
+    <button type="button" className="btn w" onClick=${create}><${Ic} n="plus" s=${16} w=${2.2} />${T('Nueva automatización', 'New automation')}</button>
     <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${TM.running ? TM.running.length : '—'}</span></div>
     <div className="card">${
       tmRows.length
