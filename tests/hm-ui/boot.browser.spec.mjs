@@ -816,9 +816,17 @@ test('what really changes something counts, and what only opens or goes back doe
     await page.evaluate(s => window.hm.api().go(s), screen);
     await page.waitForTimeout(400);
   };
+  // the demo home reports every kind of alert but water leaks
+  const onlyLeaksOff = async () => {
+    const tiles = page.locator('homemanager-test .gtiles .gtile');
+    await expect(tiles).toHaveCount(6);
+    await expect(tiles.and(page.locator(':disabled'))).toHaveText(['Water leaks']);
+    await tiles.filter({ hasText: 'Water leaks' }).click({ force: true });
+    expect(await changes(), 'a kind that is off').toBe(false);
+  };
   const want = {};
   const got = {};
-  for (const [name, screen, steps, changed] of [
+  for (const [name, screen, steps, changed, home] of [
     ['Panels: a block from the catalogue › Done', 'paneles', [['.cat19 .gtile'], ['.wzfoot .btn.pri']], true],
     ['Panels: a block › Done', 'paneles', [['.blk-b'], ['button', 'Done']], false],
     [
@@ -964,12 +972,14 @@ test('what really changes something counts, and what only opens or goes back doe
       [['.nbrow', 'Alerts'], ['button', 'New alert'], ['.card .ib.sm[aria-label="Close"]']],
       false,
     ],
-    // a new alert counts by itself, now that «New alert» does not
+    // a new alert counts by itself, now that «New alert» does not. Only a kind some device reports can be picked, so
+    // this one needs a home; the kind nobody reports stays off, and tapping it is no change
     [
       'Settings: Alerts › New alert › a kind',
       'ajustes',
-      [['.nbrow', 'Alerts'], ['button', 'New alert'], ['.gtiles .gtile']],
+      [['.nbrow', 'Alerts'], ['button', 'New alert'], onlyLeaksOff, ['.gtiles .gtile', 'Temperature']],
       true,
+      { world: demoWorld('en') },
     ],
     [
       'Settings: When → Do › New timer › Cancel',
@@ -1013,7 +1023,7 @@ test('what really changes something counts, and what only opens or goes back doe
       false,
     ],
   ]) {
-    await openPanel(page);
+    await openPanel(page, home);
     if (screen === 'ficha') await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
     else await page.evaluate(s => window.hm.api().go(s), screen);
     await page.waitForTimeout(300);
