@@ -114,6 +114,9 @@ async def test_what_the_editor_writes_is_taken_as_it_is(hass, home, hass_client,
     ours = lambda: [s for s in hass.states.async_all("automation") if s.attributes.get("id") == IDENT]
     await _until(ours)
     assert ours()[0].state == "on", "it is active: Home Assistant found nothing wrong in it"
+    # an active one keeps the timers of its hours running after the test
+    assert (await client.delete(URL)).status == 200
+    await _until(lambda: not ours())
 
 
 async def test_one_that_home_assistant_does_not_take_is_not_stored(hass, home, hass_client):
