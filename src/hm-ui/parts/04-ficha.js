@@ -386,6 +386,7 @@ function Ficha() {
 }
 
 function FichaInner({ kind, setKind, s }) {
+  READ = readSym(s);
   const set = storeSet;
   const [dragId, setDragId] = useState('');
   const [dragging, setDragging] = useState('');
