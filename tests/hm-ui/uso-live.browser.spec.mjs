@@ -9,7 +9,7 @@ const world = demoWorld();
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 
 /** `quiet`: HomeManager is still loading, and says neither the alerts nor what it assumes. */
-async function open(page, { lang = 'en', quiet = false } = {}) {
+async function open(page, { lang = 'en', quiet = false, recorder } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e.message || e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
@@ -21,7 +21,7 @@ async function open(page, { lang = 'en', quiet = false } = {}) {
       if (quiet) window.hm.server.alerts = window.hm.server.states = null;
       await window.hm.openReal(o);
     },
-    { world, version, lang, quiet },
+    { world, version, lang, quiet, recorder },
   );
   await expect(page.locator('homemanager-test .u2 .usym')).toHaveCount(world.home.symbols.length);
   return { root: page.locator('homemanager-test').first(), errors };
@@ -185,9 +185,8 @@ test('the plan and «Now» follow Home Assistant without reloading, also to «no
 });
 
 test('a device’s screen has its values, follows them open and leaves a dash for each one missing', async ({ page }) => {
-  const { root, errors } = await open(page);
   // with no recorder nothing is known of the past (charts.browser.spec.mjs has the rest)
-  await page.evaluate(() => void (window.hm.server.recorder = false));
+  const { root, errors } = await open(page, { recorder: { recorder: false } });
   let body = await openDevice(root, 'Lounge AC');
   await expect(body.locator('.state')).toHaveText('Cooling');
   await expect(body.locator('.dial b')).toHaveText('23°');

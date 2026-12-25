@@ -209,6 +209,8 @@ test('each value of a symbol says where it is recorded, or that nothing records 
   assert.equal(where('lounge-ac', 'set'), 'climate.lounge_ac temperature');
   assert.equal(where('main-meter', 'power'), POWER);
   assert.equal(where('main-meter', 'temp'), null);
+  assert.equal(where('office-ac', 'power'), 'sensor.office_ac_power', 'the plug its state is measured by');
+  assert.equal(where('lounge-ac', 'power'), null);
   assert.equal(where('nobody', 'on'), null);
   const door = model.recorded('back-door', 'on');
   assert.deepEqual([door.entity, ...['on', 'off', null].map(door.read)], ['binary_sensor.back_door', 1, 0, null]);

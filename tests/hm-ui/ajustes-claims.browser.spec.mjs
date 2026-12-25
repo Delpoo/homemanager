@@ -83,15 +83,6 @@ test('an automation is a draft: not active, not run, and its conditions say what
   await nothingDone(page, root, errors);
 });
 
-test('«Home status» does not say that all is good when nobody checked', async ({ page }) => {
-  const { root, at, says, errors } = await open(page, 'Home status');
-  await expect(at.locator('.hlhero')).toContainText('No data');
-  await expect(at.locator('.hl-ring')).toHaveText('—');
-  await expect(at).not.toContainText('All good');
-  await says(at.getByRole('button', { name: 'Check again' }), NOT_YET);
-  await nothingDone(page, root, errors);
-});
-
 test('Plan and spaces creates no area, applies nothing and copies nothing', async ({ page }) => {
   const { root, at, says, errors } = await open(page, 'Plan and spaces', {
     edit: world => {

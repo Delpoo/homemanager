@@ -762,7 +762,7 @@ function History19({ x }) {
       }
       <div className="hsum">
         <span className="hs-led"><i className="led ok"></i></span>
-        <span className="col" style=${{ minWidth: 0, flex: 1 }}><b>${proto}</b><span className="sub">${W('History19.learned', '')} ${T(...em19('b').name)}</span><span className="sub">${T('Envía con', 'Sends with')} ${T(...em19('a').name)} · ${T('lo usa «Encendido»', 'used by «Power»')}</span></span>
+        <span className="col" style=${{ minWidth: 0, flex: 1 }}><b>${proto || cmdLabel(btn)}</b>${homeGiven() ? html`<span className="sub">${T('Sin dato', 'No data')}</span>` : html`<span className="sub">${W('History19.learned', '')} ${T(...em19('b').name)}</span><span className="sub">${T('Envía con', 'Sends with')} ${T(...em19('a').name)} · ${T('lo usa «Encendido»', 'used by «Power»')}</span>`}</span>
         <button type="button" className="btn pri" onClick=${() => send(cmdLabel(btn), 'a')}><${Ic} n="send" s=${15} />${T('Probar', 'Try')}</button>
       </div>
       <${Seg} value=${tab} options=${[
@@ -783,13 +783,13 @@ function History19({ x }) {
         ].map(([a, b]) => html`<div key=${a}><span className="sub">${a}</span><b>${homeGiven() ? '—' : b}</b></div>`)}</div>
       </div>`
       }
-      ${tab === 'sends' && html`<div className="tl19">${SENDS.map(([t, e, v], i) => html`<div key=${i} className="tl-row"><i className=${cx('led', v === 'yes' ? 'ok' : v === 'no' ? 'bad' : 'off')}></i><span className="col" style=${{ minWidth: 0, flex: 1 }}><b>${t}</b><span className="sub">${T('con', 'with')} ${T(...em19(e).name)}</span></span><span className=${cx('vchip', v || 'none')}>${v === 'yes' ? T('Respondió', 'Answered') : v === 'no' ? T('No respondió', 'No answer') : T('Sin confirmar', 'Not confirmed')}</span></div>`)}</div>`}
+      ${tab === 'sends' && html`<div className="tl19">${!SENDS.length && html`<span className="sub">${T('Sin dato', 'No data')}</span>`}${SENDS.map(([t, e, v], i) => html`<div key=${i} className="tl-row"><i className=${cx('led', v === 'yes' ? 'ok' : v === 'no' ? 'bad' : 'off')}></i><span className="col" style=${{ minWidth: 0, flex: 1 }}><b>${t}</b><span className="sub">${T('con', 'with')} ${T(...em19(e).name)}</span></span><span className=${cx('vchip', v || 'none')}>${v === 'yes' ? T('Respondió', 'Answered') : v === 'no' ? T('No respondió', 'No answer') : T('Sin confirmar', 'Not confirmed')}</span></div>`)}</div>`}
       ${
         tab === 'tests' &&
         html`<div className="col" style=${{ gap: 8 }}>
         <div className="kv19">${[
-          [T('Respondió', 'Answered'), W('History19.answered', '')],
-          [T('Última prueba', 'Last test'), W('History19.lastTest', '')],
+          [T('Respondió', 'Answered'), W('History19.answered', '') || '—'],
+          [T('Última prueba', 'Last test'), W('History19.lastTest', '') || '—'],
         ].map(([a, b]) => html`<div key=${a}><span className="sub">${a}</span><b>${b}</b></div>`)}</div>
         <span className="mini">${T('Nota', 'Note')}</span>
         <textarea className="tx ta" value=${L.obs} placeholder=${T('Por ejemplo: hay que apretar dos veces', 'E.g. it needs two presses')} onInput=${e => l({ obs: e.target.value })}></textarea>
@@ -799,10 +799,10 @@ function History19({ x }) {
       ${
         tab === 'code' &&
         html`<div className="kv19 mono">${[
-          [T('Protocolo', 'Protocol'), W('History19.code.protocol', '')],
-          [T('Dirección', 'Address'), W('History19.code.address', '')],
-          [T('Comando', 'Command'), W('History19.code.command', '')],
-          [T('Código completo', 'Full code'), W('History19.code.full', '')],
+          [T('Protocolo', 'Protocol'), W('History19.code.protocol', '') || '—'],
+          [T('Dirección', 'Address'), W('History19.code.address', '') || '—'],
+          [T('Comando', 'Command'), W('History19.code.command', '') || '—'],
+          [T('Código completo', 'Full code'), W('History19.code.full', '') || '—'],
         ].map(([a, b]) => html`<div key=${a}><span className="sub">${a}</span><code>${b}</code></div>`)}</div>`
       }
     </div>`;

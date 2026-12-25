@@ -694,21 +694,56 @@ function AjHomes19({ toast }) {
 
 const HEALTH19 = W('HEALTH19', []);
 
+const health19 = () => {
+  if (!env.join) return HEALTH19;
+  const m = homeModel();
+  const { states } = m.ha();
+  if (!online19() || !Object.keys(states).length) return [];
+  const all = m.symbols();
+  const has = e => Object.hasOwn(states, e);
+  const below = alGen19().batPct;
+  const row = (s, text) => [s.icon || kindIc(s.type), [s.name, s.name], [text, text], ['Ver', 'See'], s.id];
+  const some = test => all.map(s => [s, m.entitiesOf(s.id).filter(test)]).filter(([, l]) => l.length);
+  return [
+    ['away', ['Caídos', 'Offline'], 'wifi', 'bad', some(e => has(e) && states[e].state === 'unavailable').map(([s, l]) => row(s, l.map(e => m.nameOf(e)).join(' · ')))],
+    ['gone', ['Faltan', 'Missing'], 'haInfo', 'bad', some(e => !has(e)).map(([s, l]) => row(s, l.join(' · ')))],
+    ['battery', ['Batería', 'Battery'], 'battery', 'warn', all
+      .map(s => [s, (m.liveValues(s.id) || {}).battery])
+      .filter(([, b]) => b != null && b < below)
+      .sort((a, b) => a[1] - b[1])
+      .map(([s, b]) => row(s, uWith(b, ' %', 0)))],
+  ];
+};
+
 function AjHealth19({ toast }) {
+  const [, setBeat] = useState(0);
+  useEffect(() => {
+    const beat = () => setBeat(n => n + 1);
+    const records = records19();
+    const offs = [homeModel().subscribe('states', beat), records && records.subscribe(beat)];
+    return () => offs.forEach(off => off && off());
+  }, []);
   const [f, setF] = useState('all');
-  const groups = HEALTH19;
+  const groups = health19();
   const known = groups.length > 0;
   const total = groups.reduce((a, g) => a + g[4].length, 0);
   return html`<div className="aj19 v15">
-    <div className="hlhero"><span className=${cx('hl-ring', !known ? 'none' : total ? 'warn' : 'ok')}><b>${known ? total : '—'}</b></span><span className="col" style=${{ minWidth: 0 }}><b>${!known ? T('Sin dato', 'No data') : total ? T('Cosas para revisar', 'Things to check') : T('Todo en orden', 'All good')}</b><span className="sub">${W('AjHealth19.checked', '')}</span></span><button type="button" className="ib" data-nav="1" onClick=${() => toast(notYet19())} title=${T('Revisar de nuevo', 'Check again')} aria-label=${T('Revisar de nuevo', 'Check again')}><${Ic} n="sync" s=${17} /></button></div>
-    <div className="hlfilter" role="radiogroup" aria-label=${T('Mostrar', 'Show')}>${[['all', T('Todo', 'All'), 'listSel', known ? total : '—'], ...groups.map(([k, n, ic, , rows]) => [k, T(...n), ic, rows.length])].map(([k, n, ic, c]) => html`<button key=${k} type="button" role="radio" aria-checked=${f === k} className=${cx('hlf', f === k && 'on')} onClick=${() => setF(k)} title=${n}><${Ic} n=${ic} s=${16} /><b>${c}</b><span className="ell">${n}</span></button>`)}</div>
+    <div className="hlhero"><span className=${cx('hl-ring', !known ? 'none' : total ? 'warn' : 'ok')}><b>${known ? total : '—'}</b></span><span className="col" style=${{ minWidth: 0 }}><b>${!known ? T('Sin dato', 'No data') : total ? T('Cosas para revisar', 'Things to check') : T('Todo en orden', 'All good')}</b><span className="sub">${env.join ? (known ? homeModel().symbols().length + ' ' + T('aparatos', 'devices') : '') : W('AjHealth19.checked', '')}</span></span><button type="button" className="ib" data-nav="1" onClick=${() => {
+      setBeat(n => n + 1);
+      toast(!env.join ? notYet19() : known ? T('Revisado recién', 'Just checked') : T('Sin conexión', 'No connection'));
+    }} title=${T('Revisar de nuevo', 'Check again')} aria-label=${T('Revisar de nuevo', 'Check again')}><${Ic} n="sync" s=${17} /></button></div>
+    <div className="hlfilter" style=${env.join && known ? { gridTemplateColumns: `repeat(${groups.length + 1}, minmax(0, 1fr))` } : null} role="radiogroup" aria-label=${T('Mostrar', 'Show')}>${[['all', T('Todo', 'All'), 'listSel', known ? total : '—'], ...groups.map(([k, n, ic, , rows]) => [k, T(...n), ic, rows.length])].map(([k, n, ic, c]) => html`<button key=${k} type="button" role="radio" aria-checked=${f === k} className=${cx('hlf', f === k && 'on')} onClick=${() => setF(k)} title=${n}><${Ic} n=${ic} s=${16} /><b>${c}</b><span className="ell">${n}</span></button>`)}</div>
     ${groups
       .filter(g => (f === 'all' || f === g[0]) && g[4].length)
       .map(
         ([k, n, ic, lv, rows]) => html`<div key=${k} className="hlgrp">
       <div className="sec hlsec"><span>${T(...n)} · ${rows.length}</span></div>
       <div className="card">${rows.map(r => {
-        return html`<div key=${r[1][0]} className="li hlrow"><span className="hl-ic"><${Ic} n=${r[0]} s=${16} /><i className=${cx('led', lv)}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...r[1])}</b><span className="sub ell">${T(...r[2])}</span></span><button type="button" className="btn sm" data-nav="1" onClick=${() => toast(notYet19())}>${T(...r[3])}</button></div>`;
+        return html`<div key=${r[4] || r[1][0]} className="li hlrow"><span className="hl-ic"><${Ic} n=${r[0]} s=${16} /><i className=${cx('led', lv)}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...r[1])}</b><span className="sub ell">${T(...r[2])}</span></span><button type="button" className="btn sm" data-nav="1" onClick=${() => {
+          if (!r[4]) return toast(notYet19());
+          showSymbol(r[4]);
+          go('ficha');
+        }}>${T(...r[3])}</button></div>`;
       })}</div>
     </div>`,
       )}

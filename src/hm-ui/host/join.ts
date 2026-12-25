@@ -49,6 +49,8 @@ export interface Joined {
   automations: Automations;
   /** What Home Assistant recorded, for the charts. It only reads, and only what a chart asks for. */
   records: Records;
+  /** Whether Home Assistant is on the line: without it, what it last said may no longer be so. */
+  online(): boolean;
   /** Writes the drafts now: the page may be put away. */
   flush(): Promise<void>;
   /** Keeps the drafts before it returns: the page is being closed. */
@@ -169,6 +171,7 @@ export function joinHome(options: JoinOptions): Joined {
     timers,
     automations,
     records,
+    online: () => online,
     silence: async alert_id => {
       try {
         const message = { type: 'homemanager/alerts/silence', home_id: adapter.homeId(), alert_id };

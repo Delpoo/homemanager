@@ -278,6 +278,8 @@ const designs19 = () => (env.join && homeModel() && HM_JOINED.designs) || null;
 
 const records19 = () => (env.join && homeModel() && HM_JOINED.records) || null;
 
+const online19 = () => !!(env.join && homeModel() && HM_JOINED.online());
+
 const alertSilencer = () => (env.join && homeModel() && HM_JOINED.silence) || null;
 
 const orders19 = () => (env.join && homeModel() && HM_JOINED.orders) || null;
@@ -681,17 +683,20 @@ function bindGesture(e, o) {
   el.addEventListener('pointercancel', end);
 }
 
+const knownRuns = data =>
+  data.reduce(
+    (l, v, i) =>
+      v == null ? l : i && data[i - 1] != null ? [...l.slice(0, -1), [...l[l.length - 1], i]] : [...l, [i]],
+    [],
+  );
+
 function Spark({ data, w, h, color, area = true, sw = 2 }) {
   const known = data.filter(v => v != null);
   const lo = Math.min(...known),
     span = Math.max(...known) - lo || 1;
   const at = i =>
     ((i / (data.length - 1)) * w).toFixed(1) + ' ' + (h - 3 - ((data[i] - lo) / span) * (h - 6)).toFixed(1);
-  const runs = data.reduce(
-    (l, v, i) =>
-      v == null ? l : i && data[i - 1] != null ? [...l.slice(0, -1), [...l[l.length - 1], i]] : [...l, [i]],
-    [],
-  );
+  const runs = knownRuns(data);
   const line = run => run.map((i, k) => (k ? 'L' : 'M') + at(i)).join(' ') + (run.length > 1 ? '' : 'h0.01');
   const x = i => ((i / (data.length - 1)) * w).toFixed(1);
   return html`<svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true" style=${{ display: 'block' }}>${area && runs.map(run => html`<path key=${run[0]} d=${line(run) + ` L${x(run[run.length - 1])} ${h} L${x(run[0])} ${h} Z`} fill=${color} opacity=".18"></path>`)}<path d=${runs.map(line).join(' ')} fill="none" stroke=${color} strokeWidth=${sw} strokeLinejoin="round" strokeLinecap="round"></path></svg>`;
@@ -713,7 +718,7 @@ function useSpark19(of, period) {
     return () => seen.disconnect();
   }, []);
   const read = useRecords19(() => shown);
-  const source = of && of.entity && of.kind !== 'enum' ? { ...of, read: asNumber } : null;
+  const source = of && of.entity && of.kind !== 'enum' ? { read: asNumber, ...of } : null;
   return [box, read(source, period, SPARK_PER[period])];
 }
 
@@ -2574,13 +2579,18 @@ function useNow() {
 }
 
 function NSpark({ data, color = '#4F7A5A' }) {
-  if (!data) return html`<svg className="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>`;
-  const lo = Math.min(...data),
-    hi = Math.max(...data),
-    sp = hi - lo || 1;
-  const p = data.map((y, i) => [(i / (data.length - 1)) * 100, 28 - ((y - lo) / sp) * 24]);
-  const d = p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(2) + ' ' + q[1].toFixed(2)).join(' ');
-  return html`<svg className="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d=${d + ' L100 30 L0 30 Z'} fill=${color} opacity=".14"></path><path d=${d} fill="none" stroke=${color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"></path></svg>`;
+  const known = (data || []).filter(y => y != null);
+  const lo = Math.min(...known),
+    sp = Math.max(...known) - lo || 1;
+  const at = i => [((i / (data.length - 1)) * 100).toFixed(2), (28 - ((data[i] - lo) / sp) * 24).toFixed(2)];
+  const line = run => run.map((i, k) => (k ? 'L' : 'M') + at(i).join(' ')).join(' ') + (run.length > 1 ? '' : 'h0.01');
+  const runs = data ? knownRuns(data) : [];
+  return html`<svg className="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">${runs.map(run => html`<path key=${run[0]} d=${line(run) + ` L${at(run[run.length - 1])[0]} 30 L${at(run[0])[0]} 30 Z`} fill=${color} opacity=".14"></path>`)}${runs.length > 0 && html`<path d=${runs.map(line).join(' ')} fill="none" stroke=${color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"></path>`}</svg>`;
+}
+
+function NowSpark({ id, period }) {
+  const [box, r] = useSpark19(id && homeModel().recorded(id, 'power'), period);
+  return html`<span ref=${box} style=${{ display: 'block' }}><${NSpark} data=${r.known ? r.values : null} /></span>`;
 }
 
 function NowBody({ b, room, onOpen, toast }) {
@@ -2630,7 +2640,7 @@ function NowBody({ b, room, onOpen, toast }) {
     const top = b.top === 'all' ? use : use.slice(0, b.top || 3);
     const big = uWatts(total).split(' ');
     return html`<button type="button" className="nbig" onClick=${() => go(meter)}><b>${big[0]}</b><span className="sub">${big[1] ? `${big[1]} ${T('ahora', 'now')}` : ''}</span></button>
-      <${NSpark} data=${null} />
+      <${NowSpark} id=${room ? '' : meter} period=${b.period || '24h'} />
       ${top.map(([id, w]) => row(id, uWatts(w)))}`;
   }
   if (b.type === 'active') {

@@ -55,9 +55,18 @@ hm.openSaved = async ({ world, drafts = false, appVersion, user = 'u1', ...optio
   return hm.open({ ...options, user, join: device.join });
 };
 /** The panel as the integration registers it (`config`), with only what Home Assistant gives it: it opens and saves its
- * home by itself, through `hass.connection`, on the stand-in server of release `version`. */
-hm.openReal = async ({ world, version, config = { saving: true }, lang = 'en', user = 'u1', admin = true }) => {
-  hm.server ??= new StandInServer(world, version);
+ * home by itself, through `hass.connection`, on the stand-in server of release `version`; `recorder`: its `past` and
+ * `means`, for what is read as soon as it opens. */
+hm.openReal = async ({
+  world,
+  version,
+  config = { saving: true },
+  lang = 'en',
+  user = 'u1',
+  admin = true,
+  recorder = {},
+}) => {
+  Object.assign((hm.server ??= new StandInServer(world, version)), recorder);
   const connection = hm.server.connect();
   const el = document.createElement('homemanager-test');
   el.panel = { config };
