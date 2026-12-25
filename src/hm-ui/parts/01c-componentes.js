@@ -257,6 +257,7 @@ function homeModel() {
       HM_MODEL.subscribe('designs', designsReplaced);
       HM_JOINED.designs.subscribe(paintSoon19);
     }
+    if (HM_JOINED && HM_JOINED.automationEdits) HM_JOINED.automationEdits.subscribe(paintSoon19);
   }
   return HM_MODEL;
 }
@@ -288,6 +289,8 @@ const timers19 = () => (env.join && homeModel() && HM_JOINED.timers) || null;
 
 const automations19 = () => (env.join && homeModel() && HM_JOINED.automations) || null;
 
+const edits19 = () => (env.join && homeModel() && HM_JOINED.automationEdits) || null;
+
 const orderOf = id => (orders19() ? orders19().of(id) : null);
 
 const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
@@ -299,7 +302,24 @@ function designSession19() {
   return designs19() && s && homeModel().symbol(s.id) ? designs19().of(homeModel().designKey(s.id)) : null;
 }
 
-const sessions19 = () => [...unsavedDesigns19().map(id => designs19().of(id)), homeSession()].filter(Boolean);
+const unsavedAutos19 = () => (edits19() ? edits19().unsaved() : []);
+
+const autoName19 = id => {
+  const { config, saved } = edits19().of(id) || {};
+  return String((config && config.alias) || (saved && saved.alias) || '');
+};
+
+const autoPlace19 = id => {
+  const name = autoName19(id);
+  return L19('Automatización', 'Automation') + (name && ' · ' + name);
+};
+
+const sessions19 = () =>
+  [
+    ...unsavedDesigns19().map(id => designs19().of(id)),
+    ...unsavedAutos19().map(id => edits19().session(id)),
+    homeSession(),
+  ].filter(Boolean);
 
 const homePut = patch => homeModel().replaceHome({ ...homeModel().home(), ...patch }, true);
 
@@ -2897,20 +2917,24 @@ function EntPick19({ value, onChange, label }) {
   </div>`;
 }
 
-function Step19({ value, onChange, unit, steps }) {
+function Step19({ value, onChange, unit, steps, low = 0, start }) {
+  const [typed, setTyped] = useState(null);
   const v = Number(value) || 0;
   const nx = d => {
-    if (!steps) return Math.max(0, v + d);
+    if (value === '' && start !== undefined) return start;
+    if (!steps) return Math.max(low, v + d);
     if (d > 0) return steps.find(x => x > v) ?? v + 60;
     const lo = steps.filter(x => x < v);
     return lo.length ? lo[lo.length - 1] : 0;
   };
-  return html`<span className="step19"><button type="button" onClick=${() => onChange(nx(-1))} aria-label=${T('Menos', 'Less')} title=${T('Menos', 'Less')}><${Ic} n="minus" s=${14} w=${2.4} /></button><input type="text" inputMode="numeric" value=${value} onInput=${e => {
-    const n = e.target.value.replace(/[^0-9.,]/g, '').replace(',', '.');
-    onChange(n === '' ? 0 : Number(n));
+  return html`<span className="step19"><button type="button" onClick=${() => onChange(nx(-1))} aria-label=${T('Menos', 'Less')} title=${T('Menos', 'Less')}><${Ic} n="minus" s=${14} w=${2.4} /></button><input type="text" inputMode=${low < 0 ? undefined : 'numeric'} value=${typed ?? value} onBlur=${() => setTyped(null)} onInput=${e => {
+    const n = e.target.value.replace(low < 0 ? /(?!^-)[^0-9.,]/g : /[^0-9.,]/g, '').replace(',', '.');
+    setTyped(n);
+    if (Number.isFinite(Number(n))) onChange(Number(n));
   }} onKeyDown=${e => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
+      setTyped(null);
       onChange(nx(e.key === 'ArrowUp' ? 1 : -1));
     }
   }} aria-label=${unit} /><span className="u">${unit}</span><button type="button" onClick=${() => onChange(nx(1))} aria-label=${T('Más', 'More')} title=${T('Más', 'More')}><${Ic} n="plus" s=${14} w=${2.4} /></button></span>`;
@@ -3006,6 +3030,7 @@ const refused19 = code =>
   ({
     unauthorized: L19('Sólo un administrador puede guardar', 'Only an administrator can save'),
     configuration_too_large: L19('El hogar es demasiado grande', 'The home is too big'),
+    invalid_automation: L19('Home Assistant no aceptó la automatización', 'Home Assistant did not accept the automation'),
     storage_quota: L19('No queda lugar para guardar', 'There is no room left to save'),
   })[code] || L19('Home Assistant no lo guardó', 'Home Assistant did not save it');
 
@@ -3015,14 +3040,24 @@ function cannotSave19(c, then, session) {
   const keep = [L19('Seguir editando', 'Keep editing'), '', null];
   const anyway = [L19('Guardar igual', 'Save anyway'), 'pri', () => saveHome19(c, then, session)];
   const remote = !!session.controlId;
+  const auto = session.automationId;
   const [icon, title, buttons] = {
-    conflict: () => [
-      'warn',
-      remote
-        ? L19('Otro equipo guardó antes este control', 'Another device saved this remote first')
-        : L19('Otro equipo guardó antes', 'Another device saved first'),
-      [[L19('Ver lo nuevo', 'See the new one'), 'danger', () => session.takeTheirs()], anyway],
-    ],
+    conflict: () =>
+      auto && !problem.theirs
+        ? [
+            'trash',
+            L19('Esta automatización se borró en Home Assistant', 'This automation was deleted in Home Assistant'),
+            [[L19('Descartar', 'Discard'), 'danger', () => session.takeTheirs()], anyway],
+          ]
+        : [
+            'warn',
+            remote
+              ? L19('Otro equipo guardó antes este control', 'Another device saved this remote first')
+              : auto
+                ? L19('Esta automatización cambió en Home Assistant', 'This automation changed in Home Assistant')
+                : L19('Otro equipo guardó antes', 'Another device saved first'),
+            [[L19('Ver lo nuevo', 'See the new one'), 'danger', () => session.takeTheirs()], anyway],
+          ],
     deleted: () => [
       'trash',
       remote
@@ -3033,7 +3068,7 @@ function cannotSave19(c, then, session) {
     reload: () => ['reset', L19('Recargá la página', 'Reload the page'), [keep]],
     invalid: () => [
       'warn',
-      L19('Falta revisar: ', 'Needs a look: ') + placeOf19(problem.problems[0].path),
+      L19('Falta revisar: ', 'Needs a look: ') + (auto ? autoPlace19(auto) : placeOf19(problem.problems[0].path)),
       [keep],
     ],
     refused: () => ['warn', refused19(problem.code), [keep]],
@@ -3093,6 +3128,25 @@ function leaveEdit19(then) {
   askLeave19(c, done);
 }
 
+const undoes19 = () => (screen === 'ajustes' && AUTO20.shown ? edits19() : null);
+
+function undo19(k) {
+  const edits = undoes19();
+  if (!edits) {
+    ptoast(
+      k === 'undo'
+        ? L19('Deshace el último cambio.', 'Undoes the last change.')
+        : L19('Rehace lo último que deshiciste.', 'Redoes what you undid.'),
+    );
+    return;
+  }
+  const was = new Map(edits.list().map(x => [x.id, autoName19(x.id)]));
+  const id = edits[k]();
+  if (!id) return;
+  const name = autoName19(id) || was.get(id);
+  ptoast((k === 'undo' ? L19('Deshecho', 'Undone') : L19('Rehecho', 'Redone')) + (name ? ' · ' + name : ''));
+}
+
 let PAINT_SOON = 0;
 function paintSoon19() {
   if (PAINT_SOON) return;
@@ -3117,6 +3171,7 @@ function paintEdit19() {
     if (b) {
       b.setAttribute('aria-label', L19(es, en));
       b.title = L19(es, en) + keys;
+      b.disabled = !!undoes19() && !undoes19().can()[k];
     }
   }
   const discard = top.querySelector('[data-te="discard"]');
@@ -3405,9 +3460,9 @@ function condNow23(c) {
     if (r.includes(ends)) return c.op === 'or';
     return r.includes(null) ? null : c.op !== 'or';
   }
-  const e = c.k === 'state' || c.k === 'num' ? ent23(c.e) : null;
-  if (c.k === 'state') return e ? e.st === c.is : null;
-  if (c.k === 'num') return e ? (c.op === 'above' ? e.st > c.v : e.st < c.v) : null;
+  const { st } = (c.k === 'state' || c.k === 'num') && ent23(c.e) || { st: null };
+  if (c.k === 'state') return st == null ? null : st !== c.is ? false : c.for ? null : true;
+  if (c.k === 'num') return typeof st !== 'number' ? null : c.op === 'above' ? st > c.v : st < c.v;
   if (c.k === 'time') {
     const d = new Date(),
       n = d.getHours() * 60 + d.getMinutes(),
@@ -3463,7 +3518,7 @@ function condText23(c) {
 
 function actText20(a) {
   if (!a) return '';
-  if (a.k === 'key') return remName23(a.rid) + ' › ' + cmdLabel(a.key);
+  if (a.k === 'key') return remName23(a.rid) + ' › ' + keyName23(a.key);
   if (a.k === 'svc') {
     const s = svcOf23(a.e, a.svc);
     return (

@@ -2656,13 +2656,14 @@ const homeCtx19 = c => !!env.join && (c === 'plan' || c === 'panel' || (c === 'c
 
 const homeCtxHas19 = c => {
   if (c === 'control') return !!unsavedDesigns19().length;
+  if (c === 'plan' && unsavedAutos19().length) return true;
   const s = homeSession();
   return !!s && s.changes().some(x => (x.part === 'panel') === (c === 'panel'));
 };
 
 const homeDirty19 = () => {
   const s = homeSession();
-  return (!!s && s.dirty()) || !!unsavedDesigns19().length;
+  return (!!s && s.dirty()) || !!unsavedDesigns19().length || !!unsavedAutos19().length;
 };
 
 const isDirty = c => (homeCtx19(c) ? homeDirty19() : !!(c && DIRTY[c].size));
@@ -2687,6 +2688,7 @@ const dirtyList19 = (c = ctxNow()) =>
           ...new Set([
             ...(homeSession() ? homeSession().changes().map(changeName19) : []),
             ...unsavedDesigns19().map(designName19),
+            ...unsavedAutos19().map(autoPlace19),
           ]),
         ]
       : []
@@ -2846,13 +2848,6 @@ const keyName20 = (dev, key) => {
   return k ? T(...k[2]) : key;
 };
 
-const AREA_OF23 = W('AREA_OF23', {});
-
-const ONOFF23 = (on, off, ic) => [
-  ['on', on, ic],
-  ['off', off, 'powerOff'],
-];
-
 const PERSON23 = W('PERSON23', []);
 
 const sunNow23 = () => {
@@ -2860,19 +2855,35 @@ const sunNow23 = () => {
   return state === 'above_horizon' || state === 'below_horizon' ? state : null;
 };
 
-const E23 = W('E23', []);
+const THINGS23 = { of: [], list: null, remotes: null, byId: new Map() };
 
-const ent23 = id => E23.find(e => e.id === id) || null;
+const fresh23 = () => {
+  const of = [homeModel().ha().states, homeModel().home(), HOME_GEN];
+  if (of.some((x, i) => x !== THINGS23.of[i])) Object.assign(THINGS23, { of, list: null, remotes: null, byId: new Map() });
+  return THINGS23;
+};
+
+const things23 = () => {
+  const kept = fresh23();
+  if (!kept.list) kept.list = env.automations.thingsOf(homeModel());
+  return kept.list;
+};
+
+const ent23 = id => {
+  const { byId } = fresh23();
+  if (!byId.has(id)) byId.set(id, env.automations.thingOf(homeModel(), id));
+  return byId.get(id);
+};
 
 const entName23 = id => {
   const e = ent23(id);
-  return e ? T(...e.n) : id;
+  return e ? T(...e.n) : id || T('Elegir', 'Choose');
 };
 
 const stName23 = (id, s) => {
   const e = ent23(id);
   const o = e && e.opts && e.opts.find(x => x[0] === s);
-  return o ? T(...o[1]) : String(s);
+  return o ? T(...o[1]) : String(s ?? '') || T('Elegir', 'Choose');
 };
 
 const unit23 = id => {
@@ -2898,7 +2909,7 @@ const SVC23 = {
   ],
   climate: [
     ['set_hvac_mode', ['Modo', 'Mode'], 'ac', ['hvac_mode', 'mode']],
-    ['set_temperature', ['Temperatura', 'Temperature'], 'thermo', ['temperature', '°C', 16, 30, 24]],
+    ['set_temperature', ['Temperatura', 'Temperature'], 'thermo', ['temperature', '°', 16, 30, 24]],
     ['turn_off', ['Apagar', 'Turn off'], 'powerOff'],
   ],
   cover: [
@@ -2920,19 +2931,49 @@ const SVC23 = {
   script: [['turn_on', ['Correr', 'Run'], 'play']],
 };
 
-const svcOf23 = (id, svc) => {
-  const e = ent23(id);
-  return e && e.svc ? SVC23[e.svc].find(s => s[0] === svc) || null : null;
+const SVC_OF23 = { input_boolean: 'switch', media_player: 'media' };
+
+const svcs23 = id => {
+  const domain = String(id || '').split('.')[0];
+  return SVC23[SVC_OF23[domain] || domain] || [];
 };
 
-const NOTIFY23 = W('NOTIFY23', []);
+const svcOf23 = (id, svc) => svcs23(id).find(s => s[0] === svc) || null;
+
+const takes23 = (id, svc) => {
+  const { 3: v } = svcOf23(id, svc) || [];
+  if (!v || v[1] === 'mode') return v || null;
+  const own = (ent23(id) || { takes: {} }).takes[v[0]];
+  return own ? [v[0], v[1], ...own] : null;
+};
+
+const offers23 = id => svcs23(id).filter(([svc, , , v]) => !v || svc === 'turn_on' || takes23(id, svc));
+
+const valOf23 = (id, svc) => {
+  const v = takes23(id, svc);
+  if (!v) return undefined;
+  if (v[1] !== 'mode') return v[4];
+  const modes = ent23(id) ? ent23(id).opts.map(o => o[0]) : [];
+  return modes.includes('cool') ? 'cool' : modes[0];
+};
+
+const notifiers23 = () => [
+  ...((homeModel().home().alerts || {}).phones || []).map(id => [
+    id,
+    'phone23',
+    [homeModel().nameOf(id), homeModel().nameOf(id)],
+  ]),
+  ['hm', 'bell', ['HomeManager', 'HomeManager']],
+];
 
 const notifyName23 = id => {
-  const n = NOTIFY23.find(x => x[0] === id);
-  return n ? T(...n[2]) : id;
+  const n = notifiers23().find(x => x[0] === id);
+  return n ? T(...n[2]) : homeModel().nameOf(id);
 };
 
 const remName23 = rid => (REMOTES[rid] ? T(...REMOTES[rid][1]) : String(rid || '').replace(/^(ir|rf|hm):/, ''));
+
+const keyName23 = key => (key ? env.automations.buttonName(homeModel(), key) : T('Elegir', 'Choose'));
 
 const W23 = {
   time: ['clock', ['A una hora', 'At a time']],

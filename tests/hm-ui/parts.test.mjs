@@ -110,8 +110,8 @@ test('home data comes in only through W, with a written key and an empty value',
     ts.forEachChild(n, walk);
   })(sf);
   assert.deepEqual(bad, []);
-  // stage 2 moves the home itself to the model (env.world): what stays in W is for the later stages
-  assert.ok(keys.size > 100, 'the W reads that stay: ' + keys.size);
+  // stage 2 moves the home itself to the model (env.world): what stays in W is for the later stages, and gets less
+  assert.ok(keys.size > 50, 'the W reads that stay: ' + keys.size);
   // a key names a place in the code, never a home's data
   for (const k of keys) assert.match(k, /^[A-Za-z][\w]*(\.[\w-]+)*$/, k);
   // a world puts its value in place of each read

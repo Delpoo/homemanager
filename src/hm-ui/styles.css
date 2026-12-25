@@ -9399,6 +9399,10 @@ div.ap-row {
 .te-ib:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+.te-ib:disabled {
+  opacity: 0.4;
+  background: none;
+}
 .te-sep {
   width: 1px;
   height: 22px;

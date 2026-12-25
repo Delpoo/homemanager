@@ -260,11 +260,16 @@ const model = createModel(world, { product, random });
   symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
   areas from `hass` (stage 4).
 - **Nothing is told as done that was not.** What is not wired yet says «Does not work yet», changes nothing on the
-  screen and counts no change: creating, editing or deleting an automation, creating a home or the
-  missing areas, drawing the areas, applying the review, the plan's copy and this device's own view. A new automation is a
-  draft of this page, not active.
-- **«Automations»** lists the ones that Home Assistant has, and then this page's drafts. The star is the home's
-  (`automationsInNow`): a change to save.
+  screen and counts no change: creating a home or the missing areas, drawing the areas, applying the review, the plan's
+  copy and this device's own view.
+- **«Automations»** lists the ones that Home Assistant has, and then the new ones. One that opens is read from Home
+  Assistant and edited, or says «It is edited in Home Assistant» ([Creating and editing them](#creating-and-editing-them)).
+  What changes, a new one and a deletion wait for «Save», with the rest of the plan's changes, and are listed as
+  «Automation · name»; one not saved is not active, starred nor run. A new one is active as soon as it is saved. The star
+  is the home's (`automationsInNow`): a change of the home to save. Without the orders nothing of this is sent: a new
+  automation is a draft of this page.
+- **Undo and redo** of the top bar, Ctrl+Z and Ctrl+Y go through the changes of the automations while that page is open,
+  and only those: not the star, nor the rest of the home, whose undo is not wired yet.
 - **«Timers»** are the server's, whoever started them ([Timers](#timers)).
 - **«Home status»** is counted from Home Assistant's states ([Indicators](#indicators)).
 - **What nobody has said is «No data»** and `—`: the timers until the server lists them, the symbols outside the
@@ -907,7 +912,8 @@ in the Alerts block (`homemanager.raise_alert`), of 80 characters at most, in ev
 
 **Limits.** Between the reading and the writing of one save there are some milliseconds in which another editor could
 save the same automation: if that one was first, it is lost without asking (if it was last, it is a conflict). What is
-not saved is lost when the panel is closed: these have no drafts in the browser. Saving one that is running stops that
+not saved is lost when the panel is closed: these have no drafts in the browser. What another editor changes inside an
+open automation without changing its name shows when it is opened again, or as a conflict when it is saved. Saving one that is running stops that
 run, as in Home Assistant's own editor.
 
 ## Ids
@@ -1153,7 +1159,8 @@ What is wired today:
 | Saving the home, its drafts | the same |
 | Saving a design, its drafts | the same |
 | Sending orders | with `config: { saving: true, orders: true }`, which only the tests ask for |
-| Undo and redo | no: the screens keep their own |
+| Creating, editing and deleting automations | the same as the orders, and over `hass.callApi` |
+| Undo and redo | only of the automations, in their page; the other screens keep their own |
 | `joinHome` | by `panel-class.ts`, the same |
 
 ## Tests
@@ -1210,7 +1217,8 @@ refused, lost, cancelled, sent, failed and reloaded. `tests/model/hm-ui-automati
 asked of a real core in `tests/integration/test_automations.py`. Creating and editing them is in
 `tests/model/hm-ui-automation-edits.test.mjs`, over the API that `tests/integration/test_automation_config.py` asks of a
 real core. `tests/model/hm-ui-automation-draft.test.mjs` reads and writes every kind of trigger, condition and action the
-editor has (`tests/fixtures/automation-drafts.json`), which that same core stores as they are.
+editor has (`tests/fixtures/automation-drafts.json`), which that same core stores as they are. `tests/hm-ui/automation-editor.browser.spec.mjs` does it in Ajustes: creating, editing,
+conflicts, lost answers, undo and deleting test ones, over the stand-in server's file.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the

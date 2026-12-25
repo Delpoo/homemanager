@@ -8,7 +8,7 @@ import { demoWorld } from './demo-world.mjs';
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 const NOT_YET = 'Does not work yet';
 
-async function open(page, name, { lang = 'en', edit } = {}) {
+async function open(page, name, { lang = 'en', edit, config = { saving: true, orders: true } } = {}) {
   const world = demoWorld();
   edit?.(world);
   const errors = [];
@@ -16,7 +16,7 @@ async function open(page, name, { lang = 'en', edit } = {}) {
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/tests/browser/fixtures/hm-ui.html');
   await page.waitForFunction(() => window.hm?.ready);
-  await page.evaluate(o => window.hm.openReal(o), { world, version, lang, config: { saving: true, orders: true } });
+  await page.evaluate(o => window.hm.openReal(o), { world, version, lang, config });
   const root = page.locator('homemanager-test').first();
   await expect(root.locator('.u2 .usym')).toHaveCount(world.home.symbols.length);
   await page.evaluate(() => window.hm.api().tab('ajustes'));
@@ -44,9 +44,13 @@ const nothingDone = async (page, root, errors) => {
   expect(errors).toEqual([]);
 };
 
-test('an automation is a draft: not active, not run, and its conditions say what is known', async ({ page }) => {
+// with the orders it is really made: automation-editor.browser.spec.mjs
+test('without the orders an automation is a draft: not active, not run, and its conditions say what is known', async ({
+  page,
+}) => {
   await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
   const { root, at, says, errors } = await open(page, 'Automations', {
+    config: { saving: true },
     edit: world => {
       world.ha.states['sun.sun'] = { state: 'below_horizon', attributes: {} };
     },

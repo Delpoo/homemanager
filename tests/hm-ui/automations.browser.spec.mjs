@@ -189,9 +189,9 @@ test('Ajustes lists Home Assistant’s with their history and how they are writt
   await expect(night.locator('.tl-row .vchip')).toHaveText('A step failed');
   await night.getByRole('button', { name: 'How it is in Home Assistant' }).click();
   await expect(night.locator('pre')).toContainText(/at: .?23:00:00/);
-  // writing them is not here yet, and nothing says it is
+  // it is not in the file of Home Assistant's own editor, so it is not changed from here (automation-editor.browser.spec.mjs)
   await night.getByRole('button', { name: 'Delete automation' }).click();
-  await expect(toast).toContainText('Automations are not created or edited here yet');
+  await expect(toast).toContainText('It is edited in Home Assistant');
   await expect(at).toContainText('Automations · 2');
 
   // the star is the home's: a change to save, and there in Paneles
