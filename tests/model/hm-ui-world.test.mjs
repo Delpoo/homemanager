@@ -63,6 +63,9 @@ test('one sensor tells its own subscribers and the symbols that show it, and nob
   );
   const row = Object.values(model.readTable('hall-climate')).find(r => r.entity === 'sensor.hall_temperature');
   assert.equal(row.v, 31.5);
+  tell(ha => (ha.states['sensor.hall_temperature'].attributes.unit_of_measurement = '°F'));
+  const inF = Object.values(model.readTable('hall-climate')).find(r => r.entity === 'sensor.hall_temperature');
+  assert.equal(inF.u, '°F', 'in the unit Home Assistant gives it in, not the product’s');
   // one that no symbol shows, one that appears and one that leaves
   assert.deepEqual(
     tell(ha => (ha.states['sensor.loose'] = { state: '1', attributes: {} })),

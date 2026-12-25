@@ -67,6 +67,10 @@ test('the stretches follow this device’s calendar and end with the one now run
   assert.deepEqual([day.length, day[0].from, day[23]], [24, hour(14, 11), { from: hour(15, 10), to: hour(15, 11) }]);
   assert.deepEqual([week.length, week[0].from, week[6]], [7, hour(9, 0), { from: hour(15, 0), to: hour(16, 0) }]);
   assert.deepEqual([month.length, month[29].to], [30, hour(16, 0)]);
+  const fives = stretches('1h', NOW);
+  assert.equal(fives.length, 12, 'the last hour, by its five minutes');
+  assert.ok(fives.every((p, k) => p.to - p.from === 5 * 60_000 && (!k || p.from === fives[k - 1].to)));
+  assert.ok(fives.at(-1).from <= NOW && NOW < fives.at(-1).to);
   const halves = stretches('24h', NOW, 2);
   assert.deepEqual([halves.length, halves[1].to], [48, day[0].to]);
 });

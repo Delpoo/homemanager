@@ -71,8 +71,8 @@ function useRecords19(at) {
     const records = records19();
     if (!records) return NO_RECORD;
     if (!source) return { ...NO_RECORD, empty: emptyOf({}) };
-    if (screen !== at) return NO_RECORD;
-    const view = records.of(source.entity, source.attribute, span === 'today' ? '24h' : span);
+    if (typeof at === 'function' ? !at() : screen !== at) return NO_RECORD;
+    const view = records.of(source.entity, source.attribute, span === 'today' || span === '1h' ? '24h' : span);
     const parts = records.stretches(span, now, per);
     const measures = parts.map(p => records.measure(view.marks, p, now, source.read));
     const whole = records.measure(view.marks, { from: parts[0].from, to: now }, now, source.read);
