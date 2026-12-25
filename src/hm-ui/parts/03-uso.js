@@ -247,6 +247,20 @@ const orderSays = o =>
 
 const orderTip = o => [orderWhat(o), orderSays(o)].filter(Boolean).join(' · ');
 
+const orderSaid = o => [(homeModel().symbol(o.symbol) || {}).name, orderTip(o)].filter(Boolean).join(' · ');
+
+function useOrders19(at, say) {
+  const [, setBeat] = useState(0);
+  useEffect(() => {
+    const orders = orders19();
+    if (!orders) return undefined;
+    return orders.subscribe(o => {
+      setBeat(n => n + 1);
+      if (o && o.phase !== 'sending' && screen === at) say(o);
+    });
+  }, []);
+}
+
 const ORDER_LOOK = {
   sending: ['send', 'go'],
   waiting: ['clock', 'go'],
@@ -643,16 +657,7 @@ function Uso() {
   }, []);
 
   const act = (wish, what) => uSend(sel, wish, setToast, what);
-  const [, setBeat] = useState(0);
-  useEffect(() => {
-    const orders = orders19();
-    if (!orders) return undefined;
-    return orders.subscribe(o => {
-      setBeat(n => n + 1);
-      if (o && o.phase !== 'sending')
-        setToast([(homeModel().symbol(o.symbol) || {}).name, orderTip(o)].filter(Boolean).join(' · '));
-    });
-  }, []);
+  useOrders19('uso', o => setToast(orderSaid(o)));
   const holdTimer = useRef(null);
   const held = useRef(false);
   useEffect(() => {

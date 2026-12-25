@@ -161,7 +161,6 @@ test('the world never puts its home over the one here, nor touches what was edit
   model.updateSymbol('boiler', { name: 'Edited here' });
   model.select('boiler');
   model.setFicha('boiler', { palette: 'mine' });
-  model.setLive('boiler', { on: true });
   const home = model.home();
   heard();
   const theirs = copy(DEMO);
@@ -172,7 +171,6 @@ test('the world never puts its home over the one here, nor touches what was edit
   assert.equal(model.home(), home, 'the very same home');
   assert.equal(model.selected(), 'boiler');
   assert.equal(model.ficha('boiler').palette, 'mine', 'what the interface keeps of the Ficha too');
-  assert.deepEqual(model.live('boiler'), { on: true });
 });
 
 test('a design nobody edited here follows its control; an edited one stays, and rf:x never touches ir:x', () => {

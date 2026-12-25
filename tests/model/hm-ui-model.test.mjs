@@ -165,7 +165,7 @@ test('the empty world works: an empty home, no symbol, every call answers', () =
     assert.deepEqual(m.equipment(), []);
     assert.deepEqual(m.equipmentById('a'), { ...NO_EQUIPMENT });
     assert.deepEqual(m.design('@nobody').controls, []);
-    assert.deepEqual(m.live('nobody'), {});
+    assert.equal(m.liveValues('nobody'), null);
     assert.deepEqual(m.planSize(), { w: 1200, h: 800 });
     m.resetPanel('type:ac');
     m.resetPanel('now');
@@ -228,7 +228,6 @@ test('two symbols of the same type never share name, position, data, panel, stat
   m.setFicha(a, { name: 'Renamed', posX: 0.33, posY: 0.44, symStyle: 'retro', open: { look: true } });
   m.setFicha(a, st => ({ data: [...st.data, { ...st.data[0], id: 'extra', color: '#123456' }] }));
   m.setDesign(m.designKey(a), d => ({ canvas: { ...d.canvas, cols: 6 } }));
-  m.setLive(a, { on: false, mode: 'heat' });
   m.giveOwnPanel(a);
   m.setPanelBlocks(m.panelOf(a).ref, blocks => blocks.slice(0, 1));
   ok(m);
@@ -242,8 +241,6 @@ test('two symbols of the same type never share name, position, data, panel, stat
   assert.notEqual(m.designKey(a), m.designKey(b));
   assert.equal(m.design(m.designKey(a)).canvas.cols, 6);
   assert.equal(m.design(m.designKey(b)).canvas.cols, 4);
-  assert.deepEqual(m.live(b, { on: true }), { on: true });
-  assert.deepEqual(m.live(a), { on: false, mode: 'heat' });
   assert.equal(m.panelOf(b).ref, 'type:ac');
   assert.equal(m.panelOf(b).blocks.length, 3);
   assert.equal(m.panelOf(a).blocks.length, 1);
@@ -277,14 +274,13 @@ test('selection by id, and the test hook kind(k): the first symbol of the type',
   );
 });
 
-test('subscriptions by id: a symbol, a control, the panels, the live state', () => {
+test('subscriptions by id: a symbol, a control, the panels', () => {
   const m = model();
   const seen = [];
   const stop = m.subscribe(KEYS.symbol('lounge-ac'), () => seen.push('lounge-ac'));
   m.subscribe(KEYS.symbol('den-ac'), () => seen.push('den-ac'));
   m.subscribe(KEYS.control('ir:lounge-ac'), () => seen.push('control'));
   m.subscribe(KEYS.panels, () => seen.push('panels'));
-  m.subscribe(KEYS.live('lounge-ac'), () => seen.push('live'));
   m.subscribe(KEYS.home, () => seen.push('home'));
   m.setFicha('lounge-ac', { name: 'One' });
   assert.deepEqual(seen.splice(0).sort(), ['home', 'lounge-ac']);
@@ -294,8 +290,6 @@ test('subscriptions by id: a symbol, a control, the panels, the live state', () 
   assert.deepEqual(seen.splice(0).sort(), ['control', 'lounge-ac']);
   m.giveOwnPanel('den-ac');
   assert.deepEqual(seen.splice(0).sort(), ['den-ac', 'home', 'panels']);
-  m.setLive('lounge-ac', { on: true });
-  assert.deepEqual(seen.splice(0), ['live']);
   stop();
   m.setFicha('lounge-ac', { name: 'Two' });
   assert.deepEqual(seen.splice(0), ['home']);
@@ -808,16 +802,6 @@ test('«Que tenga su propio panel», «Usar en otro símbolo» and «Volver a co
   m.useOn('den-ac', 'type:ac');
   assert.ok(m.panel(`own:${own}`));
   ok(m, 'with an own panel no symbol uses');
-});
-
-test('the live state of each symbol (Uso’s state per type, Paneles’ single st) is per id', () => {
-  const m = model();
-  const init = { pos: 60, on: true };
-  assert.deepEqual(m.live('lounge-blind', init), init);
-  m.setLive('lounge-blind', { pos: 10 });
-  m.setLive('lounge-blind', s => ({ on: !s.on }));
-  assert.deepEqual(m.live('lounge-blind'), { pos: 10, on: false });
-  assert.deepEqual(m.live('office-shutter', init), init);
 });
 
 // —— Ids (BID and the mockup's random ids) ——————————————————————————————————————————————————

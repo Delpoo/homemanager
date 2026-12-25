@@ -557,4 +557,4 @@ export function homeWithPanels(
 }
 
 /** What the Panels screen (`parts/08-paneles.js`) uses of this module, by way of `panel(ref).screen`. */
-export const PANEL_SCREEN = { panelTemplate, newBlock, screenBlock, keepHidden, homeWithPanels } as const;
+export const PANEL_SCREEN = { panelTemplate, newBlock, screenBlock, docBlock, keepHidden, homeWithPanels } as const;

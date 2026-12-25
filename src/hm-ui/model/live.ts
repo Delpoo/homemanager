@@ -122,9 +122,21 @@ function watts(s: HaState | undefined): number | null {
   return v === null ? null : v * (WATTS.get(s!.attributes?.unit_of_measurement) ?? 1);
 }
 
+/** What is read of a symbol, and what is asked of it. */
+export type Device = Pick<HomeSymbol, 'type' | 'entities' | 'controls' | 'readings' | 'stateSource'>;
+
+/** An entity by itself, as a panel's switch or scene names it: a device of that entity alone. */
+export const entityDevice = (entity: string): Device => ({
+  type: 'custom',
+  entities: [entity],
+  controls: [],
+  readings: [],
+  stateSource: { entity, attribute: '', readingType: 'reported', sensor: '', threshold: 0 },
+});
+
 /** `sent`: what HomeManager's server assumes of the symbol, when it only sends. */
 export function liveValues(
-  symbol: HomeSymbol,
+  symbol: Device,
   states: Readonly<Record<string, HaState>>,
   sent?: Assumed | null,
 ): LiveValues {

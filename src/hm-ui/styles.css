@@ -9262,7 +9262,7 @@ div.ap-row {
   .u2 {
     flex-direction: column;
   }
-  .u2:not(.pan19) .toast {
+  .u2 .toast {
     position: fixed;
     bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     width: max-content;
@@ -10368,6 +10368,17 @@ div.ap-row {
   color: #9a5b0c;
 }
 
+.pan19 {
+  position: relative;
+}
+.pan19 > .toast {
+  left: calc(50% - 210px);
+}
+@media (max-width: 650px) {
+  .pan19 > .toast {
+    left: 50%;
+  }
+}
 .pan19 .pstage {
   display: flex;
   justify-content: center;
@@ -13712,6 +13723,22 @@ div.ap-row {
   width: 36px;
   height: 36px;
 }
+.pan19 :is(.pwr19.sm, .key20, .scut, .ctl19) {
+  position: relative;
+}
+.pan19 :is(.pwr19.sm, .key20, .scut, .ctl19) > .omark {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 2;
+}
+.pan19 .pwr19.sm > .omark {
+  top: -4px;
+  right: -4px;
+}
+.pan19 .hero-tx > .omark {
+  align-self: center;
+}
 .pan19 .ctlx22 {
   display: flex;
   flex-direction: column;
@@ -13746,15 +13773,6 @@ div.ap-row {
 .pan19 .aurun:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.pan19 .aurun.on {
-  background: var(--brand, #4f7a5a);
-  color: #ffffff;
-  opacity: 1;
-}
-.pan19 .au-prog {
-  color: var(--bink, #3f6b4e);
-  font-weight: 500;
 }
 .pan19 .tq-chips {
   display: grid;

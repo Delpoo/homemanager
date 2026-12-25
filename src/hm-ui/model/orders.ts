@@ -5,9 +5,9 @@
  * TypeScript, no DOM.
  */
 import { errorOf, pressMessage } from '../adapter/index.js';
-import type { LiveValues } from './live.js';
+import { entityDevice, type Device, type LiveValues } from './live.js';
 import type { HaState, HmModel } from './model.js';
-import { KEY_SERVICES, usableButtons, type ControlButton, type HomeSymbol } from './schema.js';
+import { KEY_SERVICES, TOGGLE_FUNCTIONS, TYPE_KEYS, resolveKey, usableButtons, type ControlButton } from './schema.js';
 import type { Send } from './session.js';
 
 /** What is asked. */
@@ -35,6 +35,14 @@ export interface Wish {
   press?: { control: string; buttons: readonly string[]; times?: number };
   /** The piece is Home Assistant's: this entity, never a button. */
   entity?: string;
+  /** For `service`: an action of the entity's own domain, and its values, as a panel's shortcut has them. */
+  service?: string;
+  data?: Readonly<Record<string, unknown>>;
+}
+
+/** A key of the symbol's type (TYPE_KEYS), as a panel's buttons and shortcuts name it. */
+export interface KeyWish {
+  key: string;
 }
 
 export type OrderPhase =
@@ -50,6 +58,7 @@ export type OrderPhase =
   | 'failed';
 
 export interface Order {
+  /** The symbol, or the entity that a panel names by itself. */
   symbol: string;
   phase: OrderPhase;
   /** Received, and something that reports this may still confirm it. Never for what only sends. */
@@ -137,8 +146,11 @@ const ALSO = new Map([
   ['coverPad.open', ['position.up']],
   ['coverPad.close', ['position.down']],
   ['swing', ['vane.swing']],
+  ['fanMode.auto', ['purMode.auto']],
   ['fanMode.night', ['purMode.sleep']],
-  ['fanMode.sleep', ['fanMode.night']],
+  ['fanMode.sleep', ['purMode.sleep', 'fanMode.night']],
+  ['fanMode.manual', ['purMode.manual']],
+  ['fanMode.favorite', ['purMode.manual']],
 ]);
 /** The words an entity may use for an option. */
 const WORDS = new Map([
@@ -148,6 +160,7 @@ const WORDS = new Map([
   ['night', ['sleep', 'silent']],
   ['sleep', ['night', 'silent']],
   ['manual', ['favorite']],
+  ['favorite', ['manual']],
 ]);
 const PADS = new Map([
   ['open', 'open_cover'],
@@ -182,11 +195,58 @@ export interface Around {
   from?: number | null;
 }
 
+/** What a function that turns something on and off finds it at. */
+const FLIPS = new Map<string, (live: Live) => boolean | null>([
+  ['power', L => L.on ?? L.assumed?.on ?? null],
+  ['lightOn', L => L.light],
+  ['clean', L => L.cleaning],
+  ['mute', L => L.mute],
+  ['swing', L => L.swing],
+]);
+/** The parts of a function that say on or off outright. */
+const SAID = new Map([
+  ['on', true],
+  ['off', false],
+  ['start', true],
+  ['pause', false],
+]);
+
+/**
+ * What a key asks for, sent with the button or the action that the interface offers it for (resolveKey): what its
+ * first function means. Null: the symbol has no such key.
+ */
+export function keyWish(symbol: Device, key: string, { live, buttonsOf }: Around): Wish | null {
+  const way = resolveKey(symbol, key, buttonsOf);
+  if (!way) return null;
+  const serves = TYPE_KEYS[symbol.type][key];
+  const own = 'control' in way ? usableButtons(symbol, buttonsOf(way.control) ?? []) : [];
+  const has = (fn: string) => own.some(b => b.fn === fn);
+  const button = 'control' in way ? serves.find(f => own.some(b => b.id === way.button && b.fn === f))! : '';
+  const route = 'control' in way ? { press: { control: way.control, buttons: [way.button] } } : { entity: way.entity };
+  const [fn, part = ''] = serves[0].split('.', 2);
+  if (part === 'up' || part === 'down') return { fn, by: part === 'up' ? 1 : -1, ...route };
+  if (SAID.has(part)) return { fn, to: SAID.get(part), ...route };
+  if (fn === 'speed') {
+    // a remote has as many levels as its last one
+    const levels = own.flatMap(b => (b.fn.startsWith('speed.') ? [Number(b.fn.slice(6))] : []));
+    const of = { fanSpeed6: 6, fanSpeed5: 5 }[button.split('.')[0]] ?? Math.max(...levels.filter(Number.isFinite), 1);
+    return { fn, to: Number(part), of, ...route };
+  }
+  if (part) return { fn, to: part, ...route };
+  const at = FLIPS.get(fn)?.(live);
+  if (at === undefined) return { fn, ...route };
+  // Home Assistant's own action starts a robot whatever it is doing
+  if (!button && fn === 'clean') return { fn, to: true, ...route };
+  const both = !button || TOGGLE_FUNCTIONS.includes(button) || has(`${fn}.off`);
+  if (at !== null && both) return { fn, to: !at, ...(button ? {} : route) };
+  return { fn, ...(!button || TOGGLE_FUNCTIONS.includes(button) ? {} : { to: true }), ...route };
+}
+
 /**
  * How a wish is sent: a button of the symbol's controls, else an action of its entities (docs/app-schema.md, «Keys»),
  * and what would confirm it. Or why it cannot be.
  */
-export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan | Refusal {
+export function planOrder(symbol: Device, asked: Wish, around: Around): Plan | Refusal {
   const { live, states, buttonsOf } = around;
   const wish = wholeWish(symbol, asked, live);
   if (typeof wish === 'string') return wish;
@@ -249,6 +309,7 @@ export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan
       'power',
       source.readingType === 'reported' ? source.entity : source.readingType === 'measured' ? source.sensor : '',
     ],
+    ['service', source.entity],
     ...['temp', 'acMode', 'acFan', 'swing', 'eco', 'sleep', 'turbo'].map((f): [string, string] => [f, of('climate')]),
     ...['bright', 'ct', 'scene', 'lightOn'].map((f): [string, string] => [f, of('light')]),
     ...['coverPad', 'position', 'tilt'].map((f): [string, string] => [f, of('cover')]),
@@ -288,10 +349,11 @@ export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan
   /** What says that it was done, whichever way it was sent. `exact`: an entity was given the level itself. */
   const met = (exact: number | null): Met | null => {
     if (fn === 'speed' && typeof to === 'number') {
-      // one of so many levels, which the entity rounds to its own ones
-      const levels = wish.of || 100;
-      const close = near('speed', (100 * to) / levels, Math.max(1, (number(of('fan'), 'percentage_step') ?? 0) / 2));
-      return L => close(L) || (!!L.speed && Math.ceil((L.speed / 100) * levels) === to);
+      // one of so many levels, which the entity takes up to its own next one
+      const share = (100 * to) / (wish.of || 100);
+      const own = number(of('fan'), 'percentage_step') || share;
+      const [asked, taken] = [share, Math.min(100, Math.ceil(share / own - 0.02) * own)].map(v => near('speed', v, 1));
+      return L => asked(L) || taken(L);
     }
     const aim = exact ?? (typeof to === 'number' ? to : null);
     if (field && aim !== null)
@@ -305,6 +367,12 @@ export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan
     switch (fn) {
       case 'power':
         return to === undefined ? null : is('on', to);
+      case 'service': {
+        // a scene or a button is neither on nor off, and on says nothing of the values it was turned on with
+        const plain = live.on !== null && !Object.keys(wish.data ?? {}).length;
+        const turned = { turn_on: true, turn_off: false }[wish.service ?? ''];
+        return plain && turned !== undefined ? is('on', turned) : null;
+      }
       case 'lightOn':
         return to === undefined ? null : is('light', to);
       case 'clean':
@@ -387,6 +455,10 @@ export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan
         Object.hasOwn(KEY_SERVICES[key], domain(entity)) ? KEY_SERVICES[key][domain(entity)] : '';
       const service = !own('power') ? '' : to === undefined ? own('power') : to ? 'turn_on' : own('off');
       return service ? plan(call(entity, service), met(null)) : 'no_way';
+    }
+    case 'service': {
+      const entity = symbol.entities[0] ?? '';
+      return entity && wish.service ? plan(call(entity, wish.service, { ...wish.data }), met(null)) : 'no_way';
     }
     case 'temp':
       if (!climate) return 'no_way';
@@ -510,7 +582,7 @@ export function planOrder(symbol: HomeSymbol, asked: Wish, around: Around): Plan
 }
 
 /** The on/off of a type that has none of its own: a robot cleans or goes to its base, a cover opens or closes. */
-function wholeWish(symbol: HomeSymbol, wish: Wish, live: Live): Wish | Refusal {
+function wholeWish(symbol: Device, wish: Wish, live: Live): Wish | Refusal {
   if (wish.fn !== 'power' || !['robot', 'cover'].includes(symbol.type)) return wish;
   const on = typeof wish.to === 'boolean' ? !wish.to : symbol.type === 'robot' ? live.cleaning : live.on;
   if (on === null) return 'unknown_value';
@@ -520,10 +592,11 @@ function wholeWish(symbol: HomeSymbol, wish: Wish, live: Live): Wish | Refusal {
 
 export interface Orders {
   /**
-   * Sends a wish once. Null: it is on its way (`of` and `subscribe` say what becomes of it). Else why nothing was sent.
-   * While an order of the symbol is on its way, the same one is not sent again, and one for another function is `busy`.
+   * Sends a wish once, to a symbol or to an entity by its id (`switch.x`). Null: it is on its way (`of` and `subscribe`
+   * say what becomes of it). Else why nothing was sent. While an order of the symbol is on its way, the same one is not
+   * sent again, and one for another function is `busy`.
    */
-  send(symbol: string, wish: Wish, by?: { what?: string; from?: string }): Refusal | null;
+  send(symbol: string, wish: Wish | KeyWish, by?: { what?: string; from?: string }): Refusal | null;
   /** The symbol's last order, while it is told; null, none. */
   of(symbol: string): Order | null;
   /** Hears each change of an order. Null: one is no longer told. */
@@ -612,20 +685,21 @@ export function createOrders({ model, send, online = () => true, later = timer }
   };
 
   return {
-    send: (id, wish, { what = '', from = '' } = {}) => {
-      const symbol = model.symbol(id);
+    send: (id, asked, { what = '', from = '' } = {}) => {
       const live = model.liveValues(id);
-      if (!symbol || !live) return 'no_way';
+      if (!live) return 'no_way';
+      const symbol = model.symbol(id) ?? entityDevice(id);
       if (!online()) return 'offline';
+      const { states, controls } = model.ha();
+      const around = { live, states, buttonsOf: (control: string) => controls?.[control]?.buttons };
+      const wish = 'key' in asked ? keyWish(symbol, asked.key, around) : asked;
+      if (!wish) return 'no_way';
       const fn = SAME_FN.get(wish.fn) ?? wish.fn;
       const was = running.get(id);
       const sending = was?.order.phase === 'sending';
       if (sending && was.fn !== fn) return 'busy';
-      const { states, controls } = model.ha();
       const plan = planOrder(symbol, wish, {
-        live,
-        states,
-        buttonsOf: control => controls?.[control]?.buttons,
+        ...around,
         from: was && was.fn === fn && (sending || was.order.waiting) ? was.plan.goal : null,
       });
       if (typeof plan === 'string') return plan;
