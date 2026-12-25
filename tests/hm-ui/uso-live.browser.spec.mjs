@@ -512,10 +512,11 @@ test('«Mute 1 h» shows what the server answers: nothing before it, and until t
   await page.clock.fastForward(2500);
   await expect(muted).toHaveText(`Until ${at}`);
 
-  // a minute before the hour is over, and after it
-  await page.clock.fastForward('58:00');
+  // a minute before the hour is over, and after it; the clock is stopped first: one that runs while it jumps can go back
+  const over = await page.evaluate(() => Date.parse(window.hm.server.silenced['rule:door-open']));
+  await page.clock.pauseAt(over - 60_000);
   await expect(muted).toHaveCount(1);
-  await page.clock.fastForward('02:00');
+  await page.clock.runFor('02:00');
   await expect(mute).toBeEnabled();
   await expect(muted).toHaveCount(0);
   expect((await asked()).length).toBe(1);
