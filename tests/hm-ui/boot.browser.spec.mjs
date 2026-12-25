@@ -481,9 +481,7 @@ test('a symbol, its Ficha, Back and «Back to Now» walk back to the first scree
   await expect.poll(() => page.url()).toBe(at);
 });
 
-test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
-  page,
-}) => {
+async function backClosesWhatOpened(page) {
   await openPanel(page);
   const at = page.url();
   const state = sel =>
@@ -493,7 +491,8 @@ test('Back closes what a button opened before the screen: the layers, a colour p
         screen: window.hm.api().screen(),
         depth: window.hm.api().navDepth(),
         hash: location.hash,
-        open: t?.getAttribute('aria-expanded') === 'true',
+        // the panel says its new screen before it draws it: a button that is not there yet is not a closed one
+        open: t ? t.getAttribute('aria-expanded') === 'true' : 'not drawn',
       };
     }, sel);
   const press = sel =>
@@ -520,6 +519,7 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   // with a screen behind: the picker, then the screen
   await page.evaluate(() => window.hm.api().tab('uso'));
   await page.evaluate(() => window.hm.root().querySelector('#top-edit').click());
+  await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 1, hash: '#hm/ficha', open: false });
   await press('.cbtn');
   await expect.poll(() => state('.cbtn')).toEqual({ screen: 'ficha', depth: 2, hash: '#hm/ficha', open: true });
   await page.goBack();
@@ -532,6 +532,25 @@ test('Back closes what a button opened before the screen: the layers, a colour p
   await page.goBack();
   await expect.poll(() => state('.cbtn')).toMatchObject({ screen: 'uso', depth: 0, hash: '' });
   await expect.poll(() => page.url()).toBe(at);
+}
+
+test('Back closes what a button opened before the screen: the layers, a colour picker, help, a picker', async ({
+  page,
+}) => {
+  await backClosesWhatOpened(page);
+});
+
+test('Back closes what a button opened before the screen, also when each screen is drawn late', async ({ page }) => {
+  // React draws through setImmediate where there is one: here it comes late, as on a busy device
+  await page.addInitScript(() => {
+    window.late = 0;
+    window.setImmediate = draw => {
+      window.late++;
+      return setTimeout(draw, 60);
+    };
+  });
+  await backClosesWhatOpened(page);
+  expect(await page.evaluate(() => window.late)).toBeGreaterThan(0);
 });
 
 test('Back closes a view with its own ‹ or × before the screen, also on the first screen', async ({ page }) => {
@@ -1158,6 +1177,16 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
   await openPanel(page);
   await page.evaluate(() => document.documentElement.style.setProperty('--bar', '200px'));
   await page.evaluate(() => window.hm.api().tab('ficha'));
+  await expect.poll(() => page.evaluate(() => !!window.hm.screen().querySelector('.f2 .cbtn'))).toBe(true);
+  // a screen gets its scroll back in the frame after it is drawn (watchScroll23): a tap before that is on a Ficha that
+  // is about to move, and takes the popover out of the window
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // an open popover is an entry of the page's history, and closing it goes back one: the browser does that later, so
+  // the next tap waits until the page is on the entry of what is open
+  const followed = what =>
+    expect
+      .poll(() => page.evaluate(() => (history.state?.hmDepth ?? 0) - window.hm.api().navDepth()), what + ': history')
+      .toBe(0);
   // a spot of the panel where a tap only closes: nothing there to press, and away from what is open
   const calm = away =>
     page.evaluate(away => {
@@ -1189,16 +1218,23 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
     if (opener === '#tedit-chg') {
       // the list of changes needs one: a choice in the Ficha's list
       await page.evaluate(() => window.hm.root().querySelector('.dd22 > .dd-cur').click());
+      await followed('the list open');
       await page.evaluate(() => window.hm.root().querySelector('.dd22.open .dd-row:not(.on)').click());
       await expect.poll(() => page.evaluate(() => !window.hm.root().querySelector('#tedit-chg').hidden)).toBe(true);
+      await followed('the list closed');
     }
     await press();
     await expect.poll(shown, opener).toBe(true);
+    await followed(opener);
     if (inside) {
       const r = await page.evaluate(sel => {
-        const b = window.hm.root().querySelector(sel).getBoundingClientRect();
-        return { x: b.left + 4, y: b.top + 4 };
+        const e = window.hm.root().querySelector(sel);
+        const b = e.getBoundingClientRect();
+        const x = b.left + 4;
+        const y = b.top + 4;
+        return { x, y, hit: e.contains(window.hm.root().elementFromPoint(x, y)) };
       }, inside);
+      expect(r.hit, opener + ': the tap is inside').toBe(true);
       await page.mouse.click(r.x, r.y);
       expect(await shown(), opener + ' inside').toBe(true);
     }
@@ -1206,10 +1242,13 @@ test('every popover that closes on a tap outside does so in the panel and on Hom
     expect(spot, opener).not.toBeNull();
     await page.mouse.click(spot.x, spot.y);
     await expect.poll(shown, opener + ' in the panel').toBe(false);
+    await followed(opener + ' closed in the panel');
     await press();
     await expect.poll(shown, opener).toBe(true);
+    await followed(opener);
     await page.mouse.click(100, 400);
     await expect.poll(shown, opener + ' on HA’s bar').toBe(false);
+    await followed(opener + ' closed on HA’s bar');
   }
 });
 

@@ -214,7 +214,9 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   // interface starts on its first screen: the page first goes back to that screen's entry, so each Back is one step.
   let landing = depthOf(page.state as HistoryState) ?? 0;
   function syncNav(): void {
-    if (!api || landing) return;
+    // The page goes back later than it is asked to: an entry added before it lands would be left behind, and the next
+    // step back would leave the panel. The count waits, and onPop makes it once the page has landed.
+    if (!api || landing || skip) return;
     const want = api.navDepth();
     while (depth < want) {
       depth++;
@@ -248,6 +250,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     }
     if (skip) {
       skip--;
+      syncSoon();
       return;
     }
     const st = e.state as HistoryState;
