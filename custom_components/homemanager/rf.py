@@ -42,8 +42,10 @@ from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
+from .control_design import replaced_design
 from .control_revision import NOT_SENT, ControlConflict, check, stamp
 from .model import ModelError
+from .piece_look import wanted_ids
 from .rf_codec import decode, is_static, summarize
 from .rf_model import (DEFAULTS, ID, MAX_REMOTES, PRESS, SIGNAL_PRESSED, Library, Pressed, Remote, fingerprint, migrate_remote_v1,
                        validate_layout)
@@ -507,6 +509,16 @@ class RfManager:
 
         await self._commit(change)
         return self.library.get(remote_id).public()
+
+    async def async_put_design(self, remote_id: str, design: dict[str, Any] | None, expected: Any = NOT_SENT) -> str | None:
+        """The new interface's design of a remote (control_design.py); null takes it away. Answers the revision."""
+        def change() -> None:
+            self._check(remote_id, expected)
+            remote = self.library.get(remote_id)
+            remote.design = replaced_design(remote.design, design, set(remote.buttons) | wanted_ids(remote.layout))
+
+        await self._commit(change)
+        return self.library.get(remote_id).updated_at
 
     # Sending ------------------------------------------------------------
 

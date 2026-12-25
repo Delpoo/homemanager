@@ -109,7 +109,7 @@ export function toControls(answer: unknown): Record<string, WorldControl> {
         .filter(p => p.type !== 'canvas')
         .map(p => text(p.id)),
       // Only when the list brings it (null: the control has none of its own); HomeManager's does not yet
-      // (docs/hm-ui-model.md, «What the server cannot hold»).
+      // (docs/hm-ui-model.md, «What the server holds of a design»).
       ...(c.design === undefined ? {} : { design: c.design as WorldControl['design'] }),
       // A save of the control sends it back as `expected_updated_at` (docs/app-home.md).
       updatedAt: text(c.updated_at) || null,

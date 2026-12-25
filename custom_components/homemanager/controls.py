@@ -30,6 +30,9 @@ a Home Assistant control has none: it is made of Home Assistant entities already
 (`remotes/resend`) sends a state again button by button with a pause (`async_resend_buttons`), or through the
 `climate.*` actions of a Home Assistant climate (`async_resend_climate`); a full-state air sends it as one
 signal (absolute_remotes.py).
+
+`async_put_design` saves the design the new interface's Editor draws for any control (`remotes/control/design/save`,
+control_design.py); the list gives it as `design`, null while there is none.
 """
 
 from __future__ import annotations
@@ -52,6 +55,7 @@ from homeassistant.helpers import floor_registry as fr, label_registry as lr
 
 from .app_validation import RF_ROLE_FUNCTIONS
 from .const import DOMAIN
+from .control_design import replaced_design, shown_design
 from .control_revision import NOT_SENT, check, stamp, stored
 from .errors import ModelError
 from .absolute_remotes import resend_options, signal_seconds
@@ -218,6 +222,7 @@ def _checked(control_id: str, raw: Any) -> dict[str, Any]:
         "description": _optional_text(raw.get("description"), "description", MAX_DESCRIPTION),
         "buttons": checked,
         "layout": validate_layout(raw.get("layout"), set(checked)),
+        **({"design": raw["design"]} if raw.get("design") is not None else {}),
         "updated_at": stored(raw.get("updated_at")),
     }
 
@@ -350,6 +355,10 @@ class HmControls:
         return [cls._row(item["id"], item["name"], item.get("icon"), item.get("fn"), False)
                 for item in (canvas or {}).get("wanted", []) if item["id"] not in learned]
 
+    @staticmethod
+    def _design(stored: Any, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+        return shown_design(stored, {row["id"] for row in rows})
+
     def _part_buttons(self, source: str, remote: Remote | IrRemote,
                       has_signal: Callable[[Any], bool] = lambda button: True) -> list[dict[str, Any]]:
         """The buttons of a learned remote: a loose button once, with its own function; a button with roles once
@@ -381,22 +390,23 @@ class HmControls:
             remote = self._rf.library.remotes.get(remote_id)
             if remote is None:
                 return None
-            buttons = self._rf_buttons(remote)
+            buttons = [*self._rf_buttons(remote), *self._wanted(remote.layout, set(remote.buttons))]
             return {"id": key, "how": "learn", "signal": "rf", "remote_id": remote_id, "name": remote.name,
                     "icon": remote.icon, "description": remote.description,
-                    "buttons": [*buttons, *self._wanted(remote.layout, set(remote.buttons))],
-                    "layout": deepcopy(remote.layout), "emitter": self._rf_name(remote.transmitter),
+                    "buttons": buttons, "layout": deepcopy(remote.layout), "design": self._design(remote.design, buttons),
+                    "emitter": self._rf_name(remote.transmitter),
                     "updated_at": remote.updated_at}
         try:
             remote = self._library.ir_remote(remote_id)
         except ModelError:
             return None
         # A signal whose carrier is still unknown cannot be sent yet (ir_proxy: `ir_carrier_unknown`).
-        buttons = self._part_buttons("ir", remote, lambda button: button.signal.carrier_hz is not None)
+        buttons = [*self._part_buttons("ir", remote, lambda button: button.signal.carrier_hz is not None),
+                   *self._wanted(remote.layout, set(remote.buttons))]
         return {"id": key, "how": "learn", "signal": "ir", "remote_id": remote_id, "name": remote.name,
                 "icon": remote.icon, "description": remote.description,
-                "buttons": [*buttons, *self._wanted(remote.layout, set(remote.buttons))],
-                "layout": deepcopy(remote.layout), "emitter": self._ir_name(remote.emitter),
+                "buttons": buttons, "layout": deepcopy(remote.layout),
+                "design": self._design(self._library.ir_design(remote_id), buttons), "emitter": self._ir_name(remote.emitter),
                 "updated_at": self._library.ir_updated_at(remote_id)}
 
     def _own(self, ident: str, record: dict[str, Any], commands: bool = False) -> dict[str, Any] | None:
@@ -411,7 +421,7 @@ class HmControls:
             buttons.append(row)
         return {"id": key, "how": record["how"], "signal": None, "remote_id": None, "name": record["name"],
                 "icon": record["icon"], "description": record["description"], "buttons": buttons,
-                "layout": deepcopy(record["layout"]), "emitter": None, "updated_at": record["updated_at"]}
+                "layout": deepcopy(record["layout"]), "design": self._design(record.get("design"), buttons), "emitter": None, "updated_at": record["updated_at"]}
 
     def controls(self) -> list[dict[str, Any]]:
         """Every control, for readers: names, buttons (with or without a signal), design, the emitter's
@@ -750,6 +760,30 @@ class HmControls:
                                                      "control is made of Home Assistant entities already")
         return self.control(control_id)
 
+    async def async_put_design(self, control_id: str, design: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
+        """The design of any control for the new interface (control_design.py), beside its `layout`; null takes it away.
+        Answers the `updated_at` of this same save."""
+        source, ident = split_key(control_id)
+        if source == "hm":
+            async with self.lock:
+                previous = self._data["controls"].get(ident)
+                if previous is None or previous["how"] != "learn":
+                    self._check(control_id, expected)
+                    previous = self._record_of(ident)
+                    record = {key: value for key, value in previous.items() if key != "design"}
+                    design = replaced_design(previous.get("design"), design, set(record["buttons"]))
+                    if design is not None:
+                        record["design"] = design
+                    if _content(previous) != _content(record):
+                        record["updated_at"] = stamp(previous["updated_at"])
+                    await self._save({**self._data["controls"], ident: record})
+                    return {"updated_at": record["updated_at"]}
+                source, ident = previous["source"], previous["remote_id"]
+        # A learned control is its remote's, which looks at the revision in its own turn: one being written now may
+        # still fail, and then it never was.
+        manager = self._rf if source == "rf" else self._ir
+        return {"updated_at": await manager.async_put_design(ident, design, expected)}
+
     async def async_learn(self, owner: object, control_id: str, button_id: str, ir: dict[str, Any] | None,
                           rf: dict[str, Any] | None, expected: Any = NOT_SENT) -> dict[str, Any]:
         """The first learned button of a control without signals: the control becomes IR or RF, keeps its
@@ -768,7 +802,8 @@ class HmControls:
             if (button := record["buttons"].get(button_id)) is None:
                 raise ModelError("button_not_found", "unknown button")
             base = {"name": record["name"], "icon": record["icon"], "description": record["description"],
-                    "layout": learned_layout(record["layout"], record["buttons"], button_id)}
+                    "layout": learned_layout(record["layout"], record["buttons"], button_id),
+                    **({"design": record["design"]} if "design" in record else {})}
             learned = {"name": button["name"], "icon": button["icon"], **({"fn": button["fn"]} if button.get("fn") else {})}
             if ir is not None:
                 remote_id = ident if ident not in self._library.ir_ids_taken() else slug(ident, self._library.ir_ids_taken())

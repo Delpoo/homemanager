@@ -77,16 +77,28 @@ Enviar `expected_updated_at: null` significa «lo leí sin `updated_at`». Sólo
 
 | Comando | Permiso | Resultado |
 | --- | --- | --- |
-| `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones (`{id, name, icon, fn, part, part_kind, part_entity, has_signal}`, abajo), diseño, nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
+| `homemanager/remotes/controls` | Administrador o lector seleccionado | `{controls}`: nombre, icono, botones (`{id, name, icon, fn, part, part_kind, part_entity, has_signal}`, abajo), diseño de las pantallas anteriores (`layout`) y de la interfaz nueva (`design`, `null` si no tiene), nombre del emisor y `updated_at`. Sin códigos, señales, acciones ni ajustes |
 | `homemanager/remotes/controls/subscribe` | Administrador o lector seleccionado | Evento `{}` cada vez que cambia un control o la entidad de una parte RF (al crearse o al cambiar de id). Deja de avisar a quien deja de ser lector |
 | `homemanager/remotes/press` `{control_id, button_id}` | Administrador o lector seleccionado | `{result: "sent", via: "rf" \| "ir" \| "ha", emitter}`. Un botón sin señal responde `no_signal` |
 | `homemanager/remotes/control/get` `{control_id}` | **Administrador** | El control con la acción, el objetivo y los datos de cada botón |
 | `homemanager/remotes/control/save` `{control_id?, control, expected_updated_at?}` | **Administrador** | Crea (sin `control_id`) o cambia un control `ha` o `none` |
 | `homemanager/remotes/control/delete` `{control_id, expected_updated_at?}` | **Administrador** | Borra un control `ha` o `none`. Su identificador no se reutiliza |
 | `homemanager/remotes/control/learn` `{control_id, button_id, ir \| rf, expected_updated_at?}` | **Administrador** | Primer botón aprendido de un control `none`, con una captura de `remotes/ir/capture` o `rf/capture` |
+| `homemanager/remotes/control/design/save` `{control_id, design, expected_updated_at, app_version}` | **Administrador** | Guarda el diseño que dibuja el Editor de la interfaz nueva, igual para `rf:`, `ir:` y `hm:`; `design: null` lo quita. Responde `{updated_at}`. No toca el `layout` ([abajo](#diseño-de-la-interfaz-nueva)) |
 | `homemanager/remotes/absolute/send` `{control_id, command, fields?}` | Administrador o lector seleccionado | Aire de estado completo: `send`, `run-program`, `resend`, `preset` o `powerful`. Responde como `absolute/state` |
 | `homemanager/remotes/absolute/state` | Administrador o lector seleccionado | `{controls}`: estado, programas, diseño, nombre del emisor y `updated_at`. Sin señales ni configuración |
 | `homemanager/remotes/absolute/state/subscribe` | Administrador o lector seleccionado | El mismo `{controls}` al suscribirse y después de cada cambio |
+
+### Diseño de la interfaz nueva
+
+`design` es `{controls: [pieza…], canvas: {…}, tmpl}`, tal como lo edita la interfaz (`control_design.py`). Se guarda junto al control y lo acompaña: al cambiarle el nombre, al duplicarlo y al aprender el primer botón de un control `none`.
+
+- **Lo que se comprueba:** hasta 64 piezas y 64 KB. Cada pieza lleva un `id` propio (minúsculas, dígitos, `-` o `_`) y una función (`fn`). Los botones que nombra por id (`buttons`, `holdButton` y los pasos de `sequence`) son del control o `""`, un lugar vacío. Si algo no cumple, responde `invalid_design` y no se guarda nada. Lo demás se guarda como llegó, también lo que esta versión no conoce.
+- **Los `cmds` no se comprueban:** son nombres, también de botones que todavía no se aprendieron.
+- **Un botón borrado** aparece en la lista como `""` donde el diseño lo nombraba.
+- **`expected_updated_at` es obligatorio,** a diferencia de los comandos anteriores: nadie guarda sobre un diseño que no leyó. Un diseño nunca vuelve a crear un control borrado.
+- **`app_version`** es la versión con la que se construyó el panel, como al guardar una casa. Otra versión responde `version_mismatch`.
+- **Un diseño guardado que esta versión no puede leer** aparece como `null` y se conserva. Guardar otro encima responde `design_unreadable`; sólo `design: null` lo quita.
 
 ### Función de cada botón
 

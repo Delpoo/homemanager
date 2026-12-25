@@ -246,6 +246,17 @@ class IrManager:
 
         return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR parts"))
 
+    async def async_put_design(self, remote_id: str, design: dict[str, Any] | None, expected: Any = NOT_SENT) -> str | None:
+        """The new interface's design of an IR remote (remotes.py `async_put_ir_design`). Answers the revision."""
+        async def commit() -> str | None:
+            async with self._save_lock:
+                if self._hass.is_stopping:
+                    raise ModelError("ir_save_failed", "Home Assistant is shutting down")
+                await self._library.async_put_ir_design(remote_id, design, expected)
+                return self._library.ir_updated_at(remote_id)
+
+        return await asyncio.shield(self._hass.async_create_task(commit(), "HomeManager IR design"))
+
     async def async_duplicate(self, remote_id: str, name: str, emitter: str | None) -> dict[str, Any]:
         async def commit() -> dict[str, Any]:
             async with self._save_lock:

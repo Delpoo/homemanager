@@ -75,7 +75,7 @@ before revisions existed.
 - **Which writes take it:** `rf/remote/save`, `rf/remote/delete`, `rf/button/save`, `rf/button/delete`, `rf/parts/save`,
   `rf/layout/save`, `remotes/ir/remote/edit`, `remotes/ir/button/edit` (a `null` change deletes),
   `remotes/control/save`, `remotes/control/delete`, `remotes/control/learn`, `remotes/control/parts/save` and
-  `remotes/absolute`.
+  `remotes/absolute`. `remotes/control/design/save` requires it.
 - **What it answers:** the new `updated_at`, except when the control was deleted. It is the one of that same write,
   never a later one.
 - **Changed in between:** `revision_conflict`, message `updated_at:<the stored one>`, and nothing is stored.
@@ -94,7 +94,7 @@ before revisions existed.
 - **The settings of how a control sends** (`remotes/send_settings/save`) have no revision. Two saves at once are both
   kept, field by field; the last one wins only where both changed the same field.
 
-Tests: `tests/integration/test_controls_at_once.py`.
+Tests: `tests/integration/test_controls_at_once.py` and, for the designs, `test_control_design.py`.
 
 ## Moving a portable symbol
 

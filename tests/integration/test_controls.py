@@ -33,7 +33,7 @@ SIGNAL = {"carrier_hz": 38_000, "carrier_source": "known", "timings_us": list(TI
 CANVAS = {"id": "canvas", "type": "canvas", "x": 0, "y": 0, "w": 4, "h": 4, "buttons": [], "label": None, "icon": None,
           "wanted": [{"id": "mute", "name": "Mute", "fn": "mute"}]}
 UNKNOWN_CARRIER = {"carrier_hz": None, "carrier_source": "unknown", "timings_us": list(TIMINGS)}
-LIST_KEYS = {"id", "how", "signal", "remote_id", "name", "icon", "description", "buttons", "layout", "emitter", "updated_at"}
+LIST_KEYS = {"id", "how", "signal", "remote_id", "name", "icon", "description", "buttons", "layout", "design", "emitter", "updated_at"}
 DEVICES = {"receivers": [{"id": RX, "name": "Demo receiver"}], "emitters": [{"id": TX, "name": "Demo emitter"}]}
 
 
@@ -204,7 +204,9 @@ async def test_new_commands_follow_the_one_rule_with_three_users(hass, world, mo
     writes = [("homemanager/remotes/control/get", {"control_id": "hm:template"}),
               ("homemanager/remotes/control/save", {"control": {"name": "Other", "how": "none"}}),
               ("homemanager/remotes/control/delete", {"control_id": "hm:template"}),
-              ("homemanager/remotes/control/learn", {"control_id": "hm:template", "button_id": "power", "rf": {"candidate_id": "x"}})]
+              ("homemanager/remotes/control/learn", {"control_id": "hm:template", "button_id": "power", "rf": {"candidate_id": "x"}}),
+              ("homemanager/remotes/control/design/save", {"control_id": "hm:template", "design": None, "expected_updated_at": None,
+                                                           "app_version": "x"})]
     sent = len(world["rf_sent"])
     for message_type, fields in reads + writes:
         refused = await _call(outsider, message_type, **fields)

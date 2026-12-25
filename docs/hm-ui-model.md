@@ -553,48 +553,27 @@ one (v6-14). The model keeps one design per control id:
   `startingDesign(key)`: the template of a control with no design of its own. `replaceDesign(key, design)`: another
   version in its place, as `replaceHome` is for the home.
 
-The world can give a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
-did not say. The adapter leaves it missing: the server has nowhere to keep one yet. How it is saved is in
-[Saving a control's design](#saving-a-controls-design).
+The world gives a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
+did not say (an older server). How it is saved is in [Saving a control's design](#saving-a-controls-design).
 
-### What the server cannot hold
+### What the server holds of a design
 
-A control's stored `layout` (`rf_model.py` `validate_layout`, `piece_look.py`) cannot hold the interface's design
-(`ControlDesign`), so there is no conversion between them and no design is saved. Every piece of the 18 template designs
-and one of each of the 70 functions (248 pieces) was given to `validate_layout` as the closest piece it has.
+Each stored control (`rf:`, `ir:`, `hm:`) has a `design` beside its `layout`, which stays as it is for the screens that
+use it. `homemanager/remotes/control/design/save` saves it and the list of controls gives it, null while there is none
+([remotes.md](remotes.md#diseño-de-la-interfaz-nueva), `control_design.py`).
 
-**Dropped without an error.** `validate_layout` keeps the fields it knows and says nothing about the rest, so a design
-saved there would look saved:
+- **As it is edited here:** `{ controls, canvas, tmpl }` (`MockDesign`), without which piece is open. A field the server
+  does not know is kept, never dropped.
+- **What it checks:** the size, the ids of the pieces, and that every button named by id is one of the control's or `''`.
+- **Names are not ids.** The interface's pieces still name their buttons in `cmds`, by the mockup's command or the
+  button's name, so the server cannot tell a wrong one from one nobody learned yet. `buttons`, `holdButton` and
+  `sequence` (`DesignPiece`) are the fields it checks, for when the pieces use them (stage 5).
+- **A deleted button** is `''` in the list where the design named it by id.
 
-- **`fn`**, what the piece does (`acMode`, `scene`…). A `layout` has 19 types of piece and no function.
-- **Of `g`:** `swipe`, `sens`, `step` and `tap`.
-- **`panel.on` and `panel.size`**, and all of `plan` that is not refused.
-- **`look.show`, and `disp`**: what shows in the middle and where the state comes from.
-- **`src`, `presets`, `progs`, `more`, `mkeys`, `corners` and `info.chips`.**
-- **Of the canvas:** `cell` and the design's `tmpl`.
-
-**Refused:**
-
-- **An empty slot.** `buttons` may hold `''` in the interface; there each one has to be a button of the control or one it
-  waits for, and each type takes a fixed number of them.
-- **Icons.** The interface has its own names (`chevUp`); there only `mdi:` ones.
-- **Forms.** Only 11 of the 30 forms of the pieces tried have a place, and each on some types only.
-- **`g.hold` `open` and `none`, `look.anim` `style`, a weight of 600, `relief` `raised`.**
-- **`sequence`** on any piece but a preset.
-- **The canvas** with rows left to grow (`rows: 0`) or a gap under 2.
-
-**Proposal.** Each stored control (`rf:`, `ir:`, `hm:`) gets a `design` beside its `layout`, which stays as it is for the
-screens that use it:
-
-- One command for the three kinds, for administrators: `homemanager/remotes/control/design/save` with `control_id`,
-  `design` (null takes it away), `expected_updated_at` and `app_version`. It answers the new `updated_at`.
-- The list of controls gives `design`, null while a control has none.
-- The server checks its size, the ids of the pieces and that every button it names is one of the control's or `''`, and
-  stores the rest as it came: a field it does not know is kept, never dropped.
-- Deleting a button leaves `''` where the design named it.
-
-Before that, the interface has to name buttons by id: its pieces still hold the mockup's command names (`cmds`), where
-`ControlDesign` has `buttons` (stage 5).
+**Why not `layout`.** `validate_layout` (`rf_model.py`, `piece_look.py`) cannot hold a design: given the pieces of the 18
+templates and of the 70 functions, it drops without an error what a piece does (`fn`), its gestures, `disp`, `presets`,
+`progs`, `cell` or `tmpl`, and refuses an empty slot, the interface's icons and 19 of the 30 forms. So there is no
+conversion between the two.
 
 ## Panels
 
@@ -826,7 +805,7 @@ the browser undoes an IndexedDB write that a closing page left halfway, so that 
 the control's `updated_at` as its revision. It is created with the model, before anything is edited.
 
 **No server behind it yet:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one, until the server can
-hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved today.
+hold a design ([What the server holds of a design](#what-the-server-holds-of-a-design)). No design is saved today.
 
 **In the screens**, with a store: what is not saved of the home and of the designs is one list, «Guardar» saves each
 design by itself and then the home, and «Descartar» leaves all that the list names. A save that does not finish stops
