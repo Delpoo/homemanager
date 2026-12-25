@@ -8,3 +8,5 @@ export { createAutomationEdits, homeAssistantAutomations } from './automation-ed
 export { createAutomations } from './automations.js';
 export { createTimers, OVER_MS } from './timers.js';
 export { ANSWER_MS, CONFIRM_MS, KEEP_MS, createOrders, planOrder } from './orders.js';
+export { buttonName, remoteOf, remotesOf, thingOf, thingsOf } from './automation-catalog.js';
+export { configOf, draftOf, toHa } from './automation-draft.js';

@@ -138,8 +138,8 @@ export function homeAssistantAutomations(api: CallApi, online: () => boolean = (
   };
 }
 
-/** What Home Assistant would refuse because it was left blank, by where it is. */
-const BLANK = ['alias', 'entity_id', 'action', 'at', 'after', 'before'];
+/** What Home Assistant would refuse because it was left blank, or would take and never do (`to`, `state`, `name`). */
+const BLANK = ['alias', 'entity_id', 'action', 'at', 'after', 'before', 'to', 'state', 'name'];
 const blanks = (v: unknown, path: string): Problem[] =>
   Array.isArray(v)
     ? v.flatMap((x, i) => blanks(x, `${path}[${i}]`))

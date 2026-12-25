@@ -1,5 +1,6 @@
 """What the interface's automation editor relies on: Home Assistant's own API for `automations.yaml`. Synthetic only."""
 import asyncio
+import json
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,9 @@ from homeassistant.util.yaml import load_yaml
 
 URL = "/api/config/automation/config/homemanager_1767261600000"
 IDENT = "homemanager_1767261600000"
-# As `toHa23` (src/hm-ui/parts/07-ajustes.js) writes one: every kind of trigger, condition and action the editor has.
+# What the editor writes for each kind of trigger, condition and action it has (src/hm-ui/model/automation-draft.ts).
+WRITTEN = json.loads((Path(__file__).parents[1] / "fixtures/automation-drafts.json").read_text(encoding="utf-8"))
+del WRITTEN["about"]
 CONFIG = {
     "id": IDENT,
     "alias": "Synthetic: noche",
@@ -99,6 +102,18 @@ async def test_an_automation_is_created_read_changed_and_deleted_in_its_file(has
     assert (await client.get(URL)).status == 404
     assert [item["id"] for item in load_yaml(str(home))] == ["other"], "nobody else's is touched"
     assert hass.states.get("automation.other")
+
+
+@pytest.mark.parametrize("name", WRITTEN)
+async def test_what_the_editor_writes_is_taken_as_it_is(hass, home, hass_client, name):
+    client = await hass_client()
+    config = {"id": IDENT, "alias": f"Synthetic: {name}", "mode": "single", **WRITTEN[name]["config"]}
+    answer = await client.post(URL, json=config)
+    assert answer.status == 200, await answer.json()
+    assert await (await client.get(URL)).json() == config
+    ours = lambda: [s for s in hass.states.async_all("automation") if s.attributes.get("id") == IDENT]
+    await _until(ours)
+    assert ours()[0].state == "on", "it is active: Home Assistant found nothing wrong in it"
 
 
 async def test_one_that_home_assistant_does_not_take_is_not_stored(hass, home, hass_client):
