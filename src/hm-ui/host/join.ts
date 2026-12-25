@@ -8,6 +8,7 @@ import { createDesigns, serverDesigns, type DesignDrafts, type Designs } from '.
 import { createHistory, type History } from '../model/history.js';
 import { createModel, type HmModel, type ModelOptions } from '../model/model.js';
 import { createOrders, type Orders } from '../model/orders.js';
+import { createRecords, type Records } from '../model/records.js';
 import type { SavingOptions } from '../model/saving.js';
 import { createSession, type DraftStore, type HomeSession, type Send } from '../model/session.js';
 
@@ -40,6 +41,8 @@ export interface Joined {
   silence(alertId: string): Promise<{ until: string } | { code: string }>;
   /** What is asked of the devices and what became of it; null unless `JoinOptions.orders` says so. */
   orders: Orders | null;
+  /** What Home Assistant recorded, for the charts. It only reads, and only what a chart asks for. */
+  records: Records;
   /** Writes the drafts now: the page may be put away. */
   flush(): Promise<void>;
   /** Keeps the drafts before it returns: the page is being closed. */
@@ -58,6 +61,7 @@ export function joinHome(options: JoinOptions): Joined {
   const designs = createDesigns({ model, store, drafts: designDrafts, now, later });
   let online = true;
   const orders = options.orders ? createOrders({ model, send, online: () => online, later }) : null;
+  const records = createRecords({ model, send, now, later });
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
   let heard: number | null = null;
@@ -101,18 +105,21 @@ export function joinHome(options: JoinOptions): Joined {
   /** Saves that were cut off may have been stored. Nothing is sent again by itself. */
   const onReady = () => {
     online = true;
+    records.back();
     void session?.check();
     void designs.check();
   };
 
   const onLost = () => {
     online = false;
+    records.lost();
   };
 
   const { home, problems, states, controls, registry, areas, equipment, images, alerts, assumed } = WORLD_KEYS;
   const takeWorld = () => {
     model.replaceWorld(adapter.world());
     orders?.check();
+    records.check();
   };
   const offs = [
     ...[states, controls, registry, areas, equipment, images, alerts, assumed].map(key =>
@@ -122,7 +129,7 @@ export function joinHome(options: JoinOptions): Joined {
     adapter.subscribe(problems, hearHome),
   ];
   connection.addEventListener('ready', onReady);
-  if (orders) connection.addEventListener('disconnected', onLost);
+  connection.addEventListener('disconnected', onLost);
   hearHome();
 
   return {
@@ -131,6 +138,7 @@ export function joinHome(options: JoinOptions): Joined {
     session: () => session,
     designs,
     orders,
+    records,
     silence: async alert_id => {
       try {
         const message = { type: 'homemanager/alerts/silence', home_id: adapter.homeId(), alert_id };
@@ -150,7 +158,8 @@ export function joinHome(options: JoinOptions): Joined {
     close: () => {
       offs.forEach(off => off());
       connection.removeEventListener('ready', onReady);
-      if (orders) connection.removeEventListener('disconnected', onLost);
+      connection.removeEventListener('disconnected', onLost);
+      records.close();
       orders?.close();
       history.close();
       designs.close();

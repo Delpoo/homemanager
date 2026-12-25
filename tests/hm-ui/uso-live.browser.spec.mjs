@@ -52,7 +52,11 @@ const tags = (root, names) =>
     );
 /** What HomeManager's server says by itself: `setAlerts(…)`, `assume(…)`. */
 const server = (page, call, ...args) => page.evaluate(([c, a]) => void window.hm.server[c](...a), [call, args]);
-const sent = page => page.evaluate(() => window.hm.devices[0].connection.messages.length);
+/** Every message but the readings of a chart. */
+const sent = page =>
+  page.evaluate(
+    () => window.hm.devices[0].connection.messages.filter(m => !/^(history|recorder)\//.test(m.type)).length,
+  );
 const shows = (root, like) => expect.poll(() => tags(root, Object.keys(like))).toEqual(like);
 const symbol = (root, name) => root.locator('.u2 .usym', { has: root.page().getByLabel(name, { exact: true }) });
 /** By the keyboard: on a phone most symbols are out of view until the plan is moved. */
@@ -183,14 +187,16 @@ test('the plan and «Now» follow Home Assistant without reloading, also to «no
 
 test('a device’s screen has its values, follows them open and leaves a dash for each one missing', async ({ page }) => {
   const { root, errors } = await open(page);
+  // with no recorder nothing is known of the past (charts.browser.spec.mjs has the rest)
+  await page.evaluate(() => void (window.hm.server.recorder = false));
   let body = await openDevice(root, 'Lounge AC');
   await expect(body.locator('.state')).toHaveText('Cooling');
   await expect(body.locator('.dial b')).toHaveText('23°');
   await expect(body.locator('.mode.on')).toHaveText(['Cool']);
-  // no fan speed nor swing in this air, and no history is read: a chart keeps its frame and draws no line
+  // no fan speed nor swing in this air, and no history could be read: a chart keeps its frame and draws no line
   await expect(body.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(body.locator('.chart path')).toHaveCount(0);
-  await expect(body.locator('.chart .none')).toHaveText('—');
+  await expect(body.locator('.chart .none')).toHaveText('Could not be read');
   await tell(page, { 'climate.lounge_ac': { state: 'dry', attributes: { temperature: 26, fan_mode: 'high' } } });
   await expect(body.locator('.dial b')).toHaveText('26°');
   await expect(body.locator('.mode.on')).toHaveText(['Dry']);

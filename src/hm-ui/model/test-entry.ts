@@ -3,4 +3,5 @@ export { designChanges, designDocument, sameDesign } from './design.js';
 export { createDesigns } from './design-session.js';
 export { carry, createHistory } from './history.js';
 export { joinHome } from '../host/join.js';
+export { createRecords, measure, stretches } from './records.js';
 export { ANSWER_MS, CONFIRM_MS, KEEP_MS, createOrders, planOrder } from './orders.js';

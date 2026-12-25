@@ -586,7 +586,8 @@ test('closing stops every piece, with the adapter still running', async () => {
   a.close();
   a.adapter.setStates({});
   assert.ok(a.model.ha().states['light.desk'], 'the model hears no more');
-  assert.equal(listening, before - 1, 'nor does anything the connection');
+  // when it is back, and when it is lost
+  assert.equal(listening, before - 2, 'nor does anything the connection');
   assert.equal(a.history.can('plan').undo, false);
   assert.deepEqual(a.designs.unsaved(), []);
   assert.equal(await a.session.save(), false);

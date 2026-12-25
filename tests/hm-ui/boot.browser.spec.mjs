@@ -120,7 +120,8 @@ test('every section of Ajustes opens without a home', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a chart turned into bars draws its 7 bars from the first moment, with no error', async ({ page }) => {
+// with something recorded, charts.browser.spec.mjs: here there is no home, and it draws nothing made up
+test('a chart turned into bars with nothing recorded draws none, with no error', async ({ page }) => {
   const errors = await openPanel(page);
   await page.evaluate(() => window.hm.api().tab('paneles'));
   await page.waitForTimeout(150);
@@ -139,22 +140,14 @@ test('a chart turned into bars draws its 7 bars from the first moment, with no e
       /^(Bars|Barras)$/.test(b.getAttribute('aria-label')),
     );
     if (!b) return false;
-    // what the first drawing after the tap puts on the page, before any effect runs
-    const seen = [];
-    const mo = new MutationObserver(() =>
-      seen.push(...[...window.hm.root().querySelectorAll('.lchart rect')].map(r => r.getAttribute('width'))),
-    );
-    mo.observe(window.hm.root(), { subtree: true, childList: true, attributes: true });
     b.click();
-    window.__bars = { mo, seen };
-    return true;
+    return b.getAttribute('aria-checked') !== null;
   });
   expect(bars).toBe(true);
   await page.waitForTimeout(200);
-  const seen = await page.evaluate(() => (window.__bars.mo.disconnect(), window.__bars.seen));
-  expect(seen.length).toBeGreaterThan(0);
-  expect(seen.filter(w => Number(w) < 0)).toEqual([]);
-  expect(await page.evaluate(() => window.hm.root().querySelectorAll('.lchart rect').length)).toBe(7);
+  const chart = page.locator('homemanager-test').first().locator('.lchart').last();
+  await expect(chart.locator('.none')).toHaveText('—');
+  await expect(chart.locator('rect')).toHaveCount(0);
   expect(await caught(page)).toEqual([]);
   expect(errors).toEqual([]);
 });

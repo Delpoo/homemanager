@@ -1,4 +1,4 @@
-function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMax, unit = '' }) {
+function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMax, unit = '', empty = '—' }) {
   const [hover, setHover] = useState(null);
   const W = 360,
     H = height,
@@ -6,7 +6,7 @@ function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMa
     R = 8,
     Tp = 10,
     B = 22;
-  const all = series.flatMap(s => s.values),
+  const all = series.flatMap(s => s.values).filter(v => v != null),
     none = !all.length;
   let lo = yMin ?? (none ? 0 : Math.min(...all)),
     hi = yMax ?? (none ? 1 : Math.max(...all));
@@ -18,7 +18,8 @@ function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMa
   const X = i => L + (i * (W - L - R)) / (n - 1),
     Y = v => Tp + (H - Tp - B) * (1 - (v - lo) / (hi - lo));
   const ticks = [0, 1, 2, 3].map(k => lo + ((hi - lo) * k) / 3);
-  const path = vals => vals.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const runs = vals => vals.reduce((r, v, i) => (v == null ? r : vals[i - 1] == null || !i ? [...r, [i]] : [...r.slice(0, -1), [...r[r.length - 1], i]]), []);
+  const path = (vals, run) => run.map((i, k) => `${k ? 'L' : 'M'}${X(i).toFixed(1)},${Y(vals[i]).toFixed(1)}`).join('') + (run.length > 1 ? '' : 'h0.01');
   const onMove = e => {
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * W;
@@ -28,35 +29,73 @@ function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMa
   const every = Math.ceil(n / 6);
   return html`<div className="chart">
     <svg viewBox=${`0 0 ${W} ${H}`} onMouseMove=${onMove} onMouseLeave=${() => setHover(null)} role="img" aria-label=${T('Gráfico', 'Chart')}>
-      ${none && html`<text x=${(L + W - R) / 2} y=${(Tp + H - B) / 2 + 4} textAnchor="middle" className="ax none">—</text>`}
+      ${none && html`<text x=${(L + W - R) / 2} y=${(Tp + H - B) / 2 + 4} textAnchor="middle" className="ax none">${empty}</text>`}
       ${band && !none && html`<rect x=${L} y=${Y(band[1])} width=${W - L - R} height=${Y(band[0]) - Y(band[1])} fill="var(--band)"></rect>`}
       ${ticks.map((t, k) => html`<g key=${k}><line x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} stroke="var(--grid)" strokeWidth="1"></line>${!none && html`<text x=${L - 6} y=${Y(t) + 3.5} textAnchor="end" className="ax">${fmt(t)}</text>`}</g>`)}
       ${labels.map((l, i) => i % every === 0 && html`<text key=${i} x=${X(i)} y=${H - 6} textAnchor="middle" className="ax">${l}</text>`)}
-      ${!none && series.map((s, k) => html`<g key=${k}>${s.area && html`<path d=${path(s.values) + `L${X(n - 1)},${Y(lo)}L${X(0)},${Y(lo)}Z`} fill=${s.color} opacity="0.14"></path>`}<path d=${path(s.values)} fill="none" stroke=${s.color} strokeWidth=${s.width || 2} strokeDasharray=${s.dash || ''} strokeLinejoin="round"></path></g>`)}
-      ${hover != null && html`<g><line x1=${X(hover)} x2=${X(hover)} y1=${Tp} y2=${H - B} stroke="var(--ink-soft)" strokeDasharray="3 3"></line>${series.map((s, k) => html`<circle key=${k} cx=${X(hover)} cy=${Y(s.values[hover])} r="4" fill=${s.color} stroke="#fff" strokeWidth="2"></circle>`)}</g>`}
+      ${!none && series.map((s, k) => html`<g key=${k}>${s.area && runs(s.values).map((r, i) => html`<path key=${i} d=${path(s.values, r) + `L${X(r[r.length - 1])},${Y(lo)}L${X(r[0])},${Y(lo)}Z`} fill=${s.color} opacity="0.14"></path>`)}<path d=${runs(s.values).map(r => path(s.values, r)).join('')} fill="none" stroke=${s.color} strokeWidth=${s.width || 2} strokeDasharray=${s.dash || ''} strokeLinejoin="round" strokeLinecap="round"></path></g>`)}
+      ${hover != null && html`<g><line x1=${X(hover)} x2=${X(hover)} y1=${Tp} y2=${H - B} stroke="var(--ink-soft)" strokeDasharray="3 3"></line>${series.map((s, k) => s.values[hover] != null && html`<circle key=${k} cx=${X(hover)} cy=${Y(s.values[hover])} r="4" fill=${s.color} stroke="#fff" strokeWidth="2"></circle>`)}</g>`}
     </svg>
-    ${hover != null && html`<div className="chart-tip" style=${{ left: `${(X(hover) / W) * 100}%` }}><b>${labels[hover]}</b>${series.map((s, k) => html`<span key=${k}><i style=${{ background: s.color }}></i>${s.name ? s.name + ' ' : ''}${fmt(s.values[hover])}${unit}</span>`)}</div>`}
+    ${hover != null && html`<div className="chart-tip" style=${{ left: `${(X(hover) / W) * 100}%` }}><b>${labels[hover]}</b>${series.map((s, k) => html`<span key=${k}><i style=${{ background: s.color }}></i>${s.name ? s.name + ' ' : ''}${s.values[hover] == null ? '—' : fmt(s.values[hover]) + unit}</span>`)}</div>`}
   </div>`;
 }
 
 const CHANNELS = W('CHANNELS', []);
 
-function energySeries(period) {
-  const n = period === 'day' ? 24 : period === 'week' ? 7 : 30;
-  const mult = period === 'day' ? 1 : 9;
-  const by = {};
-  for (const [id, , , , [base, amp, ph, seed]] of CHANNELS)
-    by[id] = wave(n, base * mult, amp * mult * 0.6, ph, amp * mult * 0.5, seed + n).map(v =>
-      Math.max(0.02, +v.toFixed(2)),
-    );
-  by.total = Array.from({ length: CHANNELS.length ? n : 0 }, (_, i) => +CHANNELS.reduce((sum, [id]) => sum + by[id][i], 0).toFixed(2));
-  return by;
-}
-
 const nf = (v, d = 1) =>
   v.toLocaleString(LANG === 'en' ? 'en-US' : 'es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const liveOf = id => homeModel().liveValues(id) || {};
+
+const HOUR_MS = 3600000;
+
+const NO_RECORD = { values: [], known: false, empty: '—' };
+
+const emptyOf = v =>
+  v.phase === 'waiting' ? '…' : v.phase === 'failed' ? T('No se pudo leer', 'Could not be read') : T('Sin dato', 'No data');
+
+function useRecords19(at) {
+  const [, setBeat] = useState(0);
+  useEffect(() => {
+    const beat = () => setBeat(n => n + 1);
+    const records = records19();
+    const off = records && records.subscribe(beat);
+    const t = setInterval(beat, 60000);
+    return () => {
+      if (off) off();
+      clearInterval(t);
+    };
+  }, []);
+  const now = Date.now();
+  return (source, span, per = 1, pick = m => m.mean) => {
+    const records = records19();
+    if (!records) return NO_RECORD;
+    if (!source) return { ...NO_RECORD, empty: emptyOf({}) };
+    if (screen !== at) return NO_RECORD;
+    const view = records.of(source.entity, source.attribute, span === 'today' ? '24h' : span);
+    const parts = records.stretches(span, now, per);
+    const measures = parts.map(p => records.measure(view.marks, p, now, source.read));
+    const whole = records.measure(view.marks, { from: parts[0].from, to: now }, now, source.read);
+    const values = measures.map(m => (m.known ? pick(m) : null));
+    return { values, parts, whole, marks: view.marks, known: whole.known > 0, full: whole.known >= (now - parts[0].from) * 0.99, empty: emptyOf(view) };
+  };
+}
+
+const kwh = m => ((m.mean / 1000) * m.known) / HOUR_MS;
+
+const kwhOf = r => (r.full ? nf(kwh(r.whole), 1) + ' kWh' : '—');
+
+const spanLabels = (r, span) =>
+  (r.parts || []).map(p => {
+    const d = new Date(p.from);
+    return span === 'today' || span === '24h'
+      ? String(d.getHours()).padStart(2, '0') + 'h'
+      : span === '7d'
+        ? d.toDateString() === new Date().toDateString()
+          ? T('Hoy', 'Today')
+          : d.toLocaleDateString(LANG === 'en' ? 'en' : 'es', { weekday: 'short' })
+        : String(d.getDate());
+  });
 
 const uNum = (v, d = 1) =>
   v == null
@@ -350,21 +389,20 @@ function URange({ cls, value, min, max, step, label, onSet }) {
 function EnergyScreen({ id }) {
   const [ch, setCh] = useState('total');
   const [period, setPeriod] = useState('day');
-  const data = useMemo(() => energySeries(period), [period]);
-  const labels = period === 'day' ? HOURS : period === 'week' ? DAYS7() : DAYS30;
-  const series = data[ch];
-  const sum = arr => arr.reduce((a, b) => a + b, 0);
-  const totalPeriod = sum(data.total);
-  const none = !data.total.length;
+  const read = useRecords19('uso');
+  const span = { day: 'today', week: '7d', month: '30d' }[period];
+  const total = read(homeModel().recorded(id, 'power'), span, 1, period === 'day' ? m => m.mean / 1000 : kwh);
+  const shown = ch === 'total' ? total : { ...NO_RECORD, parts: total.parts };
+  const labels = total.parts ? spanLabels(total, span) : HOURS;
+  const series = shown.values;
+  const top = r => (r.known ? Math.max(...r.values.filter(v => v != null)) : null);
   const now = liveOf(id).power;
   const color = ch === 'total' ? '#4F7A5A' : CHANNELS.find(c => c[0] === ch)[2];
-  const peakI = series.indexOf(Math.max(...series));
   const unit = period === 'day' ? ' kW' : ' kWh';
-  const ranking = CHANNELS.map(([id, n, c, icon]) => ({ id, n, c, icon, v: sum(data[id]) })).sort((a, b) => b.v - a.v);
   return html`<div className="dev">
     <div className="hero">
       <div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${now == null ? '—' : html`${uWatts(now).split(' ')[0]}<small> ${uWatts(now).split(' ')[1]}</small>`}</b></div>
-      <div className="kpis"><div><span className="sub">${period === 'day' ? T('Hoy', 'Today') : period === 'week' ? T('7 días', '7 days') : T('30 días', '30 days')}</span><b>${none ? '—' : nf(totalPeriod, 1) + ' kWh'}</b></div><div><span className="sub">${T('Pico', 'Peak')}</span><b>${none ? '—' : nf(Math.max(...data.total), 2) + unit}</b></div></div>
+      <div className="kpis"><div><span className="sub">${period === 'day' ? T('Hoy', 'Today') : period === 'week' ? T('7 días', '7 days') : T('30 días', '30 days')}</span><b>${kwhOf(total)}</b></div><div><span className="sub">${T('Pico', 'Peak')}</span><b>${!total.known ? '—' : nf(period === 'day' ? total.whole.max / 1000 : top(total), 2) + unit}</b></div></div>
     </div>
     <div className="row wrap" style=${{ gap: 6 }}>
       <button type="button" className=${cx('chan', ch === 'total' && 'on')} onClick=${() => setCh('total')}><i style=${{ background: '#4F7A5A' }}></i>${T('Total', 'Total')}</button>
@@ -378,17 +416,11 @@ function EnergyScreen({ id }) {
         ['month', T('30 días', '30 days')],
       ]} onChange=${setPeriod} label=${T('Período', 'Period')} />
     </div>
-    <${LineChart} series=${[{ values: series, color, area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, period === 'day' ? 1 : 0)} unit=${unit} yMin=${0} />
-    <span className="sub">${T('Máximo', 'Highest')}: ${none ? '—' : `${nf(series[peakI], 2)}${unit} · ${labels[peakI]}`}</span>
+    <${LineChart} series=${[{ values: series, color, area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 1)} unit=${unit} yMin=${0} empty=${shown.empty} />
+    <span className="sub">${T('Máximo', 'Highest')}: ${top(shown) == null ? '—' : `${nf(top(shown), 2)}${unit} · ${labels[series.indexOf(top(shown))]}`}</span>
     <div className="sec"><span>${T('Quién consume más', 'Who uses the most')}</span></div>
     <div className="col" style=${{ gap: 6 }}>
-      ${none && html`<span className="sub">—</span>`}${ranking.map(
-        r => html`<button key=${r.id} type="button" className=${cx('rank', ch === r.id && 'on')} onClick=${() => setCh(r.id)}>
-        <span className="tile" style=${{ color: r.c }}><${Ic} n=${r.icon} s=${16} /></span>
-        <span className="col" style=${{ gap: 3, minWidth: 0 }}><span className="row" style=${{ justifyContent: 'space-between' }}><span>${T(...r.n)}</span><b>${nf(r.v, 1)} kWh</b></span><span className="rbar"><i style=${{ width: `${(r.v / ranking[0].v) * 100}%`, background: r.c }}></i></span></span>
-        <span className="sub" style=${{ minWidth: 36, textAlign: 'right' }}>${Math.round((r.v / totalPeriod) * 100)} %</span>
-      </button>`,
-      )}
+      <span className="sub">—</span>
     </div>
   </div>`;
 }
@@ -397,7 +429,9 @@ const AC_FAN = { low: '1', medium: '2', mid: '2', high: '3' };
 
 const AC_SPEED = { 1: 'low', 2: 'mid', 3: 'high' };
 
-function AcScreen({ st, act }) {
+function AcScreen({ id, st, act }) {
+  const read = useRecords19('uso');
+  const [room, target] = ['temp', 'set'].map(f => read(homeModel().recorded(id, f), '24h'));
   const pct = st.set == null ? 0 : Math.max(0, Math.min(100, ((st.set - 16) / 14) * 100));
   const fan = String(st.fan).toLowerCase();
   const doing = STATE_ACT[st.mode === 'fan' ? 'fan_only' : st.mode] || STATE_NAME.on;
@@ -427,15 +461,16 @@ function AcScreen({ st, act }) {
     ]} onChange=${v => act({ fn: 'acFan', to: AC_SPEED[v] || v }, T('Ventilador', 'Fan') + ' ' + v)} label=${T('Ventilador', 'Fan')} /><span>${st.fan == null ? '—' : ''}</span></div>
     <div className="r2"><${Ic} n="sync" s=${17} c="#5F6E66" /><span>${T('Oscilar', 'Swing')}</span><${Tog} on=${st.swing} onChange=${() => act({ fn: 'swing', to: st.swing == null ? undefined : !st.swing }, T('Oscilar', 'Swing'))} label=${T('Oscilar', 'Swing')} /><span>${st.swing == null ? '—' : ''}</span></div>
     <button type="button" className=${cx('powerbig', st.on && 'on')} onClick=${() => act({ fn: 'power', to: flipOf(st) }, onOff(flipOf(st)))}><${Ic} n="power" s=${20} w=${2.2} />${st.on == null ? T('Prender / apagar', 'On / off') : st.on ? T('Apagar', 'Turn off') : T('Encender', 'Turn on')}</button>
-    <div className="sec"><span>${W('AcScreen.chartTitle', '')}</span></div>
+    <div className="sec"><span>${T('Temperatura · 24 h', 'Temperature · 24 h')}</span></div>
     <${LineChart} series=${[
-      { values: [], color: '#D98B1F', name: T('Ambiente', 'Room') },
-      { values: [], color: '#3F7FBF', dash: '5 4', name: T('Objetivo', 'Target') },
-    ]} labels=${HOURS} fmt=${v => nf(v, 0) + '°'} height=${150} />
+      { values: room.values, color: '#D98B1F', name: T('Ambiente', 'Room') },
+      { values: target.values, color: '#3F7FBF', dash: '5 4', name: T('Objetivo', 'Target') },
+    ]} labels=${room.parts || target.parts ? spanLabels(room.parts ? room : target, '24h') : HOURS} fmt=${v => nf(v, 1) + '°'} height=${150} empty=${room.empty} />
   </div>`;
 }
 
-function LightScreen({ st, act }) {
+function LightScreen({ id, st, act }) {
+  const used = useRecords19('uso')(homeModel().recorded(id, 'power'), 'today');
   const scenes = [
     ['read', ['Lectura', 'Reading'], 100, 4200],
     ['relax', ['Relax', 'Relax'], 45, 2700],
@@ -449,7 +484,7 @@ function LightScreen({ st, act }) {
     <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Tono', 'Tone')} · ${uWith(st.ct, ' K', 0)}</span><${URange} cls="bigrange ct" value=${st.ct} min=${2200} max=${6500} step=${100} label=${T('Tono', 'Tone')} onSet=${v => act({ fn: 'ct', to: v })} /></div>
     <div className="sec"><span>${T('Escenas', 'Scenes')}</span></div>
     <div className="modes three">${scenes.map(([id, n, b, k]) => html`<button key=${id} type="button" className=${cx('mode', st.bri === b && st.ct === k && 'on')} onClick=${() => act({ fn: 'scene', to: id, bri: b, ct: k }, T(...n))}><${Ic} n=${id === 'night' ? 'moon' : id === 'read' ? 'sun' : 'bulb'} s=${20} /><span>${T(...n)}</span></button>`)}</div>
-    <div className="r2"><${Ic} n="flash" s=${17} c="#5F6E66" /><span>${T('Consumo hoy', 'Used today')}</span><b>${W('LightScreen.today', '') || '—'}</b><span></span></div>
+    <div className="r2"><${Ic} n="flash" s=${17} c="#5F6E66" /><span>${T('Consumo hoy', 'Used today')}</span><b>${kwhOf(used)}</b><span></span></div>
   </div>`;
 }
 
@@ -472,14 +507,18 @@ function CurtainScreen({ st, act }) {
 
 const srcIcon = n => (/^tv$|antenna|tuner/i.test(n) ? 'tv' : /hdmi|input|^av/i.test(n) ? 'input' : 'apps');
 
-function TvScreen({ st, act }) {
+function TvScreen({ id, st, act }) {
+  const read = useRecords19('uso');
+  const lit = read(homeModel().recorded(id, 'on'), '24h', 1, m => (m.mean * m.known) / HOUR_MS);
+  const today = read(homeModel().recorded(id, 'on'), 'today');
+  const min = today.full ? Math.round((today.whole.mean * today.whole.known) / 60000) : null;
   const SRC = st.source && !(st.sources || []).includes(st.source) ? [st.source, ...st.sources] : st.sources || [];
   return html`<div className="dev">
-    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${uOn(st, st.source || T('Prendida', 'On'), T('Apagada', 'Off'))}</b><span className=${cx('state', st.on && 'on')} title=${assumedTip(st)}>${uOn(st, T('Prendida', 'On'), T('Apagada', 'Off'))} · ${T('volumen', 'volume')} ${uNum(st.vol, 0)}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('TvScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${uWatts(st.power)}</b></div></div></div>
+    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${uOn(st, st.source || T('Prendida', 'On'), T('Apagada', 'Off'))}</b><span className=${cx('state', st.on && 'on')} title=${assumedTip(st)}>${uOn(st, T('Prendida', 'On'), T('Apagada', 'Off'))} · ${T('volumen', 'volume')} ${uNum(st.vol, 0)}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${min == null ? '—' : `${min >= 60 ? Math.floor(min / 60) + ' h ' : ''}${min % 60} min`}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${uWatts(st.power)}</b></div></div></div>
     <div className="sec"><span>${T('Entrada', 'Input')}</span></div>
     ${!SRC.length && html`<span className="sub">—</span>`}<div className="modes four">${SRC.map(n => html`<button key=${n} type="button" className=${cx('mode', st.source === n && 'on')} onClick=${() => act({ fn: 'source', to: n }, n)}><${Ic} n=${srcIcon(n)} s=${18} /><span>${n}</span></button>`)}</div>
     <div className="sec"><span>${T('Prendida · 24 h', 'On · 24 h')}</span></div>
-    <${LineChart} series=${[{ values: [], color: '#8E6FD8', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v * 60, 0) + ' min'} yMin=${0} yMax=${1} height=${120} />
+    <${LineChart} series=${[{ values: lit.values, color: '#8E6FD8', area: true, name: '' }]} labels=${lit.parts ? spanLabels(lit, '24h') : HOURS} fmt=${v => nf(v * 60, 0) + ' min'} yMin=${0} yMax=${1} height=${120} empty=${lit.empty} />
   </div>`;
 }
 
@@ -559,23 +598,27 @@ function RobotScreen({ st, act }) {
   </div>`;
 }
 
-function ClimateScreen({ st }) {
+function ClimateScreen({ id, st }) {
   const [range, setRange] = useState('24h');
   const cosy = st.temp != null && st.tempUnit === '°C' && st.temp >= 20 && st.temp <= 24;
-  const labels = range === '24h' ? HOURS : DAYS7();
+  const read = useRecords19('uso');
+  const [temp, hum] = ['temp', 'humidity'].map(f => read(homeModel().recorded(id, f), range));
+  const today = read(homeModel().recorded(id, 'temp'), 'today').whole;
+  const labels = r => (r.parts ? spanLabels(r, range) : HOURS);
+  const celsius = st.tempUnit === '°C';
   return html`<div className="dev">
     <div className="hero">
       <div className="col"><span className="sub">${T('Temperatura', 'Temperature')}</span><b className="big">${uNum(st.temp)}<small>${st.temp == null ? '' : st.tempUnit}</small></b>${cosy && html`<span className="state on">${T('Confortable', 'Comfortable')}</span>`}</div>
-      <div className="kpis"><div><span className="sub">${T('Humedad', 'Humidity')}</span><b>${uWith(st.humidity, ' %', 0)}</b></div><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('ClimateScreen.range', '') || '—'}</b></div></div>
+      <div className="kpis"><div><span className="sub">${T('Humedad', 'Humidity')}</span><b>${uWith(st.humidity, ' %', 0)}</b></div><div><span className="sub">${T('Hoy', 'Today')}</span><b>${today && today.known ? uNum(today.min) + '–' + uNum(today.max) + '°' : '—'}</b></div></div>
     </div>
     <div className="row" style=${{ justifyContent: 'flex-end' }}><${Seg} small=${true} value=${range} options=${[
       ['24h', '24 h'],
       ['7d', T('7 días', '7 days')],
     ]} onChange=${setRange} label=${T('Período', 'Period')} /></div>
-    <${LineChart} series=${[{ values: [], color: '#D98B1F', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 1) + '°'} band=${[20, 24]} height=${160} />
-    <span className="sub"><i className="bandkey"></i>${W('ClimateScreen.band', '')}</span>
+    <${LineChart} series=${[{ values: temp.values, color: '#D98B1F', area: true, name: '' }]} labels=${labels(temp)} fmt=${v => nf(v, 1) + '°'} band=${celsius ? [20, 24] : null} height=${160} empty=${temp.empty} />
+    ${celsius && html`<span className="sub"><i className="bandkey"></i>${T('Confortable', 'Comfortable')} · 20–24 °</span>`}
     <div className="sec"><span>${T('Humedad', 'Humidity')}</span></div>
-    <${LineChart} series=${[{ values: [], color: '#3F7FBF', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 0) + '%'} height=${120} />
+    <${LineChart} series=${[{ values: hum.values, color: '#3F7FBF', area: true, name: '' }]} labels=${labels(hum)} fmt=${v => nf(v, 0) + '%'} height=${120} empty=${hum.empty} />
     <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${uWith(st.battery, ' %', 0)}</b><span></span></div>
   </div>`;
 }
@@ -604,8 +647,19 @@ function MuteBtn({ alert, toast }) {
   return html`<button type="button" className="btn" disabled=${busy} aria-busy=${busy} onClick=${mute}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button>`;
 }
 
+const openedToday = (past, source) => {
+  if (!past.known) return [];
+  const [from, now] = [past.parts[0].from, Date.now()];
+  const all = past.marks.map((m, i) => [m.at, past.marks[i + 1] ? past.marks[i + 1].at : now, source.read(m.value)]);
+  return all
+    .filter(([a, b, on]) => on === 1 && b > from)
+    .reduce((r, [a, b]) => (r.length && r[r.length - 1][1] === a ? [...r.slice(0, -1), [r[r.length - 1][0], b]] : [...r, [a, b]]), [])
+    .map(([a, b]) => [(Math.max(a, from) - from) / HOUR_MS, (b - from) / HOUR_MS, a >= from]);
+};
+
 function DoorScreen({ id, st, toast }) {
-  const opens = W('DoorScreen.opens', []),
+  const past = useRecords19('uso')(homeModel().recorded(id, 'on'), 'today');
+  const opens = openedToday(past, homeModel().recorded(id, 'on')),
     alerts = (alertList() || []).filter(a => a.id === id);
   const d0 = new Date(),
     nowAt = ((d0.getHours() + d0.getMinutes() / 60) / 24) * 100;
@@ -621,18 +675,21 @@ function DoorScreen({ id, st, toast }) {
       }}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
     </div>`,
     )}
-    <div className="sec"><span>${W('DoorScreen.opensToday', '')}</span></div>
+    <div className="sec"><span>${T('Aperturas de hoy', 'Opened today')} · ${past.full ? opens.filter(o => o[2]).length : past.known ? '—' : past.empty}</span></div>
     <div className="timeline">${opens.map(([a, b], i) => html`<i key=${i} style=${{ left: `${(a / 24) * 100}%`, width: `${Math.max(0.6, ((b - a) / 24) * 100)}%` }} title=${`${Math.floor(a)}:${String(Math.round((a % 1) * 60)).padStart(2, '0')}`}></i>`)}<b style=${{ left: `${nowAt}%` }}></b></div>
     <div className="row sub" style=${{ justifyContent: 'space-between', fontSize: 11 }}><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>24h</span></div>
     <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${uWith(st.battery, ' %', 0)}</b><span></span></div>
   </div>`;
 }
 
-function FridgeScreen({ st }) {
+function FridgeScreen({ id, st }) {
+  const read = useRecords19('uso');
+  const source = homeModel().recorded(id, 'power');
+  const [day, used] = [read(source, '24h', 1, m => m.mean / 1000), read(source, 'today')];
   return html`<div className="dev">
-    <div className="hero"><div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${st.power == null ? '—' : html`${uWatts(st.power).split(' ')[0]}<small> ${uWatts(st.power).split(' ')[1]}</small>`}</b></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('FridgeScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Adentro', 'Inside')}</span><b>${st.temp == null ? '—' : uNum(st.temp) + ' ' + st.tempUnit}</b></div></div></div>
+    <div className="hero"><div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${st.power == null ? '—' : html`${uWatts(st.power).split(' ')[0]}<small> ${uWatts(st.power).split(' ')[1]}</small>`}</b></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${kwhOf(used)}</b></div><div><span className="sub">${T('Adentro', 'Inside')}</span><b>${st.temp == null ? '—' : uNum(st.temp) + ' ' + st.tempUnit}</b></div></div></div>
     <div className="sec"><span>${T('Consumo · 24 h', 'Power · 24 h')}</span></div>
-    <${LineChart} series=${[{ values: [], color: '#D98B1F', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v, 2)} unit=" kW" yMin=${0} height=${150} />
+    <${LineChart} series=${[{ values: day.values, color: '#D98B1F', area: true, name: '' }]} labels=${day.parts ? spanLabels(day, '24h') : HOURS} fmt=${v => nf(v, 2)} unit=" kW" yMin=${0} height=${150} empty=${day.empty} />
   </div>`;
 }
 
@@ -834,13 +891,13 @@ function Uso() {
             ? html`<${UsoControl} key=${'c-' + dev.id} id=${dev.id} kind=${ctlOf(dev.id)} toast=${setToast} />`
             : html`<div className="col" style=${{ gap: 0 }}>
         ${dev.kind === 'energy' && html`<${EnergyScreen} id=${dev.id} />`}
-        ${dev.kind === 'ac' && html`<${AcScreen} st=${devLive} act=${act} />`}
-        ${dev.kind === 'light' && html`<${LightScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'ac' && html`<${AcScreen} id=${dev.id} st=${devLive} act=${act} />`}
+        ${dev.kind === 'light' && html`<${LightScreen} id=${dev.id} st=${devLive} act=${act} />`}
         ${dev.kind === 'cover' && html`<${CurtainScreen} st=${devLive} act=${act} />`}
-        ${dev.kind === 'climate' && html`<${ClimateScreen} st=${devLive} />`}
+        ${dev.kind === 'climate' && html`<${ClimateScreen} id=${dev.id} st=${devLive} />`}
         ${dev.kind === 'door' && html`<${DoorScreen} id=${dev.id} st=${devLive} toast=${setToast} />`}
-        ${dev.kind === 'fridge' && html`<${FridgeScreen} st=${devLive} />`}
-        ${dev.kind === 'tv' && html`<${TvScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'fridge' && html`<${FridgeScreen} id=${dev.id} st=${devLive} />`}
+        ${dev.kind === 'tv' && html`<${TvScreen} id=${dev.id} st=${devLive} act=${act} />`}
         ${dev.kind === 'robot' && html`<${RobotScreen} st=${devLive} act=${act} />`}
         <${DevExtras} id=${dev.id} key=${'x-' + dev.id} toast=${setToast} />
         </div>`

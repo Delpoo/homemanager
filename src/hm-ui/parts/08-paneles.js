@@ -339,38 +339,63 @@ function ActPick20({ value, onChange }) {
   </div>`;
 }
 
-function LiveChart19({ src, color = '#4F7A5A', style = 'line', period = '24h', live }) {
-  const base = useMemo(() => {
-    const r = seeded(src.length * 7);
-    const v = Number(ent19(src)[3]) || 20;
-    return Array.from({ length: style === 'bars' ? 7 : 36 }, (_, i) =>
-      Math.max(0, v * (0.75 + r() * 0.5) + Math.sin(i / 4) * v * 0.12),
-    );
-  }, [src, style]);
-  const [pts0, setPts] = useState(base);
-  const pts = pts0.length === base.length ? pts0 : base;
-  useEffect(() => setPts(base), [base]);
-  useEffect(() => {
-    if (!live || style === 'bars') return;
-    const t = setInterval(
-      () => setPts(p => [...p.slice(1), Math.max(0, p[p.length - 1] * (0.94 + Math.random() * 0.12))]),
-      2000,
-    );
-    return () => clearInterval(t);
-  }, [live, style]);
+const FIELD22 = { state: 'on', temperature: 'temp', humidity: 'humidity', power: 'power' };
+
+const srcOf22 = (src, sym) => {
+  const r =
+    src && src.reading
+      ? ((homeModel().symbol(sym) || {}).readings || []).find(x => x.id === src.reading) || {}
+      : src || {};
+  if (r.entity) return homeModel().recordedValue(r.entity, r.attribute || '');
+  const field = src && FIELD22[src.reading];
+  const own = field && sym ? homeModel().recorded(sym, field) : null;
+  return own && { ...own, power: field === 'power', lit: field === 'on' };
+};
+
+const srcNow22 = (src, sym) => {
+  const r = srcOf22(src, sym);
+  if (!r) return ['—', '', null];
+  const s = homeModel().ha().states[r.entity];
+  if (!s) return ['—', '', null];
+  const away = ['unavailable', 'unknown', ''].includes(s.state);
+  const raw = away ? null : r.attribute ? s.attributes[r.attribute] : s.state;
+  const n = r.read(raw);
+  const name = s.attributes.friendly_name || r.entity;
+  if (r.power) return n == null ? ['—', '', null, name] : [...uWatts(n).split(' '), n, name];
+  if (n != null) return [uNum(n), (!r.attribute && s.attributes.unit_of_measurement) || '', n, name];
+  return [raw == null || typeof raw === 'object' ? '—' : fmt19(raw), '', null, name];
+};
+
+function LiveChart19({ source, color = '#4F7A5A', style = 'line', period = '24h', at }) {
+  const read = useRecords19('paneles');
+  const bars = style === 'bars';
+  const r = read(source, period, bars ? 1 : { '24h': 4, '7d': 8, '30d': 1 }[period], source && source.lit && bars ? m => (m.mean * m.known) / HOUR_MS : undefined);
   const W = 360,
     H = 110,
-    max = Math.max(...pts) * 1.15 || 1;
-  const X = i => (i / (pts.length - 1)) * W,
-    Y = v => H - (v / max) * (H - 10);
-  const d = pts.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
-  return html`<div className="lchart">
+    n = r.values.length;
+  const known = r.values.filter(v => v != null);
+  const lo = Math.min(0, ...known),
+    max = (Math.max(0, ...known) - lo) * 1.15 || 1;
+  const X = i => ((i + 0.5) / n) * W,
+    Y = v => H - ((v - lo) / max) * (H - 10);
+  const runs = r.values.reduce((l, v, i) => (v == null ? l : i && r.values[i - 1] != null ? [...l.slice(0, -1), [...l[l.length - 1], i]] : [...l, [i]]), []);
+  const d = run => run.map((i, k) => (k ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(r.values[i]).toFixed(1)).join(' ') + (run.length > 1 ? '' : 'h0.01');
+  const last = r.values.length && r.values[n - 1] != null ? n - 1 : -1;
+  const names = r.parts ? spanLabels(r, period) : [];
+  const shown = names.filter((_, i) => bars && n <= 7 ? true : i % Math.ceil(n / (period === '30d' ? 6 : period === '7d' ? 7 : 4)) === 0);
+  const every = n && shown.length ? n / shown.length : 1;
+  return html`<div className="lchart" role="img" aria-label=${at} title=${r.known ? '' : r.empty}>
     <svg viewBox=${`0 0 ${W} ${H + 16}`} preserveAspectRatio="none" aria-hidden="true">
       ${[0.25, 0.5, 0.75].map(f => html`<line key=${f} x1="0" x2=${W} y1=${H * f} y2=${H * f} className="lc-grid" />`)}
-      ${style === 'bars' ? pts.map((v, i) => html`<rect key=${i} x=${i * (W / pts.length) + 8} y=${Y(v)} width=${W / pts.length - 16} height=${H - Y(v)} rx="5" fill=${color} opacity=${i === pts.length - 1 ? 1 : 0.55} />`) : html`<path d=${d + ` L${W} ${H} L0 ${H} Z`} fill=${color} opacity=".12" /><path d=${d} fill="none" stroke=${color} strokeWidth="2.2" strokeLinejoin="round" /><circle cx=${X(pts.length - 1)} cy=${Y(pts[pts.length - 1])} r="4" fill=${color} />`}
-      ${(style === 'bars' ? DAYS7() : ['00', '06', '12', '18', T('ahora', 'now')]).map((l, i, a) => html`<text key=${i} x=${style === 'bars' ? i * (W / 7) + W / 14 : (i / (a.length - 1)) * (W - 24) + 12} y=${H + 13} textAnchor="middle" className="lc-ax">${l}</text>`)}
+      ${bars ? r.values.map((v, i) => v != null && html`<rect key=${i} x=${i * (W / n) + W / n * 0.15} y=${Math.min(Y(v), Y(0))} width=${(W / n) * 0.7} height=${Math.max(0.5, Math.abs(Y(0) - Y(v)))} rx=${n > 7 ? 2 : 5} fill=${color} opacity=${i === n - 1 ? 1 : 0.55} />`) : html`${runs.map((run, i) => html`<path key=${i} d=${d(run) + ` L${X(run[run.length - 1])} ${Y(lo)} L${X(run[0])} ${Y(lo)} Z`} fill=${color} opacity=".12" />`)}<path className="lc-line" d=${runs.map(d).join('')} fill="none" stroke=${color} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />${last >= 0 && html`<circle cx=${X(last)} cy=${Y(r.values[last])} r="3.6" fill=${color} />`}`}
+      ${r.known ? shown.map((l, i) => html`<text key=${i} x=${Math.min(W - 12, Math.max(12, X(i * every)))} y=${H + 13} textAnchor="middle" className="lc-ax">${l}</text>`) : html`<text x=${W / 2} y=${H / 2 + 4} textAnchor="middle" className="lc-ax none">${r.empty}</text>`}
     </svg>
   </div>`;
+}
+
+function EnergyBlock22({ source, now, title }) {
+  const r = useRecords19('paneles')(source && source.power ? source : null, 'today');
+  return html`<div className="en19"><b className="hero-big">${now[0]}<small> ${now[1]}</small></b><span className="sub">${T('Hoy', 'Today')} ${kwhOf(r)} · ${T('pico', 'peak')} ${r.known ? uWatts(r.whole.max) : '—'}</span></div><${LiveChart19} source=${source} color="#D98B1F" at=${title} />`;
 }
 
 function WinScene22({ b, st, onSet }) {
@@ -389,7 +414,7 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
   if (b.type === 'hero') {
     const sc = b.scene;
     const isOn = uOn(st, T('Prendido', 'On'), T('Apagado', 'Off'));
-    const wet = sc === 'plant' ? (st.moisture ?? ent19(b.src || W('Block19.plant', ''))[3]) : null;
+    const wet = sc === 'plant' ? (st.moisture ?? srcNow22(doc22(b).source, sym)[2] ?? '—') : null;
     const big =
       sc === 'window'
         ? st.pos == null
@@ -441,25 +466,27 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
                   ? `${st.ct} K`
                   : ''
                 : sc === 'plant'
-                  ? T(...ent19(b.src || W('Block19.plant', ''))[1])
+                  ? ''
                   : '';
-    const rd = b.read ? ent19(b.read) : null;
+    const rd = b.read ? srcNow22(doc22(b).read, sym) : null;
     return html`<div className="bk hero19">
       <div className="hero-scene">${sc === 'window' ? html`<${WinScene22} b=${b} st=${st} onSet=${v => act({ fn: 'position', to: v }, v + ' %')} />` : sc === 'fan' ? html`<${FanScene19} on=${st.on} speed=${lvl22(st.speed, 6) || 2} light=${st.light} />` : sc === 'light' ? html`<${LightScene19} on=${st.on} bri=${st.bri ?? 70} ct=${st.ct ?? 3000} />` : sc === 'ac' ? html`<${AcScene19} on=${st.on} mode=${st.mode || 'cool'} />` : sc === 'purifier' ? html`<${PurifierScene19} on=${st.on} pm=${st.pm ?? 4} />` : html`<${PlantScene19} m=${typeof wet === 'number' ? wet : 50} />`}</div>
-      <div className="hero-tx"><b className="hero-big" title=${assumedTip(st)}>${big}</b><span className="sub">${sub}${rd ? html`${sub ? ' · ' : ''}<span title=${T(...rd[1])}><${Ic} n=${rd[5]} s=${12} /> ${fmt19(rd[3])}${rd[4] ? ' ' + rd[4] : ''}</span>` : null}</span>${sc === 'window' && markOf22(cs, b.id)}</div>
+      <div className="hero-tx"><b className="hero-big" title=${assumedTip(st)}>${big}</b><span className="sub">${sub}${rd ? html`${sub ? ' · ' : ''}<span title=${rd[3]}><${Ic} n="gauge" s=${12} /> ${rd[0]}${rd[1] ? ' ' + rd[1] : ''}</span>` : null}</span>${sc === 'window' && markOf22(cs, b.id)}</div>
     </div>`;
   }
   if (b.type === 'tiles')
     return html`<div className="bk">${head}<div className=${cx('tiles19', [3, 6].includes((b.items || []).length) && 'three')}>${(
       b.items || []
     ).map((it, i) => {
-      const e = ent19(it.src);
-      return html`<div key=${i} className="tile19"><span className="sub ell">${tname(it.name)}</span><b>${fmt19(e[3])}<small>${e[4]}</small></b>${it.sub ? html`<span className="sub"><${Ic} n="water" s=${12} /> ${fmt19(ent19(it.sub)[3])} %</span>` : null}</div>`;
+      const { source, sub } = doc22(b).items[i];
+      const [v, unit] = srcNow22(source, sym);
+      const under = sub ? srcNow22(sub, sym) : null;
+      return html`<div key=${i} className="tile19"><span className="sub ell">${tname(it.name)}</span><b>${v}<small>${unit ? ' ' + unit : ''}</small></b>${it.sub ? html`<span className="sub"><${Ic} n="water" s=${12} /> ${under[0]}${under[1] ? ' ' + under[1] : ''}</span>` : null}</div>`;
     })}</div></div>`;
   if (b.type === 'chart')
-    return html`<div className="bk">${head}<${LiveChart19} src=${b.src} color=${b.color} style=${b.style} period=${b.period} live=${true} /></div>`;
+    return html`<div className="bk">${head}<${LiveChart19} source=${srcOf22(doc22(b).source, sym)} color=${b.color} style=${b.style} period=${b.period} at=${t} /></div>`;
   if (b.type === 'energy')
-    return html`<div className="bk">${head}<div className="en19"><b className="hero-big">${fmt19(ent19(b.src)[3])}<small> kW</small></b><span className="sub">${T('Hoy', 'Today')} ${W('Block19.energy.today', '')} · ${T('pico', 'peak')} ${W('Block19.energy.peak', '')}</span></div><${LiveChart19} src=${b.src} color="#D98B1F" live=${true} /></div>`;
+    return html`<div className="bk">${head}<${EnergyBlock22} source=${srcOf22(doc22(b).source, sym)} now=${srcNow22(doc22(b).source, sym)} title=${t} /></div>`;
   if (b.type === 'alerts') {
     const all = alertList(b.room);
     const list = (all || [])
