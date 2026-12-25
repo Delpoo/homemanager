@@ -11,6 +11,7 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 import pytest
@@ -255,7 +256,7 @@ async def test_a_control_that_learns_its_first_button_keeps_its_design(hass, has
                       "carrier_hz": 38_000, "carrier_source": "known"}}
     else:
         # A captured code, as listening leaves it.
-        hass.data[DATA_RF]._candidates["c1"] = Candidate("c1", "test_rf_node", 1, CODE, [350])
+        hass.data[DATA_RF]._candidates["c1"] = Candidate("c1", "test_rf_node", 1, CODE, [350], last_seen=monotonic())
         how = {"rf": {"candidate_id": "c1"}}
     learned = await ok(ana, f"{CONTROLS}/control/learn", control_id="hm:lamp", button_id="power", expected_updated_at=read, **how)
     assert (learned["how"], learned["signal"], learned["design"]) == ("learn", medium, design)
