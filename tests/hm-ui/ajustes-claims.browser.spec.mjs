@@ -51,10 +51,10 @@ test('an automation is a draft: not active, not run, and its conditions say what
       world.ha.states['sun.sun'] = { state: 'below_horizon', attributes: {} };
     },
   });
-  await says(at.getByRole('button', { name: 'New automation' }), 'Automations do not work here yet');
-  const active = at.getByRole('switch', { name: /^Active/ });
+  await says(at.getByRole('button', { name: 'New automation' }), 'Automations are not created or edited here yet');
+  const active = at.getByRole('switch', { name: 'Active · New automation' });
   await expect(active).toHaveAttribute('aria-checked', 'false');
-  await says(active, 'Automations do not work here yet');
+  await says(active, 'Automations are not created or edited here yet');
   await expect(active).toHaveAttribute('aria-checked', 'false');
 
   const add = async (menu, option) => {

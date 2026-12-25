@@ -4,6 +4,7 @@
  * each piece's own. Pure TypeScript, no DOM.
  */
 import { errorOf, WORLD_KEYS, type HaConnection, type HmAdapter } from '../adapter/index.js';
+import { createAutomations, type Automations } from '../model/automations.js';
 import { createDesigns, serverDesigns, type DesignDrafts, type Designs } from '../model/design-session.js';
 import { createHistory, type History } from '../model/history.js';
 import { createModel, type HmModel, type ModelOptions } from '../model/model.js';
@@ -44,6 +45,8 @@ export interface Joined {
   orders: Orders | null;
   /** The server's timers. It starts and cancels them only with `JoinOptions.orders`: without it, they are only read. */
   timers: TimerRunner;
+  /** Home Assistant's automations, as `timers`: without `JoinOptions.orders` they are only read. */
+  automations: Automations;
   /** What Home Assistant recorded, for the charts. It only reads, and only what a chart asks for. */
   records: Records;
   /** Writes the drafts now: the page may be put away. */
@@ -65,6 +68,13 @@ export function joinHome(options: JoinOptions): Joined {
   let online = true;
   const orders = options.orders ? createOrders({ model, send, online: () => online, later }) : null;
   const timers = createTimers({ model, send: options.orders ? send : null, online: () => online, later });
+  const automations = createAutomations({
+    model,
+    read: send,
+    send: options.orders ? send : null,
+    online: () => online,
+    later,
+  });
   const records = createRecords({ model, send, now, later });
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
@@ -136,6 +146,7 @@ export function joinHome(options: JoinOptions): Joined {
     model.replaceWorld(adapter.world());
     orders?.check();
     timers.check();
+    automations.check();
     records.check();
   };
   const offs = [
@@ -156,6 +167,7 @@ export function joinHome(options: JoinOptions): Joined {
     designs,
     orders,
     timers,
+    automations,
     records,
     silence: async alert_id => {
       try {
@@ -180,6 +192,7 @@ export function joinHome(options: JoinOptions): Joined {
       records.close();
       orders?.close();
       timers.close();
+      automations.close();
       history.close();
       designs.close();
       session?.close();

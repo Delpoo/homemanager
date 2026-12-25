@@ -185,7 +185,158 @@ const timerRows19 = (A, toast) => [
   }),
 ];
 
-const noAutos19 = () => T('Las automatizaciones todavía no funcionan acá', 'Automations do not work here yet');
+const noAutos19 = () =>
+  T('Todavía no se crean ni se editan automatizaciones acá', 'Automations are not created or edited here yet');
+
+const autoWhy = code =>
+  code === 'off'
+    ? notSent()
+    : code === 'gone' || code === 'unknown_automation'
+      ? T('Home Assistant no la tiene disponible', 'Home Assistant does not have it available')
+      : code === 'not_running'
+        ? T('Ya no estaba corriendo', 'It was no longer running')
+        : code === 'left_paused'
+          ? T('Se detuvo, pero quedó en pausa', 'It stopped, but it was left paused')
+          : orderWhy(code);
+
+const AUTO_END = {
+  finished: ['check', 'ok', () => T('Terminó', 'It finished')],
+  cancelled: ['stop', 'late', () => T('Cancelada', 'Cancelled')],
+  aborted: ['help', 'late', () => T('Paró antes del final', 'It stopped before the end')],
+  error: ['warn', 'bad', () => T('Falló un paso', 'A step failed')],
+  busy: ['clock', 'late', () => T('No corrió, ya estaba corriendo', 'It did not run, it already was running')],
+  unknown: ['help', 'got', () => T('Recibida, no se sabe cómo terminó', 'Received, how it ended is not known')],
+  unconfirmed: ['help', 'late', () => T('Recibida, pero nada la confirmó', 'Received, but nothing confirmed it')],
+};
+
+const autoLook = a =>
+  a.phase === 'sending'
+    ? ['send', 'go', () => T('Enviando…', 'Sending…')]
+    : a.phase === 'running'
+      ? ['play', 'go', () => T('Corriendo', 'Running')]
+      : a.phase === 'failed'
+        ? ['warn', 'bad', () => autoWhy(a.code)]
+        : a.end === 'ok'
+          ? ['check', 'ok', () => (a.doing === 'on' ? T('Activa', 'Active') : T('En pausa', 'Paused'))]
+          : AUTO_END[a.end];
+
+const autoSaid = a => (a.what || automations19().of(a.entity).name) + ' · ' + autoLook(a)[2]();
+
+function AutoMark({ entity, from }) {
+  const a = automations19() && automations19().asked(entity);
+  if (!a || (from !== undefined && a.from !== from)) return null;
+  const [ic, look, says] = autoLook(a);
+  return html`<i className=${'omark om-' + look} role="img" title=${says()} aria-label=${says()}><${Ic} n=${ic} s=${12} w=${2.6} /></i>`;
+}
+
+function useAutos19(at, say) {
+  const [, setBeat] = useState(0);
+  const told = useRef(say);
+  told.current = say;
+  useEffect(() => {
+    const beat = () => setBeat(n => n + 1);
+    const seen = () => JSON.stringify(automations19() ? automations19().list() : []);
+    let was = seen();
+    const offs = [
+      homeModel().subscribe('states', () => {
+        const now = seen();
+        if (now !== was) beat();
+        was = now;
+      }),
+      ...(automations19()
+        ? [
+            automations19().subscribe(a => {
+              beat();
+              if (a && a.phase !== 'sending' && screen === at) told.current(a);
+            }),
+          ]
+        : []),
+    ];
+    return () => offs.forEach(off => off());
+  }, []);
+  return automations19() ? automations19().list() : [];
+}
+
+const autoAsk19 = (doing, entity, toast, ...more) => {
+  const autos = automations19();
+  const no = autos ? autos[doing](entity, ...more) : 'off';
+  if (no) toast(autoWhy(no));
+};
+
+const autoSub19 = a =>
+  a.on == null
+    ? T('Sin dato', 'No data')
+    : a.running
+      ? T('Corriendo', 'Running')
+      : a.last === 0
+        ? T('Todavía no corrió', 'It has not run yet')
+        : a.last == null
+          ? T('Sin dato de cuándo corrió', 'When it ran is not known')
+          : T('Corrió', 'Ran') + ' ' + uWhen(a.last);
+
+const autoOf19 = entity =>
+  automations19()
+    ? automations19().of(entity)
+    : { entity, name: homeModel().nameOf(entity), on: null, running: null, last: null };
+
+const starred19 = () => homeModel().home().automationsInNow;
+
+const star19 = (entity, on) => {
+  const rest = starred19().filter(x => x !== entity);
+  homePut({ automationsInNow: on ? [...rest, entity] : rest });
+};
+
+function AutoRun19({ a, from, toast, look = 'aurun', use = true }) {
+  const asked = automations19() && automations19().asked(a.entity);
+  const wait = !!asked && asked.phase === 'sending';
+  const [ic, says] = a.running ? ['stop', T('Cancelar', 'Cancel')] : ['play', T('Correr ahora', 'Run now')];
+  return html`<button type="button" className=${look} data-nav="1" disabled=${a.on == null || wait} onClick=${() => use && autoAsk19(a.running ? 'cancel' : 'run', a.entity, toast, from)} title=${says} aria-label=${says + ' · ' + a.name}><${Ic} n=${ic} s=${15} w=${2} />${look === 'btn' && says}</button>`;
+}
+
+const AutoTog19 = ({ a, from, toast, use = true }) =>
+  html`<${Tog} on=${a.on === true} onChange=${v => use && autoAsk19('setOn', a.entity, toast, v, from)} label=${(a.on ? T('Activa · tocá para pausarla', 'Active · tap to pause it') : T('En pausa · tocá para activarla', 'Paused · tap to resume it')) + ' · ' + a.name} />`;
+
+function AutoRuns19({ entity }) {
+  const [runs, setRuns] = useState(undefined);
+  const { running, last } = automations19().of(entity);
+  useEffect(() => {
+    let on = true;
+    automations19()
+      .history(entity)
+      .then(list => on && setRuns(list));
+    return () => {
+      on = false;
+    };
+  }, [entity, running, last]);
+  const line = text =>
+    html`<div className="tl-row"><i className="led off"></i><span className="sub">${text}</span><span></span></div>`;
+  return html`<div className="tl19">${
+    runs === undefined
+      ? line('…')
+      : !runs
+        ? line(T('Sin dato', 'No data'))
+        : !runs.length
+          ? line(T('Sin corridas guardadas', 'No runs kept'))
+          : runs.map(({ at, end }) => {
+              const [, look, says] = end ? AUTO_END[end] : ['', 'go', () => T('Corriendo', 'Running')];
+              return html`<div key=${at} className="tl-row"><i className=${cx('led', look === 'ok' ? 'ok' : look === 'bad' ? 'bad' : 'off')}></i><b>${uWhen(at)}</b><span className=${cx('vchip', look === 'ok' ? 'yes' : look === 'bad' ? 'no' : 'none')}>${says()}</span></div>`;
+            })
+  }</div>`;
+}
+
+function AutoCode19({ entity }) {
+  const [config, setConfig] = useState(undefined);
+  useEffect(() => {
+    let on = true;
+    automations19()
+      .config(entity)
+      .then(c => on && setConfig(c));
+    return () => {
+      on = false;
+    };
+  }, [entity]);
+  return html`<pre className="yaml23" aria-label=${T('Cómo está en Home Assistant', 'How it is in Home Assistant')}>${config === undefined ? '…' : config ? yaml23(config) : T('Sin dato', 'No data')}</pre>`;
+}
 
 const homeAlerts19 = list => {
   const { alerts } = homeModel().home();
@@ -1144,6 +1295,13 @@ function AjAutos20({ toast }) {
     if (a.from === 'ajustes' && a.phase === 'done') setNt(null);
     toast(timerSays(a));
   });
+  const HA = useAutos19('ajustes', a => toast(autoSaid(a)));
+  const live = a => html`<div className="au-ed au23">
+    <${Row} icon="star" label=${T('Botón en Ahora', 'Button in Now')}><span></span><${Tog} on=${starred19().includes(a.entity)} onChange=${v => star19(a.entity, v)} label=${T('Botón en Ahora', 'Button in Now')} /><//>
+    ${hist === a.entity && html`<${AutoRuns19} entity=${a.entity} />`}
+    ${code === a.entity && html`<${AutoCode19} entity=${a.entity} />`}
+    <div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}><${AutoRun19} a=${a} from="ajustes" toast=${toast} look="btn" /><button type="button" className=${cx('btn', hist === a.entity && 'on')} data-nav="1" onClick=${() => setHist(hist === a.entity ? '' : a.entity)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === a.entity && 'on')} data-nav="1" onClick=${() => setCode(code === a.entity ? '' : a.entity)} title=${T('Cómo está en Home Assistant', 'How it is in Home Assistant')} aria-label=${T('Cómo está en Home Assistant', 'How it is in Home Assistant')}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => toast(noAutos19())} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
+  </div>`;
   const upd = (id, p) =>
     autoSet(S => {
       S.list = S.list.map(u => (u.id === id ? { ...u, ...(typeof p === 'function' ? p(u) : p) } : u));
@@ -1172,8 +1330,16 @@ function AjAutos20({ toast }) {
   </div>`;
   const tmRows = timerRows19(TM, toast);
   return html`<div className="aj19 v15">
-    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${A.list.length || '—'}</span></div>
-    <div className="card">${A.list.map(
+    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${HA.length + A.list.length}</span></div>
+    <div className="card">${HA.map(
+      a => html`<div key=${a.entity} className=${cx('alrow', open === a.entity && 'open')}>
+      <div className="li alr aur"><span className="tile"><${Ic} n="routine" s=${15} /></span><button type="button" className="t tbtn" onClick=${() => {
+        setOpen(open === a.entity ? '' : a.entity);
+        setCode('');
+      }} aria-expanded=${open === a.entity}><b className="ell">${a.name}</b><small className="ell">${autoSub19(a)}</small></button><span className="row" style=${{ gap: 6 }}><${AutoMark} entity=${a.entity} /><${AutoTog19} a=${a} from="ajustes" toast=${toast} /></span></div>
+      ${open === a.entity && live(a)}
+    </div>`,
+    )}${!HA.length && !A.list.length && html`<div className="li"><i className="led off"></i><span className="sub">${T('Ninguna en Home Assistant', 'None in Home Assistant')}</span><span></span></div>`}${A.list.map(
       u => html`<div key=${u.id} className=${cx('alrow', open === u.id && 'open')}>
       <div className="li alr aur"><span className="tile"><${Ic} n=${whenIc23(u)} s=${15} /></span><button type="button" className="t tbtn" onClick=${() => {
         setOpen(open === u.id ? '' : u.id);

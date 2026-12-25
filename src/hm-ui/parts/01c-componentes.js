@@ -292,6 +292,8 @@ const orders19 = () => (env.join && homeModel() && HM_JOINED.orders) || null;
 
 const timers19 = () => (env.join && homeModel() && HM_JOINED.timers) || null;
 
+const automations19 = () => (env.join && homeModel() && HM_JOINED.automations) || null;
+
 const orderOf = id => (orders19() ? orders19().of(id) : null);
 
 const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);

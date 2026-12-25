@@ -53,6 +53,12 @@ export class StandInServer {
     /** How long an action that is due takes to answer, and the code it fails with. */
     this.dueTakes = 0;
     this.dueFails = '';
+    /** How long an automation's run takes and how it ends, and the traces kept of each; false: not for this user. */
+    this.runTakes = 0;
+    this.runEnds = 'finished';
+    this.traces = {};
+    this.configs = {};
+    this.admin = true;
     /** Until when each alert is silenced, by its id. */
     this.silenced = {};
     this.states = Object.fromEntries(
@@ -310,6 +316,9 @@ export class StandInServer {
     const s = this.ha.states[entity_id];
     if (!s) throw refusal('not_found');
     this.orders.push([entity_id, service, ...(Object.keys(data).length ? [data] : [])]);
+    const context = { id: `context-${++this.clock}` };
+    if (domain === 'automation' && service === 'trigger') return this.runAutomation(entity_id, context);
+    if (domain === 'automation' && service === 'turn_off' && data.stop_actions !== false) this.stopRuns(entity_id);
     const change = {
       turn_on: () => ({
         state: domain === 'climate' ? 'cool' : 'on',
@@ -328,7 +337,59 @@ export class StandInServer {
       return_to_base: () => ({ state: 'returning' }),
     }[service]?.();
     if (change) this.obey(entity_id, change);
-    return { context: { id: String(this.orders.length) } };
+    return { context };
+  }
+  /** As Home Assistant's: it is answered when it is over, and only its trace says how that was. */
+  runAutomation(entity, context) {
+    const { attributes } = this.ha.states[entity];
+    const list = (this.traces[attributes.id] ??= []);
+    const trace = {
+      run_id: `run-${++this.clock}`,
+      state: 'running',
+      script_execution: null,
+      timestamp: { start: new Date(Date.now()).toISOString(), finish: null },
+      domain: 'automation',
+      item_id: attributes.id,
+      context: { id: `context-${++this.clock}`, parent_id: context.id, user_id: null },
+    };
+    list.push(trace);
+    list.splice(0, list.length - 5);
+    return new Promise(resolve => {
+      const end = how => {
+        if (trace.state === 'stopped') return;
+        Object.assign(trace, { state: 'stopped', script_execution: how });
+        trace.timestamp.finish = new Date(Date.now()).toISOString();
+        if (how === 'error') trace.error = 'A step failed';
+        const { current } = this.ha.states[entity].attributes;
+        if (how !== 'failed_single') this.report(entity, { attributes: { current: current - 1 } });
+        resolve({ context });
+      };
+      if (attributes.current) return end('failed_single');
+      trace.end = end;
+      this.report(entity, { attributes: { current: 1, last_triggered: trace.timestamp.start } });
+      if (this.runTakes) setTimeout(() => end(this.runEnds), this.runTakes);
+      else end(this.runEnds);
+    });
+  }
+  stopRuns(entity) {
+    const going = (this.traces[this.ha.states[entity].attributes.id] ?? []).filter(t => t.state === 'running');
+    going.forEach(t => t.end('cancelled'));
+    return going.length;
+  }
+  /** automations.py: it stops, and is as active as it was. */
+  cancelAutomation({ entity_id }) {
+    const s = this.ha.states[entity_id];
+    if (!s) throw refusal('unknown_automation');
+    if (!s.attributes.current) throw refusal('not_running');
+    return { stopped: this.stopRuns(entity_id), on: s.state === 'on' };
+  }
+  traceOf({ item_id, run_id }) {
+    if (!this.admin) throw refusal('unauthorized');
+    const all = (this.traces[item_id] ?? []).map(({ end: _end, ...t }) => t);
+    if (!run_id) return all.map(({ context: _context, ...t }) => t);
+    const one = all.find(t => t.run_id === run_id);
+    if (!one) throw refusal('not_found');
+    return one;
   }
   /** Another device's save. */
   edit(change) {
@@ -394,6 +455,16 @@ export class StandInServer {
         m => this.act(m),
         () => this.fates,
       ),
+      'homemanager/automations/cancel': write(
+        m => this.cancelAutomation(m),
+        () => this.fates,
+      ),
+      'trace/list': m => this.traceOf(m),
+      'trace/get': m => this.traceOf(m),
+      'automation/config': ({ entity_id }) => {
+        if (!this.configs[entity_id]) throw refusal('not_found');
+        return { config: this.configs[entity_id] };
+      },
       [TIMERS]: () => ({ timers: copy(this.timers) }),
       'homemanager/timers/start': write(
         m => this.startTimer(m),

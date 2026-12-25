@@ -135,7 +135,6 @@ test('keys, switches and shortcuts go through the same orders, each to its own d
   const cut = name => body.locator('.scut', { hasText: name });
   for (const [name, order] of [
     ['Evening', ['scene.evening', 'turn_on']],
-    ['Morning', ['automation.morning_blinds', 'trigger']],
     ['Desk light', ['button.desk_light_rf_on', 'press']],
   ]) {
     await cut(name).click();
