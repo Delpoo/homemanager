@@ -774,13 +774,13 @@ function History19({ x }) {
       ${
         tab === 'sig' &&
         html`<div className="col" style=${{ gap: 8 }}>
-        <div className="scope19"><${Wave} h=${70} seed=${11} /><span className="sc-ax"><span>0 ms</span><span>54 ms</span><span>108 ms</span></span></div>
+        <div className="scope19">${homeGiven() ? html`<span className="sub" style=${{ display: 'grid', placeItems: 'center', height: 70 }}>${T('Sin dato', 'No data')}</span>` : html`<${Wave} h=${70} seed=${11} /><span className="sc-ax"><span>0 ms</span><span>54 ms</span><span>108 ms</span></span>`}</div>
         <div className="kv19">${[
           [T('Pulsos', 'Pulses'), '67'],
           [T('Duraciones', 'Durations'), '560 · 1690 · 4500 · 9000 µs'],
           [T('Repeticiones vistas', 'Repeats seen'), '2'],
           [T('Portadora', 'Carrier'), '38 kHz'],
-        ].map(([a, b]) => html`<div key=${a}><span className="sub">${a}</span><b>${b}</b></div>`)}</div>
+        ].map(([a, b]) => html`<div key=${a}><span className="sub">${a}</span><b>${homeGiven() ? '—' : b}</b></div>`)}</div>
       </div>`
       }
       ${tab === 'sends' && html`<div className="tl19">${SENDS.map(([t, e, v], i) => html`<div key=${i} className="tl-row"><i className=${cx('led', v === 'yes' ? 'ok' : v === 'no' ? 'bad' : 'off')}></i><span className="col" style=${{ minWidth: 0, flex: 1 }}><b>${t}</b><span className="sub">${T('con', 'with')} ${T(...em19(e).name)}</span></span><span className=${cx('vchip', v || 'none')}>${v === 'yes' ? T('Respondió', 'Answered') : v === 'no' ? T('No respondió', 'No answer') : T('Sin confirmar', 'Not confirmed')}</span></div>`)}</div>`}

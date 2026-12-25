@@ -658,7 +658,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
           max: 100,
           icon: 'gauge',
         }),
-        ...(p ? {} : unit ? { u: unit } : {}),
+        // the unit is the one the value comes in, whatever the product calls that reading's
+        ...(unit && !(p && r.attribute) ? { u: unit } : {}),
         entity: r.entity,
         attribute: r.attribute,
         src: [where, where],

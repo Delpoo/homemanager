@@ -12,6 +12,7 @@ import type { Send } from './session.js';
 const HOUR = 3_600_000;
 /** What went wrong is asked again after this, and an hourly mean after an hour. */
 export const RETRY_MS = 60_000;
+const FIVE = 5 * 60_000;
 
 /** What a value was from `at` until the next mark; null: nobody knows. */
 export interface Mark {
@@ -37,17 +38,19 @@ export interface Stretch {
 
 /**
  * The stretches a chart draws, by this device's calendar: the 24 hours of today, the last 24 hours up to the one now
- * running, or the last days up to today. `per`: each in so many equal parts.
+ * running, or the last days up to today; `1h`, the last hour by its five minutes. `per`: each in so many equal parts.
  */
-export function stretches(span: Span | 'today', now: number, per = 1): Stretch[] {
+export function stretches(span: Span | 'today' | '1h', now: number, per = 1): Stretch[] {
   const day = new Date(now);
   const start = (i: number) =>
     span === 'today'
       ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), i).getTime()
-      : span === '24h'
-        ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()).getTime() + (i - 23) * HOUR
-        : new Date(day.getFullYear(), day.getMonth(), day.getDate() - SPAN_HOURS[span] / 24 + 1 + i).getTime();
-  const n = span === '7d' ? 7 : span === '30d' ? 30 : 24;
+      : span === '1h'
+        ? Math.floor(now / FIVE + i - 11) * FIVE
+        : span === '24h'
+          ? new Date(day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()).getTime() + (i - 23) * HOUR
+          : new Date(day.getFullYear(), day.getMonth(), day.getDate() - SPAN_HOURS[span] / 24 + 1 + i).getTime();
+  const n = { today: 24, '1h': 12, '24h': 24, '7d': 7, '30d': 30 }[span];
   return Array.from({ length: n }, (_, i) => [start(i), start(i + 1)]).flatMap(([from, to]) =>
     Array.from({ length: per }, (_, k) => ({
       from: from + ((to - from) * k) / per,

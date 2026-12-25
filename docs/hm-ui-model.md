@@ -725,7 +725,10 @@ What Home Assistant recorded of a value, for the charts of Uso and Paneles (`rec
   reading, else its climate's attribute; `on` by its state source. What only sends, or assumes its state, has no past.
 - **In Paneles** a chart, the energy and the tiles read the entity or the attribute that the block names, or that reading
   of the panel's symbol; `state` is its time on. Nothing moves by itself.
-- The pieces of a design with a chart (`sparkData`) draw an example in the Editor and the Ficha, and nothing in Uso.
+- **The pieces of a control's design** with a chart (`SparkOf`), alone or behind a button, draw the record of the reading
+  they name, the same in the editor's and the Ficha's preview as in Uso: no example of it anywhere, and «No data» when
+  there is none. They are read while they are on screen. `1h` is the last hour, by its five minutes, out of the last 24.
+- **In Controles** nobody records the pulses of a learned signal: its «Signal» says «No data» in a joined home.
 
 ## Orders
 

@@ -243,3 +243,70 @@ test('in Spanish on a phone, with nothing recorded', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+const ROOM = 'sensor.lounge_temperature';
+test('a chart on a remote draws what was recorded of its reading, in its editor and in Uso', async ({ page }) => {
+  const past = { [ROOM]: [ago(30, '20'), ago(12, 'unavailable'), ago(8, '23.4'), ago(0.4, '26')] };
+  const { root, errors } = await open(page, { past });
+  await page.evaluate(() => window.hm.api().tab('disenador'));
+  const editor = root.locator('.panel-body').filter({ visible: true });
+  const chart = root.locator('.key.info', { hasText: 'max' }).filter({ visible: true }).first();
+  // it comes with the power, which this air conditioner does not say: nothing is drawn as an example of it
+  await expect(chart).toContainText('No data');
+  await expect(chart).toContainText('max —');
+  await expect(chart.locator('path')).toHaveCount(0);
+  expect(await reads(page)).toEqual([]);
+
+  await editor.locator('.blrow', { hasText: 'Chart' }).getByRole('button', { name: 'Edit the button' }).click();
+  await editor.getByText('What it shows').click();
+  await editor.locator('select:visible').first().selectOption('temp');
+  await expect(chart).toContainText('max 26');
+  const drawn = chart.locator('path[fill="none"]');
+  expect(await pieces(drawn)).toBe(2);
+  await editor.getByRole('radio', { name: '1 h', exact: true }).first().click();
+  await expect(chart).toContainText('1 h');
+  expect(await pieces(drawn)).toBe(1);
+  // the hours it asked for hold the last one: it is not read again
+  expect(await reads(page)).toEqual([['history', ROOM]]);
+  await report(page, ROOM, { state: '31' });
+  await expect(chart).toContainText('max 31');
+
+  // the same piece where it is used
+  await page.evaluate(() => window.hm.api().tab('uso'));
+  const body = await device(root, 'Lounge AC');
+  await body.getByRole('tab', { name: 'Control' }).click();
+  const used = body.locator('.key.info', { hasText: 'max' }).first();
+  await expect(used).toContainText('max 31');
+  await expect(used.locator('path[fill="none"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a chart on a remote is read when its screen is opened, and behind a button too', async ({ page }) => {
+  const SPENT = 'sensor.lounge_ac_power';
+  const { root, errors } = await open(page, {
+    past: { [SPENT]: [ago(6, '0.4'), ago(2, '1.2')], [ROOM]: [ago(9, '22'), ago(3, '24')] },
+    edit: world => {
+      const attributes = { unit_of_measurement: 'kW', device_class: 'power' };
+      world.ha.states[SPENT] = { entity_id: SPENT, state: '0.9', attributes };
+      const ac = world.home.symbols.find(x => x.id === 'lounge-ac');
+      ac.entities.push(SPENT);
+      ac.readings.push({ id: 'power', entity: SPENT, attribute: '' });
+    },
+  });
+  expect(await reads(page)).toEqual([]);
+  await page.evaluate(() => window.hm.api().tab('disenador'));
+  const chart = root.locator('.key.info', { hasText: 'max' }).filter({ visible: true }).first();
+  await expect(chart.locator('path[fill="none"]')).toHaveCount(1);
+  // in the unit Home Assistant gives it in
+  await expect(chart).toContainText('0.9 kW');
+  await expect(chart).toContainText('max 1.2');
+  expect(await reads(page)).toEqual([['history', SPENT]]);
+
+  const editor = root.locator('.panel-body').filter({ visible: true });
+  await editor.locator('.blrow', { hasText: 'Power' }).getByRole('button', { name: 'Edit the button' }).first().click();
+  await editor.getByText('What it shows').click();
+  await expect(root.locator('.behind')).toHaveCount(0);
+  await editor.getByRole('switch', { name: 'Chart behind' }).click();
+  await expect(root.locator('.behind path[fill="none"]').filter({ visible: true }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

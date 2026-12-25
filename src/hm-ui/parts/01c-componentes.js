@@ -198,14 +198,6 @@ function seeded(seed) {
   };
 }
 
-function wave(n, base, amp, phase, noise, seed) {
-  const r = seeded(seed);
-  return Array.from(
-    { length: n },
-    (_, i) => +(base + amp * Math.sin((i / n) * Math.PI * 2 + phase) + (r() - 0.5) * noise).toFixed(2),
-  );
-}
-
 function useStore() {
   const [, force] = useState(0);
   useEffect(() => {
@@ -689,27 +681,50 @@ function bindGesture(e, o) {
   el.addEventListener('pointercancel', end);
 }
 
-function sparkData(src, n = 32, period = '24h') {
-  const r = READ[src] || { v: 50, min: 0, max: 100 };
-  const v = typeof r.v === 'number' ? r.v : 50;
-  const span = r.max - r.min || 1;
-  const seed =
-    String(src)
-      .split('')
-      .reduce((a, ch) => a + ch.charCodeAt(0), 0) + ({ '1h': 1, '24h': 2, '7d': 3, '30d': 4 }[period] || 2);
-  return wave(n, v, span * 0.12, seed % 6, span * 0.06, seed).map((x, i, a) =>
-    i === a.length - 1 ? v : Math.max(r.min, Math.min(r.max, x)),
+function Spark({ data, w, h, color, area = true, sw = 2 }) {
+  const known = data.filter(v => v != null);
+  const lo = Math.min(...known),
+    span = Math.max(...known) - lo || 1;
+  const at = i =>
+    ((i / (data.length - 1)) * w).toFixed(1) + ' ' + (h - 3 - ((data[i] - lo) / span) * (h - 6)).toFixed(1);
+  const runs = data.reduce(
+    (l, v, i) =>
+      v == null ? l : i && data[i - 1] != null ? [...l.slice(0, -1), [...l[l.length - 1], i]] : [...l, [i]],
+    [],
   );
+  const line = run => run.map((i, k) => (k ? 'L' : 'M') + at(i)).join(' ') + (run.length > 1 ? '' : 'h0.01');
+  const x = i => ((i / (data.length - 1)) * w).toFixed(1);
+  return html`<svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true" style=${{ display: 'block' }}>${area && runs.map(run => html`<path key=${run[0]} d=${line(run) + ` L${x(run[run.length - 1])} ${h} L${x(run[0])} ${h} Z`} fill=${color} opacity=".18"></path>`)}<path d=${runs.map(line).join(' ')} fill="none" stroke=${color} strokeWidth=${sw} strokeLinejoin="round" strokeLinecap="round"></path></svg>`;
 }
 
-function Spark({ data, w, h, color, area = true, sw = 2 }) {
-  if (!data) return html`<svg width=${w} height=${h} aria-hidden="true" style=${{ display: 'block' }}></svg>`;
-  const lo = Math.min(...data),
-    hi = Math.max(...data),
-    span = hi - lo || 1;
-  const pts = data.map((y, i) => [(i / (data.length - 1)) * w, h - 3 - ((y - lo) / span) * (h - 6)]);
-  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-  return html`<svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true" style=${{ display: 'block' }}>${area && html`<path d=${d + ` L${w} ${h} L0 ${h} Z`} fill=${color} opacity=".18"></path>`}<path d=${d} fill="none" stroke=${color} strokeWidth=${sw} strokeLinejoin="round" strokeLinecap="round"></path></svg>`;
+const SPARK_PER = { '1h': 3, '24h': 2, '7d': 6, '30d': 1 };
+
+const asNumber = v => {
+  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
+  return typeof n === 'number' && Number.isFinite(n) ? n : null;
+};
+
+function useSpark19(of, period) {
+  const box = useRef(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const seen = new ResizeObserver(([e]) => setShown(e.target.getClientRects().length > 0));
+    seen.observe(box.current);
+    return () => seen.disconnect();
+  }, []);
+  const read = useRecords19(() => shown);
+  const source = of && of.entity && of.kind !== 'enum' ? { ...of, read: asNumber } : null;
+  return [box, read(source, period, SPARK_PER[period])];
+}
+
+function SparkOf({ of, period = '24h', none, ...look }) {
+  const [box, r] = useSpark19(of, period);
+  return html`<span ref=${box} className="sparkof" style=${{ display: 'grid', placeItems: 'center', width: look.w, height: look.h }}>${r.known ? html`<${Spark} data=${r.values} ...${look} />` : none ? html`<small className="sub">${r.empty}</small>` : null}</span>`;
+}
+
+function SparkMax({ of, period = '24h' }) {
+  const [box, r] = useSpark19(of, period);
+  return html`<span ref=${box} style=${{ display: 'inline-block' }}>${T('máx.', 'max')} ${r.known ? fmtNum(r.whole.max, Math.abs(r.whole.max) < 10 ? 1 : 0) : '—'}</span>`;
 }
 
 function Ctl({ c, v: vIn, onV: onVIn, place, onSend, fit, st = 'normal', acc: accIn, inactive, ctx, live: liveIn }) {
@@ -891,8 +906,8 @@ function Ctl({ c, v: vIn, onV: onVIn, place, onSend, fit, st = 'normal', acc: ac
   const hints = (a, b) =>
     html`<i className="hint" style=${V ? { top: 3 * z, left: '50%', transform: 'translateX(-50%)' } : { left: 4 * z, top: '50%', transform: 'translateY(-50%)' }}>${I(a, 13, 2.2)}</i><i className="hint" style=${V ? { bottom: 3 * z, left: '50%', transform: 'translateX(-50%)' } : { right: 4 * z, top: '50%', transform: 'translateY(-50%)' }}>${I(b, 13, 2.2)}</i>`;
   const ends = fr => (V ? (fr < 0.34 ? 1 : fr > 0.66 ? -1 : 0) : fr < 0.34 ? -1 : fr > 0.66 ? 1 : 0);
-  const behind = c.disp?.chart?.on && !live
-    ? html`<span className="behind">${Spark({ data: sparkData(c.disp.chart.src, 24, c.disp.chart.period), w: Math.max(20, W - 12), h: Math.max(14, H * 0.42), color: 'currentColor', sw: 1.5 })}</span>`
+  const behind = c.disp?.chart?.on
+    ? html`<span className="behind"><${SparkOf} of=${READ[c.disp.chart.src]} period=${c.disp.chart.period} w=${Math.max(20, W - 12)} h=${Math.max(14, H * 0.42)} color="currentColor" sw=${1.5} /></span>`
     : null;
 
   const sendOpt = (from, to, L) => {
@@ -1615,11 +1630,10 @@ function Ctl({ c, v: vIn, onV: onVIn, place, onSend, fit, st = 'normal', acc: ac
     if (f.sub === 'sep')
       return html`<div className=${root('bare sepe')} style=${{ width: W, height: H, ...vars }}><i></i></div>`;
     if (f.sub === 'graph') {
-      const data = live ? null : sparkData(src, 40, c.info?.period || '24h');
       return html`<div className=${root('key info')} style=${shell(undefined, { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'space-between', padding: `${6 * z}px ${8 * z}px` })} title=${ctlName(c)}>
         <span className="inf-h"><span>${c.name || T(...r.n)}</span><b>${txt}<small>${r.u ? ' ' + r.u : ''}</small></b></span>
-        ${Spark({ data, w: Math.max(40, W - 16 * z), h: Math.max(24, H - 34 * z), color: 'var(--k-fill, var(--fa))', area: p.form !== 'line' })}
-        <span className="inf-f"><span>${c.info?.period === '1h' ? '1 h' : c.info?.period === '7d' ? T('7 días', '7 days') : c.info?.period === '30d' ? T('30 días', '30 days') : '24 h'}</span><span>${T('máx.', 'max')} ${data ? fmtNum(Math.max(...data), 0) : '—'}</span></span>
+        <${SparkOf} of=${READ[src]} period=${c.info?.period} none w=${Math.max(40, W - 16 * z)} h=${Math.max(24, H - 34 * z)} color="var(--k-fill, var(--fa))" area=${p.form !== 'line'} />
+        <span className="inf-f"><span>${c.info?.period === '1h' ? '1 h' : c.info?.period === '7d' ? T('7 días', '7 days') : c.info?.period === '30d' ? T('30 días', '30 days') : '24 h'}</span><${SparkMax} of=${READ[src]} period=${c.info?.period} /></span>
       </div>`;
     }
     if (p.form === 'gauge' && r.kind === 'num') {
@@ -2181,7 +2195,8 @@ function readOf(kind, id) {
         : [where, where];
       const code = R.entity ? R.entity + (R.attribute ? ' · ' + R.attribute : '') : '';
       const v = R.kind === 'num' && typeof R.v !== 'number' ? null : R.v;
-      return [r, { n: R.n, src, code, v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon }];
+      const { entity, attribute } = R;
+      return [r, { n: R.n, src, code, v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon, entity, attribute }];
     }),
   );
   const st = homeModel().ficha(sid);
@@ -2228,6 +2243,8 @@ function entityRead(src, more = []) {
     max: 100,
     opts,
     icon: 'gauge',
+    entity: s ? ent : '',
+    attribute: attr,
   };
 }
 
