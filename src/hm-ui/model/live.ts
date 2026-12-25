@@ -2,12 +2,17 @@
  * What Home Assistant's states say about a symbol now, for Uso (docs/hm-ui-model.md, «Live values»). Nothing here
  * is a default: a value nobody reports is null, and the interface shows «—» for it.
  */
-import type { HaState } from './model.js';
+import type { Assumed, HaState } from './model.js';
 import type { HomeSymbol } from './schema.js';
 
 export interface LiveValues {
   /** On or off (a door or a cover: open), as the symbol's state source says; null when it is not known. */
   on: boolean | null;
+  /**
+   * What the last thing sent leaves it at when nobody confirms it, and then `on` is null: the symbol only sends, or
+   * its entity says itself that it assumes its state. Null when nothing was sent, and when `on` is known.
+   */
+  assumed: Assumed | null;
   /** The main entity's own word (`cool`, `docked`, `open`…), null when there is none. */
   state: string | null;
   /** An air's mode: `cool`, `heat`, `dry`, `fan` or `auto`; null when off or unknown. */
@@ -117,7 +122,12 @@ function watts(s: HaState | undefined): number | null {
   return v === null ? null : v * (WATTS.get(s!.attributes?.unit_of_measurement) ?? 1);
 }
 
-export function liveValues(symbol: HomeSymbol, states: Readonly<Record<string, HaState>>): LiveValues {
+/** `sent`: what HomeManager's server assumes of the symbol, when it only sends. */
+export function liveValues(
+  symbol: HomeSymbol,
+  states: Readonly<Record<string, HaState>>,
+  sent?: Assumed | null,
+): LiveValues {
   const has = (entity: string) => (Object.hasOwn(states, entity) ? states[entity] : undefined);
   /** An entity that is away reports nothing, whatever attributes it kept. */
   const at = (entity: string, attribute = ''): unknown => {
@@ -139,14 +149,12 @@ export function liveValues(symbol: HomeSymbol, states: Readonly<Record<string, H
 
   const { entity, attribute, readingType, sensor, threshold } = symbol.stateSource;
   const measured = readingType === 'measured' ? watts(has(sensor)) : null;
-  const on =
-    readingType === 'reported'
-      ? entity
-        ? reportedOn(entity, at(entity, attribute), !attribute)
-        : null
-      : measured === null
-        ? null
-        : measured > threshold;
+  const reported = readingType === 'reported' && entity ? reportedOn(entity, at(entity, attribute), !attribute) : null;
+  // Home Assistant marks so an entity that shows what it sent, as every fan and light of a learned remote
+  const unsure = readingType === 'reported' && !!entity && has(entity)?.attributes?.assumed_state === true;
+  const on = unsure ? null : (reported ?? (measured === null ? null : measured > threshold));
+  const assumed =
+    readingType === 'sendOnly' ? (sent ?? null) : unsure && reported !== null ? { on: reported, at: null } : null;
 
   const climate = of('climate', 'humidifier');
   const lamp = of('light');
@@ -169,6 +177,7 @@ export function liveValues(symbol: HomeSymbol, states: Readonly<Record<string, H
 
   return {
     on,
+    assumed,
     state: word(at(climate || cover || player || vacuum || lamp || fan || main)),
     mode: AC_MODES.get(word(at(climate)) ?? '') ?? null,
     set: number(at(climate, 'temperature')),

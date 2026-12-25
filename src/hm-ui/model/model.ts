@@ -70,6 +70,27 @@ export interface HaState {
   state: string;
   attributes: Record<string, unknown>;
 }
+/** An alert HomeManager's server has active for the home (custom_components/homemanager/alerts.py). */
+export interface HomeAlert {
+  id: string;
+  /** A rule of the home, a piece offline, a low battery, or one an automation raised. */
+  kind: 'rule' | 'offline' | 'battery' | 'raised';
+  /** The rule's or the automation's own name; for the other two, the name of the symbol or of the equipment. */
+  name: string;
+  severity: 'crit' | 'warn' | 'info';
+  /** The symbol it is about, or ''. */
+  symbol: string;
+  /** When it began (ISO). */
+  since: string;
+  /** Until when it notifies no one (ISO), or null. It is active all the same. */
+  silencedUntil: string | null;
+}
+/** What the last thing sent leaves a symbol at. Nobody confirms it: the symbol only sends. */
+export interface Assumed {
+  on: boolean;
+  /** When it was sent or corrected (ISO), null when it is not known. */
+  at: string | null;
+}
 /** A control of the program's one list (`rf:…`, `ir:…`, `hm:…`), as the controls list gives it. */
 export interface WorldControl {
   buttons: ControlButton[];
@@ -107,6 +128,10 @@ export interface World {
   ha?: Partial<WorldHa>;
   /** The address of each image the home's backgrounds name, by sha256 (D2: `data:` in CI, `image/get` later). */
   images?: Record<string, string>;
+  /** The home's active alerts, in the server's order; null: the server has not said. */
+  alerts?: HomeAlert[] | null;
+  /** The state assumed of each symbol that only sends, by symbol; one with nothing sent yet is not in it. */
+  assumed?: Record<string, Assumed> | null;
 }
 export interface ModelOptions {
   /** The product tables (KINDS without its example device, the templates…); empty when missing. */
@@ -170,6 +195,10 @@ export const KEYS = {
   areas: 'areas',
   equipment: 'equipment',
   images: 'images',
+  /** The home's active alerts. */
+  alerts: 'alerts',
+  /** The state assumed of any symbol that only sends (told beside each symbol's own key). */
+  assumed: 'assumed',
   /** Told beside the others when it was no edit: another version of the home (`home`) or of a design was put in place. */
   replaced: (what: string) => `replaced:${what}`,
 } as const;
@@ -202,6 +231,8 @@ export interface HmModel {
   replaceWorld(next: World): void;
   /** Home Assistant's part of the world. A new object after each `replaceWorld` that changes it. */
   ha(): WorldHa;
+  /** The home's active alerts, in the server's order; null when the server has not said: not the same as none. */
+  alerts(): readonly HomeAlert[] | null;
 
   // Symbols by id
   symbols(): HomeSymbol[];
@@ -361,6 +392,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     areas: world?.ha?.areas || {},
   };
   let images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
+  let alerts: readonly HomeAlert[] | null = world?.alerts ?? null;
+  let assumed: Readonly<Record<string, Assumed>> = world?.assumed ?? {};
   let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome(product);
   let sel = '';
   const uis = new Map<string, Record<string, unknown>>();
@@ -641,6 +674,16 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
         keys.push(KEYS.images);
       }
     }
+    if (next.alerts !== undefined && !same(alerts, next.alerts)) {
+      alerts = next.alerts;
+      keys.push(KEYS.alerts);
+    }
+    if (next.assumed !== undefined) {
+      const now = next.assumed ?? {};
+      const ids = differing(assumed, now, same);
+      if (ids.length) keys.push(KEYS.assumed, ...ids.filter(symbol).map(KEYS.symbol));
+      assumed = now;
+    }
     notify(keys);
   };
 
@@ -660,6 +703,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     },
     replaceWorld,
     ha: () => ha,
+    alerts: () => alerts,
 
     symbols: () => home.symbols,
     symbol,
@@ -784,7 +828,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
 
     liveValues: id => {
       const s = symbol(id);
-      return s ? liveValues(s, ha.states) : null;
+      return s ? liveValues(s, ha.states, assumed[id]) : null;
     },
     live: (id, init = {}) => {
       if (!lives.has(id)) lives.set(id, { ...init });

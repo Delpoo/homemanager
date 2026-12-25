@@ -155,8 +155,6 @@ const CATALOG19 = [
   ['timers', 'tmOff', ['Temporizadores', 'Timers']],
 ];
 
-const ALERTS_DEMO20 = W('ALERTS_DEMO20', []);
-
 const PAN_ST0 = {
   pos: 60,
   fanOn: true,
@@ -199,8 +197,10 @@ const setTry20 = id => p => homeModel().setLive(id, p);
 
 const stOf = sid => {
   if (!sid) return { ...PAN_ST0, ...NOW_ST20.st };
+  const known = liveOf(sid);
   const L = {
-    ...Object.fromEntries(Object.entries(liveOf(sid)).filter(([k, v]) => v != null && k !== 'speed')),
+    ...Object.fromEntries(Object.entries(known).filter(([k, v]) => v != null && k !== 'speed')),
+    ...(known.assumed && { on: known.assumed.on }),
     ...homeModel().live(sid),
   };
   const out = { ...PAN_ST0, ...L };
@@ -232,9 +232,15 @@ const haOn20 = s => {
   return !!e && !OFF_STATES20.includes(String(e.state));
 };
 
+const isOn20 = s => {
+  const { assumed } = liveOf(s.id);
+  return assumed ? assumed.on : haOn20(s);
+};
+
 const onText20 = s => {
   if (!Object.keys(homeModel().live(s.id)).length) {
-    const mode = s.type === 'ac' && optsOf(FN.acMode).find(o => o[0] === liveOf(s.id).mode);
+    const L = liveOf(s.id);
+    const mode = s.type === 'ac' && !L.assumed && optsOf(FN.acMode).find(o => o[0] === L.mode);
     return (mode ? T(...mode[2]) + ' ' : '') + liveText(s.id);
   }
   const L = stOf(s.id);
@@ -267,7 +273,7 @@ const onText20 = s => {
 const onNow20 = () =>
   homeModel()
     .home()
-    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && homeModel().live(s.id).on !== false)
+    .symbols.filter(s => ON_TYPES20.includes(s.type) && isOn20(s) && homeModel().live(s.id).on !== false)
     .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
 const actOther20 = v => {
@@ -434,12 +440,11 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
   if (b.type === 'energy')
     return html`<div className="bk">${head}<div className="en19"><b className="hero-big">${fmt19(ent19(b.src)[3])}<small> kW</small></b><span className="sub">${T('Hoy', 'Today')} ${W('Block19.energy.today', '')} · ${T('pico', 'peak')} ${W('Block19.energy.peak', '')}</span></div><${LiveChart19} src=${b.src} color="#D98B1F" live=${true} /></div>`;
   if (b.type === 'alerts') {
-    const list = ALERTS_DEMO20.filter(
-      a =>
-        (b.scope === 'crit' ? a[0] === 'crit' : b.scope === 'warn' ? a[0] !== 'info' : true) &&
-        (!b.room || a[4] === b.room),
-    ).slice(0, b.max || 3);
-    return html`<div className="bk">${head}<div className="card">${list.length ? list.map((a, i) => html`<button key=${i} type="button" className="li rli" onClick=${() => toast(T('Abre la pantalla del aparato.', 'Opens the device screen.'))}><i className=${cx('led', a[0] === 'crit' ? 'bad' : a[0] === 'warn' ? 'warn' : 'ha')}></i><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...a[2])}</b><span className="sub">${T(...a[3])}</span></span><span></span><${Ic} n="chevRight" s=${15} w=${2} c="#8A968F" /></button>`) : html`<div className="li"><i className="led ok"></i><span className="sub">${T('Nada para revisar', 'Nothing to check')}</span><span></span></div>`}</div></div>`;
+    const all = alertList(b.room);
+    const list = (all || [])
+      .filter(a => (b.scope === 'crit' ? a.sev === 'crit' : b.scope === 'warn' ? a.sev !== 'info' : true))
+      .slice(0, b.max || 3);
+    return html`<div className="bk">${head}<div className="card">${list.length ? list.map(a => html`<button key=${a.key} type="button" className="li rli" onClick=${() => a.id && toast(T('Abre la pantalla del aparato.', 'Opens the device screen.'))}><i className=${cx('led', a.sev === 'crit' ? 'bad' : a.sev === 'warn' ? 'warn' : 'ha')}></i><span className="col" style=${{ minWidth: 0 }}><b className="ell">${a.name}</b><span className="sub">${[a.what, uWhen(a.since)].filter(Boolean).join(' · ')}</span></span><span></span>${a.id ? html`<${Ic} n="chevRight" s=${15} w=${2} c="#8A968F" />` : html`<span></span>`}</button>`) : html`<div className="li"><i className=${cx('led', all && 'ok')}></i><span className="sub">${all ? T('Nada para revisar', 'Nothing to check') : '—'}</span><span></span></div>`}</div></div>`;
   }
   if (b.type === 'on') {
     const can = o => !!(canOpen && canOpen(o[0]));

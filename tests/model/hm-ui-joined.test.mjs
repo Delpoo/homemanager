@@ -41,6 +41,8 @@ const told = async () => {
 const HOME = 'homemanager/app/home/';
 const HEAR = `${HOME}subscribe`;
 const HEAR_CONTROLS = 'homemanager/remotes/controls/subscribe';
+const HEAR_ALERTS = 'homemanager/alerts/subscribe';
+const HEAR_STATES = 'homemanager/state/subscribe';
 const CONTROL = 'homemanager/remotes/control/';
 const piece = id => ({ id, fn: 'power', name: '', plan: { on: false } });
 const design = (...ids) => ({ controls: ids.map(piece), canvas: { cols: 4, gap: 8 }, tmpl: 'light' });
@@ -131,6 +133,8 @@ class Server {
       'homemanager/image/get': ({ sha256 }) => ({ format: 'png', content: 'AAAA', sha256 }),
       'homemanager/remotes/controls': () => ({ controls: list() }),
       [HEAR_CONTROLS]: null,
+      [HEAR_ALERTS]: ({ home_id }) => ({ home_id, deleted: false, alerts: [] }),
+      [HEAR_STATES]: ({ home_id }) => ({ home_id, deleted: false, symbols: {} }),
       'homemanager/rf/devices': { devices: [], default_receiver: null, package: '', builder_url: null },
       'homemanager/remotes/ir/devices': { receivers: [], emitters: [] },
       'config/area_registry/list': [],
@@ -333,6 +337,25 @@ test('what Home Assistant tells reaches the model without touching the edits, an
   await told();
   assert.ok(a.model.images()[sha256]);
   assert.equal(a.model.home().plan.backgrounds[0].light.sha256, sha256);
+});
+
+test('the alerts and what is assumed of a device that only sends reach the model without touching the edits', async () => {
+  const server = new Server();
+  const a = await device(server);
+  const since = '2026-01-01T10:00:00+00:00';
+  assert.deepEqual(a.model.alerts(), []);
+  a.rename('desk-light', 'Mine');
+  const heard = [];
+  for (const key of ['alerts', 'assumed', 'symbol:desk-light']) a.model.subscribe(key, () => heard.push(key));
+  const alert = { id: 'rule:x', kind: 'rule', name: 'X', severity: 'crit', symbol: '', since, silenced_until: null };
+  server.tell(HEAR_ALERTS, { home_id: DEMO.id, deleted: false, alerts: [alert] });
+  const symbols = { 'desk-light': { state: 'on', reading_type: 'sendOnly', since } };
+  server.tell(HEAR_STATES, { home_id: DEMO.id, deleted: false, symbols });
+  await told();
+  assert.deepEqual(heard.sort(), ['alerts', 'assumed', 'symbol:desk-light']);
+  assert.equal(a.model.alerts()[0].name, 'X');
+  assert.deepEqual(a.model.liveValues('desk-light').assumed, { on: true, at: since });
+  assert.deepEqual([a.name('desk-light'), a.session.dirty(), a.saves()], ['Mine', true, 0]);
 });
 
 test('a save cut off by a lost connection: the edits stay, nothing is sent again by itself, and saving again works', async () => {

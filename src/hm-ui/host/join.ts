@@ -91,10 +91,12 @@ export function joinHome(options: JoinOptions): Joined {
     void designs.check();
   };
 
-  const { home, problems, states, controls, registry, areas, equipment, images } = WORLD_KEYS;
+  const { home, problems, states, controls, registry, areas, equipment, images, alerts, assumed } = WORLD_KEYS;
   const takeWorld = () => model.replaceWorld(adapter.world());
   const offs = [
-    ...[states, controls, registry, areas, equipment, images].map(key => adapter.subscribe(key, takeWorld)),
+    ...[states, controls, registry, areas, equipment, images, alerts, assumed].map(key =>
+      adapter.subscribe(key, takeWorld),
+    ),
     adapter.subscribe(home, hearHome),
     adapter.subscribe(problems, hearHome),
   ];

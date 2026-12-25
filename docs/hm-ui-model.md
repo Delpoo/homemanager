@@ -227,8 +227,7 @@ const model = createModel(world, { product, random });
   (`automation.*`), «Open» each symbol with keys, and the first two keys of each that it can do.
   Each shortcut shows its own action; one the list does not name (a service) shows its entity.
 - **Stays until later:** the type templates' sources and saving the blocks (stage 3 writes the
-  templates and saves), the active
-  alerts (`ALERTS_DEMO20`, stage 4: the server's alerts), and the Control block drawn as the
+  templates and saves), and the Control block drawn as the
   mockup's simple control in «Full» (the real control with its design: stage 3).
 
 ### Ajustes
@@ -284,6 +283,7 @@ a new home (the old one is never edited) and tell the subscribers.
   of each Ficha goes with the old one; the symbol on show stays if the new home has it. With `edit` it is this same home,
   changed here in a place that has no write of its own (a setting, an alert rule): the Fichas stay as they are and the
   change can be undone ([Undo and redo](#undo-and-redo)).
+- `alerts()`: the home's active alerts, in the server's order; null while it has not said ([Live values](#live-values)).
 - `replaceWorld(world)`: what Home Assistant has now ([Home Assistant's changes](#home-assistants-changes)).
 - `planSize()`: the plan's size in plan pixels.
 
@@ -374,12 +374,12 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.home` (`home`) | Anything in the home document. |
 | `KEYS.select` (`select`) | The selected symbol. |
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
-| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place. |
+| `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place; what is assumed of it. |
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
 | `KEYS.live(id)` (`live:<id>`) | What was tried on a symbol in Paneles' preview. |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
-| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
+| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images`, `alerts`, `assumed` | Any of that part of the world. |
 | `KEYS.replaced(what)` (`replaced:<what>`) | Told beside the others when it was no edit: another version of the home (`what` is `home`) or of a design (its key) was put in place. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
@@ -389,7 +389,7 @@ interface state may have changed. `setLive` always tells. The subscriber is give
 ### Home Assistant's changes
 
 `replaceWorld(world)` is the way in for what changes while the interface is open: states, controls, registry,
-equipment, areas and images. It takes the adapter's `world()` whole ([hm-ui-adapter.md](hm-ui-adapter.md)), compares it
+equipment, areas, images, the active alerts and what is assumed of the symbols that only send. It takes the adapter's `world()` whole ([hm-ui-adapter.md](hm-ui-adapter.md)), compares it
 part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
 
 - **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
@@ -640,12 +640,18 @@ no action), and `validateHome` refuses it and says where: nothing is dropped uns
 `liveValues(id)` (`live.ts`) is what Home Assistant's states say about a symbol now, one flat object for every type:
 `on`, `state`, `mode`, `set`, `temp`, `humidity`, `bri`, `ct`, `pos`, `vol`, `source`, `battery`, `speed`, `pm`, `power`,
 `moisture`… Nothing in it is a default: a value nobody reports is null, and Uso shows `—` for it. Uso reads nothing
-else (`liveOf(id)`), so its plan, its device screens, the Control tab and Now follow each new state as it arrives.
+else of a device (`liveOf(id)`), so its plan, its device screens, the Control tab and Now follow each new state as it arrives.
 
 - **On or off** follows the symbol's `stateSource`: `reported` reads the entity or its attribute with the server's own
   words (`state_source.py`; a test compares the two lists); `measured` is on while the power sensor is above the
-  threshold, at once (the server waits 10 s); `sendOnly` is not known, since what the server assumes from what it sent
-  (`homemanager/state/subscribe`) is not read yet. A door's or a cover's `on` is «open».
+  threshold, at once (the server waits 10 s); `sendOnly` is never known. A door's or a cover's `on` is «open».
+- **Assumed** (`assumed: { on, at }`, and then `on` is null): what the last thing sent leaves the device at, which nobody
+  confirms. It comes from the server for a `sendOnly` symbol (`homemanager/state/subscribe`: the last press, or a
+  correction), and from the entity itself for a `reported` one whose entity has `assumed_state: true`, as the fans and
+  lights of a learned remote do. With nothing sent it is null too, and Uso shows `—`. An assumed value is written as a
+  question («¿Prendido?», «¿50 %?»), its name on hover says «Assumed, not confirmed» and since when, and Diagnostics has it
+  in a row of its own. It lights, moves and marks nothing as on. «On now» lists it, with its question. The other values
+  of such an entity (its speed, its target) are the last ones asked for.
 - **The other values** come from the symbol's reading of that kind first (`temperature`, `humidity`, `battery`, `power`,
   `pm25`, `moisture`, `current_position`), else from the attribute of its entity (`climate`, `light`, `cover`,
   `media_player`, `vacuum`, `fan`). An unavailable entity says nothing, whatever attributes it kept. A closed cover is
@@ -658,8 +664,12 @@ else (`liveOf(id)`), so its plan, its device screens, the Control tab and Now fo
   as `—`, with no fill, no thumb and nothing chosen.
 - **A tap sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
   is drawn. The same goes for a slider, which goes back to its value.
+- **The active alerts** (`alerts()`) are the server's list (`homemanager/alerts/subscribe`): Now, the count on top and its
+  list, the count of each space, a door's screen and Paneles' own Now show them (`alertList`). Null, the server has not
+  said (it is loading, or refused), is `—`; an empty list is «Nothing to check». A silenced alert is still active: it
+  stays, marked. The interface works none out by itself, and it cannot silence one yet.
 - **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
-  last clean), the alerts in Now (`homemanager/alerts/subscribe`) and the rooms a robot can clean.
+  last clean) and the rooms a robot can clean.
 - The types with no screen of their own (fan, purifier, plant, custom) list their entities and readings in Diagnostics,
   as every other type does.
 
@@ -892,7 +902,7 @@ await session()?.save(); // the owner pressed «Guardar»
 close(); // then adapter.close()
 ```
 
-- **States, controls, registry, areas, equipment and images** go from the adapter to the model (`replaceWorld`).
+- **States, controls, registry, areas, equipment, images, alerts and assumed states** go from the adapter to the model (`replaceWorld`).
 - **The home** does not: the adapter says which revision there is, and the session decides (`told`). Its own save is not
   taken for another device's. `home_not_found` is a home that was deleted.
 - **A home that cannot be read yet** (HomeManager still loading): the empty home shows and `session()` is null; when the
@@ -907,7 +917,7 @@ What is wired today:
 | Piece | In the panel |
 |---|---|
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
-| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state of an entity some symbol uses draws the screen in view again, at most four times a second; it is no change to save |
+| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state of an entity some symbol uses, a new list of alerts or a new assumed state draws the screen in view again, at most four times a second; it is no change to save |
 | Saving the home, its drafts | the same |
 | Saving a design, its drafts | the same |
 | Undo and redo | no: the screens keep their own |
@@ -948,10 +958,11 @@ product, a seeded random and an invented equipment list:
 - the background in use and its image for each theme, from the world's images;
 - `FICHA_FIELDS` covers every field of the mockup's `makeInit` and of a symbol.
 
-`tests/model/hm-ui-live.test.mjs` checks the live values of every type over the demo home, each state source, and that
-every one of them is null when its entities are gone, unavailable or unknown. `tests/hm-ui/uso-live.browser.spec.mjs`
-opens the panel on the stand-in server: the tag of each of the thirty symbols, the changes with no reload, the device
-screens, the Control tab and a tap that sends and changes nothing.
+`tests/model/hm-ui-live.test.mjs` checks the live values of every type over the demo home, each state source, what is
+assumed, and that every one of them is null when its entities are gone, unavailable or unknown.
+`tests/hm-ui/uso-live.browser.spec.mjs` opens the panel on the stand-in server: the tag of each of the thirty symbols, the
+changes with no reload, the device screens, the Control tab, the alerts, the devices that only send, and a tap that sends
+and changes nothing.
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its

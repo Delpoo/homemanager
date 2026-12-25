@@ -8528,6 +8528,17 @@ button {
   font-weight: 400;
   color: var(--muted);
 }
+.nrow.al {
+  grid-template-columns: 20px minmax(40%, 1fr) minmax(0, auto);
+}
+.nrow.al .v {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+div.nrow,
+div.ap-row {
+  cursor: default;
+}
 .nsev {
   width: 9px;
   height: 9px;
@@ -12278,7 +12289,7 @@ button {
   color: #5f6e66;
 }
 .apop20 {
-  right: 90px;
+  right: max(10px, min(90px, calc(100% - 330px)));
   padding: 8px;
 }
 .ap-h {
@@ -12334,6 +12345,10 @@ button {
 .ap-ic.crit {
   background: #fbedeb;
   color: #a23a30;
+}
+.ap-ic.info {
+  background: #e6eff7;
+  color: #2f628f;
 }
 
 .f2 .perifstage {
@@ -13616,7 +13631,7 @@ button {
 }
 .pan19 .onr-b {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto 14px;
+  grid-template-columns: 22px minmax(24px, 1fr) minmax(0, auto) 14px;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -13629,6 +13644,11 @@ button {
 }
 .pan19 button.onr-b {
   cursor: pointer;
+}
+.pan19 .onr-b b.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pan19 .onr-b em {
   font-style: normal;

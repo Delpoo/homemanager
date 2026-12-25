@@ -258,6 +258,8 @@ function homeModel() {
     if (HM_JOINED) {
       HM_MODEL.subscribe('replaced:home', homeReplaced);
       HM_MODEL.subscribe('states', statesCame);
+      HM_MODEL.subscribe('alerts', statesCame);
+      HM_MODEL.subscribe('assumed', statesCame);
     }
     if (HM_JOINED && HM_JOINED.designs) {
       HM_MODEL.subscribe('designs', designsReplaced);
@@ -2526,17 +2528,20 @@ function NowBody({ b, room, onOpen, toast }) {
   const inRoom = id => !room || uRoom()[id] === room;
   const go = id => onOpen && onOpen(id);
   const say = t => toast && toast(t);
-  const row = (id, v) =>
-    html`<button key=${id} type="button" className="nrow" onClick=${() => go(id)}><${Ic} n=${udev(id).icon} s=${16} c="#5F6E66" /><span className="ell">${T(...udev(id).name)}</span><span className="v">${v}</span></button>`;
+  const row = (id, v, tip) =>
+    html`<button key=${id} type="button" className="nrow" title=${tip} onClick=${() => go(id)}><${Ic} n=${udev(id).icon} s=${16} c="#5F6E66" /><span className="ell">${T(...udev(id).name)}</span><span className="v">${v}</span></button>`;
   const empty = t => html`<span className="nempty">${t}</span>`;
   if (b.type === 'alerts') {
-    const all = W('NowBody.alerts', null);
-    if (!all) return empty('—');
-    const list = all.filter(([id, , , act]) => inRoom(id) && (b.only !== 'active' || act));
+    const list = alertList(room);
+    if (!list) return empty('—');
+    const at = a => [a.what, uWhen(a.since)].filter(Boolean).join(' · ');
+    const line = a =>
+      html`<i className="nsev" style=${{ background: SEVC[a.sev] }} title=${T(...SEVN[a.sev])}></i><span className="ell">${a.name}</span><span className="v sub" title=${at(a)}>${a.what}${a.silenced && html` <span title=${T('Silenciada hasta', 'Muted until') + ' ' + uWhen(a.silenced)}><${Ic} n="volumeOff" s=${13} /></span>`}</span>`;
     return list.length
-      ? list.map(
-          ([id, txt, sev]) =>
-            html`<button key=${id} type="button" className="nrow" onClick=${() => go(id)}><i className="nsev" style=${{ background: SEVC[sev] }} title=${T(...SEVN[sev])}></i><span className="ell">${T(...udev(id).name)}</span><span className="v sub">${txt}</span></button>`,
+      ? list.map(a =>
+          a.id
+            ? html`<button key=${a.key} type="button" className="nrow al" onClick=${() => go(a.id)}>${line(a)}</button>`
+            : html`<div key=${a.key} className="nrow al">${line(a)}</div>`,
         )
       : empty(T('Nada para revisar', 'Nothing to check'));
   }
@@ -2571,9 +2576,9 @@ function NowBody({ b, room, onOpen, toast }) {
   }
   if (b.type === 'active') {
     const all = syms.filter(s => NOW_ON.includes(s.type)).map(s => [s, liveOf(s.id)]);
-    const on = all.filter(([, L]) => L.on);
+    const on = all.filter(([, L]) => L.on || (L.assumed && L.assumed.on));
     return on.length
-      ? on.map(([s, L]) => row(s.id, s.type === 'robot' ? uState(L.state) : liveText(s.id)))
+      ? on.map(([s, L]) => row(s.id, s.type === 'robot' ? uState(L.state) : liveText(s.id), assumedTip(L)))
       : empty(all.some(([, L]) => L.on == null) ? '—' : T('Todo apagado', 'Everything is off'));
   }
   if (b.type === 'shortcut') {
@@ -3529,8 +3534,44 @@ function tw24(t, px) {
   return cv.measureText(t).width;
 }
 
+function alertList(room) {
+  const all = homeModel().alerts();
+  if (!all) return null;
+  const list = all.map(a => {
+    const d = udev(a.symbol);
+    return {
+      key: a.id,
+      id: d ? d.id : '',
+      name: d ? T(...d.name) : a.name,
+      icon: d ? d.icon : a.kind === 'offline' ? 'lan' : 'bell',
+      what:
+        a.kind === 'offline'
+          ? T('Sin conexión', 'Offline')
+          : a.kind === 'battery'
+            ? T('Batería baja', 'Low battery')
+            : d
+              ? a.name
+              : '',
+      sev: a.severity,
+      room: d ? uRoom()[d.id] || '' : '',
+      since: a.since,
+      silenced: a.silencedUntil,
+    };
+  });
+  return room ? list.filter(a => a.room === room) : list;
+}
+
+function alertsCame() {
+  if (!root || !$('#top-alerts')) return;
+  paintAlerts();
+  if (!document.querySelector('.apop20')) return;
+  alertsPop20();
+  if (!$('#top-alerts').hidden) alertsPop20();
+}
+
 function paintAlerts() {
-  const a = window.HM_ALERTS[screen] || window.HM_ALERTS.default,
+  const list = alertList() || [],
+    a = { n: list.length, crit: list.some(x => x.sev === 'crit') },
     b = $('#top-alerts');
   if (!b) return;
   b.hidden = !a.n;
@@ -3601,7 +3642,8 @@ function drawScreens(onlyShown) {
 const STATES_MS = 250;
 let STATES_SOON = 0;
 function statesCame(changed) {
-  if (STATES_SOON || ![...changed].some(k => k.startsWith('symbol:'))) return;
+  if (changed.has('alerts')) alertsCame();
+  if (STATES_SOON || ![...changed].some(k => k === 'alerts' || k.startsWith('symbol:'))) return;
   STATES_SOON = setTimeout(() => {
     STATES_SOON = 0;
     if (root && $('#root')) drawScreens(true);

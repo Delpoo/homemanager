@@ -2,7 +2,7 @@
  * The server's answers in the shape of the interface's world (docs/hm-ui-model.md, «Creating the model»). Pure
  * functions: an answer that does not have the expected shape throws `invalid_answer`.
  */
-import type { WorldControl } from '../model/model.js';
+import type { Assumed, HomeAlert, WorldControl } from '../model/model.js';
 import { validateHome, withDefaults, type HomeDocument, type ImageRef } from '../model/schema.js';
 import { AdapterError } from './connection.js';
 
@@ -114,6 +114,57 @@ export function toControls(answer: unknown): Record<string, WorldControl> {
       // A save of the control sends it back as `expected_updated_at` (docs/app-home.md).
       updatedAt: text(c.updated_at) || null,
     };
+  }
+  return out;
+}
+
+// —— What the server works out ——————————————————————————————————————————————————————————
+
+/** An event about a home: null when the home is gone, undefined when it is about another one and says nothing. */
+const saidOf = (event: unknown, homeId: string, what: string): Row | null | undefined => {
+  const e = row(event, what);
+  return e.home_id !== homeId ? undefined : e.deleted === true ? null : e;
+};
+const SEVERITIES = ['crit', 'warn', 'info'] as const;
+const KINDS = ['rule', 'offline', 'battery', 'raised'] as const;
+/** The home's active alerts, the whole list in each event (alerts.py), in the server's order. */
+export function toAlerts(event: unknown, homeId: string): HomeAlert[] | null | undefined {
+  const e = saidOf(event, homeId, 'alerts');
+  if (!e) return e;
+  return rows(e.alerts, 'alerts').map(a => {
+    const severity = SEVERITIES.find(s => s === a.severity);
+    const kind = KINDS.find(k => k === a.kind);
+    if (!text(a.id) || !severity || !kind) throw new AdapterError('invalid_answer', 'alerts: not an alert');
+    const silencedUntil = text(a.silenced_until) || null;
+    return {
+      id: a.id as string,
+      kind,
+      name: text(a.name),
+      severity,
+      symbol: text(a.symbol),
+      since: text(a.since),
+      silencedUntil,
+    };
+  });
+}
+/**
+ * The state the server assumes of each symbol that only sends, from the last thing sent (state_source.py). The first
+ * event has every symbol and the next ones those that changed, so each is put over what the ones before said (`was`).
+ * The symbols whose state is read are left out: Home Assistant's own states say it.
+ */
+export function toAssumed(
+  event: unknown,
+  homeId: string,
+  was: Readonly<Record<string, Assumed>>,
+): Record<string, Assumed> | null | undefined {
+  const e = saidOf(event, homeId, 'state');
+  if (!e) return e;
+  const out = { ...was };
+  for (const [id, value] of Object.entries(row(e.symbols, 'state'))) {
+    const s = value === null ? {} : row(value, 'state');
+    if (s.reading_type === 'sendOnly' && (s.state === 'on' || s.state === 'off'))
+      out[id] = { on: s.state === 'on', at: text(s.since) || null };
+    else delete out[id];
   }
   return out;
 }

@@ -121,7 +121,3 @@ document.addEventListener(
   },
   true,
 );
-
-window.HM_ALERTS = window.HM_ALERTS || {};
-
-window.HM_ALERTS.default = W('HM_ALERTS.default', { n: 0, crit: false });

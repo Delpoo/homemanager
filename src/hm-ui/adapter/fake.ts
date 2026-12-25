@@ -6,7 +6,10 @@
 import type { FollowMessage, HaConnection, ReadMessage } from './connection.js';
 
 type Message = ReadMessage | FollowMessage;
-/** What a command answers: a value, or what the function gives for its message (it may throw `refusal(code)`). */
+/**
+ * What a command answers: a value, or what the function gives for its message (it may throw `refusal(code)`). What a
+ * subscription answers, unless null, is its first event: the servers that say what there is now say it so.
+ */
 export type FakeAnswer = unknown | ((message: Message) => unknown);
 
 /** What the server's refusal of a command rejects with. */
@@ -113,9 +116,11 @@ export function fakeConnection(answers: Record<string, FakeAnswer>): FakeConnect
     subscribeMessage: async (callback, message, { resubscribe }) => {
       if (resubscribe !== false) throw new Error('the client would subscribe again by itself');
       const mine = line;
-      await ask(message, 'nothing');
+      const first = await ask(message, 'nothing');
       const key = (message as unknown as { id: number }).id;
       subscriptions.set(key, { name: nameOf(message), callback });
+      // Home Assistant's client gives the events that came with the answer before who asked goes on.
+      if (first !== null && first !== undefined) callback(first);
       return async () => {
         if (mine !== line) return void strayEnds++;
         subscriptions.delete(key);

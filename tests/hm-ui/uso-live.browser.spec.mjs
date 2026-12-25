@@ -8,13 +8,22 @@ import { demoWorld } from './demo-world.mjs';
 const world = demoWorld();
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
 
-async function open(page) {
+/** `quiet`: HomeManager is still loading, and says neither the alerts nor what it assumes. */
+async function open(page, { lang = 'en', quiet = false } = {}) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e.message || e)));
   page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/tests/browser/fixtures/hm-ui.html');
   await page.waitForFunction(() => window.hm?.ready);
-  await page.evaluate(o => window.hm.openReal(o), { world, version });
+  await page.evaluate(
+    async ({ quiet, ...o }) => {
+      const { StandInServer } = await import('/tests/browser/fixtures/hm-ui-server.js');
+      window.hm.server = new StandInServer(o.world, o.version);
+      if (quiet) window.hm.server.alerts = window.hm.server.states = null;
+      await window.hm.openReal(o);
+    },
+    { world, version, lang, quiet },
+  );
   await expect(page.locator('homemanager-test .u2 .usym')).toHaveCount(world.home.symbols.length);
   return { root: page.locator('homemanager-test').first(), errors };
 }
@@ -41,6 +50,9 @@ const tags = (root, names) =>
         ),
       names,
     );
+/** What HomeManager's server says by itself: `setAlerts(…)`, `assume(…)`. */
+const server = (page, call, ...args) => page.evaluate(([c, a]) => void window.hm.server[c](...a), [call, args]);
+const sent = page => page.evaluate(() => window.hm.devices[0].connection.messages.length);
 const shows = (root, like) => expect.poll(() => tags(root, Object.keys(like))).toEqual(like);
 const symbol = (root, name) => root.locator('.u2 .usym', { has: root.page().getByLabel(name, { exact: true }) });
 /** By the keyboard: on a phone most symbols are out of view until the plan is moved. */
@@ -108,8 +120,7 @@ test('the plan and «Now» follow Home Assistant without reloading, also to «no
   await expect(now('Climate').locator('.nclim button')).toHaveCount(4);
   await expect(now('Climate')).toContainText('Hall21.5° 48 %');
   await expect(now('Energy').locator('.nbig')).toHaveText('640W now');
-  // the alerts are not read yet: it does not say there is nothing to check
-  await expect(now('Alerts').locator('.nempty')).toHaveText('—');
+  await expect(now('Alerts').locator('.nempty')).toHaveText('Nothing to check');
 
   await tell(page, {
     'climate.lounge_ac': { state: 'heat', attributes: { temperature: 20.5 } },
@@ -248,8 +259,7 @@ test('the Control tab draws the known values, nothing chosen for the others, and
 
 test('a tap in Uso sends nothing and changes nothing shown, and says so', async ({ page }) => {
   const { root, errors } = await open(page);
-  const sent = () => page.evaluate(() => window.hm.devices[0].connection.messages.length);
-  const before = await sent();
+  const before = await sent(page);
   const toast = root.locator('.u2 .toast');
   let body = await openDevice(root, 'Reading lamp');
   await body.locator('.lamp').click();
@@ -268,6 +278,150 @@ test('a tap in Uso sends nothing and changes nothing shown, and says so', async 
   await expect(body.locator('.ctl.pw')).toHaveClass(/\bon\b/);
   expect(await body.locator('.fb').count()).toBe(0);
   await shows(root, { 'Lounge AC': '23°', 'Reading lamp': '50 %' });
-  expect(await sent()).toBe(before);
+  expect(await sent(page)).toBe(before);
+  expect(errors).toEqual([]);
+});
+
+const card = (root, name) => root.locator('.u2 .ncard', { has: root.page().locator('.ncard-h', { hasText: name }) });
+
+test('Now, the count on top, the spaces and the door have the server’s alerts, and a dash while it has not said', async ({
+  page,
+}) => {
+  const { root, errors } = await open(page, { quiet: true });
+  const alerts = card(root, 'Alerts');
+  const pill = root.locator('#top-alerts');
+  await expect(alerts.locator('.nempty')).toHaveText('—');
+  await expect(pill).toBeHidden();
+  // HomeManager finishes loading, and there is none
+  await page.evaluate(() => Object.assign(window.hm.server, { alerts: [], states: {} }));
+  await expect(alerts.locator('.nempty')).toHaveText('Nothing to check');
+  await expect(pill).toBeHidden();
+
+  const door = { id: 'rule:door-open', name: 'Back door left open', severity: 'crit', symbol: 'back-door' };
+  await server(page, 'setAlerts', [
+    door,
+    { id: 'offline-node:n', kind: 'offline', name: 'Lab node', node: 'n' },
+    { id: 'battery:hall-climate:battery', kind: 'battery', name: 'Hall sensor', symbol: 'hall-climate' },
+    {
+      id: 'raised:bins',
+      kind: 'raised',
+      name: 'Take the bins out',
+      severity: 'info',
+      silenced_until: '2026-01-01T11:00:00+00:00',
+    },
+  ]);
+  await expect(alerts.locator('.nrow .ell')).toHaveText(['Back door', 'Lab node', 'Hall sensor', 'Take the bins out']);
+  await expect(alerts.locator('.nrow .v')).toHaveText(['Back door left open', 'Offline', 'Low battery', '']);
+  await expect(alerts.locator('.nsev').first()).toHaveAttribute('title', 'Critical');
+  await expect(alerts.locator('.nrow [title^="Muted until"]')).toHaveCount(1);
+  await expect(pill).toHaveText('4');
+  await expect(pill).toHaveClass(/crit/);
+  await expect(pill).toHaveAttribute('aria-label', '4 active alerts');
+  const spaces = root.locator('.u2 .roombar .rcount');
+  const { spaces: all, symbols } = world.home;
+  const inSpace = id => all.find(s => s.id === symbols.find(x => x.id === id).space).name;
+  expect(inSpace('back-door')).not.toBe(inSpace('hall-climate'));
+  await expect(spaces).toHaveText(['1', '1']);
+  await expect(root.locator(`.u2 .roombar .rb[aria-label="${inSpace('back-door')}"] .rcount`)).toHaveClass(/crit/);
+  await expect(root.locator(`.u2 .roombar .rb[aria-label="${inSpace('hall-climate')}"] .rcount`)).not.toHaveClass(
+    /crit/,
+  );
+
+  // the list of the count, which follows them open; what is about no device opens nothing
+  await pill.click();
+  const rows = root.locator('.apop20 .ap-row');
+  const [list, app] = [await root.locator('.apop20').boundingBox(), await root.locator('#app').boundingBox()];
+  expect(list.x).toBeGreaterThanOrEqual(app.x);
+  expect(list.x + list.width).toBeLessThanOrEqual(app.x + app.width);
+  await expect(rows.locator('b')).toHaveText(['Back door', 'Lab node', 'Hall sensor', 'Take the bins out']);
+  await expect(rows.nth(1).locator('small')).toHaveText(/^Offline · /);
+  await expect(root.locator('.apop20 button.ap-row')).toHaveCount(2);
+  await server(page, 'setAlerts', [door]);
+  await expect(rows).toHaveCount(1);
+  await expect(pill).toHaveText('1');
+  await rows.click();
+  const body = root.locator('.u2:has(.uplan) .panel-body');
+  const warning = body.locator('.card', { hasText: 'Back door left open' });
+  await expect(warning.locator('.chip-live')).toHaveText('Critical');
+
+  // it cannot be muted from here yet: it says so, and stays
+  const before = await sent(page);
+  await warning.getByRole('button', { name: 'Mute 1 h' }).click();
+  await expect(root.locator('.u2 .toast')).toHaveText('Nothing is sent yet');
+  await expect(warning).toBeVisible();
+  // its rules are in the device's sheet: looking at them changes nothing
+  await warning.getByRole('button', { name: 'Edit alert' }).click();
+  await expect.poll(() => page.evaluate(() => window.hm.api().screen())).toBe('ficha');
+  await expect(root.locator('#tedit-chg')).toBeHidden();
+  expect(await sent(page)).toBe(before);
+  // Paneles' own Now has them too; its block asks for warnings and worse
+  await server(page, 'setAlerts', [door, { id: 'raised:info', kind: 'raised', name: 'Bins', severity: 'info' }]);
+  await page.evaluate(() => window.hm.api().go('paneles'));
+  const block = root.locator('.pan19 .bk', { hasText: 'Alerts' }).first();
+  await expect(block.locator('.li b')).toHaveText(['Back door']);
+  await expect(block.locator('.li .sub')).toHaveText(/^Back door left open · /);
+  await page.evaluate(() => window.hm.api().go('uso'));
+  await expect(warning).toBeVisible();
+
+  await server(page, 'setAlerts', []);
+  await expect(warning).toHaveCount(0);
+  await expect(pill).toBeHidden();
+  await expect(spaces).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a device that only takes orders shows the last one as assumed, never as known, and a dash with none', async ({
+  page,
+}) => {
+  const { root, errors } = await open(page);
+  const onNow = card(root, 'On now').locator('.nrow');
+  await shows(root, { 'Den AC': '—', 'Desk light': '—' });
+  await expect(onNow.filter({ hasText: 'Den AC' })).toHaveCount(0);
+
+  await server(page, 'assume', 'den-ac', 'on');
+  await server(page, 'assume', 'desk-light', 'on');
+  await shows(root, { 'Den AC': 'On?', 'Desk light': 'On?', 'Office AC': 'Off' });
+  await expect(symbol(root, 'Den AC').locator('.utag')).toHaveAttribute('title', /^Assumed, not confirmed · /);
+  await expect(symbol(root, 'Office AC').locator('.utag')).not.toHaveAttribute('title', /.*/);
+  await expect(symbol(root, 'Desk light')).not.toHaveClass(/glow/);
+  await expect(symbol(root, 'Den AC')).not.toHaveClass(/a-waves/);
+  await expect(symbol(root, 'Den AC').locator('.uled')).toHaveCount(0);
+  await expect(onNow.filter({ hasText: 'Den AC' }).locator('.v')).toHaveText('On?');
+
+  let body = await openDevice(root, 'Den AC');
+  await expect(body.locator('.state')).toHaveText('On?');
+  await expect(body.locator('.state')).not.toHaveClass(/\bon\b/);
+  await expect(body.locator('.dial b')).toHaveText('—');
+  await expect(body.locator('.mode.on, .powerbig.on')).toHaveCount(0);
+  await body.getByRole('button', { name: 'Diagnostics' }).click();
+  const row = body.locator('.dex-diag .r2', { hasText: 'Assumed state' });
+  await expect(row.locator('b')).toHaveText(/^On · /);
+  // it changes with the screen open, and goes back to not known when the server no longer has it
+  await server(page, 'assume', 'den-ac', 'off');
+  await expect(body.locator('.state')).toHaveText('Off?');
+  await expect(row.locator('b')).toHaveText(/^Off · /);
+  await server(page, 'assume', 'den-ac', null, null);
+  await expect(body.locator('.state')).toHaveText('—');
+  await expect(row.locator('b')).toHaveText('—');
+  await shows(root, { 'Den AC': '—' });
+  body = await openDevice(root, 'Desk light', 'Control');
+  await expect(body.locator('.usebody .ctl.on')).toHaveCount(0);
+
+  // an entity that says itself that it assumes what it was sent
+  await tell(page, {
+    'fan.ceiling_fan': { state: 'on', attributes: { percentage: 50, assumed_state: true } },
+    'cover.lounge_blind': { state: 'closed', attributes: { assumed_state: true } },
+    'fan.tower_fan': { state: 'unknown', attributes: { assumed_state: true } },
+  });
+  await shows(root, { 'Ceiling fan': '50 %?', 'Lounge blind': '0 %?', 'Tower fan': '—' });
+  expect(errors).toEqual([]);
+});
+
+test('in Spanish an assumed state asks too', async ({ page }) => {
+  const { root, errors } = await open(page, { lang: 'es' });
+  await server(page, 'assume', 'desk-light', 'on');
+  await server(page, 'assume', 'den-ac', 'off');
+  await shows(root, { 'Desk light': '¿Prendida?', 'Den AC': '¿Apagado?' });
+  await expect(symbol(root, 'Desk light').locator('.utag')).toHaveAttribute('title', /^Supuesto, sin confirmar · /);
   expect(errors).toEqual([]);
 });

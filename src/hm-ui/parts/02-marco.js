@@ -292,21 +292,23 @@ function goPlain20(id, force) {
   return goBase(id, force);
 }
 
-const ALERTS20 = W('ALERTS20', {});
-
 function alertsPop20() {
   const old = document.querySelector('.apop20');
   if (old) {
     old.remove();
     return;
   }
-  const list = ALERTS20[screen] || ALERTS20.uso;
+  const list = alertList() || [];
+  const about = a =>
+    [a.what, uWhen(a.since), a.silenced && L19('silenciada hasta', 'muted until') + ' ' + uWhen(a.silenced)]
+      .filter(Boolean)
+      .join(' · ');
   const pop = document.createElement('div');
   pop.className = 'apop20';
   pop.setAttribute('role', 'dialog');
   const svg = (n, s = 16) =>
     `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"></path></svg>`;
-  pop.innerHTML = `<div class="ap-h"><b>${L19('Alertas activas', 'Active alerts')}</b><span>${list.length}</span></div>${list.map(([id, ic, n, m, sev], i) => `<button type="button" class="ap-row" data-i="${i}"><span class="ap-ic ${sev}">${svg(ic)}</span><span class="ap-tx"><b>${esc(L19(...n))}</b><small>${esc(L19(...m))}</small></span>${svg('chevRight', 15)}</button>`).join('')}`;
+  pop.innerHTML = `<div class="ap-h"><b>${L19('Alertas activas', 'Active alerts')}</b><span>${list.length}</span></div>${list.map((a, i) => `<${a.id ? `button type="button" data-i="${i}"` : 'div'} class="ap-row"><span class="ap-ic ${a.sev}" title="${L19(...SEVN[a.sev])}">${svg(a.icon)}</span><span class="ap-tx"><b>${esc(a.name)}</b><small>${esc(about(a))}</small></span>${a.id ? svg('chevRight', 15) + '</button>' : '</div>'}`).join('')}`;
   document.getElementById('app').appendChild(pop);
   const off = e => {
     if (!pop.contains(e.target) && !e.target.closest('#top-alerts')) {
@@ -318,13 +320,9 @@ function alertsPop20() {
   pop.addEventListener('click', e => {
     const b = e.target.closest('[data-i]');
     if (!b) return;
-    const [id] = list[+b.dataset.i];
+    const { id } = list[+b.dataset.i];
     pop.remove();
     document.removeEventListener('pointerdown', off, true);
-    if (id === 'ficha') {
-      storeSet({ open: { rules: true }, flash: 'mod-rules' });
-      return;
-    }
     if (screen !== 'uso') go('uso');
     setTimeout(() => window.dispatchEvent(new CustomEvent('hm-open-dev', { detail: id })), 30);
   });

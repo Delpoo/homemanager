@@ -65,7 +65,29 @@ const uNum = (v, d = 1) =>
 
 const uWith = (v, unit, d) => (v == null ? '—' : uNum(v, d) + unit);
 
-const uOnOff = (on, yes, no) => (on == null ? '—' : on ? yes : no);
+const uAsk = t => T('¿' + t + '?', t + '?');
+
+const uOn = (L, yes, no) =>
+  L.assumed ? uAsk(L.assumed.on ? yes : no) : L.on == null ? '—' : L.on ? yes : no;
+
+const uWhen = iso => {
+  const d = new Date(iso || '');
+  if (isNaN(d)) return '';
+  const day = d.toDateString() === new Date().toDateString() ? {} : { day: 'numeric', month: 'short' };
+  return d.toLocaleString(LANG === 'en' ? 'en' : 'es', { ...day, hour: '2-digit', minute: '2-digit' });
+};
+
+const assumedTip = L =>
+  L.assumed ? [T('Supuesto, sin confirmar', 'Assumed, not confirmed'), uWhen(L.assumed.at)].filter(Boolean).join(' · ') : null;
+
+const ON_WORDS = {
+  light: [['Prendida', 'On'], ['Apagada', 'Off']],
+  tv: [['Prendida', 'On'], ['Apagada', 'Off']],
+  cover: [['Abierta', 'Open'], ['Cerrada', 'Closed']],
+  door: [['Abierta', 'Open'], ['Cerrada', 'Closed']],
+};
+
+const onWords = id => (ON_WORDS[typeOf(id)] || [['Prendido', 'On'], ['Apagado', 'Off']]).map(w => T(...w));
 
 const uWatts = w => (w == null ? '—' : Math.abs(w) >= 1000 ? uNum(w / 1000, 2) + ' kW' : uNum(w, 0) + ' W');
 
@@ -75,16 +97,17 @@ const notSent = () => T('Todavía no se envía nada', 'Nothing is sent yet');
 
 function liveText(id) {
   const L = liveOf(id);
-  const powered = () => uOnOff(L.on, T('Prendido', 'On'), T('Apagado', 'Off'));
-  const opened = () => uOnOff(L.on, T('Abierta', 'Open'), T('Cerrada', 'Closed'));
+  const on = L.assumed ? L.assumed.on : L.on;
+  const plain = () => uOn(L, ...onWords(id));
+  const say = t => (L.assumed ? uAsk(t) : t);
   return {
-    ac: () => (L.on && L.set != null ? uNum(L.set) + '°' : powered()),
-    light: () => (L.on && L.bri != null ? L.bri + ' %' : uOnOff(L.on, T('Prendida', 'On'), T('Apagada', 'Off'))),
-    tv: () => (L.on && L.source) || uOnOff(L.on, T('Prendida', 'On'), T('Apagada', 'Off')),
-    fan: () => (L.on && L.speed != null ? uNum(L.speed, 0) + ' %' : powered()),
-    purifier: () => (L.on && L.pm != null ? uNum(L.pm) + ' µg/m³' : powered()),
-    cover: () => (L.pos != null ? uNum(L.pos, 0) + ' %' : opened()),
-    door: opened,
+    ac: () => (on && L.set != null ? say(uNum(L.set) + '°') : plain()),
+    light: () => (on && L.bri != null ? say(L.bri + ' %') : plain()),
+    tv: () => (on && L.source ? say(L.source) : plain()),
+    fan: () => (on && L.speed != null ? say(uNum(L.speed, 0) + ' %') : plain()),
+    purifier: () => (L.on && L.pm != null ? uNum(L.pm) + ' µg/m³' : plain()),
+    cover: () => (L.pos != null ? say(uNum(L.pos, 0) + ' %') : plain()),
+    door: plain,
     robot: () => (L.battery != null ? uNum(L.battery, 0) + ' %' : uState(L.state)),
     climate: () => (L.temp != null ? uNum(L.temp) + '°' : uWith(L.humidity, ' %', 0)),
     energy: () => uWatts(L.power),
@@ -92,10 +115,21 @@ function liveText(id) {
     plant: () => (L.moisture != null ? uNum(L.moisture, 0) + ' %' : uState(L.state)),
     custom: () => {
       const r = Object.values(homeModel().readTable(id))[0];
-      return r && typeof r.v === 'number' ? uNum(r.v) + (r.u ? ' ' + r.u : '') : L.on == null ? uState(L.state) : powered();
+      return r && typeof r.v === 'number' ? uNum(r.v) + (r.u ? ' ' + r.u : '') : on == null ? uState(L.state) : plain();
     },
   }[typeOf(id)]?.();
 }
+
+const roomAlerts = () => {
+  const out = {};
+  for (const a of alertList() || []) {
+    if (!a.room) continue;
+    const r = (out[a.room] ??= { n: 0, crit: false });
+    r.n++;
+    if (a.sev === 'crit') r.crit = true;
+  }
+  return out;
+};
 
 const NOW_ON = ['ac', 'light', 'fan', 'purifier', 'tv', 'robot', 'custom'];
 
@@ -212,7 +246,7 @@ function AcScreen({ st, act }) {
   ];
   return html`<div className="dev">
     <div className="row" style=${{ justifyContent: 'space-between', alignItems: 'center' }}>
-      <span className=${cx('state', st.on && 'on')}>${uOnOff(st.on, T(...doing), T('Apagado', 'Off'))}</span>
+      <span className=${cx('state', st.on && 'on')} title=${assumedTip(st)}>${uOn(st, T(...doing), T('Apagado', 'Off'))}</span>
       <span className="sub"><${Ic} n="thermo" s=${14} /> ${uWith(st.temp, '°')} · <${Ic} n="water" s=${14} /> ${uWith(st.humidity, ' %', 0)}</span>
     </div>
     <div className="dial-wrap">
@@ -246,7 +280,7 @@ function LightScreen({ st, act }) {
   const warm = 1 - ((st.ct ?? 3000) - 2200) / (6500 - 2200);
   const lit = st.on ? 0.25 + (st.bri ?? 50) / 200 : 0;
   return html`<div className="dev">
-    <button type="button" className=${cx('lamp', st.on && 'on')} onClick=${act} style=${{ '--glow': `rgba(255, ${Math.round(170 + 60 * (1 - warm))}, ${Math.round(80 + 150 * (1 - warm))}, ${lit})` }}><${Ic} n="bulb" s=${44} w=${1.6} /><b>${uOnOff(st.on, st.bri == null ? T('Prendida', 'On') : `${st.bri} %`, T('Apagada', 'Off'))}</b></button>
+    <button type="button" className=${cx('lamp', st.on && 'on')} onClick=${act} style=${{ '--glow': `rgba(255, ${Math.round(170 + 60 * (1 - warm))}, ${Math.round(80 + 150 * (1 - warm))}, ${lit})` }}><${Ic} n="bulb" s=${44} w=${1.6} /><b title=${assumedTip(st)}>${uOn(st, st.bri == null ? T('Prendida', 'On') : `${st.bri} %`, T('Apagada', 'Off'))}</b></button>
     <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Brillo', 'Brightness')}</span><input type="range" className=${cx('bigrange', st.bri == null && 'nd')} min="1" max="100" value=${st.bri ?? 1} disabled=${st.bri == null} onChange=${act} aria-label=${T('Brillo', 'Brightness')} /></div>
     <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Tono', 'Tone')} · ${uWith(st.ct, ' K', 0)}</span><input type="range" className=${cx('bigrange ct', st.ct == null && 'nd')} min="2200" max="6500" step="100" value=${st.ct ?? 2200} disabled=${st.ct == null} onChange=${act} aria-label=${T('Tono', 'Tone')} /></div>
     <div className="sec"><span>${T('Escenas', 'Scenes')}</span></div>
@@ -258,8 +292,9 @@ function LightScreen({ st, act }) {
 function CurtainScreen({ st, act }) {
   const open = st.pos;
   const side = `${50 - (open ?? 100) / 2}%`;
+  const share = `${uNum(open, 0)} % ${T('abierta', 'open')}`;
   return html`<div className="dev">
-    <div className=${cx('window', open == null && 'nd')}><div className="sky"></div><span className="panel-l" style=${{ width: side }}></span><span className="panel-r" style=${{ width: side }}></span><b>${open == null ? uOnOff(st.on, T('Abierta', 'Open'), T('Cerrada', 'Closed')) : `${uNum(open, 0)} % ${T('abierta', 'open')}`}</b></div>
+    <div className=${cx('window', open == null && 'nd')}><div className="sky"></div><span className="panel-l" style=${{ width: side }}></span><span className="panel-r" style=${{ width: side }}></span><b title=${assumedTip(st)}>${open == null ? uOn(st, T('Abierta', 'Open'), T('Cerrada', 'Closed')) : st.assumed ? uAsk(share) : share}</b></div>
     <input type="range" className=${cx('bigrange', open == null && 'nd')} min="0" max="100" value=${open ?? 0} disabled=${open == null} onChange=${act} aria-label=${T('Posición', 'Position')} />
     <div className="modes three">
       <button type="button" className="mode" onClick=${act}><${Ic} n="open" s=${22} w=${2.2} /><span>${T('Abrir', 'Open')}</span></button>
@@ -276,7 +311,7 @@ const srcIcon = n => (/^tv$|antenna|tuner/i.test(n) ? 'tv' : /hdmi|input|^av/i.t
 function TvScreen({ st, act }) {
   const SRC = st.source && !(st.sources || []).includes(st.source) ? [st.source, ...st.sources] : st.sources || [];
   return html`<div className="dev">
-    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${uOnOff(st.on, st.source || T('Prendida', 'On'), T('Apagada', 'Off'))}</b><span className=${cx('state', st.on && 'on')}>${uOnOff(st.on, T('Prendida', 'On'), T('Apagada', 'Off'))} · ${T('volumen', 'volume')} ${uNum(st.vol, 0)}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('TvScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${uWatts(st.power)}</b></div></div></div>
+    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${uOn(st, st.source || T('Prendida', 'On'), T('Apagada', 'Off'))}</b><span className=${cx('state', st.on && 'on')} title=${assumedTip(st)}>${uOn(st, T('Prendida', 'On'), T('Apagada', 'Off'))} · ${T('volumen', 'volume')} ${uNum(st.vol, 0)}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('TvScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${uWatts(st.power)}</b></div></div></div>
     <div className="sec"><span>${T('Entrada', 'Input')}</span></div>
     ${!SRC.length && html`<span className="sub">—</span>`}<div className="modes four">${SRC.map(n => html`<button key=${n} type="button" className=${cx('mode', st.source === n && 'on')} onClick=${act}><${Ic} n=${srcIcon(n)} s=${18} /><span>${n}</span></button>`)}</div>
     <div className="sec"><span>${T('Prendida · 24 h', 'On · 24 h')}</span></div>
@@ -370,16 +405,20 @@ function ClimateScreen({ st }) {
 
 function DoorScreen({ id, st, toast }) {
   const opens = W('DoorScreen.opens', []),
-    alert = W('DoorScreen.alert', '');
+    alert = (alertList() || []).find(a => a.id === id);
   const d0 = new Date(),
     nowAt = ((d0.getHours() + d0.getMinutes() / 60) / 24) * 100;
   return html`<div className="dev">
-    <div className=${cx('hero', st.on && 'alert')}><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big">${liveText(id)}</b><span className="sub">${W('DoorScreen.since', '')}</span></div>${st.on && html`<span className="halo-mini"></span>`}</div>
+    <div className=${cx('hero', st.on && 'alert')}><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big" title=${assumedTip(st)}>${liveText(id)}</b><span className="sub">${W('DoorScreen.since', '')}</span></div>${st.on && html`<span className="halo-mini"></span>`}</div>
     ${
       alert &&
       html`<div className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
-      <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }}>${alert}</b><span className="chip-live" style=${{ background: '#D98B1F' }}>${T('Aviso', 'Warning')}</span></span>
-      <div className="row" style=${{ gap: 6 }}><button type="button" className="btn" onClick=${() => toast(T('Silenciada por 1 hora.', 'Muted for 1 hour.'))}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button><button type="button" className="btn" onClick=${() => toast(T('Abre la alerta en la ficha.', 'Opens the alert in the sheet.'))}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
+      <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }} title=${uWhen(alert.since)}>${alert.what}</b><span className="chip-live" style=${{ background: SEVC[alert.sev] }}>${T(...SEVN[alert.sev])}</span></span>
+      <div className="row" style=${{ gap: 6 }}><button type="button" className="btn" onClick=${() => toast(notSent())}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button><button type="button" className="btn" onClick=${() => {
+        showSymbol(id);
+        storeSet({ open: { rules: true }, flash: 'mod-rules' });
+        go('ficha');
+      }}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
     </div>`
     }
     <div className="sec"><span>${W('DoorScreen.opensToday', '')}</span></div>
@@ -535,7 +574,7 @@ function Uso() {
             </span>
             ${d.kind === 'ac' && L.on && html`<i className="uled" style=${{ background: L.mode === 'cool' ? '#3F7FBF' : FN.acMode.colors[L.mode] || '#9AA59F' }}></i>`}
             ${d.kind === 'door' && L.on && html`<i className="ubadge">${W('Uso.doorBadge', '')}</i>`}
-            <span className="utag">${liveText(d.id)}</span>
+            <span className="utag" title=${assumedTip(L)}>${liveText(d.id)}</span>
           </div>`;
           })}
         ${Object.keys(uPlan())
@@ -549,7 +588,7 @@ function Uso() {
             }} /></div>`;
           })}
       </div>
-      <${RoomBar19} rooms=${rooms3().map(([id, n]) => [id, n])} room=${zoom.room} setRoom=${id => setZoom({ room: id, k: 1 })} alerts=${Object.fromEntries(Object.entries(W('Uso.roomAlerts', {})).map(([k, v]) => [k === 'sala' ? 'living' : k, v]))} min=${chipMin} setMin=${setChipMin} />
+      <${RoomBar19} rooms=${rooms3().map(([id, n]) => [id, n])} room=${zoom.room} setRoom=${id => setZoom({ room: id, k: 1 })} alerts=${roomAlerts()} min=${chipMin} setMin=${setChipMin} />
       <div className="uzoom" role="group" aria-label=${T('Zoom', 'Zoom')}>
         <button type="button" className="ub" onClick=${() => zk(1.25)} title=${T('Acercar', 'Zoom in')} aria-label=${T('Acercar', 'Zoom in')}><${Ic} n="plus" s=${17} w=${2} /></button>
         <button type="button" className="ub" onClick=${() => zk(0.8)} title=${T('Alejar', 'Zoom out')} aria-label=${T('Alejar', 'Zoom out')}><${Ic} n="minus" s=${17} w=${2} /></button>
@@ -620,6 +659,14 @@ function Uso() {
   </div>`;
 }
 
+const assumedRow = id => {
+  const L = liveOf(id);
+  if (!L.assumed && homeModel().symbol(id)?.stateSource.readingType !== 'sendOnly') return [];
+  const [yes, no] = onWords(id);
+  const v = L.assumed ? [L.assumed.on ? yes : no, uWhen(L.assumed.at)].filter(Boolean).join(' · ') : '—';
+  return [['send', ['Estado supuesto', 'Assumed state'], v]];
+};
+
 const DEV_LOG = W('DEV_LOG', {});
 
 const diagOf = id => [
@@ -635,6 +682,7 @@ const diagOf = id => [
         ? '—'
         : uState(String(r.v)),
   ]),
+  ...assumedRow(id),
 ];
 
 function DevExtras({ id, toast }) {

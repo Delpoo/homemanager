@@ -49,8 +49,8 @@ is.
 | `press(controlId, buttonId)` | [Pressing](#pressing) |
 | `close()` | ends every subscription and timer; an answer that arrives later changes nothing |
 
-The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `areas`, `equipment`, `problems`, `states`
-(any entity) and `entity(id)`.
+The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `areas`, `equipment`, `alerts`, `assumed`,
+`problems`, `states` (any entity) and `entity(id)`.
 
 ## What it reads
 
@@ -78,6 +78,19 @@ The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `a
   Assistant device), then one per microphone. A microphone is a sensor the server accepts as one (`send_settings.py`:
   class `sound_pressure`, unit dB, dBA or dBFS, or an id ending in `sound_level`), except signal strengths. Its id is
   the entity's object id. A node's id is its ESPHome name, or its infrared hash when `rf/devices` does not know it.
+
+### What the server says by itself
+
+| Part | Command | What it gives |
+|---|---|---|
+| `alerts` | `homemanager/alerts/subscribe` | the home's active alerts, the whole list in each event: `World.alerts` |
+| `assumed` | `homemanager/state/subscribe` | the state assumed of each symbol that only sends: `World.assumed`, by symbol |
+
+- **There is no command to read them:** the first event has everything. In `assumed` the next ones have only the symbols
+  that changed, so they add to it; after a reconnect the first one replaces it.
+- **Only `sendOnly` states are taken.** The `reported` and `measured` ones are Home Assistant's to say.
+- **Null is «not known»**, which is not an empty list: before the first event, when the command is refused, when an event
+  cannot be read (`invalid_answer`), when the home is deleted, and while another home opens.
 
 ## Following
 
@@ -121,7 +134,7 @@ none.
 ## The fake connection
 
 `fakeConnection(answers)` answers each command by its type and behaves as Home Assistant's client does. `emit` sends an
-event, `hold` keeps answers back, `drop` and `restore` lose the connection and bring it back, and `refusal(code)` is
+event (what a subscription's own answer gives, unless null, is its first one), `hold` keeps answers back, `drop` and `restore` lose the connection and bring it back, and `refusal(code)` is
 what a refused command rejects with. An answer that is a function may call `drop()` itself: the command was done and only
 its answer was lost. Tests import it from `.work/hm-ui/adapter/test-entry.js`; the panel's bundle does
 not carry it.
@@ -138,5 +151,5 @@ not carry it.
 
 - **The list of homes has no event** of its own: a home created elsewhere shows after `reload()` or a reconnect.
 - **HomeManager reloaded without restarting Home Assistant** drops its subscriptions without a word: `reload()` brings
-  them back.
+  them back. Until then the alerts and the assumed states stay as they were last said.
 - **A node with RF only and no entities** says nothing when it goes offline: its `on` waits for the next read.

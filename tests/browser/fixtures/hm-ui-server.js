@@ -7,6 +7,8 @@ import { normalizeHome, validateHome, withDefaults } from '/.work/hm-ui/model/sc
 
 const HOME = 'homemanager/app/home/';
 const CONTROL = 'homemanager/remotes/control/';
+const ALERTS = 'homemanager/alerts/subscribe';
+const STATES = 'homemanager/state/subscribe';
 const copy = v => JSON.parse(JSON.stringify(v));
 /** The document as the server stores it. */
 const stored = document => normalizeHome(withDefaults(copy(document)));
@@ -40,6 +42,11 @@ export class StandInServer {
     this.homes = { [world.home.id]: { document: stored(world.home), revision: 1 } };
     this.homeId = world.home.id;
     this.clock = 0;
+    /** What `alerts/subscribe` and `state/subscribe` give (alerts.py, state_source.py): null, the command is refused. */
+    this.alerts = [];
+    this.states = Object.fromEntries(
+      world.home.symbols.map(s => [s.id, { state: null, reading_type: s.stateSource.readingType, since: null }]),
+    );
     this.designs = {};
     for (const id of Object.keys(this.ha.controls ?? {})) this.designs[id] = { design: null, updated_at: this.stamp() };
     this.connections = [];
@@ -96,6 +103,21 @@ export class StandInServer {
     delete this.designs[control_id];
     for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
   }
+  /** The alerts active now, each with what it does not say filled. */
+  setAlerts(alerts) {
+    const whole = { kind: 'rule', severity: 'warn', symbol: '', rule: '', node: '', silenced_until: null };
+    this.alerts = alerts && alerts.map(a => ({ ...whole, name: '', since: '2026-01-01T10:00:00+00:00', ...a }));
+    for (const c of this.connections) c.emit(ALERTS, this.alertsNow());
+  }
+  alertsNow() {
+    return { home_id: this.homeId, deleted: false, alerts: copy(this.alerts) };
+  }
+  /** What the server assumes of a symbol that only sends once something was sent: one event, with that symbol alone. */
+  assume(symbol, state, since = '2026-01-01T10:00:00+00:00') {
+    this.states[symbol] = { state, reading_type: 'sendOnly', since };
+    const symbols = { [symbol]: { ...this.states[symbol] } };
+    for (const c of this.connections) c.emit(STATES, { home_id: this.homeId, deleted: false, symbols });
+  }
   /** Another device's save. */
   edit(change) {
     const document = copy(this.home.document);
@@ -133,6 +155,14 @@ export class StandInServer {
         return control;
       },
       [`${HOME}subscribe`]: null,
+      [ALERTS]: () => {
+        if (!this.alerts) throw refusal('not_loaded');
+        return this.alertsNow();
+      },
+      [STATES]: () => {
+        if (!this.states) throw refusal('not_loaded');
+        return { home_id: this.homeId, deleted: false, symbols: copy(this.states) };
+      },
       'homemanager/image/get': ({ sha256 }) => {
         const [, format, content] = /^data:image\/([a-z]+)[^,]*,(.*)$/.exec(this.images[sha256]);
         return { format, content, sha256 };
