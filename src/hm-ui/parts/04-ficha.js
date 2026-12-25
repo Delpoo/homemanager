@@ -128,6 +128,7 @@ function itemColor(it, v) {
 function itemText(it, v) {
   const r = READ[it.src];
   if (r.kind === 'enum') return T(...stateName(v));
+  if (v == null) return (it.label ? it.label + ' ' : '') + '—';
   let t = fmtNum(v, it.decimals);
   if (it.unit && r.u) t += (r.u === '%' ? '' : ' ') + r.u;
   return (it.label ? it.label + ' ' : '') + t;
@@ -140,6 +141,7 @@ function alertActive(s) {
       READ[a.src] &&
       (() => {
         const v = READ[a.src].v;
+        if (v == null) return false;
         return a.op === '>' ? v > a.value : a.op === '<' ? v < a.value : a.op === '=' ? v === a.value : v !== a.value;
       })(),
   );

@@ -47,18 +47,76 @@ test('the panel opens the server’s home and saves it, as the release it was bu
   expect(errors).toEqual([]);
 });
 
-test('Home Assistant’s new states reach the open home, and are no change to save', async ({ page }) => {
+/** What Home Assistant does when something changes: the panel is given a new `hass`. A state null takes its entity away. */
+const tellStates = (page, changes) =>
+  page.evaluate(
+    ([given, first]) => {
+      const el = window.hm.el();
+      const states = { ...el.hass.states };
+      for (const [id, state] of Object.entries(given))
+        if (state === null) delete states[id];
+        else states[id] = { ...first[id], state };
+      el.hass = { ...el.hass, states };
+    },
+    [changes, world.ha.states],
+  );
+const TEMPERATURE = 'sensor.lounge_temperature';
+
+test('a new temperature shows on the open plan, without touching the edit under way', async ({ page }) => {
   const { root, errors } = await open(page);
-  const entity = 'sensor.lounge_temperature';
-  const shown = () => page.evaluate(id => window.hm.el().joined.model.ha().states[id].state, entity);
-  expect(await shown()).toBe('24.2');
-  await page.evaluate(id => {
-    const el = window.hm.el();
-    el.hass = { ...el.hass, states: { ...el.hass.states, [id]: { ...el.hass.states[id], state: '27.8' } } };
-  }, entity);
-  await expect.poll(shown).toBe('27.8');
-  await openFicha(root);
+  const field = await openFicha(root);
+  // once on the plan and once on the Ficha's own symbol
+  const shown = text => root.getByText(text, { exact: true }).filter({ visible: true });
+  await expect(shown('24.2 °C')).toHaveCount(2);
+  await tellStates(page, { [TEMPERATURE]: '27.8' });
+  await expect(shown('27.8 °C')).toHaveCount(2);
   await expect(root.locator('#tedit-chg')).toBeHidden();
+
+  await field.fill('Reading cor');
+  await tellStates(page, { [TEMPERATURE]: '19.4' });
+  await expect(shown('19.4 °C')).toHaveCount(2);
+  await expect(field).toBeFocused();
+  await field.press('End');
+  await field.pressSequentially('ner');
+  await expect(field).toHaveValue('Reading corner');
+  await expect(root.locator('#tedit-chg b')).toHaveText('1');
+  // a sensor that falls has no value: neither the word Home Assistant uses nor a zero
+  await tellStates(page, { [TEMPERATURE]: 'unavailable' });
+  await expect(shown('—')).toHaveCount(2);
+  await tellStates(page, { [TEMPERATURE]: '21.0' });
+  await expect(shown('21.0 °C')).toHaveCount(2);
+  await save(root).click();
+  await expect.poll(() => nameAt(page)).toBe('Reading corner');
+  expect(errors).toEqual([]);
+});
+
+test('a data item of an entity by itself follows it too', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const { name } = world.home.symbols.find(s => s.id === 'hall-climate');
+  // by the keyboard: a phone has it out of view until its room is chosen
+  await root.locator(`.u2 .usym-body[aria-label="${name}"]`).press('Enter');
+  await root.getByRole('button', { name: 'Edit symbol' }).click();
+  const shown = text => root.getByText(text, { exact: true }).filter({ visible: true });
+  await tellStates(page, { 'sensor.hall_temperature': '18.5' });
+  await expect(shown('18.5 °C')).toHaveCount(2);
+  await tellStates(page, { 'sensor.hall_temperature': 'unavailable' });
+  await expect(shown('—')).toHaveCount(2);
+  await expect(root.locator('#tedit-chg')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('sensors that fall or leave never break the screen in view, nor a screen opened later', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const ids = Object.keys(world.ha.states);
+  for (const state of ['unavailable', null])
+    for (const screen of ['uso', 'ficha', 'disenador', 'paneles', 'ajustes']) {
+      await page.evaluate(id => window.hm.api().go(id), screen);
+      await tellStates(page, Object.fromEntries(ids.map(id => [id, world.ha.states[id].state])));
+      await page.waitForTimeout(300);
+      await tellStates(page, Object.fromEntries(ids.map(id => [id, state])));
+      await page.waitForTimeout(300);
+      await expect(root.locator('.boot'), `${screen} ${state}`).toHaveCount(0);
+    }
   expect(errors).toEqual([]);
 });
 

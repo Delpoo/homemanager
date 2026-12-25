@@ -255,7 +255,10 @@ function homeModel() {
     if (env.join) HM_JOINED = env.join(options);
     HM_MODEL = HM_JOINED ? HM_JOINED.model : env.createModel(env.world, options);
     loadRemotes(HM_MODEL);
-    if (HM_JOINED) HM_MODEL.subscribe('replaced:home', homeReplaced);
+    if (HM_JOINED) {
+      HM_MODEL.subscribe('replaced:home', homeReplaced);
+      HM_MODEL.subscribe('states', statesCame);
+    }
     if (HM_JOINED && HM_JOINED.designs) {
       HM_MODEL.subscribe('designs', designsReplaced);
       HM_JOINED.designs.subscribe(paintSoon19);
@@ -2115,10 +2118,8 @@ function readOf(kind, id) {
         ? [`${where} › ${R.n[0].toLowerCase()}`, `${where} › ${R.n[1].toLowerCase()}`]
         : [where, where];
       const code = R.entity ? R.entity + (R.attribute ? ' · ' + R.attribute : '') : '';
-      return [
-        r,
-        { n: R.n, src, code, v: R.v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon },
-      ];
+      const v = R.kind === 'num' && typeof R.v !== 'number' ? null : R.v;
+      return [r, { n: R.n, src, code, v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon }];
     }),
   );
   const st = homeModel().ficha(sid);
@@ -2154,12 +2155,13 @@ function entityRead(src, more = []) {
     ...new Set([...(Array.isArray(list) ? list : []), ...more, ...(num === null && raw !== null ? [String(raw)] : [])]),
   ];
   const u = s && !attr && typeof s.attributes.unit_of_measurement === 'string' ? s.attributes.unit_of_measurement : '';
+  const text = num === null && raw !== null && !u;
   return {
     n: [name, name],
     src: [name, name],
-    v: num ?? raw,
+    v: text ? raw : num,
     u,
-    kind: num === null && raw !== null ? 'enum' : 'num',
+    kind: text ? 'enum' : 'num',
     min: 0,
     max: 100,
     opts,
@@ -3553,21 +3555,31 @@ function draw() {
     $(id).setAttribute('aria-label', $(id).title);
   }
   $('#home-name').textContent = env.world || env.join ? homeModel().home().name : '';
-  root.render(
-    h(
-      React.Fragment,
-      null,
-      ...SCREENS.map(([id, , cls, tpl]) =>
-        h(
-          'div',
-          { key: id, className: 'screen ' + cls, style: { display: id === screen ? 'flex' : 'none' } },
-          h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { key: id === 'paneles' ? HOME_GEN : 0, lang })),
-        ),
-      ),
-    ),
-  );
+  drawScreens();
   paintAlerts();
   paintEdit19();
+}
+
+const DRAWN = {};
+function drawScreens(onlyShown) {
+  for (const [id, , cls, tpl] of SCREENS)
+    if (!onlyShown || id === screen)
+      DRAWN[id] = h(
+        'div',
+        { key: id, className: 'screen ' + cls, style: { display: id === screen ? 'flex' : 'none' } },
+        h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { key: id === 'paneles' ? HOME_GEN : 0, lang })),
+      );
+  root.render(h(React.Fragment, null, ...SCREENS.map(([id]) => DRAWN[id])));
+}
+
+const STATES_MS = 250;
+let STATES_SOON = 0;
+function statesCame(changed) {
+  if (STATES_SOON || ![...changed].some(k => k.startsWith('symbol:'))) return;
+  STATES_SOON = setTimeout(() => {
+    STATES_SOON = 0;
+    if (root && $('#root')) drawScreens(true);
+  }, STATES_MS);
 }
 
 function go(id, force) {

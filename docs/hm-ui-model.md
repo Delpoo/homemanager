@@ -640,6 +640,10 @@ panel being shown. They become one bag per symbol id: `live(id, init)` returns i
 `init` the first time) and `setLive(id, patch | fn)` changes it. Two symbols of the same type
 never share it. It is never saved; in stage 4 it comes from Home Assistant.
 
+What does come from Home Assistant today is each symbol's readings (`readTable`): the Ficha and its plan, the Editor, the
+Control tab and the panels show a new state as it arrives. A number whose sensor is unavailable has no value (`—`) and
+sets off no alert. Uso's tags, rings and pieces read the live bag, so they do not follow Home Assistant until stage 4.
+
 Uso keeps it this way (`liveOf(id)`, `setLiveOf(id)`, `useLives(ids)` in `03-uso.js`): each symbol's tag,
 ring, animation, screen and plan piece read their own bag, by the symbol's type, and the Control tab shows for a
 symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light, TV, cover or robot
@@ -885,7 +889,7 @@ What is wired today:
 | Piece | In the panel |
 |---|---|
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
-| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state reaches the model, but the plan shows it only when it is drawn again from the start |
+| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state of an entity some symbol uses draws the screen in view again, at most four times a second; it is no change to save |
 | Saving the home, its drafts | the same |
 | Saving a design, its drafts | the same |
 | Undo and redo | no: the screens keep their own |
