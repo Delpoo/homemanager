@@ -122,8 +122,9 @@ for (const dark of [false, true])
       expect(errors).toEqual([]);
     });
 
-// Two symbols of one type in Uso each keep their own state: turning one light off leaves the other as it was
-test('two lights in Uso each keep their own state', async ({ page }, info) => {
+// Two symbols of one type in Uso each show their own state: Home Assistant says one light is on and nobody says how
+// the other is (it only sends), so only the first is lit; a tap sends nothing yet and changes neither
+test('two lights in Uso each show their own state', async ({ page }, info) => {
   test.skip(!!info.project.use.isMobile, 'on a phone the second light is reached by moving the plan');
   const errors = await openUso(page);
   const lights = WORLD.home.symbols.filter(s => s.type === 'light').map(s => s.name);
@@ -141,17 +142,15 @@ test('two lights in Uso each keep their own state', async ({ page }, info) => {
         ),
       lights,
     );
-  const before = await glows();
-  await root.locator(`.u2 .usym-body[aria-label="${lights[0]}"]`).click();
-  // a light with a control opens on its Control tab, as the mockup's lamp
-  await root.getByRole('tab', { name: 'Screen' }).click();
-  await root.locator('button.lamp').click();
-  await expect.poll(glows).toEqual([!before[0], before[1]]);
-  await root.getByRole('button', { name: 'Back to Now' }).click();
-  await root.locator(`.u2 .usym-body[aria-label="${lights[1]}"]`).click();
-  // a light with a control opens on its Control tab, as the mockup's lamp
-  await root.getByRole('tab', { name: 'Screen' }).click();
-  await root.locator('button.lamp').click();
-  await expect.poll(glows).toEqual([!before[0], !before[1]]);
+  expect(await glows()).toEqual([true, false]);
+  for (const [i, shown] of ['50 %', '—'].entries()) {
+    await root.locator(`.u2 .usym-body[aria-label="${lights[i]}"]`).click();
+    // a light with a control opens on its Control tab, as the mockup's lamp
+    await root.getByRole('tab', { name: 'Screen' }).click();
+    await root.locator('button.lamp').click();
+    await expect(root.locator('button.lamp b')).toHaveText(shown);
+    expect(await glows()).toEqual([true, false]);
+    await root.getByRole('button', { name: 'Back to Now' }).click();
+  }
   expect(errors).toEqual([]);
 });

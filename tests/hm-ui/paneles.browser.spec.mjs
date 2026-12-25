@@ -52,7 +52,8 @@ test('a type panel lists the symbols that open it, and each keeps its own state'
   await power.click();
   await expect(power).not.toHaveClass(/\bon\b/);
 
-  // The second fan has its own state: given its own panel, the first leaves, and the panel shows the second, on
+  // The second fan has its own state: given its own panel, the first leaves, and the panel shows the second, off as
+  // Home Assistant says; turned on, the first stays off
   await mode(root, 'Edit');
   await root
     .locator('.pan19 .use22', { hasText: 'Ceiling fan' })
@@ -61,7 +62,9 @@ test('a type panel lists the symbols that open it, and each keeps its own state'
   await expect(users(root)).toHaveText(['Tower fan']);
   await expect(head(root)).toHaveText('Tower fan');
   await mode(root, 'Use');
-  await expect(root.locator('.pan19 .pf-body .ctl19 .pwr19').first()).toHaveClass(/\bon\b/);
+  await expect(power).not.toHaveClass(/\bon\b/);
+  await power.click();
+  await expect(power).toHaveClass(/\bon\b/);
 
   await mode(root, 'Edit');
   await root.getByRole('button', { name: 'Use on another symbol' }).click();

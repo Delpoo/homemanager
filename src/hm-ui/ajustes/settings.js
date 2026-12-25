@@ -240,14 +240,13 @@ function AJUSTES_CLASS(DCLogic) {
     }
 
     renderVals() {
-      const s = this.state;
+      const s = env.join ? { ...this.state, ...homeSizes19() } : this.state;
       const D = this.dict();
       const li = (this.props.lang || s.lang) === 'es' ? 1 : 0;
       const L = {};
       for (const k of Object.keys(D)) L[k] = D[k][li];
       const I = this.icons();
       const set = patch => () => this.setState(patch);
-      const val = (key, num) => e => this.setState({ [key]: num ? Number(e.target.value) : e.target.value });
       const segc = on => 'sg' + (on ? ' on' : '');
       const tg = on => 'tog' + (on ? ' y' : '');
       const toast = text => this.setState({ toast: text });
@@ -385,12 +384,21 @@ function AJUSTES_CLASS(DCLogic) {
         health: L.gMaint,
       };
 
+      const setSize = k => e => {
+        const key = { house: 'whole', roomV: 'space' }[k] || k;
+        if (env.join) putSettings19({ size: { ...homeModel().home().settings.size, [key]: Number(e.target.value) } });
+        this.setState({ [k]: Number(e.target.value) });
+      };
       const sizeRows = [
         ['house', L.house, I.house],
         ['roomV', L.roomView, I.crop],
         ['min', L.minimum, I.collapse],
         ['max', L.maximum, I.expand],
-      ].map(([k, label, ic]) => ({ label, ic, value: s[k], set: val(k, true), off: !s.sizesOn }));
+      ].map(([k, label, ic]) => ({ label, ic, value: s[k], set: setSize(k), off: !s.sizesOn }));
+      const setInitial = zoom =>
+        putSettings19({
+          initialView: zoom && (zoom === 'living' && room0 ? { space: room0[0], zoom: 1.55 } : { space: '', zoom: 1 }),
+        });
       const roomName = room0 ? room0[1][0] : '';
       const viewName = v => (v === 'living' ? roomName : L.wholeHouse);
 
@@ -446,7 +454,7 @@ function AJUSTES_CLASS(DCLogic) {
         isAutos: s.view === 'autos',
         styleEl: s.view === 'look' ? h(StyleLook22, {}) : null,
         alertsEl: s.view === 'alerts' ? h(AjAlerts19, { toast }) : null,
-        roomsEl: s.view === 'rooms' ? h(AjFondo19, { toast }) : null,
+        roomsEl: s.view === 'rooms' ? h(AjFondo19, { toast, key: HOME_GEN }) : null,
         homesEl: s.view === 'homes' ? h(AjHomes19, { toast }) : null,
         healthEl: s.view === 'health' ? h(AjHealth19, { toast }) : null,
         isHomes: s.view === 'homes',
@@ -476,12 +484,21 @@ function AJUSTES_CLASS(DCLogic) {
         ].map(([v, l, sub, ic]) => ({ label: l + sub, ic, cls: segc(s.grid === v), pick: set({ grid: v }) })),
         sizesOn: s.sizesOn,
         sizesTog: tg(s.sizesOn),
-        toggleSizes: set({ sizesOn: !s.sizesOn }),
+        toggleSizes: () => {
+          if (env.join) putSettings19({ size: { ...homeModel().home().settings.size, grow: !s.sizesOn } });
+          this.setState({ sizesOn: !s.sizesOn });
+        },
         initialText: s.initial ? L.opensAt + ' ' + viewName(s.initial) : L.opensWhole,
         localText: s.local ? L.localAt + ' ' + viewName(s.local) : L.noLocal,
-        saveInitial: () => this.setState({ initial: s.zoom, toast: L.tInitial }),
+        saveInitial: () => {
+          if (env.join) setInitial(s.zoom);
+          this.setState({ initial: s.zoom, toast: env.join ? withSave19() : L.tInitial });
+        },
         saveLocal: () => this.setState({ local: s.zoom, toast: L.tInitial }),
-        clearInitial: set({ initial: null }),
+        clearInitial: () => {
+          if (env.join) setInitial(null);
+          this.setState({ initial: null });
+        },
         clearLocal: set({ local: null }),
         noInitial: !s.initial,
         noLocal: !s.local,

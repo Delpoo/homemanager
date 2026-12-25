@@ -218,13 +218,16 @@ function useStore() {
 
 function storeSet(p) {
   STORE.s = { ...STORE.s, ...(typeof p === 'function' ? p(STORE.s) : p) };
+  fichaToHome();
   STORE.subs.forEach(f => f());
 }
 
 let HM_MODEL = null;
+let HM_JOINED = null;
+let HOME_GEN = 0;
 function homeModel() {
   if (!HM_MODEL) {
-    HM_MODEL = env.createModel(env.world, {
+    const options = {
       product: {
         kinds: Object.fromEntries(
           Object.entries(KINDS).map(([k, K]) => [
@@ -248,10 +251,98 @@ function homeModel() {
         fromTemplate,
         valsFor,
       },
-    });
+    };
+    if (env.join) HM_JOINED = env.join(options);
+    HM_MODEL = HM_JOINED ? HM_JOINED.model : env.createModel(env.world, options);
     loadRemotes(HM_MODEL);
+    if (HM_JOINED) {
+      HM_MODEL.subscribe('replaced:home', homeReplaced);
+      HM_MODEL.subscribe('states', statesCame);
+    }
+    if (HM_JOINED && HM_JOINED.designs) {
+      HM_MODEL.subscribe('designs', designsReplaced);
+      HM_JOINED.designs.subscribe(paintSoon19);
+    }
   }
   return HM_MODEL;
+}
+
+let HOME_HEARD = null;
+const homeSession = () => {
+  if (!env.join) return null;
+  homeModel();
+  const session = HM_JOINED.session();
+  if (session && session !== HOME_HEARD) {
+    HOME_HEARD = session;
+    session.subscribe(paintSoon19);
+    hmRecover20();
+  }
+  return session;
+};
+
+const designs19 = () => (env.join && homeModel() && HM_JOINED.designs) || null;
+
+const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
+
+const designName19 = id => L19('Control · ', 'Remote · ') + homeModel().nameOf(id);
+
+function designSession19() {
+  const s = STORE.s;
+  return designs19() && s && homeModel().symbol(s.id) ? designs19().of(homeModel().designKey(s.id)) : null;
+}
+
+const sessions19 = () => [...unsavedDesigns19().map(id => designs19().of(id)), homeSession()].filter(Boolean);
+
+const homePut = patch => homeModel().replaceHome({ ...homeModel().home(), ...patch }, true);
+
+function fichaTake(field) {
+  const f = STORE.s && homeModel().ficha(STORE.s.id);
+  if (!f) return;
+  STORE.s = { ...STORE.s, [field]: f[field] };
+  STORE.subs.forEach(fn => fn());
+}
+
+function fichaToHome() {
+  const s = STORE.s;
+  if (!env.join || !s || !homeModel().symbol(s.id)) return;
+  homeModel().setFicha(s.id, s);
+  if (!s.controls.some(c => c.plan.on && !c.plan.id)) return;
+  const ids = new Map(
+    homeModel()
+      .ficha(s.id)
+      .controls.map(c => [c.id, c.plan.id]),
+  );
+  const controls = s.controls.map(c =>
+    c.plan.on && !c.plan.id && ids.get(c.id) ? { ...c, plan: { ...c.plan, id: ids.get(c.id) } } : c,
+  );
+  STORE.s = { ...s, controls };
+}
+
+const homeGiven = () => (env.join ? !!homeSession() : !!(env.world && env.world.home));
+
+function homeReplaced() {
+  HOME_GEN++;
+  for (const kept of [USO_S, RDES23]) for (const id of Object.keys(kept)) delete kept[id];
+  for (const k of ['panels', 'uses', 'put']) delete PANS23[k];
+  if (homeModel().symbol(STORE.sel)) storeSymbol(STORE.sel);
+  else storeKind(STORE.kind);
+  draw();
+}
+
+function designsReplaced(changed) {
+  const keys = [...changed].filter(k => k.startsWith('replaced:') && k !== 'replaced:home').map(k => k.slice(9));
+  if (!keys.length) return;
+  const m = homeModel();
+  for (const id of Object.keys(USO_S)) delete USO_S[id];
+  for (const id of Object.keys(RDES23)) if (RDES23[id].id) delete RDES23[id];
+  for (const x of m.symbols())
+    if (keys.includes(m.designKey(x.id)))
+      m.setFicha(x.id, { dundo: [], dredo: [], dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null, dask: null });
+  if (m.symbol(STORE.sel) && keys.includes(m.designKey(STORE.sel))) {
+    storeSymbol(STORE.sel);
+    stepsSettled19();
+  }
+  draw();
 }
 
 function fnCmd(fn) {
@@ -601,6 +692,7 @@ function sparkData(src, n = 32, period = '24h') {
 }
 
 function Spark({ data, w, h, color, area = true, sw = 2 }) {
+  if (!data) return html`<svg width=${w} height=${h} aria-hidden="true" style=${{ display: 'block' }}></svg>`;
   const lo = Math.min(...data),
     hi = Math.max(...data),
     span = hi - lo || 1;
@@ -609,7 +701,10 @@ function Spark({ data, w, h, color, area = true, sw = 2 }) {
   return html`<svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true" style=${{ display: 'block' }}>${area && html`<path d=${d + ` L${w} ${h} L0 ${h} Z`} fill=${color} opacity=".18"></path>`}<path d=${d} fill="none" stroke=${color} strokeWidth=${sw} strokeLinejoin="round" strokeLinecap="round"></path></svg>`;
 }
 
-function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactive, ctx }) {
+function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactive, ctx, live: liveIn }) {
+  const live = !!(liveIn || (ctx && ctx.live)),
+    nd = live && v == null;
+  const pickedAt = x => (live && x == null ? -1 : x || 0);
   const [pop, setPop] = useState(false);
   const popRef = useRef(null);
   useEffect(() => {
@@ -694,6 +789,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       : (c.cmds && c.cmds[i]) || (f.cmd && f.cmd[i]) || stepsOf(c.fn, c)[i];
   const isNum = f.k === 'value' || f.k === 'rel';
   const val = isNum ? (v ?? f.def ?? f.min) : v;
+  const pctNow = () => (nd ? 0 : pctOf(f, val));
   const step = (c.vals ? f.step : c.g.step) || f.step || 1;
   const wrap = c.vals?.wrap;
   const fix = x => Number((Math.round(x / step) * step).toFixed(2));
@@ -737,15 +833,17 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   });
   const middle = c.disp?.middle || 'value';
   const valText =
-    middle === 'dots' && isNum
+    middle === 'dots' && isNum && !nd
       ? Array.from({ length: Math.min(8, nSteps(f)) }, (_, i) =>
-          i <= Math.round(pctOf(f, val) * (Math.min(8, nSteps(f)) - 1)) ? '●' : '○',
+          i <= Math.round(pctNow() * (Math.min(8, nSteps(f)) - 1)) ? '●' : '○',
         ).join('')
       : middle === 'text' && c.disp?.text
         ? c.disp.text
-        : f.k === 'rel' && plan && p.show === 'value'
-          ? f.short || fmtV(f, val)
-          : fmtV(f, val);
+        : nd
+          ? (f.k === 'rel' && plan && p.show === 'value' && f.short) || '—'
+          : f.k === 'rel' && plan && p.show === 'value'
+            ? f.short || fmtV(f, val)
+            : fmtV(f, val);
   const show = plan ? p.show : 'iconValue';
   const label = () =>
     show === 'icon'
@@ -758,7 +856,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   const hints = (a, b) =>
     html`<i className="hint" style=${V ? { top: 3 * z, left: '50%', transform: 'translateX(-50%)' } : { left: 4 * z, top: '50%', transform: 'translateY(-50%)' }}>${I(a, 13, 2.2)}</i><i className="hint" style=${V ? { bottom: 3 * z, left: '50%', transform: 'translateX(-50%)' } : { right: 4 * z, top: '50%', transform: 'translateY(-50%)' }}>${I(b, 13, 2.2)}</i>`;
   const ends = fr => (V ? (fr < 0.34 ? 1 : fr > 0.66 ? -1 : 0) : fr < 0.34 ? -1 : fr > 0.66 ? 1 : 0);
-  const behind = c.disp?.chart?.on
+  const behind = c.disp?.chart?.on && !live
     ? html`<span className="behind">${Spark({ data: sparkData(c.disp.chart.src, 24, c.disp.chart.period), w: Math.max(20, W - 12), h: Math.max(14, H * 0.42), color: 'currentColor', sw: 1.5 })}</span>`
     : null;
 
@@ -789,14 +887,19 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   };
   const ctxCtl = fn => ctx && ctx.controls && ctx.controls.find(x => x.fn === fn);
   const pwC = ctxCtl('power') || ctxCtl('clean');
-  const devOff = !!(pwC && pwC.fn === 'power' && ctx.ctlVal && !ctx.ctlVal[pwC.id]);
+  const devOff = !!(
+    pwC &&
+    pwC.fn === 'power' &&
+    ctx.ctlVal &&
+    (live ? ctx.ctlVal[pwC.id] === false : !ctx.ctlVal[pwC.id])
+  );
   const still = typeof GS !== 'undefined' && GS.anim !== 'all';
   const modeC = ctxCtl('acMode');
-  const modeO = modeC ? optsOf(FN.acMode)[(ctx.ctlVal && ctx.ctlVal[modeC.id]) || 0] : null;
+  const modeO = modeC ? optsOf(FN.acMode)[pickedAt(ctx.ctlVal && ctx.ctlVal[modeC.id])] : null;
   const MODE_C = FN.acMode.colors;
 
   if (isNum && p.form === 'thermo') {
-    const pct = pctOf(f, val),
+    const pct = pctNow(),
       cxm = W / 2,
       cym = H * 0.54,
       r = Math.max(30, Math.min(W * 0.34, H * 0.42));
@@ -857,7 +960,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       const a = a0 + (i * span) / 24,
         [x1, y1] = P2(a, r + 10 * z),
         [x2, y2] = P2(a, r + (i % 4 ? 13 : 17) * z);
-      return html`<line key=${i} x1=${x1} y1=${y1} x2=${x2} y2=${y2} className=${cx('tick', a <= ang && !devOff && 'lit')} />`;
+      return html`<line key=${i} x1=${x1} y1=${y1} x2=${x2} y2=${y2} className=${cx('tick', a <= ang && !devOff && !nd && 'lit')} />`;
     });
     const pm = (ic, dd, side) =>
       html`<span className=${cx('th-b key', side)} style=${{ width: 38 * z, height: 38 * z, bottom: 6 * z, [side === 'l' ? 'left' : 'right']: 8 * z }} onPointerDown=${e => bindGesture(e, { swipe: false, onTap: () => bump(dd), onHold: () => repeat(dd) })} title=${dd > 0 ? T('Subir', 'Up') : T('Bajar', 'Down')}>${I(ic, 17, 2.6)}</span>`;
@@ -879,11 +982,12 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
             return html`<path d=${`M${tx.toFixed(1)} ${ty.toFixed(1)}L${b1x.toFixed(1)} ${b1y.toFixed(1)}L${b2x.toFixed(1)} ${b2y.toFixed(1)}Z`} className="th-room"><title>${T('Temperatura de la habitación', 'Room temperature')}</title></path>`;
           })()
         }
-        <circle cx=${kx} cy=${ky} r=${11 * z} className="th-knob" />
+        ${!nd && html`<circle cx=${kx} cy=${ky} r=${11 * z} className="th-knob" />`}
       </svg>
       <div className="th-mid" style=${{ top: cym - 38 * z }}>
         <span className="th-mode" style=${{ fontSize: Math.max(10, 11.5 * z) }}>${devOff ? html`${I('power', 12, 2.4)} ${T('Apagado', 'Off')}` : modeO ? html`<span className=${'m-ic m-' + modeO[0]}>${I(modeO[1], 13, 2.2)}</span>${T(...modeO[2])}` : T('Objetivo', 'Target')}</span>
         ${(() => {
+          if (nd) return html`<b className="th-val" style=${{ fontSize: 46 * z }}>—</b>`;
           const parts = fmtV(f, val)
             .replace('°', '')
             .split(LANG === 'es' ? ',' : '.');
@@ -907,7 +1011,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   }
   if (f.k === 'options' && p.form === 'segment') {
     const opts = c.opts ? c.opts.map((o, i) => [o.v || String(i), o.icon || '', [o.label, o.label]]) : optsOf(f);
-    const idx = Math.min(opts.length - 1, val || 0),
+    const idx = Math.min(opts.length - 1, pickedAt(val)),
       n = opts.length;
     const lead = lk.show !== 'text' && !f.sw && !opts.some(o => o[1]);
     const inner = W - (lead ? 36 * z : 0) - 8 * z,
@@ -932,7 +1036,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       <div className="seg-track key" style=${{ borderRadius: R('pill'), padding: 4 * z }}>
         ${lead && html`<span className="seg-lead" style=${{ width: 32 * z }} title=${ctlName(c)}>${I(c.icon || f.ic, 16)}</span>`}
         <div className="seg-in">
-          <i className="seg-ind" style=${{ left: `${(idx * 100) / n}%`, width: `${100 / n}%`, background: colOf(opts[idx], idx), borderRadius: R('pill') }}></i>
+          ${idx >= 0 && html`<i className="seg-ind" style=${{ left: `${(idx * 100) / n}%`, width: `${100 / n}%`, background: colOf(opts[idx], idx), borderRadius: R('pill') }}></i>`}
           ${opts.map((o, i) => html`<button key=${o[0] + i} type="button" className=${cx('seg-b', i === idx && 'on')} onPointerDown=${e => e.stopPropagation()} onClick=${() => pick(i)} title=${T(...o[2])} aria-pressed=${i === idx} style=${{ fontSize: fz, gap: 4 * z }}>${f.sw ? html`<i className="swdot" style=${{ background: o[0], width: 18 * z, height: 18 * z }}></i>` : null}${showIc && html`<span className=${'m-ic an-' + ((OL[i] || {}).an || 'none')}>${I(o[1], 16)}</span>`}${showTx && html`<span className="seg-t">${T(...o[2])}</span>`}</button>`)}
         </div>
       </div>
@@ -950,12 +1054,13 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
             '',
             [fmtV(f, f.min + i * f.step), fmtV(f, f.min + i * f.step)],
           ]);
-    const idx = f.k === 'options' ? Math.min(lv.length - 1, val || 0) : Math.round(((val ?? f.min) - f.min) / f.step);
+    const idx =
+      f.k === 'options' ? Math.min(lv.length - 1, pickedAt(val)) : Math.round(((val ?? f.min) - f.min) / f.step);
     const auto = f.k === 'options' && lv[0] && (lv[0][0] === 'auto' || lv[0][0] === '0'),
       isAuto = auto && lv[0][0] === 'auto';
     const tailSw = f.k === 'options' && lv[lv.length - 1][0] === 'swing';
     const bars = lv.slice(auto ? 1 : 0, tailSw ? -1 : undefined),
-      bi = tailSw && idx === lv.length - 1 ? -2 : auto ? idx - 1 : idx;
+      bi = nd ? -3 : tailSw && idx === lv.length - 1 ? -2 : auto ? idx - 1 : idx;
     const valOf = i => (f.k === 'options' ? i : clampV(f.min + i * f.step));
     const commitTo = (from, i) => {
       if (f.k === 'options') sendOpt(from, i, lv.length);
@@ -994,22 +1099,24 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       el.addEventListener('pointercancel', end);
     };
     const spin = bi < 0 ? 2.2 : Math.max(0.28, 1.5 / (bi + 1));
-    const cap = f.capShort
-      ? bi >= 0
-        ? bars[bi][0]
-        : ''
-      : bi === -2
-        ? T(...lv[lv.length - 1][2])
-        : bi < 0
-          ? isAuto
-            ? T('Auto', 'Auto')
-            : T(...lv[0][2])
-          : f.capShort
-            ? bars[bi][0]
-            : T(...bars[Math.max(0, bi)][2]);
+    const cap = nd
+      ? '—'
+      : f.capShort
+        ? bi >= 0
+          ? bars[bi][0]
+          : ''
+        : bi === -2
+          ? T(...lv[lv.length - 1][2])
+          : bi < 0
+            ? isAuto
+              ? T('Auto', 'Auto')
+              : T(...lv[0][2])
+            : f.capShort
+              ? bars[bi][0]
+              : T(...bars[Math.max(0, bi)][2]);
     return html`<div className=${root('bare barsw', bi === -1 && isAuto && 'isauto', bi === -1 && !isAuto && 'iszero', devOff && 'off', still && 'still')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)}>
       <div className="bars-box key" style=${{ padding: `${6 * z}px ${10 * z}px`, gap: 8 * z }}>
-        <span className=${cx('bars-fan', ['fan', 'wind'].includes(c.icon || f.ic) && 'spin')} style=${{ '--spin': spin + 's' }}>${lk.symAnim ? html`<span className=${cx('m-ic', 'an-' + lk.symAnim, (lk.symWhen === 'always' || (!devOff && bi !== -1 && !(bi === -1 && !isAuto))) && 'go')}>${I(c.icon || f.ic, 20)}</span>` : I(c.icon || f.ic, 20)}</span>
+        <span className=${cx('bars-fan', ['fan', 'wind'].includes(c.icon || f.ic) && 'spin')} style=${{ '--spin': spin + 's' }}>${lk.symAnim ? html`<span className=${cx('m-ic', 'an-' + lk.symAnim, (lk.symWhen === 'always' || (!devOff && !nd && bi !== -1 && !(bi === -1 && !isAuto))) && 'go')}>${I(c.icon || f.ic, 20)}</span>` : I(c.icon || f.ic, 20)}</span>
         ${
           auto &&
           html`<button type="button" className=${cx('bar-auto', idx === 0 && 'on')} onPointerDown=${e => e.stopPropagation()} onClick=${() => {
@@ -1035,7 +1142,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   }
 
   if (isNum && p.form === 'window') {
-    const pct = pctOf(f, val);
+    const pct = pctNow();
     const wv = winOf24(c),
       horiz = winLat24(wv.win) || wv.win === 'curtains';
     const tiltC = ctxCtl('tilt');
@@ -1080,7 +1187,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     };
     const rd = wv.read ? ent19(wv.read) : null;
     const badge = html`${valText}${rd ? html`<span className="w24-rd"> · ${fmt19(rd[3])}${rd[4] ? ' ' + rd[4] : ''}</span>` : null}`;
-    return html`<div className=${root('bare windoww24', still && 'still')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)}><${Window24} pos=${pct * 100} win=${wv.win} side=${wv.side} land=${wv.land} time=${wv.time} tilt=${tilt} fabric=${wv.fabric} frame=${lk.bg} badge=${badge} onDown=${drag} still=${still} rad=${R(undefined)} /></div>`;
+    return html`<div className=${root('bare windoww24', still && 'still', nd && 'nd')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)}><${Window24} pos=${pct * 100} win=${wv.win} side=${wv.side} land=${wv.land} time=${wv.time} tilt=${tilt} fabric=${wv.fabric} frame=${lk.bg} badge=${badge} onDown=${drag} still=${still} rad=${R(undefined)} /></div>`;
   }
 
   if (f.sub === 'reading' && p.form === 'display') {
@@ -1110,9 +1217,9 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   }
 
   if (isNum && (p.form === 'swipe' || p.form === 'fader')) {
-    const pct = f.k === 'value' ? pctOf(f, val) : null;
+    const pct = f.k === 'value' ? pctNow() : null;
     const fill =
-      pct == null
+      pct == null || nd
         ? null
         : html`<i className="fillbar" style=${V ? { left: 0, right: 0, bottom: 0, height: `${pct * 100}%`, background: f.grad || undefined } : { left: 0, top: 0, bottom: 0, width: `${pct * 100}%`, background: f.grad || undefined }}></i>`;
     return html`<div className=${root('key', V && 'v')} style=${shell(p.form === 'fader' ? undefined : 'pill')} title=${ctlName(c)} ...${g({ onStep: bump, onTap: tapAct, onHold: () => (c.g.hold === 'open' ? (send('@open'), null) : null) })}>
@@ -1142,16 +1249,16 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     </div>`;
   }
   if (isNum && p.form === 'slider') {
-    const pct = pctOf(f, val);
+    const pct = pctNow();
     return html`<div className=${root('bare', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => onV(() => clampV(f.min + (V ? 1 - fr : fr) * (f.max - f.min))) })}>
       <i className="track" style=${V ? { left: '50%', top: 6, bottom: 6, width: 6, marginLeft: -3, background: f.grad || undefined } : { top: '50%', left: 6, right: 6, height: 6, marginTop: -3, background: f.grad || undefined }}></i>
-      ${!f.grad && html`<i className="track on" style=${V ? { left: '50%', bottom: 6, width: 6, marginLeft: -3, height: `calc(${pct * 100}% - ${pct * 12}px)` } : { top: '50%', left: 6, height: 6, marginTop: -3, width: `calc(${pct * 100}% - ${pct * 12}px)` }}></i>`}
-      <i className="thumb" style=${V ? { left: '50%', bottom: `calc(${pct * 100}% - ${pct * 12}px)`, transform: 'translate(-50%, 50%)', width: 20 * z, height: 20 * z } : { top: '50%', left: `calc(${pct * 100}% - ${pct * 12}px + 6px)`, transform: 'translate(-50%, -50%)', width: 20 * z, height: 20 * z }}></i>
+      ${!f.grad && !nd && html`<i className="track on" style=${V ? { left: '50%', bottom: 6, width: 6, marginLeft: -3, height: `calc(${pct * 100}% - ${pct * 12}px)` } : { top: '50%', left: 6, height: 6, marginTop: -3, width: `calc(${pct * 100}% - ${pct * 12}px)` }}></i>`}
+      ${!nd && html`<i className="thumb" style=${V ? { left: '50%', bottom: `calc(${pct * 100}% - ${pct * 12}px)`, transform: 'translate(-50%, 50%)', width: 20 * z, height: 20 * z } : { top: '50%', left: `calc(${pct * 100}% - ${pct * 12}px + 6px)`, transform: 'translate(-50%, -50%)', width: 20 * z, height: 20 * z }}></i>`}
       <b className="tval" style=${{ fontSize: Math.max(10, 11.5 * z) }}>${valText}</b>
     </div>`;
   }
   if (isNum && p.form === 'knob') {
-    const pct = pctOf(f, val),
+    const pct = pctNow(),
       S = W,
       r0 = S / 2,
       a0 = 135,
@@ -1177,13 +1284,13 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         ${pct > 0.004 && html`<path d=${arc(r0 - 14 * z, a0, ang)} className="k-fill" strokeWidth=${6 * z} fill="none" strokeLinecap="round" />`}
       </svg>
       <span className="k-cap key" style=${{ width: S * 0.56, height: S * 0.56, left: S * 0.22, top: S * 0.22 }}></span>
-      <svg className="k-notch" width=${S} height=${S} viewBox=${`0 0 ${S} ${S}`} aria-hidden="true"><line x1=${mx} y1=${my} x2=${nx} y2=${ny} strokeWidth=${3 * z} strokeLinecap="round" /></svg>
+      <svg className="k-notch" width=${S} height=${S} viewBox=${`0 0 ${S} ${S}`} aria-hidden="true">${!nd && html`<line x1=${mx} y1=${my} x2=${nx} y2=${ny} strokeWidth=${3 * z} strokeLinecap="round" />`}</svg>
       <b className="k-val" style=${{ fontSize: Math.max(10, 13 * z) }}>${valText}</b>
     </div>`;
   }
   if (isNum && p.form === 'steps') {
     const k = nSteps(f),
-      idx = Math.round((val - f.min) / f.step);
+      idx = nd ? -1 : Math.round((val - f.min) / f.step);
     return html`<div className=${root('bare gap', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, gap: 4 * z, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => onV(() => clampV(f.min + Math.min(k - 1, Math.floor((V ? 1 - fr : fr) * k)) * f.step)) })}>
       ${Array.from({ length: k }, (_, i) => html`<i key=${i} className=${cx('stp key', i <= idx && 'on')} style=${{ borderRadius: R(8 * z), fontSize: Math.max(10, 12 * z), alignSelf: 'stretch' }}>${fmtV(f, f.min + i * f.step)}</i>`)}
     </div>`;
@@ -1306,8 +1413,8 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
 
   if (f.k === 'options') {
     const opts = c.opts ? c.opts.map((o, i) => [o.v || String(i), o.icon || '', [o.label, o.label]]) : optsOf(f);
-    const idx = val || 0,
-      cur = opts[idx] || opts[0];
+    const idx = pickedAt(val),
+      cur = nd ? ['', '', ['—', '—']] : opts[idx] || opts[0];
     const pick = i => {
       onV(() => i);
       send(cmd(i));
@@ -1321,7 +1428,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     if (p.form === 'cycle')
       return html`<div className=${root('key')} style=${shell(undefined, { flexDirection: 'column', gap: 2 * z })} title=${ctlName(c)} ...${g({ axis: 'h', onStep: k => bump(k), onTap: () => pick((idx + 1) % opts.length), onHold: () => (c.g.hold === 'open' ? (send('@open'), null) : null) })}>${f.sw ? html`<i className="swdot" style=${{ background: cur[0], width: 22 * z, height: 22 * z }}></i>` : cur[1] ? I(cur[1], 20) : I(c.icon || f.ic, 20)}<b style=${{ fontSize: Math.max(10, 12.5 * z) }}>${T(...cur[2])}</b>${H >= 56 && html`<span className="cyc-n" style=${{ fontSize: Math.max(9, 10 * z) }}>${ctlName(c)}</span>`}</div>`;
     if (p.form === 'dropdown')
-      return html`<select className=${root('sel2 key')} style=${shell(undefined, { fontSize: Math.max(11, 13 * z), padding: '0 8px' })} value=${idx} onChange=${e => pick(Number(e.target.value))} aria-label=${ctlName(c)}>${opts.map((o, i) => html`<option key=${i} value=${i}>${T(...o[2])}</option>`)}</select>`;
+      return html`<select className=${root('sel2 key')} style=${shell(undefined, { fontSize: Math.max(11, 13 * z), padding: '0 8px' })} value=${idx} onChange=${e => pick(Number(e.target.value))} aria-label=${ctlName(c)}>${nd && html`<option value=${-1}>—</option>`}${opts.map((o, i) => html`<option key=${i} value=${i}>${T(...o[2])}</option>`)}</select>`;
     const list = p.form === 'list';
     return html`<div className=${root('bare gap', (V || list) && 'v')} style=${{ width: W, height: H, gap: 4 * z, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)}>
       ${opts.map((o, i) => html`<button key=${o[0] + i} type="button" className=${cx('optb key', i === idx && 'on')} ...${pfx} onClick=${() => pick(i)} title=${T(...o[2])} style=${{ flex: 1, minWidth: 0, borderRadius: R(undefined), fontSize: Math.max(10, 12 * z), gap: 4 * z, justifyContent: list ? 'flex-start' : 'center' }}>${oLabel(o, 18 * z)}</button>`)}
@@ -1338,12 +1445,12 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       tint = LCD_TINT24[L.tint || 'green'] || LCD_TINT24.green;
     const pw = vOf('power') !== false,
       modes = optsOf(FN.acMode),
-      mo = modes[vOf('acMode') || 0],
-      fanI = vOf('acFan') || 0,
-      vaneI = vOf('vane') || 0;
+      mo = modes[pickedAt(vOf('acMode'))],
+      fanI = pickedAt(vOf('acFan')),
+      vaneI = pickedAt(vOf('vane'));
     const room = L.temp === 'room',
       rr = room ? READ[L.src || 'temp'] : null;
-    const tNum = room ? (rr && typeof rr.v === 'number' ? rr.v : null) : (vOf('temp') ?? FN.temp.def);
+    const tNum = room ? (rr && typeof rr.v === 'number' ? rr.v : null) : (vOf('temp') ?? (live ? null : FN.temp.def));
     const tStr =
       tNum == null || (!pw && !room)
         ? '--'
@@ -1382,7 +1489,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         : null;
     const vaneEl = (s0, short) =>
       has('vane')
-        ? html`<span className="l24-it">${I24('swing', s0)}<small style=${{ fontSize: Math.max(7, s0 * 0.6) }}>${!pw ? '' : vaneI === 0 ? (short ? 'A' : 'AUTO') : vaneI === 6 ? '⇅' : vaneI}</small></span>`
+        ? html`<span className="l24-it">${I24('swing', s0)}<small style=${{ fontSize: Math.max(7, s0 * 0.6) }}>${!pw || vaneI < 0 ? '' : vaneI === 0 ? (short ? 'A' : 'AUTO') : vaneI === 6 ? '⇅' : vaneI}</small></span>`
         : null;
     const tempEl = fz =>
       has('temp')
@@ -1394,10 +1501,10 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         : null;
     const modeAll = (s0, row) =>
       has('mode')
-        ? html`<span className=${cx('l24-modes', row && 'row')}>${modes.map(o => html`<i key=${o[0]} className=${cx(pw && mo[0] === o[0] && 'on')} title=${T(...o[2])}>${I24(o[1], s0)}</i>`)}</span>`
+        ? html`<span className=${cx('l24-modes', row && 'row')}>${modes.map(o => html`<i key=${o[0]} className=${cx(pw && mo && mo[0] === o[0] && 'on')} title=${T(...o[2])}>${I24(o[1], s0)}</i>`)}</span>`
         : null;
     const modeOne = s0 =>
-      has('mode') && pw ? html`<i className="l24-m1" title=${T(...mo[2])}>${I24(mo[1], s0)}</i>` : null;
+      has('mode') && pw && mo ? html`<i className="l24-m1" title=${T(...mo[2])}>${I24(mo[1], s0)}</i>` : null;
     const sideOn = has('fan') || has('vane');
     let body;
     if (lay === 'tiny') {
@@ -1459,21 +1566,23 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     const txt =
       r.kind === 'enum'
         ? T(...(STATE_NAME[r.v] || ['—', '—']))
-        : fmtNum(r.v, r.v % 1 ? 1 : 0).replace('.', LANG === 'es' ? ',' : '.');
+        : typeof r.v === 'number'
+          ? fmtNum(r.v, r.v % 1 ? 1 : 0).replace('.', LANG === 'es' ? ',' : '.')
+          : '—';
     if (f.sub === 'title')
       return html`<div className=${root('bare titlee')} style=${{ width: W, height: H, ...vars }}><b style=${{ fontSize: (lk.fontSize || 15) * Math.min(1.2, z) }}>${c.info?.text || ctlName(c)}</b></div>`;
     if (f.sub === 'sep')
       return html`<div className=${root('bare sepe')} style=${{ width: W, height: H, ...vars }}><i></i></div>`;
     if (f.sub === 'graph') {
-      const data = sparkData(src, 40, c.info?.period || '24h');
+      const data = live ? null : sparkData(src, 40, c.info?.period || '24h');
       return html`<div className=${root('key info')} style=${shell(undefined, { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'space-between', padding: `${6 * z}px ${8 * z}px` })} title=${ctlName(c)}>
         <span className="inf-h"><span>${c.name || T(...r.n)}</span><b>${txt}<small>${r.u ? ' ' + r.u : ''}</small></b></span>
         ${Spark({ data, w: Math.max(40, W - 16 * z), h: Math.max(24, H - 34 * z), color: 'var(--k-fill, var(--fa))', area: p.form !== 'line' })}
-        <span className="inf-f"><span>${c.info?.period === '1h' ? '1 h' : c.info?.period === '7d' ? T('7 días', '7 days') : c.info?.period === '30d' ? T('30 días', '30 days') : '24 h'}</span><span>${T('máx.', 'max')} ${fmtNum(Math.max(...data), 0)}</span></span>
+        <span className="inf-f"><span>${c.info?.period === '1h' ? '1 h' : c.info?.period === '7d' ? T('7 días', '7 days') : c.info?.period === '30d' ? T('30 días', '30 days') : '24 h'}</span><span>${T('máx.', 'max')} ${data ? fmtNum(Math.max(...data), 0) : '—'}</span></span>
       </div>`;
     }
     if (p.form === 'gauge' && r.kind === 'num') {
-      const pct = Math.max(0, Math.min(1, (r.v - r.min) / (r.max - r.min || 1))),
+      const pct = r.v == null ? 0 : Math.max(0, Math.min(1, (r.v - r.min) / (r.max - r.min || 1))),
         S = W;
       return html`<div className=${root('bare gaugee')} style=${{ width: S, height: S, ...vars, '--p': pct * 75 }} title=${ctlName(c)}><span className="g-ring"></span><span className="g-in key"><b style=${{ fontSize: 18 * z }}>${txt}</b><small style=${{ fontSize: 10.5 * z }}>${r.u || ''}</small><span style=${{ fontSize: 10 * z }}>${c.name || T(...r.n)}</span></span></div>`;
     }
@@ -1503,6 +1612,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         const k = ctxCtl(fn);
         if (!k) return true;
         const cur0 = vOf(fn);
+        if (live && cur0 == null) return false;
         return (cur0 ?? (FN[fn].k === 'toggle' ? false : FN[fn].k === 'options' ? 0 : FN[fn].def)) === v;
       });
     const apply = pg => {
@@ -1778,12 +1888,16 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   return html`<div className=${root('bare gap', V && 'v')} style=${{ width: W, height: H, gap: 4 * z, ...vars }}>${['chevUp', 'stop', 'chevDown'].map((nn, i) => key(nn, i, { flex: 1, alignSelf: 'stretch' }))}</div>`;
 }
 
+function pieceId19(fn) {
+  return fn.replace(/[A-Z]/g, x => '-' + x.toLowerCase()) + '-' + Math.random().toString(36).slice(2, 7);
+}
+
 function newCtl(fnId, extra = {}, half) {
   const f = FN[fnId],
     forms = formsOf(fnId);
   const planForm = f.k === 'value' ? 'swipe' : f.k === 'rel' ? 'rocker' : f.k === 'options' ? 'cycle' : forms[0][0];
   const base = {
-    id: fnId + '_' + Math.random().toString(36).slice(2, 7),
+    id: pieceId19(fnId),
     fn: fnId,
     name: '',
     icon: f.icDef || f.ic,
@@ -2023,10 +2137,8 @@ function readOf(kind, id) {
         ? [`${where} › ${R.n[0].toLowerCase()}`, `${where} › ${R.n[1].toLowerCase()}`]
         : [where, where];
       const code = R.entity ? R.entity + (R.attribute ? ' · ' + R.attribute : '') : '';
-      return [
-        r,
-        { n: R.n, src, code, v: R.v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon },
-      ];
+      const v = R.kind === 'num' && typeof R.v !== 'number' ? null : R.v;
+      return [r, { n: R.n, src, code, v, u: R.u, kind: R.kind, min: R.min, max: R.max, opts: R.opts, icon: R.icon }];
     }),
   );
   const st = homeModel().ficha(sid);
@@ -2062,12 +2174,13 @@ function entityRead(src, more = []) {
     ...new Set([...(Array.isArray(list) ? list : []), ...more, ...(num === null && raw !== null ? [String(raw)] : [])]),
   ];
   const u = s && !attr && typeof s.attributes.unit_of_measurement === 'string' ? s.attributes.unit_of_measurement : '';
+  const text = num === null && raw !== null && !u;
   return {
     n: [name, name],
     src: [name, name],
-    v: num ?? raw,
+    v: text ? raw : num,
     u,
-    kind: num === null && raw !== null ? 'enum' : 'num',
+    kind: text ? 'enum' : 'num',
     min: 0,
     max: 100,
     opts,
@@ -2253,7 +2366,7 @@ function ControlBody({
   const [fb, setFb] = useState({});
   const sent = (c, t) => {
     if (onSend) onSend(c, t);
-    if (edit || !t || String(t)[0] === '@') return;
+    if (edit || s.live || !t || String(t)[0] === '@') return;
     const m = confirmOf(s, c, t),
       id = c.id,
       stamp = Date.now();
@@ -2400,6 +2513,7 @@ function useNow() {
 }
 
 function NSpark({ data, color = '#4F7A5A' }) {
+  if (!data) return html`<svg className="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"></svg>`;
   const lo = Math.min(...data),
     hi = Math.max(...data),
     sp = hi - lo || 1;
@@ -2408,7 +2522,7 @@ function NSpark({ data, color = '#4F7A5A' }) {
   return html`<svg className="nspark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d=${d + ' L100 30 L0 30 Z'} fill=${color} opacity=".14"></path><path d=${d} fill="none" stroke=${color} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"></path></svg>`;
 }
 
-function NowBody({ b, st, room, onOpen, toast }) {
+function NowBody({ b, room, onOpen, toast }) {
   const inRoom = id => !room || uRoom()[id] === room;
   const go = id => onOpen && onOpen(id);
   const say = t => toast && toast(t);
@@ -2416,7 +2530,8 @@ function NowBody({ b, st, room, onOpen, toast }) {
     html`<button key=${id} type="button" className="nrow" onClick=${() => go(id)}><${Ic} n=${udev(id).icon} s=${16} c="#5F6E66" /><span className="ell">${T(...udev(id).name)}</span><span className="v">${v}</span></button>`;
   const empty = t => html`<span className="nempty">${t}</span>`;
   if (b.type === 'alerts') {
-    const all = W('NowBody.alerts', []);
+    const all = W('NowBody.alerts', null);
+    if (!all) return empty('—');
     const list = all.filter(([id, , , act]) => inRoom(id) && (b.only !== 'active' || act));
     return list.length
       ? list.map(
@@ -2425,28 +2540,41 @@ function NowBody({ b, st, room, onOpen, toast }) {
         )
       : empty(T('Nada para revisar', 'Nothing to check'));
   }
+  const syms = homeModel()
+    .symbols()
+    .filter(s => inRoom(s.id));
   if (b.type === 'climate') {
-    const tiles = W('NowBody.climate', []).filter(([r]) => (!room || r === room) && (!b.rooms || b.rooms.includes(r)));
+    const has = type => syms.filter(s => s.type === type && liveOf(s.id).temp != null);
+    const own = has('climate');
+    const tiles = [...own, ...has('ac').filter(s => s.space && !own.some(o => o.space === s.space))].filter(
+      s => !b.rooms || b.rooms.includes(s.space),
+    );
     return tiles.length
-      ? html`<div className="nclim">${tiles.map(([r, id, t, hu]) => html`<button key=${r} type="button" onClick=${() => go(id)}><small>${T(...rooms3().find(x => x[0] === r)[1])}</small><b>${dec(t)}°</b><small><${Ic} n="water" s=${12} /> ${hu} %</small></button>`)}</div>`
-      : empty(T('Sin sensores en este espacio', 'No sensors in this space'));
+      ? html`<div className="nclim">${tiles.map(s => html`<button key=${s.id} type="button" onClick=${() => go(s.id)}><small>${homeModel().placeOf(s.id) || s.name}</small><b>${uNum(liveOf(s.id).temp)}°</b><small><${Ic} n="water" s=${12} /> ${uWith(liveOf(s.id).humidity, ' %', 0)}</small></button>`)}</div>`
+      : empty(syms.some(s => s.type === 'climate') ? '—' : T('Sin sensores en este espacio', 'No sensors in this space'));
   }
   if (b.type === 'energy') {
-    const use = W('NowBody.use', [])
-      .filter(([id, w]) => w > 0 && inRoom(id))
-      .sort((a, c) => c[1] - a[1]);
-    if (room && !use.length) return empty(T('Nada consume en este espacio', 'Nothing uses power in this space'));
-    const total = room ? use.reduce((a, [, w]) => a + w, 0) : W('NowBody.total', 0);
+    const known = syms
+      .filter(s => s.type !== 'energy')
+      .map(s => [s.id, liveOf(s.id).power])
+      .filter(([, w]) => w != null);
+    const use = known.filter(([, w]) => w > 0).sort((a, c) => c[1] - a[1]);
+    if (room && known.length && !use.length)
+      return empty(T('Nada consume en este espacio', 'Nothing uses power in this space'));
+    const meter = symbolOfType('energy');
+    const total = !room ? (meter ? liveOf(meter).power : null) : known.length ? use.reduce((a, [, w]) => a + w, 0) : null;
     const top = b.top === 'all' ? use : use.slice(0, b.top || 3);
-    const big =
-      total >= 1000 ? [(total / 1000).toFixed(2).replace('.', LANG === 'es' ? ',' : '.'), 'kW'] : [String(total), 'W'];
-    return html`<button type="button" className="nbig" onClick=${() => go(symbolOfType('energy'))}><b>${big[0]}</b><span className="sub">${big[1]} ${T('ahora', 'now')}</span></button>
-      <${NSpark} data=${b.period === '7d' ? [18, 22, 25, 21, 24, 26, 25] : [0.6, 0.7, 0.65, 0.9, 1.4, 1.2, 0.8, 0.95, 1.1, 1.14]} />
-      ${top.map(([id, w]) => row(id, w + ' W'))}`;
+    const big = uWatts(total).split(' ');
+    return html`<button type="button" className="nbig" onClick=${() => go(meter)}><b>${big[0]}</b><span className="sub">${big[1] ? `${big[1]} ${T('ahora', 'now')}` : ''}</span></button>
+      <${NSpark} data=${null} />
+      ${top.map(([id, w]) => row(id, uWatts(w)))}`;
   }
   if (b.type === 'active') {
-    const on = W('NowBody.on', []).filter(([id, v]) => v && inRoom(id));
-    return on.length ? on.map(([id, v]) => row(id, v)) : empty(T('Todo apagado', 'Everything is off'));
+    const all = syms.filter(s => NOW_ON.includes(s.type)).map(s => [s, liveOf(s.id)]);
+    const on = all.filter(([, L]) => L.on);
+    return on.length
+      ? on.map(([s, L]) => row(s.id, s.type === 'robot' ? uState(L.state) : liveText(s.id)))
+      : empty(all.some(([, L]) => L.on == null) ? '—' : T('Todo apagado', 'Everything is off'));
   }
   if (b.type === 'shortcut') {
     const sc = NOW_SCENES.filter(([id]) => (b.scenes || []).includes(id));
@@ -2456,7 +2584,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
   }
   if (b.type === 'reading') {
     const r = NOW_READS.find(x => x[0] === b.src) || NOW_READS[0] || ['', ['', ''], '', '', ''];
-    return html`<button type="button" className="nbig" onClick=${() => go(r[2])}><b>${dec(r[3])}</b><span className="sub">${r[4]} · ${T(...r[1])}</span></button><${NSpark} data=${[20.8, 21, 21.3, 21.1, 21.6, 21.2, 21.4]} />`;
+    return html`<button type="button" className="nbig" onClick=${() => go(r[2])}><b>${dec(r[3]) || '—'}</b><span className="sub">${r[4]} · ${T(...r[1])}</span></button><${NSpark} data=${null} />`;
   }
   if (b.type === 'readings') {
     const rs = NOW_READS.filter(x => (b.srcs || []).includes(x[0]));
@@ -2470,15 +2598,7 @@ function NowBody({ b, st, room, onOpen, toast }) {
   if (b.type === 'control') {
     const d = udev(b.dev || symbolOfType('ac'));
     if (!d) return null;
-    const L = st.of(d.id);
-    const val = {
-      ac: () => (L.on ? `${L.set}°` : T('Apagado', 'Off')),
-      light: () => (L.on ? `${L.bri} %` : T('Apagada', 'Off')),
-      cover: () => `${L.pos} %`,
-      tv: () => (L.on ? T('Prendida', 'On') : T('Apagada', 'Off')),
-      robot: () => (L.cleaning ? T('Limpiando', 'Cleaning') : T('En la base', 'Docked')),
-    }[d.kind]?.();
-    return html`<div className="nctl">${row(d.id, val)}<button type="button" className="ib" title=${T('Prender / apagar', 'Turn on / off')} aria-label=${T('Prender / apagar', 'Turn on / off')} onClick=${() => say(T('Prende o apaga', 'Turns on or off') + ' ' + T(...d.name))}><${Ic} n="power" s=${17} /></button></div>`;
+    return html`<div className="nctl">${row(d.id, d.kind === 'robot' ? uState(liveOf(d.id).state) : liveText(d.id))}<button type="button" className="ib" title=${T('Prender / apagar', 'Turn on / off')} aria-label=${T('Prender / apagar', 'Turn on / off')} onClick=${() => say(notSent())}><${Ic} n="power" s=${17} /></button></div>`;
   }
   return null;
 }
@@ -2740,7 +2860,7 @@ function hmDialog19({ icon = 'warn', title, text, list, buttons }) {
   const key = e => {
     if (e.key === 'Escape') dismiss();
   };
-  back.innerHTML = `<div class="dlg19" role="alertdialog" aria-modal="true" aria-labelledby="dlg19-t"><span class="dlg-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span><b id="dlg19-t">${esc(title)}</b><p>${esc(text)}</p>${list && list.length ? `<ul class="dlg-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns">${buttons.map(([l, k], i) => `<button type="button" class="dbtn ${k}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
+  back.innerHTML = `<div class="dlg19" role="alertdialog" aria-modal="true" aria-labelledby="dlg19-t"><span class="dlg-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span><b id="dlg19-t">${esc(title)}</b>${text === null ? '' : `<p>${esc(text)}</p>`}${list && list.length ? `<ul class="dlg-list">${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="dlg-btns">${buttons.map(([l, k], i) => `<button type="button" class="dbtn ${k}" data-i="${i}">${esc(l)}</button>`).join('')}</div></div>`;
   back.addEventListener('pointerdown', e => {
     if (e.target === back) dismiss();
   });
@@ -2765,9 +2885,102 @@ function clearDirty19(c = ctxNow()) {
   paintEdit19();
 }
 
-function saveCtx19(c = ctxNow()) {
+const notStored19 = () => L19('Todavía sin guardar en el servidor · ', 'Not stored on the server yet · ');
+
+function saveCtx19(c = ctxNow(), then) {
+  if (homeCtx19(c)) {
+    saveHome19(c, then);
+    return;
+  }
   clearDirty19(c);
-  ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + ctxWhat(c));
+  ptoast((env.join ? notStored19() : L19('Guardado ✓ · ', 'Saved ✓ · ')) + ctxWhat(c));
+  if (then) then();
+}
+
+async function saveHome19(c, then, anyway) {
+  if (!homeSession()) ptoast(notStored19() + ctxWhat(c));
+  if (!homeSession() || sessions19().some(s => s.state().saving)) return;
+  const at = screen;
+  panelsToHome22();
+  const what = ctxWhat(c);
+  let failed = null;
+  for (const s of sessions19()) if (!failed && !(await (s === anyway ? s.keepMine() : s.save()))) failed = s;
+  if (!document.querySelector('.top')) return;
+  paintEdit19();
+  if (failed) {
+    cannotSave19(c, then, failed);
+    return;
+  }
+  ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + what);
+  if (homeDirty19()) return;
+  if (designSession19()) stepsSettled19({ dsel: '', dnew: '', dstep: '' });
+  if (then && screen === at) then();
+}
+
+const placeOf19 = path => {
+  const home = homeModel().home();
+  const [, list, i] = /^(symbols|spaces|alerts\.rules|panels\.own)\[(\d+)\]/.exec(path) || [];
+  const item = list && list.split('.').reduce((o, k) => o[k], home)[+i];
+  const part = { symbols: 'symbol', spaces: 'space', 'alerts.rules': 'alert', 'panels.own': 'panel' }[list];
+  if (item) return changeName19({ part, id: item.id, name: item.name });
+  const top = path.split(/[.[]/)[0];
+  const id = (/^panels\.types\.([a-z_]+)/.exec(path) || [])[1] || 'now';
+  return changeName19({ part: { plan: 'plan', panels: 'panel', alerts: 'alert' }[top] || 'settings', id, name: '' });
+};
+
+const refused19 = code =>
+  ({
+    unauthorized: L19('Sólo un administrador puede guardar', 'Only an administrator can save'),
+    configuration_too_large: L19('El hogar es demasiado grande', 'The home is too big'),
+    storage_quota: L19('No queda lugar para guardar', 'There is no room left to save'),
+  })[code] || L19('Home Assistant no lo guardó', 'Home Assistant did not save it');
+
+function cannotSave19(c, then, session) {
+  const problem = session.state().problem;
+  if (!problem) return;
+  const keep = [L19('Seguir editando', 'Keep editing'), '', null];
+  const anyway = [L19('Guardar igual', 'Save anyway'), 'pri', () => saveHome19(c, then, session)];
+  const remote = !!session.controlId;
+  const [icon, title, buttons] = {
+    conflict: () => [
+      'warn',
+      remote
+        ? L19('Otro equipo guardó antes este control', 'Another device saved this remote first')
+        : L19('Otro equipo guardó antes', 'Another device saved first'),
+      [[L19('Ver lo nuevo', 'See the new one'), 'danger', () => session.takeTheirs()], anyway],
+    ],
+    deleted: () => [
+      'trash',
+      remote
+        ? L19('Otro equipo borró este control', 'Another device deleted this remote')
+        : L19('Otro equipo borró este hogar', 'Another device deleted this home'),
+      [keep, remote ? [L19('Descartar', 'Discard'), 'danger', () => session.discard()] : anyway],
+    ],
+    reload: () => ['reset', L19('Recargá la página', 'Reload the page'), [keep]],
+    invalid: () => [
+      'warn',
+      L19('Falta revisar: ', 'Needs a look: ') + placeOf19(problem.problems[0].path),
+      [keep],
+    ],
+    refused: () => ['warn', refused19(problem.code), [keep]],
+    offline: () => ['wifi', L19('Sin conexión', 'No connection'), [keep]],
+  }[problem.kind]();
+  hmDialog19({ icon, title, text: null, buttons });
+}
+
+let LEAVING = false;
+function leaveNow19(leave) {
+  LEAVING = true;
+  try {
+    leave();
+  } finally {
+    LEAVING = false;
+  }
+}
+
+function discardCtx19(c = ctxNow()) {
+  if (homeCtx19(c)) sessions19().forEach(s => s.discard());
+  else clearDirty19(c);
 }
 
 function askLeave19(c, then) {
@@ -2782,7 +2995,7 @@ function askLeave19(c, then) {
         L19('Descartar', 'Discard'),
         'danger',
         () => {
-          clearDirty19(c);
+          discardCtx19(c);
           ptoast(L19('Cambios descartados', 'Changes discarded'));
           then();
         },
@@ -2790,10 +3003,7 @@ function askLeave19(c, then) {
       [
         L19('Guardar', 'Save'),
         'pri',
-        () => {
-          saveCtx19(c);
-          then();
-        },
+        () => saveCtx19(c, then),
       ],
     ],
   });
@@ -2807,6 +3017,15 @@ function leaveEdit19(then) {
     return;
   }
   askLeave19(c, done);
+}
+
+let PAINT_SOON = 0;
+function paintSoon19() {
+  if (PAINT_SOON) return;
+  PAINT_SOON = setTimeout(() => {
+    PAINT_SOON = 0;
+    paintEdit19();
+  }, 0);
 }
 
 function paintEdit19() {
@@ -2835,10 +3054,16 @@ function paintEdit19() {
   if (sv) {
     sv.classList.toggle('dirty', isDirty(c));
     sv.textContent = c ? ctxSave(c) : '';
+    if (env.join) {
+      const saving = homeCtx19(c) && sessions19().some(s => s.state().saving);
+      for (const b of [sv, discard]) if (b) b.disabled = saving;
+      sv.classList.toggle('saving', saving);
+      sv.title = saving ? L19('Guardando…', 'Saving…') : '';
+    }
   }
   const ch = document.getElementById('tedit-chg');
   if (ch) {
-    const n = c ? DIRTY[c].size : 0;
+    const n = c ? dirtyList19(c).length : 0;
     ch.hidden = !n;
     ch.querySelector('b').textContent = n;
     ch.querySelector('span').textContent =
@@ -2846,10 +3071,17 @@ function paintEdit19() {
   }
 }
 
+const asks19 = (from, to) =>
+  !LEAVING &&
+  from !== to &&
+  isDirty(from) &&
+  (from !== 'plan' || !to) &&
+  !(homeCtx19(from) && homeCtx19(to) && !homeCtxHas19(from));
+
 go = function (id, force) {
   const from = CTX_OF[screen] || '',
     to = CTX_OF[id] || '';
-  if (id !== screen && from && from !== to && isDirty(from) && (from !== 'plan' || !to)) {
+  if (id !== screen && from && asks19(from, to)) {
     askLeave19(from, () => goPlain20(id, force));
     return;
   }
@@ -2865,7 +3097,7 @@ function navBack(fallback) {
     if (p) goBase(p, true);
     else if (fallback) fallback();
   };
-  if (prev && from && from !== to && isDirty(from) && (from !== 'plan' || !to)) {
+  if (prev && from && asks19(from, to)) {
     askLeave19(from, run);
     return;
   }
@@ -3348,22 +3580,32 @@ function draw() {
     $(id).title = lang === 'es' ? es : en;
     $(id).setAttribute('aria-label', $(id).title);
   }
-  $('#home-name').textContent = env.world ? homeModel().home().name : '';
-  root.render(
-    h(
-      React.Fragment,
-      null,
-      ...SCREENS.map(([id, , cls, tpl]) =>
-        h(
-          'div',
-          { key: id, className: 'screen ' + cls, style: { display: id === screen ? 'flex' : 'none' } },
-          h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { lang })),
-        ),
-      ),
-    ),
-  );
+  $('#home-name').textContent = env.world || env.join ? homeModel().home().name : '';
+  drawScreens();
   paintAlerts();
   paintEdit19();
+}
+
+const DRAWN = {};
+function drawScreens(onlyShown) {
+  for (const [id, , cls, tpl] of SCREENS)
+    if (!onlyShown || id === screen)
+      DRAWN[id] = h(
+        'div',
+        { key: id, className: 'screen ' + cls, style: { display: id === screen ? 'flex' : 'none' } },
+        h(ScreenBoundary, { id }, h(COMPONENTS[tpl], { key: id === 'paneles' ? HOME_GEN : 0, lang })),
+      );
+  root.render(h(React.Fragment, null, ...SCREENS.map(([id]) => DRAWN[id])));
+}
+
+const STATES_MS = 250;
+let STATES_SOON = 0;
+function statesCame(changed) {
+  if (STATES_SOON || ![...changed].some(k => k.startsWith('symbol:'))) return;
+  STATES_SOON = setTimeout(() => {
+    STATES_SOON = 0;
+    if (root && $('#root')) drawScreens(true);
+  }, STATES_MS);
 }
 
 function go(id, force) {

@@ -70,6 +70,52 @@ const alGen19 = () => {
   return { off: g.offline.on, offMin: g.offline.minutes, bat: g.battery.on, batPct: g.battery.below };
 };
 
+const withSave19 = () => T('Listo: se guarda con «Guardar» arriba.', 'Done: it is saved with «Save» on top.');
+
+const homeAlerts19 = list => {
+  const { alerts } = homeModel().home();
+  const mine = new Map(list.filter(a => !a.nw).map(a => [a.id, a]));
+  const ruleOf = (a, r) => ({
+    id: a.id,
+    symbol: a.dev,
+    name: nmOf(a),
+    source: r ? r.source : { reading: AL_ID19[a.read] || a.read },
+    op: a.op === '≠' ? '!=' : a.op,
+    value: vv(a.val),
+    minutes: a.dur,
+    severity: a.sev,
+    notify: a.phone,
+    on: a.on,
+  });
+  const had = new Set(alerts.rules.map(r => r.id));
+  const rules = [
+    ...alerts.rules.filter(r => mine.has(r.id)).map(r => ruleOf(mine.get(r.id), r)),
+    ...[...mine.values()].filter(a => !had.has(a.id)).map(a => ruleOf(a)),
+  ];
+  homePut({ alerts: { ...alerts, rules } });
+  fichaTake('alerts');
+};
+
+const homeGeneral19 = g => {
+  const { alerts } = homeModel().home();
+  const general = { offline: { on: g.off, minutes: g.offMin }, battery: { on: g.bat, below: g.batPct } };
+  homePut({ alerts: { ...alerts, general } });
+};
+
+const homeSizes19 = () => {
+  const { size, initialView: view } = homeModel().home().settings;
+  return {
+    sizesOn: size.grow,
+    house: size.whole,
+    roomV: size.space,
+    min: size.min,
+    max: size.max,
+    initial: view && (view.space ? 'living' : 'house'),
+  };
+};
+
+const putSettings19 = patch => homePut({ settings: { ...homeModel().home().settings, ...patch } });
+
 const alHas19 = (s, r) => !!s && s.readings.some(y => y.id === (AL_ID19[r] || r));
 
 const alDev19 = r => {
@@ -137,9 +183,42 @@ function BgThumb19({ x, dark, w, h }) {
     : html`<${PlanThumb19} dark=${dark} furn=${x.furn} w=${w} h=${h} />`;
 }
 
+const homeBg19 = (e, sets) => {
+  const { plan } = homeModel().home();
+  const was = sets.find(x => x.id === e.id);
+  const bg = plan.backgrounds.find(b => b.id === e.id);
+  if (!bg || (e.light && !was.light) || (e.dark && !was.dark)) return false;
+  const fit = Object.keys(e.fit).some(k => e.fit[k] !== was.fit[k])
+    ? { scale: e.fit.k, x: e.fit.x / 300, y: e.fit.y / 200, rotate: e.fit.r }
+    : bg.fit;
+  const next = {
+    ...bg,
+    name: tname(e.name),
+    color: e.bg,
+    fit,
+    light: e.light ? bg.light : null,
+    dark: e.dark ? bg.dark : null,
+  };
+  homePut({ plan: { ...plan, backgrounds: plan.backgrounds.map(b => (b.id === e.id ? next : b)) } });
+  return true;
+};
+
+const homeBgGone19 = id => {
+  const { plan } = homeModel().home();
+  const backgrounds = plan.backgrounds.filter(b => b.id !== id);
+  const active = plan.active === id ? (backgrounds[0] ? backgrounds[0].id : '') : plan.active;
+  homePut({ plan: { ...plan, backgrounds, active } });
+  return active;
+};
+
 function AjFondo19({ toast }) {
   const [sets, setSets] = useState(sets19);
-  const [active, setActive] = useState(() => homeModel().home().plan.active);
+  const [active, setActive0] = useState(() => homeModel().home().plan.active);
+  const setActive = id => {
+    setActive0(id);
+    const { plan } = homeModel().home();
+    if (env.join && plan.backgrounds.some(b => b.id === id)) homePut({ plan: { ...plan, active: id } });
+  };
   const [edit, setEdit] = useState(null);
   const [mode, setMode] = useState('light');
   const [spaces, setSpaces] = useState(spaces19);
@@ -173,7 +252,8 @@ function AjFondo19({ toast }) {
       ask === 'del' &&
       html`<${ConfirmBar} text=${T(`¿Borrar «${tname(edit.name)}»? Se pierden sus dos imágenes y su alineación.`, `Delete «${tname(edit.name)}»? Its two images and alignment are lost.`)} yes=${T('Borrar', 'Delete')} onYes=${() => {
         setSets(l => l.filter(x => x.id !== edit.id));
-        if (active === edit.id) setActive('orig');
+        if (env.join) setActive0(homeBgGone19(edit.id));
+        else if (active === edit.id) setActive('orig');
         setEdit(null);
         setAsk('');
       }} onNo=${() => setAsk('')} />`
@@ -221,7 +301,11 @@ function AjFondo19({ toast }) {
     <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setEdit(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
       setSets(l => (edit.isNew ? [...l, { ...edit, isNew: false }] : l.map(x => (x.id === edit.id ? { ...edit } : x))));
       setEdit(null);
-      toast(T('Listo: se guarda con «Guardar» arriba.', 'Done: it is saved with «Save» on top.'));
+      toast(
+        env.join && !homeBg19(edit, sets)
+          ? T('Todavía sin guardar en el servidor.', 'Not stored on the server yet.')
+          : withSave19(),
+      );
     }}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>
   </div>`;
   if (review)
@@ -262,7 +346,16 @@ function AjFondo19({ toast }) {
     <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(T('Abre el editor de zonas; ‹ vuelve acá.', 'Opens the area editor; ‹ comes back here.'))}><${Ic} n="planIc" s=${15} />${T('Editar zonas', 'Edit areas')}</button><button type="button" className="btn" data-nav="1" onClick=${() => setReview(true)}><${Ic} n="eye" s=${15} />${T('Revisar espacios', 'Review spaces')}<i className="cnt">${W('AjFondo19.toReview', '')}</i></button></div>
     <div className="sec"><span>${T('Áreas de Home Assistant', 'Home Assistant areas')}</span>${hq('ha')}</div>
     ${help === 'ha' && html`<${HelpBox} text=${T('Cada espacio del plano se corresponde con un área de Home Assistant. Así los aparatos nuevos aparecen en su espacio y las automatizaciones usan los mismos nombres. Un espacio sin área no se pierde: sólo no se comparte con Home Assistant.', 'Each space on the plan matches a Home Assistant area. New devices then show up in their space and automations use the same names. A space with no area is not lost: it is just not shared with Home Assistant.')} onClose=${() => setHelp('')} />`}
-    <div className="card">${spaces.map(r => html`<div key=${r.id} className="li harea"><i className=${cx('led', r.area ? 'ok' : 'off')}></i><span className="ell">${T(...r.name)}</span><select className="sel sm" value=${r.area || ''} onChange=${e => setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area: e.target.value === '@new' ? r.id : e.target.value } : x)))} aria-label=${T('Área de', 'Area of') + ' ' + T(...r.name)}><option value="">${T('Sin área', 'No area')}</option>${haAreas19().map(([v, n]) => html`<option key=${v} value=${v}>${T(...n)}</option>`)}<option value="@new">+ ${T('Crear', 'Create')} «${T(...r.name)}»</option></select></div>`)}</div>
+    <div className="card">${spaces.map(r => html`<div key=${r.id} className="li harea"><i className=${cx('led', r.area ? 'ok' : 'off')}></i><span className="ell">${T(...r.name)}</span><select className="sel sm" value=${r.area || ''} onChange=${e => {
+      const area = e.target.value;
+      setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area: area === '@new' ? r.id : area } : x)));
+      if (env.join && area !== '@new')
+        homePut({
+          spaces: homeModel()
+            .home()
+            .spaces.map(x => (x.id === r.id ? { ...x, area } : x)),
+        });
+    }} aria-label=${T('Área de', 'Area of') + ' ' + T(...r.name)}><option value="">${T('Sin área', 'No area')}</option>${haAreas19().map(([v, n]) => html`<option key=${v} value=${v}>${T(...n)}</option>`)}<option value="@new">+ ${T('Crear', 'Create')} «${T(...r.name)}»</option></select></div>`)}</div>
     ${
       missing.length > 0 &&
       html`<button type="button" className="btn w" onClick=${() => {
@@ -382,12 +475,26 @@ const AL_TYPE19 = r =>
   })[r] || ['bell', ['Otras', 'Other']];
 
 function AjAlerts19({ toast }) {
-  const [al, setAl0] = useState(als19);
-  const [gen, setGen] = useState(alGen19);
+  const [al0, setAl0] = useState(als19);
+  const [gen0, setGen0] = useState(alGen19);
+  const al = env.join ? [...als19(), ...al0.filter(a => a.nw)] : al0;
+  const gen = env.join ? alGen19() : gen0;
   const [open, setOpen] = useState('');
   const [ask, setAsk] = useState('');
   const [pick, setPick] = useState(false);
-  const setAl = f => (markDirty19(), setAl0(f));
+  const setAl = f => {
+    markDirty19();
+    if (!env.join) return setAl0(f);
+    const next = f(al);
+    homeAlerts19(next);
+    setAl0(next);
+  };
+  const setGen = f => {
+    if (!env.join) return setGen0(f);
+    const next = f(gen);
+    homeGeneral19(next);
+    setGen0(next);
+  };
   const upd = (id, p) => setAl(l => l.map(a => (a.id === id ? { ...a, ...p } : a)));
   const types = [...new Set(al.map(a => a.read))];
   const devName = a => {
@@ -431,7 +538,7 @@ function AjAlerts19({ toast }) {
               upd(a.id, { nw: false });
             }
             setOpen('');
-            toast(T('Alerta guardada.', 'Alert saved.'));
+            toast(env.join ? withSave19() : T('Alerta guardada.', 'Alert saved.'));
           }}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>
         </div>`
         }

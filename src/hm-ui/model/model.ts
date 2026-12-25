@@ -55,11 +55,13 @@ import {
 import { emitters, equipmentById, equipmentSpace, microphones, type Equipment } from './equipment.js';
 import { sameDesign } from './design.js';
 import { clone } from './json.js';
+import { liveValues, type LiveValues } from './live.js';
 
 export * from './ids.js';
 export * from './coords.js';
 export * from './equipment.js';
 export * from './ficha.js';
+export { liveValues, reportedOn, type LiveValues } from './live.js';
 export * from './panels.js';
 
 // —— The world (contract C1: `start(env)` gets `env.world = { home, ha }`) ————————————————————
@@ -272,7 +274,9 @@ export interface HmModel {
   /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
   copyDesign(from: string, to: string): void;
 
-  // Live state of each symbol (USO_S, CTL_KIND, Uso's useState per type, Paneles' st)
+  /** What Home Assistant says about the symbol now, null where it says nothing (live.ts); null for no symbol. */
+  liveValues(id: string): LiveValues | null;
+  // What was tried on a symbol without sending it (Paneles' preview)
   live(id: string, init?: Record<string, unknown>): Record<string, unknown>;
   setLive(id: string, patch: Record<string, unknown> | ((s: Record<string, unknown>) => Record<string, unknown>)): void;
 
@@ -778,6 +782,10 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       notify(designKeys(to));
     },
 
+    liveValues: id => {
+      const s = symbol(id);
+      return s ? liveValues(s, ha.states) : null;
+    },
     live: (id, init = {}) => {
       if (!lives.has(id)) lives.set(id, { ...init });
       return lives.get(id)!;

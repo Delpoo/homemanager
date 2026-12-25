@@ -31,7 +31,7 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 6. [The split of KINDS](#the-split-of-kinds)
 7. [Designs by control](#designs-by-control)
 8. [Panels](#panels)
-9. [Live state](#live-state)
+9. [Live values](#live-values)
 10. [Ids](#ids)
 11. [Equipment](#equipment)
 12. [Coordinates](#coordinates)
@@ -83,8 +83,15 @@ const model = createModel(world, { product, random });
 ### How the interface gets it
 
 - **The host** (`src/hm-ui/host/host.ts`) takes the home as `mountOptions.world` and passes it to
-  `start(env)` as `env.world`, with `env.createModel`. The real panel passes no world in stage 2,
-  so it shows an empty home (its top bar shows no name); stage 3 passes the server's home.
+  `start(env)` as `env.world`, with `env.createModel`. With none it shows an empty home (its top bar shows no name).
+- **Or joined with its saving:** `mountOptions.join`, a function that gets the product tables and gives
+  `joinHome`'s result ([The pieces together](#the-pieces-together)). The interface then uses its model, and draws again
+  when another version of the home is put in place. Unmounting closes it. With `world`, or nothing, all is as in the
+  mockup.
+- **The sidebar panel** (`panel-class.ts`) joins the server's home by itself through `hass.connection`, with its drafts,
+  when it is registered with `config: { saving: true }`. It shows the home once it was read. The integration registers it
+  with `config={}`, so in Home Assistant it still reads and saves nothing; the tests ask for it (`hm.openReal`, over
+  `tests/browser/fixtures/hm-ui-server.js`; `hm.openSaved` passes `join` directly).
 - **The parts** build the model the first time something asks for it (`homeModel()` in
   `01c-componentes.js`), never while they load. They hand it the product tables they own: `KINDS`
   without the example device, `SHOW_DEFAULT`, `STATE_COLORS`, `ANIM_DEF`, `KIND_COLOR`,
@@ -196,10 +203,11 @@ const model = createModel(world, { product, random });
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.
-- **One state per symbol**, the live bag Uso uses (`liveOf`, `setLiveOf`): Paneles' names
-  (`acOn`, `fanOn`, `pOn`…) are mapped to the bag's (`on`, `mode`, `set`…), so turning a
-  device off in Paneles turns it off in Uso, and two fans never share one. A value the bag does not
-  have yet starts as the mockup's (until stage 4). Now's own scene and switches keep a bag of Now's.
+- **One state per symbol**: what Home Assistant says ([Live values](#live-values)) and over it what was tried in the
+  preview (`live(id)`, `setLive`), so two fans never share one and Uso never shows what was only tried. Paneles' names
+  (`acOn`, `fanOn`, `pOn`…) are mapped to the values' (`on`, `mode`, `set`…). A value nobody reports is still the
+  mockup's in this preview (`PAN_ST0`, until stage 4), and so is a fan's speed; «On now» says only what is reported or
+  tried. Now's own scene and switches keep a bag of Now's.
 - **«Symbols with this panel»** comes from the model; «Give it its own panel» takes a symbol off the
   list and «Use on another symbol» offers the symbols of the type that open another panel. Both
   change the working copy only, like the blocks (saving them is stage 3: `giveOwnPanel`, `useOn`).
@@ -253,7 +261,8 @@ const model = createModel(world, { product, random });
 | `READ = KINDS[kind].read` | `readTable(id)` | By the document's reading ids, with each value from `ha.states`. |
 | `USO_S` | `ficha(id)` | What Uso showed of «the» device of a type. |
 | `CTL_KIND` | `symbol(id).type` | |
-| Uso's `useState` per type, Paneles' `st` | `live(id)`, `setLive(id, patch)` | [Live state](#live-state). |
+| Uso's `useState` per type | `liveValues(id)` | [Live values](#live-values). |
+| Paneles' `st` | `liveValues(id)`, `live(id)`, `setLive(id, patch)` | [Live values](#live-values). |
 | `RDES23`, `designOf23`, `openRemote23` | `designKey(symbolId)`, `design(key)`, `setDesign(key, patch)` | [Designs by control](#designs-by-control). |
 | `dupRemote20` | `copyDesign(from, to)` | |
 | `PANS23`, `template19`, `SYMS22`, the list of uses | `panel(ref)`, `panelOf(symbolId)`, `setPanelBlocks`, `symbolsWithPanel`, `symbolsFreeFor`, `giveOwnPanel`, `useOn`, `resetPanel` | [Panels](#panels). |
@@ -320,9 +329,9 @@ a new home (the old one is never edited) and tell the subscribers.
 - `designKey(symbolId)`, `design(key)`, `setDesign(key, patch | fn)`, `copyDesign(from, to)`
   ([Designs by control](#designs-by-control)).
 
-**Live state**
+**Live values**
 
-- `live(id, init?)`, `setLive(id, patch | fn)` ([Live state](#live-state)).
+- `liveValues(id)`; `live(id, init?)`, `setLive(id, patch | fn)` ([Live values](#live-values)).
 
 **Panels**
 
@@ -367,7 +376,7 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
 | `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place. |
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
-| `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
+| `KEYS.live(id)` (`live:<id>`) | What was tried on a symbol in Paneles' preview. |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
 | `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
@@ -384,7 +393,7 @@ equipment, areas and images. It takes the adapter's `world()` whole ([hm-ui-adap
 part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
 
 - **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
-  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and the live state stay too.
+  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and what was tried in Paneles stay too.
 - **Designs:** one that nobody edited here follows its control; an edited one stays. Edited means different to save:
   opening a piece in the Editor is not an edit (`sameDesign`, `design.ts`).
 - **A state written again** with a new time and nothing else is no change.
@@ -486,7 +495,7 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `readingRefs` | interface | every reading the Ficha knows, ticked or not |
 | `ctlVal` | interface | the value each piece shows now (the product's `valsFor`) |
 | `palette` | interface | the palette tab |
-| `devOn` | interface | the device's live state (from Home Assistant in stage 4) |
+| `devOn` | interface | on or off in the Ficha's own preview |
 
 The rest of the state is interface only and starts as the mockup's `makeInit` starts it (`'…'`
 being an empty text, `false` or `null`): `use`, `symSel`, `toast`, `help`, `flash`, `open`,
@@ -546,48 +555,27 @@ one (v6-14). The model keeps one design per control id:
   `startingDesign(key)`: the template of a control with no design of its own. `replaceDesign(key, design)`: another
   version in its place, as `replaceHome` is for the home.
 
-The world can give a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
-did not say. The adapter leaves it missing: the server has nowhere to keep one yet. How it is saved is in
-[Saving a control's design](#saving-a-controls-design).
+The world gives a design as `ha.controls[id].design`: null when the control has none of its own, missing when the list
+did not say (an older server). How it is saved is in [Saving a control's design](#saving-a-controls-design).
 
-### What the server cannot hold
+### What the server holds of a design
 
-A control's stored `layout` (`rf_model.py` `validate_layout`, `piece_look.py`) cannot hold the interface's design
-(`ControlDesign`), so there is no conversion between them and no design is saved. Every piece of the 18 template designs
-and one of each of the 70 functions (248 pieces) was given to `validate_layout` as the closest piece it has.
+Each stored control (`rf:`, `ir:`, `hm:`) has a `design` beside its `layout`, which stays as it is for the screens that
+use it. `homemanager/remotes/control/design/save` saves it and the list of controls gives it, null while there is none
+([remotes.md](remotes.md#diseño-de-la-interfaz-nueva), `control_design.py`).
 
-**Dropped without an error.** `validate_layout` keeps the fields it knows and says nothing about the rest, so a design
-saved there would look saved:
+- **As it is edited here:** `{ controls, canvas, tmpl }` (`MockDesign`), without which piece is open. A field the server
+  does not know is kept, never dropped.
+- **What it checks:** the size, the ids of the pieces, and that every button named by id is one of the control's or `''`.
+- **Names are not ids.** The interface's pieces still name their buttons in `cmds`, by the mockup's command or the
+  button's name, so the server cannot tell a wrong one from one nobody learned yet. `buttons`, `holdButton` and
+  `sequence` (`DesignPiece`) are the fields it checks, for when the pieces use them (stage 5).
+- **A deleted button** is `''` in the list where the design named it by id.
 
-- **`fn`**, what the piece does (`acMode`, `scene`…). A `layout` has 19 types of piece and no function.
-- **Of `g`:** `swipe`, `sens`, `step` and `tap`.
-- **`panel.on` and `panel.size`**, and all of `plan` that is not refused.
-- **`look.show`, and `disp`**: what shows in the middle and where the state comes from.
-- **`src`, `presets`, `progs`, `more`, `mkeys`, `corners` and `info.chips`.**
-- **Of the canvas:** `cell` and the design's `tmpl`.
-
-**Refused:**
-
-- **An empty slot.** `buttons` may hold `''` in the interface; there each one has to be a button of the control or one it
-  waits for, and each type takes a fixed number of them.
-- **Icons.** The interface has its own names (`chevUp`); there only `mdi:` ones.
-- **Forms.** Only 11 of the 30 forms of the pieces tried have a place, and each on some types only.
-- **`g.hold` `open` and `none`, `look.anim` `style`, a weight of 600, `relief` `raised`.**
-- **`sequence`** on any piece but a preset.
-- **The canvas** with rows left to grow (`rows: 0`) or a gap under 2.
-
-**Proposal.** Each stored control (`rf:`, `ir:`, `hm:`) gets a `design` beside its `layout`, which stays as it is for the
-screens that use it:
-
-- One command for the three kinds, for administrators: `homemanager/remotes/control/design/save` with `control_id`,
-  `design` (null takes it away), `expected_updated_at` and `app_version`. It answers the new `updated_at`.
-- The list of controls gives `design`, null while a control has none.
-- The server checks its size, the ids of the pieces and that every button it names is one of the control's or `''`, and
-  stores the rest as it came: a field it does not know is kept, never dropped.
-- Deleting a button leaves `''` where the design named it.
-
-Before that, the interface has to name buttons by id: its pieces still hold the mockup's command names (`cmds`), where
-`ControlDesign` has `buttons` (stage 5).
+**Why not `layout`.** `validate_layout` (`rf_model.py`, `piece_look.py`) cannot hold a design: given the pieces of the 18
+templates and of the 70 functions, it drops without an error what a piece does (`fn`), its gestures, `disp`, `presets`,
+`progs`, `cell` or `tmpl`, and refuses an empty slot, the interface's icons and 19 of the 30 forms. So there is no
+conversion between the two.
 
 ## Panels
 
@@ -647,19 +635,39 @@ Pure functions in `panels.ts`; `panel(ref).screen` carries the ones the part use
 What the user has not finished goes to the document as it is (a value with no source, a shortcut with
 no action), and `validateHome` refuses it and says where: nothing is dropped unseen.
 
-## Live state
+## Live values
 
-Uso kept a `useState` per type (the air's mode, the TV's volume…) and Paneles one `st` for the
-panel being shown. They become one bag per symbol id: `live(id, init)` returns it (making it from
-`init` the first time) and `setLive(id, patch | fn)` changes it. Two symbols of the same type
-never share it. It is never saved; in stage 4 it comes from Home Assistant.
+`liveValues(id)` (`live.ts`) is what Home Assistant's states say about a symbol now, one flat object for every type:
+`on`, `state`, `mode`, `set`, `temp`, `humidity`, `bri`, `ct`, `pos`, `vol`, `source`, `battery`, `speed`, `pm`, `power`,
+`moisture`… Nothing in it is a default: a value nobody reports is null, and Uso shows `—` for it. Uso reads nothing
+else (`liveOf(id)`), so its plan, its device screens, the Control tab and Now follow each new state as it arrives.
 
-Uso keeps it this way (`liveOf(id)`, `setLiveOf(id)`, `useLives(ids)` in `03-uso.js`): each symbol's tag,
-ring, animation, screen and plan piece read their own bag, by the symbol's type, and the Control tab shows for a
-symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light, TV, cover or robot
-that only Home Assistant drives has it too, as the mockup's lamp. The Now panel's blocks get `st.of(id)` for a
-symbol's bag; the mockup's figures that stay until stage 4 (`NowBody.use`, `NowBody.on`) read `st.ac`, `st.light`,
-`st.cur`, `st.tv` and `st.robot`, the bags of the first symbol of each of those types.
+- **On or off** follows the symbol's `stateSource`: `reported` reads the entity or its attribute with the server's own
+  words (`state_source.py`; a test compares the two lists); `measured` is on while the power sensor is above the
+  threshold, at once (the server waits 10 s); `sendOnly` is not known, since what the server assumes from what it sent
+  (`homemanager/state/subscribe`) is not read yet. A door's or a cover's `on` is «open».
+- **The other values** come from the symbol's reading of that kind first (`temperature`, `humidity`, `battery`, `power`,
+  `pm25`, `moisture`, `current_position`), else from the attribute of its entity (`climate`, `light`, `cover`,
+  `media_player`, `vacuum`, `fan`). An unavailable entity says nothing, whatever attributes it kept. A closed cover is
+  0 % open; one that is open and gives no position has none.
+- **On the plan** (`liveText`): an air's target, a light's brightness, a cover's position, a TV's source, a robot's
+  battery, a fan's speed, a purifier's particles, a meter's or a fridge's power, a sensor's temperature, a plant's
+  moisture; when that is missing, on or off (open or closed, the robot's state), and `—` when not even that is known.
+  Only a light known to be on glows, only an open door has its halo and only a cleaning robot turns.
+- **Pieces and controls** (`ctlLive`): each function has its value (`LIVE_FN`), and `Ctl` with `live` draws a null one
+  as `—`, with no fill, no thumb and nothing chosen.
+- **A tap sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
+  is drawn. The same goes for a slider, which goes back to its value.
+- **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
+  last clean), the alerts in Now (`homemanager/alerts/subscribe`) and the rooms a robot can clean.
+- The types with no screen of their own (fan, purifier, plant, custom) list their entities and readings in Diagnostics,
+  as every other type does.
+
+The Control tab shows for a symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light,
+TV, cover or robot that only Home Assistant drives has it too, as the mockup's lamp.
+
+`live(id, init)` and `setLive(id, patch | fn)` keep what was tried on a symbol in Paneles' preview, one bag per symbol
+id. It is never saved, never sent and never reaches Uso.
 
 ## Ids
 
@@ -769,7 +777,16 @@ does not shift it). Uso, the Ficha, Controles and Ajustes all draw it this way.
 it. `createSession({ model, homeId, stored, send, appVersion, drafts })` gets the home as `app/home/get` gave it and a
 `send` for the commands of [app-home.md](app-home.md); it has no DOM and no connection of its own. The rules below are in
 `saving.ts` (`createSaving`), which each control's design uses too.
-**The screens do not use it yet:** their «Guardar» still belongs to the mockup until it is wired in stage 3.
+**In the screens**, only when the host passes the joined home (`env.join`); otherwise «Guardar» counts clicks, as in the
+mockup. The Ficha on show is written to the model on each edit (`fichaToHome`), and Ajustes writes its alerts, sizes,
+initial view, background and areas (`homePut`). «Guardar» calls `save()`, «Descartar» `discard()`, and the «unsaved»
+marks and lists come from `dirty()` and `changes()`. Paneles writes its blocks as they change (`panelsToHome22`, by `homeWithPanels22`), and drops its copy
+when another version of the home is put in place. One save stores the whole home. While it is on its way both buttons
+are off. When a save does not finish, `cannotSave19` says why in one line: a conflict offers «Ver lo nuevo»
+and «Guardar igual», a deleted home «Guardar igual», and closing the question changes nothing. On opening, `hmRecover20` offers the drafts an earlier visit left.
+The Editor is one more place of the same saving when the designs have where to be saved ([Saving a control's
+design](#saving-a-controls-design)); else its save stays the mockup's and says that the server does not have the control
+yet.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
 clicks: a change that is undone by hand is no change. Both sides are compared as the server stores them (defaults filled
@@ -800,15 +817,24 @@ a save arrives before its answer, so events wait until the answer is known.
 **Drafts.** One second after a change, what is not saved is kept in this browser (`src/hm-ui/host/drafts.ts`, IndexedDB,
 by user and home) with the revision it started from. The next visit offers it (`recoverable()`, `recover()`,
 `forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
+The panel does not wait for that second when a phone puts the page away (`flush()`) or when it is closed (`leave()`):
+the browser undoes an IndexedDB write that a closing page left halfway, so that last draft goes to `localStorage`, before
+`leave()` returns, and the next visit reads the newest of both. A draft too big for `localStorage` has only IndexedDB.
 
 ### Saving a control's design
 
-`createDesigns({ model, store })` (`design-session.ts`) saves each control's design by itself, with the rules above and
+`createDesigns({ model, store, drafts })` (`design-session.ts`) saves each control's design by itself, with the rules above and
 the control's `updated_at` as its revision. It is created with the model, before anything is edited.
 
-**Not wired, and with no server behind it:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one,
-until the server can hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved
-today.
+`store` is a `DesignStore` (`read`, `save`); `serverDesigns(send, appVersion)` makes it over the server's commands
+`homemanager/remotes/control/get` and `homemanager/remotes/control/design/save` ([remotes.md](remotes.md)). The server
+refuses a design with an id it cannot take, so the interface gives a new piece one that fits (`pieceId19`).
+
+**In the screens:** what is not saved of the home and of the designs is one list, «Guardar» saves each
+design by itself and then the home, and «Descartar» leaves all that the list names. A save that does not finish stops
+there and says of which it was. Another version of a design is shown at once and clears the Editor's own undo. A symbol
+with two controls opens the design of the one that was chosen. A control that no symbol uses has no saving: the Editor
+says that it is not stored.
 
 - `of(controlId)`: the saving of one design, with the home's names (`dirty`, `changes`, `save`, `takeTheirs`,
   `keepMine`, `discard`, `state`), or null when there is no such control. Always by the whole id: `ir:lamp` and `rf:lamp`
@@ -818,11 +844,13 @@ today.
   changes, saving asks. A control that only changed its name or its buttons is no conflict: the design goes over its new
   `updated_at`.
 - **A late list:** one read before a save and delivered after it has an older `updated_at` and changes nothing.
-- **Deleted elsewhere:** with changes here it is `deleted`, and only `keepMine()` creates the control again (its learned
-  signals do not come back); `discard()` lets it go. With none, it just leaves.
+- **Deleted elsewhere:** with changes here it is `deleted`: a design never creates a control, which would have no signals,
+  so nothing is sent and `discard()` lets it go. With none, it just leaves.
 - **A list that did not bring the design:** the first save looks at the server before it stores anything, so it never goes
   over a design nobody saw.
-- **No drafts yet:** a design that is not saved is lost when the page is left.
+- **Drafts:** one per control (`drafts`, a `DesignDrafts`; `browserDesignDrafts` in the panel), with the home's rules.
+  `recoverable()` lists the ones an earlier visit left, each for its session's `recover()` or `forget()`. A draft of a
+  control that is not there any more is not offered.
 
 ## Undo and redo
 
@@ -852,7 +880,7 @@ No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dr
 
 ## The pieces together
 
-`joinHome({ connection, adapter, appVersion, model, drafts, designStore })` (`src/hm-ui/host/join.ts`) puts one open home
+`joinHome({ connection, adapter, appVersion, model, drafts, designDrafts })` (`src/hm-ui/host/join.ts`) puts one open home
 together: it creates the model from what the adapter has read, the saving of the home and of the designs, and the undo.
 The rules stay in each piece; this one only says who tells whom.
 
@@ -879,11 +907,11 @@ What is wired today:
 | Piece | In the panel |
 |---|---|
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
-| The adapter, `replaceWorld` | no: only the tests connect them |
-| Saving the home, its drafts | no: no «Guardar» of the screens saves to the server |
-| Saving a design | no, and the server has no command that can hold one |
+| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state of an entity some symbol uses draws the screen in view again, at most four times a second; it is no change to save |
+| Saving the home, its drafts | the same |
+| Saving a design, its drafts | the same |
 | Undo and redo | no: the screens keep their own |
-| `joinHome` | no: `host.ts` does not call it |
+| `joinHome` | by `panel-class.ts`, the same |
 
 ## Tests
 
@@ -920,6 +948,11 @@ product, a seeded random and an invented equipment list:
 - the background in use and its image for each theme, from the world's images;
 - `FICHA_FIELDS` covers every field of the mockup's `makeInit` and of a symbol.
 
+`tests/model/hm-ui-live.test.mjs` checks the live values of every type over the demo home, each state source, and that
+every one of them is null when its entities are gone, unavailable or unknown. `tests/hm-ui/uso-live.browser.spec.mjs`
+opens the panel on the stand-in server: the tag of each of the thirty symbols, the changes with no reload, the device
+screens, the Control tab and a tap that sends and changes nothing.
+
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its
 own picture; and focusing every symbol leaves the stage unscrolled.
@@ -936,8 +969,8 @@ own picture; and focusing every symbol leaves the stage unscrolled.
    `LEARNED22` stay world tables until stages 3 to 5: a world that fills them names each control by its whole id.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
-4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
-   Home Assistant gives them (stage 4).
+4. **Starting live values:** Paneles' preview keeps the mockup's values for what Home Assistant does not say (`PAN_ST0`)
+   until stage 4. Uso has none.
 5. **Template panels** exist for Now and six types; the other types have `[]` until stage 4 (see [Panels](#panels)).
 6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
    `name`, an entity's `friendly_name`), where `makeInit` had one per language.

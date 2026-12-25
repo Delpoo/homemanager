@@ -29,6 +29,8 @@ declare module 'hm-ui:app' {
     world?: import('../model/model.js').World;
     /** Builds the interface's model of the home, once the product tables are known. */
     createModel: typeof import('../model/model.js').createModel;
+    /** Joins the home with its saving (`joinHome`), once the product tables are known; instead of `world`. */
+    join?(model: import('../model/model.js').ModelOptions): import('./join.js').Joined;
     /** A screen that failed to draw: the others go on. */
     onError?(screen: string, error: unknown): void;
     /** Tests only: receives the program's product lists. */

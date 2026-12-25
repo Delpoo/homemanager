@@ -1,11 +1,11 @@
 // Saving a control's design (src/hm-ui/model/design-session.ts, docs/hm-ui-model.md «Saving a control's design»):
-// several devices over one stand-in server that keeps the rules of control_revision.py. No command of the real server
-// holds a design whole yet; nothing real is reached. Every name is invented.
+// several devices over one stand-in server that keeps the rules of control_revision.py; nothing real is reached. Every name is invented.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createModel } from '../../.work/hm-ui/model/model.js';
 import { createDesigns, designChanges } from '../../.work/hm-ui/model/test-entry.js';
+import { designRefusal } from '../browser/fixtures/control-design.js';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const DEMO = read('world-demo.json');
@@ -54,17 +54,17 @@ class Server {
     },
     save: async (id, given, expected) => {
       await settled();
-      this.log.push(['save', id, copy(expected)]);
+      this.log.push(['save', id, expected]);
       const fate = this.next.shift();
       if (fate === 'cut') throw LOST;
       if (fate && fate !== 'lost') throw { code: fate, message: 'server:9.9.9' };
       const now = this.controls[id];
-      if (expected && !now) throw { code: 'revision_conflict', message: 'updated_at:null' };
-      if (now && (!expected || expected.updatedAt !== now.updatedAt))
+      if (!now) throw { code: 'revision_conflict', message: 'updated_at:null' };
+      if (expected !== now.updatedAt)
         throw { code: 'revision_conflict', message: `updated_at:${now.updatedAt ?? 'null'}` };
       this.change(id, { design: given });
       if (fate === 'lost') throw LOST;
-      return { updatedAt: this.controls[id].updatedAt };
+      return this.controls[id].updatedAt;
     },
   };
 }
@@ -73,7 +73,7 @@ class Server {
  * A device: its own model and designs over the server; `hear` gives it the list of controls as it is now. `bare`: a list
  * that does not bring the designs, as the server's today.
  */
-function device(server, { bare = false } = {}) {
+function device(server, { bare = false, drafts } = {}) {
   const list = () => {
     const controls = {};
     for (const [id, c] of Object.entries(copy(server.controls)))
@@ -87,7 +87,7 @@ function device(server, { bare = false } = {}) {
     return controls;
   };
   const model = createModel({ home: copy(DEMO), ha: { ...copy(HA), controls: list() } });
-  const designs = createDesigns({ model, store: server.store });
+  const designs = createDesigns({ model, store: server.store, drafts });
   return {
     model,
     designs,
@@ -98,6 +98,13 @@ function device(server, { bare = false } = {}) {
     hear: (controls = list()) => (model.replaceWorld({ ha: { controls } }), settled()),
   };
 }
+
+test('the stand-in servers refuse the designs HomeManager’s refuses, and take the templates', () => {
+  // the same file is checked against control_design.py in tests/integration/test_control_design.py
+  const { refused, ac, tv } = read('control-designs.json');
+  for (const [what, given] of Object.entries(refused)) assert.ok(designRefusal(given, ['power', 'mute']), what);
+  for (const given of [ac, tv]) assert.equal(designRefusal(given, []), null);
+});
 
 test('looking at a design, opening a piece or undoing by hand is nothing to save, and nothing is sent', async () => {
   const server = new Server();
@@ -125,7 +132,7 @@ test('a save sends the design whole with the `updated_at` it was read with, and 
     canvas: { ...d.canvas, gap: 0 },
   }));
   assert.equal(await a.of(LAMP).save(), true);
-  assert.deepEqual(server.saves, [['save', LAMP, { updatedAt: before }]]);
+  assert.deepEqual(server.saves, [['save', LAMP, before]]);
   const stored = design('a', 'b');
   stored.controls.push(piece('c', { g: { hold: 'open' }, look: { show: '' } }));
   stored.canvas.gap = 0;
@@ -333,7 +340,7 @@ test('a list of controls read before a save and delivered after it does not brin
   assert.deepEqual(a.designs.unsaved(), []);
 });
 
-test('a control deleted elsewhere is not brought back unless the owner says so', async () => {
+test('a control deleted elsewhere is not brought back by its design, whatever is chosen', async () => {
   const server = new Server();
   const [a, b] = [device(server), device(server)];
   a.add(LAMP, 'mine');
@@ -357,9 +364,11 @@ test('a control deleted elsewhere is not brought back unless the owner says so',
   await b.hear();
   assert.equal(b.of(LAMP), null);
   assert.deepEqual(b.designs.unsaved(), []);
-  assert.equal(await a.of(LAMP).keepMine(), true);
-  assert.deepEqual(server.saves.at(-1), ['save', LAMP, null], 'created');
-  assert.deepEqual(server.ids(LAMP), ['a', 'b', 'mine']);
+  const sent = server.saves.length;
+  assert.equal(await a.of(LAMP).keepMine(), false);
+  assert.equal(server.saves.length, sent, 'a design has no signals to bring back: nothing is sent');
+  assert.equal(a.of(LAMP).state().problem.kind, 'deleted');
+  assert.equal(server.controls[LAMP], undefined);
 });
 
 test('a control deleted elsewhere can be let go: its changes leave with it', async () => {
@@ -381,7 +390,7 @@ test('a control from before revisions has no `updated_at`: deleted elsewhere, it
   const [a, b] = [device(server), device(server)];
   a.add(LAMP, 'mine');
   assert.equal(await a.of(LAMP).save(), true);
-  assert.deepEqual(server.saves.at(-1)[2], { updatedAt: null });
+  assert.equal(server.saves.at(-1)[2], null);
   b.add(LAMP, 'late');
   delete server.controls[LAMP];
   assert.equal(await b.of(LAMP).save(), false);
@@ -497,4 +506,91 @@ test('whoever listens is told, and nothing is told or sent after close', async (
   assert.equal(await session.save(), false);
   assert.equal(told, 0);
   assert.equal(server.log.length, 0);
+});
+
+/** This browser's drafts of designs, by control. */
+function browser() {
+  const kept = new Map();
+  return {
+    kept,
+    list: async () => [...kept.keys()],
+    read: async id => copy(kept.get(id) ?? null) ?? undefined,
+    write: async (id, draft) => void kept.set(id, copy(draft)),
+    last: (id, draft) => void kept.set(id, copy(draft)),
+    remove: async id => void kept.delete(id),
+  };
+}
+
+test('a design left unsaved is offered on the next visit, for its control only, and saved once recovered', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  a.designs.leave();
+  assert.deepEqual([...drafts.kept.keys()], [LAMP], 'kept before `leave` returned');
+  a.designs.close();
+
+  const b = device(server, { drafts });
+  const offered = await b.designs.recoverable();
+  assert.deepEqual(
+    offered.map(({ controlId, changes }) => [controlId, changes]),
+    [[LAMP, [{ part: 'piece', id: 'c', name: '', how: 'added' }]]],
+  );
+  assert.deepEqual(b.designs.unsaved(), [], 'nothing is put in place before the owner says so');
+  b.of(LAMP).recover();
+  assert.deepEqual(b.ids(LAMP), ['a', 'b', 'c']);
+  assert.equal(await b.of(LAMP).save(), true);
+  await b.designs.flush();
+  assert.deepEqual(server.ids(LAMP), ['a', 'b', 'c']);
+  assert.deepEqual(server.ids(TWIN), ['a', 'b']);
+  assert.equal(drafts.kept.size, 0);
+  b.designs.close();
+});
+
+test('a draft of a design another device saved since asks before it goes over it; forgetting it removes it', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  await a.designs.flush();
+  a.designs.close();
+  server.change(LAMP, { design: design('a', 'z') });
+
+  const b = device(server, { drafts });
+  assert.equal((await b.designs.recoverable()).length, 1);
+  b.of(LAMP).recover();
+  assert.equal(await b.of(LAMP).save(), false);
+  assert.equal(b.of(LAMP).state().problem.kind, 'conflict');
+  assert.deepEqual(server.ids(LAMP), ['a', 'z']);
+  await b.designs.flush();
+  b.designs.close();
+
+  const c = device(server, { drafts });
+  assert.equal((await c.designs.recoverable()).length, 1, 'still kept: nobody chose');
+  c.of(LAMP).forget();
+  await c.designs.flush();
+  await settled();
+  assert.equal(drafts.kept.size, 0);
+  assert.deepEqual(c.ids(LAMP), ['a', 'z']);
+  c.designs.close();
+});
+
+test('discarding the design of a control deleted elsewhere leaves no draft of it', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  a.designs.leave();
+  delete server.controls[LAMP];
+  await a.hear();
+  a.of(LAMP)?.discard();
+  a.designs.unsaved().forEach(id => a.of(id)?.discard());
+  await settled();
+  await settled();
+  assert.deepEqual(a.designs.unsaved(), []);
+  assert.equal(drafts.kept.size, 0);
+  a.designs.close();
 });

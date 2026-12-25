@@ -4,7 +4,8 @@ import { createPortal, flushSync } from 'react-dom';
 import htm from 'htm';
 import { start as builtStart, CSS, FRAME, MAXW, type HmApi, type HmEnv } from 'hm-ui:app';
 import fontUrl from '@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2';
-import { createModel, type World } from '../model/model.js';
+import { createModel, type ModelOptions, type World } from '../model/model.js';
+import type { Joined } from './join.js';
 
 /** Runs the interface (src/hm-ui) inside the panel's shadow root, as if it were the whole page.
  * The interface was written for a page of its own: it looks things up in `document`, listens on
@@ -17,6 +18,11 @@ export interface MountOptions {
   userId: string;
   /** The home the interface shows, with its Home Assistant (contract C1, docs/hm-ui-model.md). Missing: an empty home. */
   world?: World;
+  /**
+   * The home joined with its saving (`joinHome`), instead of `world`. It is a function because the product tables its
+   * model needs are the interface's. Unmounting closes it. Missing: nothing is saved.
+   */
+  join?: (model: ModelOptions) => Joined;
   /** Tests: another build of the interface. */
   start?: (env: HmEnv) => HmApi;
   /** A screen that failed to draw (default: the console). */
@@ -127,6 +133,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
   const host = shadow.host as HTMLElement;
   let lang = opts.lang;
   let api: HmApi | undefined;
+  let joined: Joined | undefined;
 
   // Every listener the interface adds is remembered, so unmounting leaves nothing behind.
   const undo = new Set<() => void>();
@@ -367,6 +374,7 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
     lang,
     world: opts.world,
     createModel,
+    join: opts.join && (model => (joined = opts.join!(model))),
     onError:
       opts.onError ?? ((screen, error) => console.error('HomeManager: the screen', screen, 'could not draw', error)),
     expose: opts.expose,
@@ -388,7 +396,8 @@ export function mountHmUi(shadow: ShadowRoot, opts: MountOptions): Mounted {
       } finally {
         undo.forEach(f => f());
         undo.clear();
-        api = undefined;
+        joined?.close();
+        api = joined = undefined;
         shadow.innerHTML = '';
       }
     },

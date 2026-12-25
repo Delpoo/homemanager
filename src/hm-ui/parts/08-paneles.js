@@ -137,7 +137,7 @@ function template19(k) {
 function homePanel22(k) {
   const tmpl = template19(k);
   const v = homeModel().panel(panelRef22(k));
-  const unset = k === 'now' ? !(env.world && env.world.home) : v.template;
+  const unset = k === 'now' ? !homeGiven() : v.template;
   return unset ? tmpl : v.blocks.map(d => fromDoc22(d, k));
 }
 
@@ -185,9 +185,24 @@ const PAN_LIVE = {
 
 const NOW_ST20 = { st: {}, subs: new Set() };
 
+function useLives(ids) {
+  const [, force] = useState(0);
+  const key = ids.join(' ');
+  useEffect(() => {
+    const f = () => force(x => x + 1);
+    const offs = ids.map(id => homeModel().subscribe('live:' + id, f));
+    return () => offs.forEach(off => off());
+  }, [key]);
+}
+
+const setTry20 = id => p => homeModel().setLive(id, p);
+
 const stOf = sid => {
   if (!sid) return { ...PAN_ST0, ...NOW_ST20.st };
-  const L = liveOf(sid);
+  const L = {
+    ...Object.fromEntries(Object.entries(liveOf(sid)).filter(([k, v]) => v != null && k !== 'speed')),
+    ...homeModel().live(sid),
+  };
   const out = { ...PAN_ST0, ...L };
   for (const [p, l] of Object.entries(PAN_LIVE[typeOf(sid)] || {})) if (l in L) out[p] = L[l];
   return out;
@@ -201,7 +216,7 @@ const setStOf = sid => p => {
     return;
   }
   const map = PAN_LIVE[typeOf(sid)] || {};
-  setLiveOf(sid)(Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k] || k, v])));
+  setTry20(sid)(Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k] || k, v])));
 };
 
 const symName = id => (homeModel().symbol(id) || {}).name || id;
@@ -218,6 +233,10 @@ const haOn20 = s => {
 };
 
 const onText20 = s => {
+  if (!Object.keys(homeModel().live(s.id)).length) {
+    const mode = s.type === 'ac' && optsOf(FN.acMode).find(o => o[0] === liveOf(s.id).mode);
+    return (mode ? T(...mode[2]) + ' ' : '') + liveText(s.id);
+  }
   const L = stOf(s.id);
   if (s.type === 'ac')
     return (
@@ -248,7 +267,7 @@ const onText20 = s => {
 const onNow20 = () =>
   homeModel()
     .home()
-    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && liveOf(s.id).on !== false)
+    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && homeModel().live(s.id).on !== false)
     .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
 const actOther20 = v => {
@@ -383,6 +402,7 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
                     heat: ['Calentando', 'Heating'],
                     dry: ['Secando', 'Drying'],
                     fan: ['Ventilando', 'Fan'],
+                    auto: ['Automático', 'Auto'],
                   }[st.acMode],
                 )
               : ''
@@ -424,7 +444,7 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
   if (b.type === 'on') {
     const can = o => !!(canOpen && canOpen(o[0]));
     const list = onNow20().filter(o => !b.room || o[4] === b.room);
-    const offAll = os => os.forEach(o => setLiveOf(o[0])({ on: false }));
+    const offAll = os => os.forEach(o => setTry20(o[0])({ on: false }));
     const off = o => {
       offAll([o]);
       toast(T('Apagado', 'Turned off') + ' · ' + T(...o[2]));
@@ -504,6 +524,30 @@ const homeWithPanels22 = () =>
     Object.entries(PANS23.panels || {}).map(([k, blocks]) => [panelRef22(k), blocks]),
     LANG,
   );
+
+function panelsToHome22() {
+  if (!env.join || PANS23.put === PANS23.panels) return;
+  PANS23.put = PANS23.panels;
+  const next = homeWithPanels22();
+  if (next !== homeModel().home()) homeModel().replaceHome(next, true);
+}
+
+const ownPanel22 = sid => {
+  panelsToHome22();
+  homeModel().giveOwnPanel(sid);
+  fichaTake('panel');
+};
+
+const typePanel22 = (sid, kind) => {
+  const m = homeModel();
+  const own = m.symbol(sid).panel;
+  m.useOn(sid, 'type:' + kind);
+  const { panels } = m.home();
+  const had = homeSession().saved().document.panels.own;
+  if (!had.some(p => p.id === own) && !m.symbols().some(s => s.panel === own))
+    homePut({ panels: { ...panels, own: panels.own.filter(p => p.id !== own) } });
+  fichaTake('panel');
+};
 
 const cut22 = (text, n) => [...text].slice(0, n).join('');
 
@@ -617,8 +661,11 @@ function Paneles() {
     setPsel(o => ({ ...o, [k]: sid }));
     setSel('');
   };
+  const gen = HOME_GEN;
   useEffect(() => {
+    if (gen !== HOME_GEN) return;
     Object.assign(PANS23, { pk, panels, mode, uses, psel });
+    panelsToHome22();
   });
   const catalog = at =>
     html`<div className="cat19">${CATALOG19.map(([t, ic, n]) => html`<button key=${t} type="button" className="gtile" onClick=${() => addAt(t, at)}><${Ic} n=${ic} s=${19} /><span>${T(...n)}</span></button>`)}</div>`;
@@ -806,6 +853,7 @@ function Paneles() {
         <div className="card">${(uses[pk] || []).map(
           (u, i) =>
             html`<div key=${u} className="li use22"><span className="tile"><${Ic} n=${PK[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${symName(u)}</b></span><button type="button" className="ib sm" onClick=${() => {
+              if (env.join) ownPanel22(u);
               setUses(o => ({ ...o, [pk]: o[pk].filter((x, j) => j !== i) }));
               setToast(
                 '«' +
@@ -822,6 +870,7 @@ function Paneles() {
             .map(s => s.id);
           return free.length
             ? html`<${Drop22} wide value="" icon="plus" placeholder=${T('Usar en otro símbolo', 'Use on another symbol')} groups=${[[T('Símbolos del mismo tipo', 'Symbols of the same kind'), free.map(x => [x, PK[1], symName(x), T('Tiene su propio panel', 'Has its own panel')])]]} onChange=${v => {
+                if (env.join) typePanel22(v, pk);
                 setUses(o => ({ ...o, [pk]: [...(o[pk] || []), v] }));
                 setToast('«' + symName(v) + '» ' + T('ahora usa este panel', 'now uses this panel'));
               }} label=${T('Usar en otro símbolo', 'Use on another symbol')} />`

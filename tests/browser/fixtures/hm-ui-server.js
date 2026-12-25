@@ -1,0 +1,169 @@
+// A stand-in for HomeManager's server in the page: the homes of docs/app-home.md («Saving», «Errors») for every panel
+// opened over it, each through the adapter's fake connection. Nothing real is reached.
+import { createAdapter, fakeConnection, refusal } from '/.work/hm-ui/adapter/test-entry.js';
+import { joinHome } from '/.work/hm-ui/model/test-entry.js';
+import { designRefusal } from './control-design.js';
+import { normalizeHome, validateHome, withDefaults } from '/.work/hm-ui/model/schema.js';
+
+const HOME = 'homemanager/app/home/';
+const CONTROL = 'homemanager/remotes/control/';
+const copy = v => JSON.parse(JSON.stringify(v));
+/** The document as the server stores it. */
+const stored = document => normalizeHome(withDefaults(copy(document)));
+
+const rowOf = b => ({
+  id: b.id,
+  name: b.label ?? '',
+  fn: b.fn,
+  part: b.part,
+  part_kind: b.partKind,
+  part_entity: b.partEntity,
+  has_signal: b.hasSignal,
+});
+const controlsOf = (ha, designs) =>
+  Object.entries(ha.controls ?? {}).map(([id, c]) => ({
+    id,
+    how: 'learn',
+    signal: id.split(':')[0],
+    remote_id: id.split(':')[1],
+    name: c.name ?? '',
+    buttons: c.buttons.map(rowOf),
+    layout: (c.pieces ?? []).map(piece => ({ id: piece, type: 'button' })),
+    ...designs[id],
+  }));
+
+export class StandInServer {
+  constructor(world, version) {
+    this.version = version;
+    this.ha = world.ha;
+    this.images = world.images;
+    this.homes = { [world.home.id]: { document: stored(world.home), revision: 1 } };
+    this.homeId = world.home.id;
+    this.clock = 0;
+    this.designs = {};
+    for (const id of Object.keys(this.ha.controls ?? {})) this.designs[id] = { design: null, updated_at: this.stamp() };
+    this.connections = [];
+    /** What the next saves do: a code (refused), 'lost' (stored, its answer lost), 'cut' (the line falls first). */
+    this.next = [];
+  }
+  get home() {
+    return this.homes[this.homeId];
+  }
+  summary(id) {
+    const { document, revision } = this.homes[id];
+    const counts = { spaces: document.spaces.length, symbols: document.symbols.length };
+    return { home_id: id, name: document.name, revision, updated_at: '', ...counts, bytes: 1 };
+  }
+  tell(event) {
+    for (const c of this.connections) c.emit(`${HOME}subscribe`, event);
+  }
+  save({ home_id, expected_revision, document, app_version }) {
+    if (app_version !== this.version) throw refusal('version_mismatch', `server:${this.version}`);
+    const now = this.homes[home_id]?.revision ?? null;
+    if (expected_revision !== now) throw refusal('revision_conflict', `revision:${now ?? 'None'}`);
+    const next = stored(document);
+    if (next.id !== home_id || validateHome(next).length) throw refusal('invalid_home');
+    // a home created again never repeats a revision it had
+    this.last = Math.max(this.last ?? 1, now ?? 0) + 1;
+    this.homes[home_id] = { document: next, revision: this.last };
+    this.tell({ home_id, revision: this.last, deleted: false });
+    return this.summary(home_id);
+  }
+  stamp() {
+    return `2026-01-01T10:00:00.${String(++this.clock).padStart(6, '0')}+00:00`;
+  }
+  /** As docs/remotes.md has it («Diseño de la interfaz nueva»). */
+  saveDesign({ control_id, design, expected_updated_at, app_version }) {
+    if (app_version !== this.version) throw refusal('version_mismatch', `server:${this.version}`);
+    const now = this.designs[control_id]?.updated_at;
+    if (!now || expected_updated_at !== now) throw refusal('revision_conflict', `updated_at:${now ?? 'null'}`);
+    const buttons = this.ha.controls[control_id].buttons.map(b => b.id);
+    const why = design && designRefusal(design, buttons);
+    if (why) throw refusal('invalid_design', why);
+    this.designs[control_id] = { design: copy(design), updated_at: this.stamp() };
+    for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
+    return { updated_at: this.designs[control_id].updated_at };
+  }
+  /** Another device's save of a control's design. */
+  editDesign(control_id, design) {
+    const expected_updated_at = this.designs[control_id].updated_at;
+    this.saveDesign({ control_id, design, expected_updated_at, app_version: this.version });
+  }
+  /** Another device deletes a control. */
+  removeControl(control_id) {
+    const { [control_id]: _gone, ...controls } = this.ha.controls;
+    this.ha = { ...this.ha, controls };
+    delete this.designs[control_id];
+    for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
+  }
+  /** Another device's save. */
+  edit(change) {
+    const document = copy(this.home.document);
+    change(document);
+    const { revision } = this.home;
+    this.save({ home_id: this.homeId, expected_revision: revision, document, app_version: this.version });
+  }
+  remove() {
+    delete this.homes[this.homeId];
+    this.tell({ home_id: this.homeId, revision: null, deleted: true });
+  }
+  connect() {
+    const write = store => m => {
+      const fate = this.next.shift();
+      if (fate === 'cut') return connection.drop();
+      if (fate && fate !== 'lost') throw refusal(fate);
+      const answer = store(m);
+      if (fate === 'lost') connection.drop();
+      return answer;
+    };
+    const connection = fakeConnection({
+      'homemanager/app/homes': () => ({
+        homes: Object.keys(this.homes).map(id => this.summary(id)),
+        app_version: this.version,
+      }),
+      [`${HOME}get`]: ({ home_id }) => {
+        if (!this.homes[home_id]) throw refusal('home_not_found');
+        return { ...this.summary(home_id), document: this.homes[home_id].document };
+      },
+      [`${HOME}save`]: write(m => this.save(m)),
+      [`${CONTROL}design/save`]: write(m => this.saveDesign(m)),
+      [`${CONTROL}get`]: ({ control_id }) => {
+        const control = controlsOf(this.ha, this.designs).find(c => c.id === control_id);
+        if (!control) throw refusal('control_not_found');
+        return control;
+      },
+      [`${HOME}subscribe`]: null,
+      'homemanager/image/get': ({ sha256 }) => {
+        const [, format, content] = /^data:image\/([a-z]+)[^,]*,(.*)$/.exec(this.images[sha256]);
+        return { format, content, sha256 };
+      },
+      'homemanager/remotes/controls': () => ({ controls: controlsOf(this.ha, this.designs) }),
+      'homemanager/remotes/controls/subscribe': null,
+      'homemanager/rf/devices': { devices: [], default_receiver: null, package: '', builder_url: null },
+      'homemanager/remotes/ir/devices': { receivers: [], emitters: [] },
+      'config/area_registry/list': () =>
+        Object.entries(this.ha.areas ?? {}).map(([area_id, { name }]) => ({ area_id, name })),
+      'config/device_registry/list': [],
+      'config/entity_registry/list_for_display': { entity_categories: {}, entities: [] },
+      area_registry_updated: null,
+      device_registry_updated: null,
+      entity_registry_updated: null,
+    });
+    this.connections.push(connection);
+    return connection;
+  }
+}
+
+/** A device over the server: what the panel is given to open its home, once everything was read. */
+export async function openDevice(server, { drafts, appVersion = server.version } = {}) {
+  const connection = server.connect();
+  const adapter = createAdapter(connection, { states: server.ha.states });
+  await adapter.ready;
+  const device = {
+    connection,
+    adapter,
+    saves: () => connection.count(`${HOME}save`),
+    join: model => (device.joined = joinHome({ connection, adapter, appVersion, model, drafts })),
+  };
+  return device;
+}

@@ -50,6 +50,8 @@ export interface Place<D, R, C> {
   drafts?: {
     read(): Promise<Kept<D, R> | undefined>;
     write(kept: Kept<D, R>): Promise<void>;
+    /** Keeps it before it returns, for a page that is being closed. It may fail: `write` is asked too. */
+    last?(kept: Kept<D, R>): void;
     remove(): Promise<void>;
   };
 }
@@ -103,8 +105,10 @@ export interface Saving<D, R, C> {
   recoverable(): Promise<{ at: number; changes: C[] } | null>;
   recover(): void;
   forget(): void;
-  /** Writes the draft now (the page is being left). */
+  /** Writes the draft now (the page may be put away). */
   flush(): Promise<void>;
+  /** The page is being closed and will not wait for a promise: keeps the draft before this returns. */
+  leave(): void;
   subscribe(fn: () => void): () => void;
   close(): void;
 }
@@ -178,6 +182,12 @@ export function createSaving<D, R, C>(
       () => undefined,
     );
   let cancel: (() => void) | null = null;
+  const kept = (): Kept<D, R> => ({
+    at: now(),
+    revision: revisionOf(from()),
+    base: from().document,
+    document: clone(current()),
+  });
   const keepDraft = (): Promise<void> => {
     cancel?.();
     cancel = null;
@@ -186,8 +196,7 @@ export function createSaving<D, R, C>(
       if (held) return;
       try {
         if (!dirty()) return await drafts.remove();
-        const document = clone(current());
-        await drafts.write({ at: now(), revision: revisionOf(from()), base: from().document, document });
+        await drafts.write(kept());
       } catch {
         // the browser keeps no drafts (private window, full): editing goes on exactly as without one
       }
@@ -205,6 +214,8 @@ export function createSaving<D, R, C>(
     soon();
     tell();
   });
+  // a design's saving opens with its first edit, which nobody was watching yet
+  if (drafts && dirty()) soon();
 
   const settle = (document: D, revision: R) => {
     base = { document, revision, gone: false };
@@ -441,6 +452,15 @@ export function createSaving<D, R, C>(
       void keepDraft();
     },
     flush: () => (cancel ? keepDraft() : chain),
+    leave() {
+      if (held || closed) return;
+      try {
+        if (dirty()) drafts?.last?.(kept());
+      } catch {
+        // no room for it there: the write below may still arrive
+      }
+      void saving.flush();
+    },
     subscribe(fn) {
       subs.add(fn);
       return () => void subs.delete(fn);

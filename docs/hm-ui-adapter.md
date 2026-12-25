@@ -6,8 +6,9 @@ to date. It reads and follows. It does not save, and it never sends a signal.
 
 - **Code:** `src/hm-ui/adapter/` (`index.ts` has the public names). Pure TypeScript: no DOM, no React.
 - **Tests:** `tests/hm-ui/adapter.test.mjs`, over a fake connection (`fake.ts`).
-- **Not wired yet:** nothing in the panel uses it. That is the rest of stage 3. `joinHome` puts it together with the
-  model and the saving ([hm-ui-model.md](hm-ui-model.md), «The pieces together»); so far only the tests call it.
+- **Wired but off:** the panel uses it only when it is registered with `config: { saving: true }`, which only the tests
+  do. `joinHome` puts it together with the model and the saving ([hm-ui-model.md](hm-ui-model.md), «The pieces
+  together»).
 
 ```ts
 const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });
@@ -128,7 +129,7 @@ not carry it.
 ## What the world has no place for
 
 - **Of a control:** `how`, `signal`, `emitter`, `icon`, `description` and each button's `icon`. Its `layout` is not a
-  `MockDesign`, so `design` is never filled.
+  `MockDesign`: what the interface shows is `design`, null when the control has none of its own.
 - **Of the equipment:** the server's own ids. A row has one id, but RF uses the node's and IR uses one for the emitter
   and another for the receiver (`esphome:<hash>`, which is not a valid `Equipment.id`).
 - **Home Assistant's devices:** only their areas are used, so a symbol's `haDevices` have no names.

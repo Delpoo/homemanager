@@ -108,6 +108,9 @@ export function toControls(answer: unknown): Record<string, WorldControl> {
       pieces: rows(c.layout ?? [], 'layout')
         .filter(p => p.type !== 'canvas')
         .map(p => text(p.id)),
+      // Null: the control has none of its own; missing, an older server's list, which did not say
+      // (docs/hm-ui-model.md, «What the server holds of a design»).
+      ...(c.design === undefined ? {} : { design: c.design as WorldControl['design'] }),
       // A save of the control sends it back as `expected_updated_at` (docs/app-home.md).
       updatedAt: text(c.updated_at) || null,
     };

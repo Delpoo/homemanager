@@ -6,9 +6,10 @@ function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMa
     R = 8,
     Tp = 10,
     B = 22;
-  const all = series.flatMap(s => s.values);
-  let lo = yMin ?? Math.min(...all),
-    hi = yMax ?? Math.max(...all);
+  const all = series.flatMap(s => s.values),
+    none = !all.length;
+  let lo = yMin ?? (none ? 0 : Math.min(...all)),
+    hi = yMax ?? (none ? 1 : Math.max(...all));
   if (hi === lo) hi = lo + 1;
   const pad = (hi - lo) * 0.08;
   if (yMin == null) lo -= pad;
@@ -22,15 +23,16 @@ function LineChart({ series, labels, height = 170, fmt = v => v, band, yMin, yMa
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * W;
     const i = Math.round(((x - L) / (W - L - R)) * (n - 1));
-    setHover(i >= 0 && i < n ? i : null);
+    setHover(!none && i >= 0 && i < n ? i : null);
   };
   const every = Math.ceil(n / 6);
   return html`<div className="chart">
     <svg viewBox=${`0 0 ${W} ${H}`} onMouseMove=${onMove} onMouseLeave=${() => setHover(null)} role="img" aria-label=${T('Gráfico', 'Chart')}>
-      ${band && html`<rect x=${L} y=${Y(band[1])} width=${W - L - R} height=${Y(band[0]) - Y(band[1])} fill="var(--band)"></rect>`}
-      ${ticks.map((t, k) => html`<g key=${k}><line x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} stroke="var(--grid)" strokeWidth="1"></line><text x=${L - 6} y=${Y(t) + 3.5} textAnchor="end" className="ax">${fmt(t)}</text></g>`)}
+      ${none && html`<text x=${(L + W - R) / 2} y=${(Tp + H - B) / 2 + 4} textAnchor="middle" className="ax none">—</text>`}
+      ${band && !none && html`<rect x=${L} y=${Y(band[1])} width=${W - L - R} height=${Y(band[0]) - Y(band[1])} fill="var(--band)"></rect>`}
+      ${ticks.map((t, k) => html`<g key=${k}><line x1=${L} x2=${W - R} y1=${Y(t)} y2=${Y(t)} stroke="var(--grid)" strokeWidth="1"></line>${!none && html`<text x=${L - 6} y=${Y(t) + 3.5} textAnchor="end" className="ax">${fmt(t)}</text>`}</g>`)}
       ${labels.map((l, i) => i % every === 0 && html`<text key=${i} x=${X(i)} y=${H - 6} textAnchor="middle" className="ax">${l}</text>`)}
-      ${series.map((s, k) => html`<g key=${k}>${s.area && html`<path d=${path(s.values) + `L${X(n - 1)},${Y(lo)}L${X(0)},${Y(lo)}Z`} fill=${s.color} opacity="0.14"></path>`}<path d=${path(s.values)} fill="none" stroke=${s.color} strokeWidth=${s.width || 2} strokeDasharray=${s.dash || ''} strokeLinejoin="round"></path></g>`)}
+      ${!none && series.map((s, k) => html`<g key=${k}>${s.area && html`<path d=${path(s.values) + `L${X(n - 1)},${Y(lo)}L${X(0)},${Y(lo)}Z`} fill=${s.color} opacity="0.14"></path>`}<path d=${path(s.values)} fill="none" stroke=${s.color} strokeWidth=${s.width || 2} strokeDasharray=${s.dash || ''} strokeLinejoin="round"></path></g>`)}
       ${hover != null && html`<g><line x1=${X(hover)} x2=${X(hover)} y1=${Tp} y2=${H - B} stroke="var(--ink-soft)" strokeDasharray="3 3"></line>${series.map((s, k) => html`<circle key=${k} cx=${X(hover)} cy=${Y(s.values[hover])} r="4" fill=${s.color} stroke="#fff" strokeWidth="2"></circle>`)}</g>`}
     </svg>
     ${hover != null && html`<div className="chart-tip" style=${{ left: `${(X(hover) / W) * 100}%` }}><b>${labels[hover]}</b>${series.map((s, k) => html`<span key=${k}><i style=${{ background: s.color }}></i>${s.name ? s.name + ' ' : ''}${fmt(s.values[hover])}${unit}</span>`)}</div>`}
@@ -47,14 +49,109 @@ function energySeries(period) {
     by[id] = wave(n, base * mult, amp * mult * 0.6, ph, amp * mult * 0.5, seed + n).map(v =>
       Math.max(0.02, +v.toFixed(2)),
     );
-  by.total = Array.from({ length: n }, (_, i) => +CHANNELS.reduce((sum, [id]) => sum + by[id][i], 0).toFixed(2));
+  by.total = Array.from({ length: CHANNELS.length ? n : 0 }, (_, i) => +CHANNELS.reduce((sum, [id]) => sum + by[id][i], 0).toFixed(2));
   return by;
 }
 
 const nf = (v, d = 1) =>
   v.toLocaleString(LANG === 'en' ? 'en-US' : 'es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-function EnergyScreen() {
+const liveOf = id => homeModel().liveValues(id) || {};
+
+const uNum = (v, d = 1) =>
+  v == null
+    ? '—'
+    : v.toLocaleString(LANG === 'en' ? 'en-US' : 'es-AR', { maximumFractionDigits: d, useGrouping: false });
+
+const uWith = (v, unit, d) => (v == null ? '—' : uNum(v, d) + unit);
+
+const uOnOff = (on, yes, no) => (on == null ? '—' : on ? yes : no);
+
+const uWatts = w => (w == null ? '—' : Math.abs(w) >= 1000 ? uNum(w / 1000, 2) + ' kW' : uNum(w, 0) + ' W');
+
+const uState = v => (v == null ? '—' : STATE_NAME[v] ? T(...STATE_NAME[v]) : v);
+
+const notSent = () => T('Todavía no se envía nada', 'Nothing is sent yet');
+
+function liveText(id) {
+  const L = liveOf(id);
+  const powered = () => uOnOff(L.on, T('Prendido', 'On'), T('Apagado', 'Off'));
+  const opened = () => uOnOff(L.on, T('Abierta', 'Open'), T('Cerrada', 'Closed'));
+  return {
+    ac: () => (L.on && L.set != null ? uNum(L.set) + '°' : powered()),
+    light: () => (L.on && L.bri != null ? L.bri + ' %' : uOnOff(L.on, T('Prendida', 'On'), T('Apagada', 'Off'))),
+    tv: () => (L.on && L.source) || uOnOff(L.on, T('Prendida', 'On'), T('Apagada', 'Off')),
+    fan: () => (L.on && L.speed != null ? uNum(L.speed, 0) + ' %' : powered()),
+    purifier: () => (L.on && L.pm != null ? uNum(L.pm) + ' µg/m³' : powered()),
+    cover: () => (L.pos != null ? uNum(L.pos, 0) + ' %' : opened()),
+    door: opened,
+    robot: () => (L.battery != null ? uNum(L.battery, 0) + ' %' : uState(L.state)),
+    climate: () => (L.temp != null ? uNum(L.temp) + '°' : uWith(L.humidity, ' %', 0)),
+    energy: () => uWatts(L.power),
+    fridge: () => (L.power != null ? uWatts(L.power) : uWith(L.temp, '°')),
+    plant: () => (L.moisture != null ? uNum(L.moisture, 0) + ' %' : uState(L.state)),
+    custom: () => {
+      const r = Object.values(homeModel().readTable(id))[0];
+      return r && typeof r.v === 'number' ? uNum(r.v) + (r.u ? ' ' + r.u : '') : L.on == null ? uState(L.state) : powered();
+    },
+  }[typeOf(id)]?.();
+}
+
+const NOW_ON = ['ac', 'light', 'fan', 'purifier', 'tv', 'robot', 'custom'];
+
+const FN_WORDS = {
+  medium: 'mid',
+  middle: 'mid',
+  fan_only: 'fan',
+  standard: 'std',
+  normal: 'std',
+  silent: 'quiet',
+  balanced: 'std',
+  sleep: 'night',
+};
+
+const optAt = (c, word) => {
+  if (word == null) return null;
+  const w = String(word).toLowerCase();
+  const opts = c.opts ? c.opts.map(o => [o.v, o.label]) : optsOf(def(c)).map(o => [o[0], ...o[2]]);
+  const at = x => opts.findIndex(o => o.some(n => String(n || '').toLowerCase() === x));
+  const i = at(w) >= 0 ? at(w) : at(FN_WORDS[w] || '-');
+  return i < 0 ? null : i;
+};
+
+const speedAt = (c, pct) => {
+  if (!pct) return null;
+  const f = def(c),
+    n = Math.round((f.max - f.min) / (f.step || 1)) + 1;
+  return f.min + (Math.max(1, Math.ceil((pct / 100) * n)) - 1) * (f.step || 1);
+};
+
+const LIVE_FN = {
+  power: L => L.on,
+  lightOn: L => L.light,
+  clean: L => L.cleaning,
+  temp: L => L.set,
+  acMode: (L, c) => optAt(c, L.mode),
+  acFan: (L, c) => optAt(c, L.fan),
+  swing: L => L.swing,
+  eco: L => (L.preset == null ? null : L.preset === 'eco'),
+  sleep: L => (L.preset == null ? null : L.preset === 'sleep'),
+  volume: L => L.vol,
+  mute: L => L.mute,
+  source: (L, c) => optAt(c, L.source),
+  bright: L => L.bri,
+  ct: L => L.ct,
+  speed: (L, c) => speedAt(c, L.speed),
+  fanMode: (L, c) => optAt(c, L.preset),
+  oscillate: L => L.oscillate,
+  position: L => L.pos,
+  tilt: L => L.tilt,
+  suction: (L, c) => optAt(c, L.suction),
+};
+
+const ctlLive = (c, L) => (LIVE_FN[c.fn] ? (LIVE_FN[c.fn](L, c) ?? null) : null);
+
+function EnergyScreen({ id }) {
   const [ch, setCh] = useState('total');
   const [period, setPeriod] = useState('day');
   const data = useMemo(() => energySeries(period), [period]);
@@ -62,15 +159,16 @@ function EnergyScreen() {
   const series = data[ch];
   const sum = arr => arr.reduce((a, b) => a + b, 0);
   const totalPeriod = sum(data.total);
-  const now = data.total[data.total.length - 1];
+  const none = !data.total.length;
+  const now = liveOf(id).power;
   const color = ch === 'total' ? '#4F7A5A' : CHANNELS.find(c => c[0] === ch)[2];
   const peakI = series.indexOf(Math.max(...series));
   const unit = period === 'day' ? ' kW' : ' kWh';
   const ranking = CHANNELS.map(([id, n, c, icon]) => ({ id, n, c, icon, v: sum(data[id]) })).sort((a, b) => b.v - a.v);
   return html`<div className="dev">
     <div className="hero">
-      <div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${nf(now, 2)}<small> kW</small></b><span className="delta up"><${Ic} n="arrowUp" s=${12} w=${2.4} />${W('EnergyScreen.delta', '')}</span></div>
-      <div className="kpis"><div><span className="sub">${period === 'day' ? T('Hoy', 'Today') : period === 'week' ? T('7 días', '7 days') : T('30 días', '30 days')}</span><b>${nf(totalPeriod * (period === 'day' ? 1 : 1), 1)} kWh</b></div><div><span className="sub">${T('Pico', 'Peak')}</span><b>${nf(Math.max(...data.total), 2)}${unit}</b></div></div>
+      <div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${now == null ? '—' : html`${uWatts(now).split(' ')[0]}<small> ${uWatts(now).split(' ')[1]}</small>`}</b></div>
+      <div className="kpis"><div><span className="sub">${period === 'day' ? T('Hoy', 'Today') : period === 'week' ? T('7 días', '7 days') : T('30 días', '30 days')}</span><b>${none ? '—' : nf(totalPeriod, 1) + ' kWh'}</b></div><div><span className="sub">${T('Pico', 'Peak')}</span><b>${none ? '—' : nf(Math.max(...data.total), 2) + unit}</b></div></div>
     </div>
     <div className="row wrap" style=${{ gap: 6 }}>
       <button type="button" className=${cx('chan', ch === 'total' && 'on')} onClick=${() => setCh('total')}><i style=${{ background: '#4F7A5A' }}></i>${T('Total', 'Total')}</button>
@@ -85,10 +183,10 @@ function EnergyScreen() {
       ]} onChange=${setPeriod} label=${T('Período', 'Period')} />
     </div>
     <${LineChart} series=${[{ values: series, color, area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, period === 'day' ? 1 : 0)} unit=${unit} yMin=${0} />
-    <span className="sub">${T('Máximo', 'Highest')}: ${nf(series[peakI], 2)}${unit} · ${labels[peakI]}</span>
+    <span className="sub">${T('Máximo', 'Highest')}: ${none ? '—' : `${nf(series[peakI], 2)}${unit} · ${labels[peakI]}`}</span>
     <div className="sec"><span>${T('Quién consume más', 'Who uses the most')}</span></div>
     <div className="col" style=${{ gap: 6 }}>
-      ${ranking.map(
+      ${none && html`<span className="sub">—</span>`}${ranking.map(
         r => html`<button key=${r.id} type="button" className=${cx('rank', ch === r.id && 'on')} onClick=${() => setCh(r.id)}>
         <span className="tile" style=${{ color: r.c }}><${Ic} n=${r.icon} s=${16} /></span>
         <span className="col" style=${{ gap: 3, minWidth: 0 }}><span className="row" style=${{ justifyContent: 'space-between' }}><span>${T(...r.n)}</span><b>${nf(r.v, 1)} kWh</b></span><span className="rbar"><i style=${{ width: `${(r.v / ranking[0].v) * 100}%`, background: r.c }}></i></span></span>
@@ -99,9 +197,12 @@ function EnergyScreen() {
   </div>`;
 }
 
-function AcScreen({ st, set }) {
-  const temps = useMemo(() => wave(24, 25, 2.2, 3.5, 0.6, 7), []);
-  const pct = ((st.set - 16) / 14) * 100;
+const AC_FAN = { low: '1', medium: '2', mid: '2', high: '3' };
+
+function AcScreen({ st, act }) {
+  const pct = st.set == null ? 0 : Math.max(0, Math.min(100, ((st.set - 16) / 14) * 100));
+  const fan = String(st.fan).toLowerCase();
+  const doing = STATE_ACT[st.mode === 'fan' ? 'fan_only' : st.mode] || STATE_NAME.on;
   const MODES = [
     ['cool', 'snow', ['Frío', 'Cool']],
     ['heat', 'fire', ['Calor', 'Heat']],
@@ -111,123 +212,81 @@ function AcScreen({ st, set }) {
   ];
   return html`<div className="dev">
     <div className="row" style=${{ justifyContent: 'space-between', alignItems: 'center' }}>
-      <span className=${cx('state', st.on && 'on')}>${st.on ? T('Enfriando', 'Cooling') : T('Apagado', 'Off')}</span>
-      <span className="sub"><${Ic} n="thermo" s=${14} /> ${W('AcScreen.temp', '')} · <${Ic} n="water" s=${14} /> ${W('AcScreen.humidity', '')}</span>
+      <span className=${cx('state', st.on && 'on')}>${uOnOff(st.on, T(...doing), T('Apagado', 'Off'))}</span>
+      <span className="sub"><${Ic} n="thermo" s=${14} /> ${uWith(st.temp, '°')} · <${Ic} n="water" s=${14} /> ${uWith(st.humidity, ' %', 0)}</span>
     </div>
     <div className="dial-wrap">
-      <button type="button" className="dial-btn" onClick=${() => set({ set: Math.max(16, st.set - 1) })} aria-label=${T('Bajar', 'Lower')}><${Ic} n="minus" s=${24} w=${2.4} /></button>
-      <div className="dial" style=${{ background: `conic-gradient(from -135deg, ${st.on ? '#3F7FBF' : '#C9D0C6'} ${pct * 0.75}%, #E8ECE6 0 75%, transparent 0)` }}><div><span className="sub">${T('Objetivo', 'Target')}</span><b>${st.set}°</b></div></div>
-      <button type="button" className="dial-btn" onClick=${() => set({ set: Math.min(30, st.set + 1) })} aria-label=${T('Subir', 'Raise')}><${Ic} n="plus" s=${24} w=${2.4} /></button>
+      <button type="button" className="dial-btn" onClick=${act} aria-label=${T('Bajar', 'Lower')}><${Ic} n="minus" s=${24} w=${2.4} /></button>
+      <div className="dial" style=${{ background: `conic-gradient(from -135deg, ${st.on ? '#3F7FBF' : '#C9D0C6'} ${pct * 0.75}%, #E8ECE6 0 75%, transparent 0)` }}><div><span className="sub">${T('Objetivo', 'Target')}</span><b>${uWith(st.set, '°')}</b></div></div>
+      <button type="button" className="dial-btn" onClick=${act} aria-label=${T('Subir', 'Raise')}><${Ic} n="plus" s=${24} w=${2.4} /></button>
     </div>
-    <div className="modes">${MODES.map(([m, i, n]) => html`<button key=${m} type="button" className=${cx('mode', st.mode === m && 'on')} onClick=${() => set({ mode: m, on: true })}><${Ic} n=${i} s=${20} /><span>${T(...n)}</span></button>`)}</div>
-    <div className="r2"><${Ic} n="fan" s=${17} c="#5F6E66" /><span>${T('Ventilador', 'Fan')}</span><${Seg} small=${true} value=${st.fan} options=${[
+    <div className="modes">${MODES.map(([m, i, n]) => html`<button key=${m} type="button" className=${cx('mode', st.mode === m && 'on')} onClick=${act}><${Ic} n=${i} s=${20} /><span>${T(...n)}</span></button>`)}</div>
+    <div className="r2"><${Ic} n="fan" s=${17} c="#5F6E66" /><span>${T('Ventilador', 'Fan')}</span><${Seg} small=${true} value=${AC_FAN[fan] || fan} options=${[
       ['auto', 'Auto'],
       ['1', '1'],
       ['2', '2'],
       ['3', '3'],
-    ]} onChange=${v => set({ fan: v })} label=${T('Ventilador', 'Fan')} /><span></span></div>
-    <div className="r2"><${Ic} n="sync" s=${17} c="#5F6E66" /><span>${T('Oscilar', 'Swing')}</span><${Tog} on=${st.swing} onChange=${v => set({ swing: v })} label=${T('Oscilar', 'Swing')} /><span></span></div>
-    <button type="button" className=${cx('powerbig', st.on && 'on')} onClick=${() => set({ on: !st.on })}><${Ic} n="power" s=${20} w=${2.2} />${st.on ? T('Apagar', 'Turn off') : T('Encender', 'Turn on')}</button>
+    ]} onChange=${act} label=${T('Ventilador', 'Fan')} /><span>${st.fan == null ? '—' : ''}</span></div>
+    <div className="r2"><${Ic} n="sync" s=${17} c="#5F6E66" /><span>${T('Oscilar', 'Swing')}</span><${Tog} on=${st.swing} onChange=${act} label=${T('Oscilar', 'Swing')} /><span>${st.swing == null ? '—' : ''}</span></div>
+    <button type="button" className=${cx('powerbig', st.on && 'on')} onClick=${act}><${Ic} n="power" s=${20} w=${2.2} />${st.on == null ? T('Prender / apagar', 'On / off') : st.on ? T('Apagar', 'Turn off') : T('Encender', 'Turn on')}</button>
     <div className="sec"><span>${W('AcScreen.chartTitle', '')}</span></div>
     <${LineChart} series=${[
-      { values: temps, color: '#D98B1F', name: T('Ambiente', 'Room') },
-      {
-        values: temps.map((_, i) => (i > 13 && i < 23 ? st.set : 30)),
-        color: '#3F7FBF',
-        dash: '5 4',
-        name: T('Objetivo', 'Target'),
-      },
+      { values: [], color: '#D98B1F', name: T('Ambiente', 'Room') },
+      { values: [], color: '#3F7FBF', dash: '5 4', name: T('Objetivo', 'Target') },
     ]} labels=${HOURS} fmt=${v => nf(v, 0) + '°'} height=${150} />
   </div>`;
 }
 
-function LightScreen({ st, set }) {
+function LightScreen({ st, act }) {
   const scenes = [
     ['read', ['Lectura', 'Reading'], 100, 4200],
     ['relax', ['Relax', 'Relax'], 45, 2700],
     ['night', ['Noche', 'Night'], 10, 2200],
   ];
-  const warm = 1 - (st.ct - 2200) / (6500 - 2200);
+  const warm = 1 - ((st.ct ?? 3000) - 2200) / (6500 - 2200);
+  const lit = st.on ? 0.25 + (st.bri ?? 50) / 200 : 0;
   return html`<div className="dev">
-    <button type="button" className=${cx('lamp', st.on && 'on')} onClick=${() => set({ on: !st.on })} style=${{ '--glow': `rgba(255, ${Math.round(170 + 60 * (1 - warm))}, ${Math.round(80 + 150 * (1 - warm))}, ${st.on ? 0.25 + st.bri / 200 : 0})` }}><${Ic} n="bulb" s=${44} w=${1.6} /><b>${st.on ? `${st.bri} %` : T('Apagada', 'Off')}</b></button>
-    <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Brillo', 'Brightness')}</span><input type="range" className="bigrange" min="1" max="100" value=${st.bri} onChange=${e => set({ bri: +e.target.value, on: true })} aria-label=${T('Brillo', 'Brightness')} /></div>
-    <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Tono', 'Tone')} · ${st.ct} K</span><input type="range" className="bigrange ct" min="2200" max="6500" step="100" value=${st.ct} onChange=${e => set({ ct: +e.target.value, on: true })} aria-label=${T('Tono', 'Tone')} /></div>
+    <button type="button" className=${cx('lamp', st.on && 'on')} onClick=${act} style=${{ '--glow': `rgba(255, ${Math.round(170 + 60 * (1 - warm))}, ${Math.round(80 + 150 * (1 - warm))}, ${lit})` }}><${Ic} n="bulb" s=${44} w=${1.6} /><b>${uOnOff(st.on, st.bri == null ? T('Prendida', 'On') : `${st.bri} %`, T('Apagada', 'Off'))}</b></button>
+    <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Brillo', 'Brightness')}</span><input type="range" className=${cx('bigrange', st.bri == null && 'nd')} min="1" max="100" value=${st.bri ?? 1} disabled=${st.bri == null} onChange=${act} aria-label=${T('Brillo', 'Brightness')} /></div>
+    <div className="col" style=${{ gap: 4 }}><span className="sub">${T('Tono', 'Tone')} · ${uWith(st.ct, ' K', 0)}</span><input type="range" className=${cx('bigrange ct', st.ct == null && 'nd')} min="2200" max="6500" step="100" value=${st.ct ?? 2200} disabled=${st.ct == null} onChange=${act} aria-label=${T('Tono', 'Tone')} /></div>
     <div className="sec"><span>${T('Escenas', 'Scenes')}</span></div>
-    <div className="modes three">${scenes.map(([id, n, b, k]) => html`<button key=${id} type="button" className=${cx('mode', st.bri === b && st.ct === k && 'on')} onClick=${() => set({ on: true, bri: b, ct: k })}><${Ic} n=${id === 'night' ? 'moon' : id === 'read' ? 'sun' : 'bulb'} s=${20} /><span>${T(...n)}</span></button>`)}</div>
-    <div className="r2"><${Ic} n="flash" s=${17} c="#5F6E66" /><span>${T('Consumo hoy', 'Used today')}</span><b>${W('LightScreen.today', '')}</b><span></span></div>
+    <div className="modes three">${scenes.map(([id, n, b, k]) => html`<button key=${id} type="button" className=${cx('mode', st.bri === b && st.ct === k && 'on')} onClick=${act}><${Ic} n=${id === 'night' ? 'moon' : id === 'read' ? 'sun' : 'bulb'} s=${20} /><span>${T(...n)}</span></button>`)}</div>
+    <div className="r2"><${Ic} n="flash" s=${17} c="#5F6E66" /><span>${T('Consumo hoy', 'Used today')}</span><b>${W('LightScreen.today', '') || '—'}</b><span></span></div>
   </div>`;
 }
 
-function CurtainScreen({ st, set }) {
+function CurtainScreen({ st, act }) {
   const open = st.pos;
+  const side = `${50 - (open ?? 100) / 2}%`;
   return html`<div className="dev">
-    <div className="window"><div className="sky"></div><span className="panel-l" style=${{ width: `${50 - open / 2}%` }}></span><span className="panel-r" style=${{ width: `${50 - open / 2}%` }}></span><b>${open} % ${T('abierta', 'open')}</b></div>
-    <input type="range" className="bigrange" min="0" max="100" value=${open} onChange=${e => set({ pos: +e.target.value })} aria-label=${T('Posición', 'Position')} />
+    <div className=${cx('window', open == null && 'nd')}><div className="sky"></div><span className="panel-l" style=${{ width: side }}></span><span className="panel-r" style=${{ width: side }}></span><b>${open == null ? uOnOff(st.on, T('Abierta', 'Open'), T('Cerrada', 'Closed')) : `${uNum(open, 0)} % ${T('abierta', 'open')}`}</b></div>
+    <input type="range" className=${cx('bigrange', open == null && 'nd')} min="0" max="100" value=${open ?? 0} disabled=${open == null} onChange=${act} aria-label=${T('Posición', 'Position')} />
     <div className="modes three">
-      <button type="button" className="mode" onClick=${() => set({ pos: 100 })}><${Ic} n="open" s=${22} w=${2.2} /><span>${T('Abrir', 'Open')}</span></button>
-      <button type="button" className="mode" onClick=${() => set({})}><${Ic} n="stop" s=${20} w=${2} /><span>${T('Detener', 'Stop')}</span></button>
-      <button type="button" className="mode" onClick=${() => set({ pos: 0 })}><${Ic} n="closeArr" s=${22} w=${2.2} /><span>${T('Cerrar', 'Close')}</span></button>
+      <button type="button" className="mode" onClick=${act}><${Ic} n="open" s=${22} w=${2.2} /><span>${T('Abrir', 'Open')}</span></button>
+      <button type="button" className="mode" onClick=${act}><${Ic} n="stop" s=${20} w=${2} /><span>${T('Detener', 'Stop')}</span></button>
+      <button type="button" className="mode" onClick=${act}><${Ic} n="closeArr" s=${22} w=${2.2} /><span>${T('Cerrar', 'Close')}</span></button>
     </div>
-    <div className="row" style=${{ gap: 6 }}>${[0, 25, 50, 75, 100].map(p => html`<button key=${p} type="button" className=${cx('chan', open === p && 'on')} onClick=${() => set({ pos: p })}>${p} %</button>`)}</div>
-    <div className="card pad row" style=${{ gap: 10, alignItems: 'center' }}><${Ic} n="clock" s=${18} c="#5F6E66" /><span className="col"><b style=${{ fontWeight: 500 }}>${W('CurtainScreen.auto', '')}</b><span className="sub">${W('CurtainScreen.autoName', '')}</span></span></div>
+    <div className="row" style=${{ gap: 6 }}>${[0, 25, 50, 75, 100].map(p => html`<button key=${p} type="button" className=${cx('chan', open === p && 'on')} onClick=${act}>${p} %</button>`)}</div>
+    <div className="card pad row" style=${{ gap: 10, alignItems: 'center' }}><${Ic} n="clock" s=${18} c="#5F6E66" /><span className="col"><b style=${{ fontWeight: 500 }}>${W('CurtainScreen.auto', '') || '—'}</b><span className="sub">${W('CurtainScreen.autoName', '')}</span></span></div>
   </div>`;
 }
 
-function TvScreen({ st, set }) {
-  const hours = useMemo(
-    () =>
-      wave(24, 0.35, 0.45, 2.2, 0.25, 17).map((v, i) =>
-        i > 18 || i < 1 ? Math.min(1, Math.max(0.55, v + 0.5)) : Math.max(0, Math.min(1, v - 0.15)),
-      ),
-    [],
-  );
-  const SRC = W('TvScreen.sources', []);
+const srcIcon = n => (/^tv$|antenna|tuner/i.test(n) ? 'tv' : /hdmi|input|^av/i.test(n) ? 'input' : 'apps');
+
+function TvScreen({ st, act }) {
+  const SRC = st.source && !(st.sources || []).includes(st.source) ? [st.source, ...st.sources] : st.sources || [];
   return html`<div className="dev">
-    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${st.on ? SRC[st.src] : T('Apagada', 'Off')}</b><span className=${cx('state', st.on && 'on')}>${st.on ? T('Prendida', 'On') : T('Apagada', 'Off')} · ${T('volumen', 'volume')} ${st.vol}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('TvScreen.today', '')}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${W('TvScreen.power', '')}</b></div></div></div>
+    <div className="hero"><div className="col"><span className="sub">${T('Ahora', 'Now')}</span><b className="big" style=${{ fontSize: 28 }}>${uOnOff(st.on, st.source || T('Prendida', 'On'), T('Apagada', 'Off'))}</b><span className=${cx('state', st.on && 'on')}>${uOnOff(st.on, T('Prendida', 'On'), T('Apagada', 'Off'))} · ${T('volumen', 'volume')} ${uNum(st.vol, 0)}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('TvScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Consumo', 'Power')}</span><b>${uWatts(st.power)}</b></div></div></div>
     <div className="sec"><span>${T('Entrada', 'Input')}</span></div>
-    <div className="modes four">${SRC.map((n, i) => html`<button key=${n} type="button" className=${cx('mode', st.src === i && 'on')} onClick=${() => set({ src: i, on: true })}><${Ic} n=${i === 0 ? 'tv' : i === 3 ? 'apps' : 'input'} s=${18} /><span>${n}</span></button>`)}</div>
+    ${!SRC.length && html`<span className="sub">—</span>`}<div className="modes four">${SRC.map(n => html`<button key=${n} type="button" className=${cx('mode', st.source === n && 'on')} onClick=${act}><${Ic} n=${srcIcon(n)} s=${18} /><span>${n}</span></button>`)}</div>
     <div className="sec"><span>${T('Prendida · 24 h', 'On · 24 h')}</span></div>
-    <${LineChart} series=${[{ values: hours, color: '#8E6FD8', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v * 60, 0) + ' min'} yMin=${0} yMax=${1} height=${120} />
+    <${LineChart} series=${[{ values: [], color: '#8E6FD8', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v * 60, 0) + ' min'} yMin=${0} yMax=${1} height=${120} />
   </div>`;
 }
 
 const USO_S = {};
 
-const LIVE0 = () => ({
-  ac: { on: true, mode: 'cool', set: 24, fan: 'auto', swing: false },
-  light: { on: true, bri: 70, ct: 3000 },
-  cover: { pos: 60 },
-  tv: { on: true, vol: 18, ch: 7, src: 1, mute: false },
-  robot: { cleaning: true, bat: 64, suction: 'std', rooms: W('Uso.robotRooms', '') },
-});
-
 const typeOf = id => (homeModel().symbol(id) || {}).type || '';
-
-const liveOf = id => homeModel().live(id, LIVE0()[typeOf(id)] || {});
-
-const setLiveOf = id => p => {
-  liveOf(id);
-  homeModel().setLive(id, p);
-};
-
-const nowLive = () => ({
-  of: liveOf,
-  ac: liveOf(symbolOfType('ac')),
-  light: liveOf(symbolOfType('light')),
-  cur: liveOf(symbolOfType('cover')),
-  tv: liveOf(symbolOfType('tv')),
-  robot: liveOf(symbolOfType('robot')),
-});
-
-function useLives(ids) {
-  const [, force] = useState(0);
-  const key = ids.join(' ');
-  useEffect(() => {
-    const f = () => force(x => x + 1);
-    const offs = ids.map(id => homeModel().subscribe('live:' + id, f));
-    return () => offs.forEach(off => off());
-  }, [key]);
-}
 
 const USO_CTL = ['ac', 'light', 'tv', 'cover', 'robot'];
 
@@ -245,23 +304,24 @@ const colorOf = id => {
 
 function UsoControl({ id, kind, toast }) {
   const S = useStore();
-  const [, force] = useState(0);
   const mine = !!S.s && S.s.id === id;
   if (!mine && !USO_S[id]) USO_S[id] = makeInit(kind, id);
-  const st = mine ? S.s : USO_S[id];
-  const set = mine
-    ? storeSet
-    : p => {
-        USO_S[id] = { ...USO_S[id], ...(typeof p === 'function' ? p(USO_S[id]) : p) };
-        force(x => x + 1);
-      };
+  const L = liveOf(id),
+    own = mine ? S.s : USO_S[id];
+  const st = { ...own, live: true, ctlVal: Object.fromEntries(own.controls.map(c => [c.id, ctlLive(c, L)])) };
   READ = readOf(kind, id);
-  return html`<div className="usebody"><${ControlBody} s=${st} set=${set} helpBtn=${true} mode="use" onSend=${(c, t) => toast(t === '@inactive' ? T(`«${ctlName(c)}» todavía no tiene su botón aprendido.`, `«${ctlName(c)}» has no learned button yet.`) : t === '@open' ? T('Ya está abierto', 'Already open') : t === '@power' ? T('Prende o apaga', 'Turns on or off') : ctlName(c) + ' · ' + T('envía', 'sends') + ' «' + t + '»')} /></div>`;
+  return html`<div className="usebody"><${ControlBody} s=${st} set=${() => toast(notSent())} helpBtn=${true} mode="use" onSend=${(c, t) => toast(t === '@inactive' ? T(`«${ctlName(c)}» todavía no tiene su botón aprendido.`, `«${ctlName(c)}» has no learned button yet.`) : t === '@open' ? T('Ya está abierto', 'Already open') : notSent())} /></div>`;
 }
 
-function RobotScreen({ st, set, toast }) {
+function UsoPiece({ id, kind, c, act, onOpen }) {
+  READ = readOf(kind, id);
+  return html`<${Ctl} c=${c} v=${ctlLive(c, liveOf(id))} live=${true} onV=${act} place="plan" st=${GS.style} onSend=${t => (t === '@open' ? onOpen() : act())} />`;
+}
+
+function RobotScreen({ st, act }) {
   const ROOMS = W('RobotScreen.rooms', []);
-  const say = t => toast(T('Envía', 'Sends') + ' «' + t + '»');
+  const bat = st.battery,
+    suc = String(st.suction).toLowerCase();
   const SUC = [
     ['quiet', T('Silencio', 'Quiet')],
     ['std', T('Normal', 'Standard')],
@@ -270,80 +330,70 @@ function RobotScreen({ st, set, toast }) {
   ];
   return html`<div className="dev">
     <div className="hero">
-      <div className="col"><span className="sub">${T('Estado', 'State')}</span><b className="big" style=${{ fontSize: 28 }}>${st.cleaning ? T('Limpiando', 'Cleaning') : T('En la base', 'Docked')}</b><span className=${cx('state', st.cleaning && 'on')}>${st.cleaning ? W('RobotScreen.where', '') : T('Cargando', 'Charging')}</span></div>
-      <div className="batt" style=${{ background: `conic-gradient(${st.bat < 20 ? '#D0453A' : st.bat < 40 ? '#D98B1F' : '#3F8F5F'} ${st.bat}%, #E3E7E1 0)` }}><div><${Ic} n="battery" s=${16} /><b>${st.bat} %</b></div></div>
+      <div className="col"><span className="sub">${T('Estado', 'State')}</span><b className="big" style=${{ fontSize: 28 }}>${uState(st.state)}</b></div>
+      <div className="batt" style=${{ background: `conic-gradient(${bat < 20 ? '#D0453A' : bat < 40 ? '#D98B1F' : '#3F8F5F'} ${bat ?? 0}%, #E3E7E1 0)` }}><div><${Ic} n="battery" s=${16} /><b>${uWith(bat, ' %', 0)}</b></div></div>
     </div>
     <div className="remote light">
       <div className="rm-row" style=${{ justifyContent: 'center', gap: 10 }}>
-        <${Ctl} c=${ROBOT_CTLS.clean} v=${st.cleaning} onV=${u => set({ cleaning: typeof u === 'function' ? u(st.cleaning) : u })} place="panel" onSend=${say} />
-        <${Ctl} c=${ROBOT_CTLS.dock} v=${null} onV=${() => {}} place="panel" onSend=${t => {
-          set({ cleaning: false });
-          say(t);
-        }} />
+        <${Ctl} c=${ROBOT_CTLS.clean} v=${st.cleaning} live=${true} onV=${act} place="panel" onSend=${act} />
+        <${Ctl} c=${ROBOT_CTLS.dock} v=${null} onV=${() => {}} place="panel" onSend=${act} />
       </div>
-      <div className="rm-row" style=${{ justifyContent: 'center', gap: 10 }}><${Ctl} c=${ROBOT_CTLS.spot} v=${null} onV=${() => {}} place="panel" onSend=${say} /><${Ctl} c=${ROBOT_CTLS.locate} v=${null} onV=${() => {}} place="panel" onSend=${say} /></div>
+      <div className="rm-row" style=${{ justifyContent: 'center', gap: 10 }}><${Ctl} c=${ROBOT_CTLS.spot} v=${null} onV=${() => {}} place="panel" onSend=${act} /><${Ctl} c=${ROBOT_CTLS.locate} v=${null} onV=${() => {}} place="panel" onSend=${act} /></div>
     </div>
     <div className="sec"><span>${T('Ambientes a limpiar', 'Rooms to clean')}</span></div>
-    <div className="rooms">${ROOMS.map(([id, n, w, h, x, y]) => html`<button key=${id} type="button" className=${cx('room-b', st.rooms.includes(id) && 'on')} style=${{ gridColumn: `${x + 1} / span ${w}`, gridRow: `${y + 1} / span ${h}` }} onClick=${() => set({ rooms: st.rooms.includes(id) ? st.rooms.filter(r => r !== id) : [...st.rooms, id] })} aria-pressed=${st.rooms.includes(id)}>${T(...n)}${st.rooms.includes(id) && html`<${Ic} n="check" s=${14} w=${2.4} />`}</button>`)}</div>
-    <div className="r2"><${Ic} n="wind" s=${17} c="#5F6E66" /><span>${T('Succión', 'Suction')}</span><${Seg} small=${true} value=${st.suction} options=${SUC} onChange=${x => set({ suction: x })} label=${T('Succión', 'Suction')} /><span></span></div>
-    <div className="r2"><${Ic} n="clock" s=${17} c="#5F6E66" /><span>${T('Última limpieza', 'Last clean')}</span><span className="sub">${W('RobotScreen.lastClean', '')}</span><span></span></div>
+    ${!ROOMS.length && html`<span className="sub">—</span>`}<div className="rooms">${ROOMS.map(([id, n, w, h, x, y]) => html`<button key=${id} type="button" className="room-b" style=${{ gridColumn: `${x + 1} / span ${w}`, gridRow: `${y + 1} / span ${h}` }} onClick=${act}>${T(...n)}</button>`)}</div>
+    <div className="r2"><${Ic} n="wind" s=${17} c="#5F6E66" /><span>${T('Succión', 'Suction')}</span><${Seg} small=${true} value=${FN_WORDS[suc] || suc} options=${SUC} onChange=${act} label=${T('Succión', 'Suction')} /><span>${st.suction == null ? '—' : ''}</span></div>
+    <div className="r2"><${Ic} n="clock" s=${17} c="#5F6E66" /><span>${T('Última limpieza', 'Last clean')}</span><span className="sub">${W('RobotScreen.lastClean', '') || '—'}</span><span></span></div>
   </div>`;
 }
 
-function ClimateScreen() {
+function ClimateScreen({ st }) {
   const [range, setRange] = useState('24h');
-  const n = range === '24h' ? 24 : 7;
-  const temp = useMemo(() => wave(n, 21.5, 1.6, 4, 0.6, n + 3), [n]);
-  const hum = useMemo(() => wave(n, 50, 6, 1, 3, n + 9), [n]);
+  const cosy = st.temp != null && st.tempUnit === '°C' && st.temp >= 20 && st.temp <= 24;
   const labels = range === '24h' ? HOURS : DAYS7();
   return html`<div className="dev">
     <div className="hero">
-      <div className="col"><span className="sub">${T('Temperatura', 'Temperature')}</span><b className="big">${W('ClimateScreen.temp', '')}<small>°C</small></b><span className="state on">${T('Confortable', 'Comfortable')}</span></div>
-      <div className="kpis"><div><span className="sub">${T('Humedad', 'Humidity')}</span><b>${W('ClimateScreen.humidity', '')}</b></div><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('ClimateScreen.range', '')}</b></div></div>
+      <div className="col"><span className="sub">${T('Temperatura', 'Temperature')}</span><b className="big">${uNum(st.temp)}<small>${st.temp == null ? '' : st.tempUnit}</small></b>${cosy && html`<span className="state on">${T('Confortable', 'Comfortable')}</span>`}</div>
+      <div className="kpis"><div><span className="sub">${T('Humedad', 'Humidity')}</span><b>${uWith(st.humidity, ' %', 0)}</b></div><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('ClimateScreen.range', '') || '—'}</b></div></div>
     </div>
     <div className="row" style=${{ justifyContent: 'flex-end' }}><${Seg} small=${true} value=${range} options=${[
       ['24h', '24 h'],
       ['7d', T('7 días', '7 days')],
     ]} onChange=${setRange} label=${T('Período', 'Period')} /></div>
-    <${LineChart} series=${[{ values: temp, color: '#D98B1F', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 1) + '°'} band=${[20, 24]} height=${160} />
+    <${LineChart} series=${[{ values: [], color: '#D98B1F', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 1) + '°'} band=${[20, 24]} height=${160} />
     <span className="sub"><i className="bandkey"></i>${W('ClimateScreen.band', '')}</span>
     <div className="sec"><span>${T('Humedad', 'Humidity')}</span></div>
-    <${LineChart} series=${[{ values: hum, color: '#3F7FBF', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 0) + '%'} height=${120} />
-    <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${W('ClimateScreen.battery', '')}</b><span></span></div>
+    <${LineChart} series=${[{ values: [], color: '#3F7FBF', area: true, name: '' }]} labels=${labels} fmt=${v => nf(v, 0) + '%'} height=${120} />
+    <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${uWith(st.battery, ' %', 0)}</b><span></span></div>
   </div>`;
 }
 
-function DoorScreen({ id, toast }) {
-  const opens = [
-    [7.2, 7.4],
-    [8.1, 8.15],
-    [9.5, 9.7],
-    [12.3, 12.4],
-    [13.1, 13.3],
-    [15, 15.05],
-    [17.5, 17.8],
-    [18.2, 18.3],
-    [18.5, 18.7],
-  ];
+function DoorScreen({ id, st, toast }) {
+  const opens = W('DoorScreen.opens', []),
+    alert = W('DoorScreen.alert', '');
+  const d0 = new Date(),
+    nowAt = ((d0.getHours() + d0.getMinutes() / 60) / 24) * 100;
   return html`<div className="dev">
-    <div className="hero alert"><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big">${T('Abierta', 'Open')}</b><span className="sub">${W('DoorScreen.since', '')}</span></div><span className="halo-mini"></span></div>
-    <div className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
-      <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }}>${W('DoorScreen.alert', '')}</b><span className="chip-live" style=${{ background: '#D98B1F' }}>${T('Aviso', 'Warning')}</span></span>
+    <div className=${cx('hero', st.on && 'alert')}><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big">${liveText(id)}</b><span className="sub">${W('DoorScreen.since', '')}</span></div>${st.on && html`<span className="halo-mini"></span>`}</div>
+    ${
+      alert &&
+      html`<div className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
+      <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }}>${alert}</b><span className="chip-live" style=${{ background: '#D98B1F' }}>${T('Aviso', 'Warning')}</span></span>
       <div className="row" style=${{ gap: 6 }}><button type="button" className="btn" onClick=${() => toast(T('Silenciada por 1 hora.', 'Muted for 1 hour.'))}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button><button type="button" className="btn" onClick=${() => toast(T('Abre la alerta en la ficha.', 'Opens the alert in the sheet.'))}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
-    </div>
+    </div>`
+    }
     <div className="sec"><span>${W('DoorScreen.opensToday', '')}</span></div>
-    <div className="timeline">${opens.map(([a, b], i) => html`<i key=${i} style=${{ left: `${(a / 24) * 100}%`, width: `${Math.max(0.6, ((b - a) / 24) * 100)}%` }} title=${`${Math.floor(a)}:${String(Math.round((a % 1) * 60)).padStart(2, '0')}`}></i>`)}<b style=${{ left: `${(18.75 / 24) * 100}%` }}></b></div>
+    <div className="timeline">${opens.map(([a, b], i) => html`<i key=${i} style=${{ left: `${(a / 24) * 100}%`, width: `${Math.max(0.6, ((b - a) / 24) * 100)}%` }} title=${`${Math.floor(a)}:${String(Math.round((a % 1) * 60)).padStart(2, '0')}`}></i>`)}<b style=${{ left: `${nowAt}%` }}></b></div>
     <div className="row sub" style=${{ justifyContent: 'space-between', fontSize: 11 }}><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>24h</span></div>
-    <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${W('DoorScreen.battery', '')}</b><span></span></div>
+    <div className="r2"><${Ic} n="battery" s=${17} c="#5F6E66" /><span>${T('Batería', 'Battery')}</span><b>${uWith(st.battery, ' %', 0)}</b><span></span></div>
   </div>`;
 }
 
-function FridgeScreen() {
-  const p = useMemo(() => wave(24, 0.09, 0.05, 2, 0.06, 31).map(v => Math.max(0.01, v)), []);
+function FridgeScreen({ st }) {
   return html`<div className="dev">
-    <div className="hero"><div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${W('FridgeScreen.now', '')}<small> W</small></b><span className="state on">${T('Compresor andando', 'Compressor running')}</span></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('FridgeScreen.today', '')}</b></div><div><span className="sub">${T('Adentro', 'Inside')}</span><b>${W('FridgeScreen.inside', '')}</b></div></div></div>
+    <div className="hero"><div className="col"><span className="sub">${T('Consumo ahora', 'Using now')}</span><b className="big">${st.power == null ? '—' : html`${uWatts(st.power).split(' ')[0]}<small> ${uWatts(st.power).split(' ')[1]}</small>`}</b></div><div className="kpis"><div><span className="sub">${T('Hoy', 'Today')}</span><b>${W('FridgeScreen.today', '') || '—'}</b></div><div><span className="sub">${T('Adentro', 'Inside')}</span><b>${st.temp == null ? '—' : uNum(st.temp) + ' ' + st.tempUnit}</b></div></div></div>
     <div className="sec"><span>${T('Consumo · 24 h', 'Power · 24 h')}</span></div>
-    <${LineChart} series=${[{ values: p, color: '#D98B1F', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v, 2)} unit=" kW" yMin=${0} height=${150} />
+    <${LineChart} series=${[{ values: [], color: '#D98B1F', area: true, name: '' }]} labels=${HOURS} fmt=${v => nf(v, 2)} unit=" kW" yMin=${0} height=${150} />
   </div>`;
 }
 
@@ -352,7 +402,6 @@ function Uso() {
   const [toastMsg, setToast] = useState('');
   const [ptab, setPtab] = useState('screen');
   const [map, setMap] = useState(false);
-  useLives(uDev().map(d => d.id));
 
   const [zoom, setZoom] = useState({ room: '', k: 1 });
   const [layOff, setLayOff] = useState({});
@@ -368,20 +417,7 @@ function Uso() {
     return () => ro.disconnect();
   }, []);
 
-  const pv = id => {
-    const L = liveOf(id),
-      set = setLiveOf(id);
-    const f = (u, o) => (typeof u === 'function' ? u(o) : u);
-    return (
-      {
-        ac: [L.set, u => set(o => ({ on: true, set: f(u, o.set) }))],
-        light: [L.bri, u => set(o => ({ on: true, bri: Math.max(0, f(u, o.bri)) }))],
-        cover: [L.pos, u => set(o => ({ pos: f(u, o.pos) }))],
-        tv: [L.vol, u => set(o => ({ vol: f(u, o.vol) }))],
-        robot: [L.cleaning, u => set(o => ({ cleaning: f(u, o.cleaning) }))],
-      }[typeOf(id)] || [L.v ?? 0, u => set(o => ({ v: f(u, o.v ?? 0) }))]
-    );
-  };
+  const act = () => setToast(notSent());
   const holdTimer = useRef(null);
   const held = useRef(false);
   useEffect(() => {
@@ -391,21 +427,6 @@ function Uso() {
   }, [toastMsg]);
   const dev = uDev().find(d => d.id === sel);
   const devLive = dev ? liveOf(dev.id) : null;
-  const devSet = dev ? setLiveOf(dev.id) : null;
-  const tag = d => {
-    const L = liveOf(d.id);
-    return {
-      ac: () => (L.on ? `${String(L.set).replace('.', LANG === 'es' ? ',' : '.')}°` : T('Apagado', 'Off')),
-      light: () => (L.on ? `${L.bri} %` : T('Apagada', 'Off')),
-      energy: () => W('Uso.meter', ''),
-      fridge: () => W('Uso.fridge', ''),
-      door: () => T('Abierta', 'Open'),
-      climate: () => W('Uso.sensor', ''),
-      cover: () => `${L.pos} %`,
-      tv: () => (L.on ? W('TvScreen.sources', [])[L.src] : T('Apagada', 'Off')),
-      robot: () => `${L.bat} %`,
-    }[d.kind]?.();
-  };
   const openCtl = d => {
     setSel(d.id);
     setPtab(ctlOf(d.id) ? 'control' : 'screen');
@@ -500,23 +521,21 @@ function Uso() {
           .filter(d => !hidden(d.id))
           .map(d => {
             const L = liveOf(d.id);
-            const on = ['ac', 'light', 'tv'].includes(d.kind) ? L.on : true;
+            const on = ['ac', 'light', 'tv', 'fan', 'purifier', 'custom'].includes(d.kind) ? L.on : true;
             const ring =
-              d.kind === 'ac' && L.on
-                ? `conic-gradient(#3F8F5F ${((W('Uso.acNow', 0) - 16) / 14) * 100}%, #E3E7E1 0)`
-                : d.kind === 'energy'
-                  ? `conic-gradient(#D98B1F ${W('Uso.meterLoad', '')}%, #E3E7E1 0)`
-                  : 'transparent';
-            return html`<div key=${d.id} className=${cx('usym', sel === d.id && 'picked', d.kind === 'door' && GS.anim !== 'none' && 'alerting', d.kind === 'light' && L.on && 'glow', animOf(d))} style=${{ left: d.x, top: d.y }}>
+              d.kind === 'ac' && L.on && L.temp != null
+                ? `conic-gradient(#3F8F5F ${Math.max(0, Math.min(100, ((L.temp - 16) / 14) * 100))}%, #E3E7E1 0)`
+                : 'transparent';
+            return html`<div key=${d.id} className=${cx('usym', sel === d.id && 'picked', d.kind === 'door' && L.on && GS.anim !== 'none' && 'alerting', d.kind === 'light' && L.on && 'glow', animOf(d))} style=${{ left: d.x, top: d.y }}>
             <span className="usym-ring" style=${{ background: ring }}>
               <button type="button" className="usym-body" onPointerDown=${down(d)} onPointerUp=${upFn(d)} onPointerLeave=${() => clearTimeout(holdTimer.current)} onClick=${e => e.detail === 0 && tap(d)} onContextMenu=${e => {
                 e.preventDefault();
                 openCtl(d);
               }} aria-label=${T(...d.name)} title=${T(...d.name)} style=${{ color: on ? '#1F2A24' : '#9AA59F', '--uc': colorOf(d.id) }}><${Ic} n=${d.icon} s=${21} /></button>
             </span>
-            ${d.kind === 'ac' && L.on && html`<i className="uled" style=${{ background: '#3F7FBF' }}></i>`}
-            ${d.kind === 'door' && html`<i className="ubadge">${W('Uso.doorBadge', '')}</i>`}
-            <span className="utag">${tag(d)}</span>
+            ${d.kind === 'ac' && L.on && html`<i className="uled" style=${{ background: L.mode === 'cool' ? '#3F7FBF' : FN.acMode.colors[L.mode] || '#9AA59F' }}></i>`}
+            ${d.kind === 'door' && L.on && html`<i className="ubadge">${W('Uso.doorBadge', '')}</i>`}
+            <span className="utag">${liveText(d.id)}</span>
           </div>`;
           })}
         ${Object.keys(uPlan())
@@ -524,8 +543,10 @@ function Uso() {
           .map(id => {
             const d = uDev().find(x => x.id === id);
             const [dx, dy] = uPlanAt()[id];
-            const [val, onV] = pv(id);
-            return html`<div key=${'p-' + id} className="pctl" style=${{ left: d.x + dx, top: d.y + dy }}><${Ctl} c=${uPlan()[id]} v=${val} onV=${onV} place="plan" st=${GS.style} onSend=${t => setToast(t === '@power' ? T('Prende o apaga', 'Turns on or off') + ' ' + T(...d.name) : t === '@open' ? (openCtl(d), T('Control completo de', 'Full control of') + ' ' + T(...d.name)) : T(...d.name) + ' · ' + T('envía', 'sends') + ' «' + t + '»')} /></div>`;
+            return html`<div key=${'p-' + id} className="pctl" style=${{ left: d.x + dx, top: d.y + dy }}><${UsoPiece} id=${id} kind=${d.kind} c=${uPlan()[id]} act=${act} onOpen=${() => {
+              openCtl(d);
+              setToast(T('Control completo de', 'Full control of') + ' ' + T(...d.name));
+            }} /></div>`;
           })}
       </div>
       <${RoomBar19} rooms=${rooms3().map(([id, n]) => [id, n])} room=${zoom.room} setRoom=${id => setZoom({ room: id, k: 1 })} alerts=${Object.fromEntries(Object.entries(W('Uso.roomAlerts', {})).map(([k, v]) => [k === 'sala' ? 'living' : k, v]))} min=${chipMin} setMin=${setChipMin} />
@@ -571,15 +592,15 @@ function Uso() {
           ptab === 'control' && ctlOf(dev.id)
             ? html`<${UsoControl} key=${'c-' + dev.id} id=${dev.id} kind=${ctlOf(dev.id)} toast=${setToast} />`
             : html`<div className="col" style=${{ gap: 0 }}>
-        ${dev.kind === 'energy' && html`<${EnergyScreen} />`}
-        ${dev.kind === 'ac' && html`<${AcScreen} st=${devLive} set=${devSet} />`}
-        ${dev.kind === 'light' && html`<${LightScreen} st=${devLive} set=${devSet} />`}
-        ${dev.kind === 'cover' && html`<${CurtainScreen} st=${devLive} set=${devSet} />`}
-        ${dev.kind === 'climate' && html`<${ClimateScreen} />`}
-        ${dev.kind === 'door' && html`<${DoorScreen} id=${dev.id} toast=${setToast} />`}
-        ${dev.kind === 'fridge' && html`<${FridgeScreen} />`}
-        ${dev.kind === 'tv' && html`<${TvScreen} st=${devLive} set=${devSet} />`}
-        ${dev.kind === 'robot' && html`<${RobotScreen} st=${devLive} set=${devSet} toast=${setToast} />`}
+        ${dev.kind === 'energy' && html`<${EnergyScreen} id=${dev.id} />`}
+        ${dev.kind === 'ac' && html`<${AcScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'light' && html`<${LightScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'cover' && html`<${CurtainScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'climate' && html`<${ClimateScreen} st=${devLive} />`}
+        ${dev.kind === 'door' && html`<${DoorScreen} id=${dev.id} st=${devLive} toast=${setToast} />`}
+        ${dev.kind === 'fridge' && html`<${FridgeScreen} st=${devLive} />`}
+        ${dev.kind === 'tv' && html`<${TvScreen} st=${devLive} act=${act} />`}
+        ${dev.kind === 'robot' && html`<${RobotScreen} st=${devLive} act=${act} />`}
         <${DevExtras} id=${dev.id} key=${'x-' + dev.id} toast=${setToast} />
         </div>`
         }
@@ -590,7 +611,7 @@ function Uso() {
         <div className="col" style=${{ minWidth: 0 }}><b style=${{ fontSize: 17, fontWeight: 500 }}>${T('Ahora', 'Now')}</b><span className="sub"><${Ic} n="marker" s=${13} /> ${roomName}</span></div>
         <button type="button" className="ib" onClick=${goNowSettings} title=${T('Editar el panel Ahora', 'Edit the Now panel')} aria-label=${T('Editar el panel Ahora', 'Edit the Now panel')}><${Ic} n="pencil" s=${17} /></button>
       </div>
-      <div className="panel-body"><${NowCards} blocks=${N.home} st=${nowLive()} room=${zoom.room} onOpen=${id => {
+      <div className="panel-body"><${NowCards} blocks=${N.home} room=${zoom.room} onOpen=${id => {
         setSel(id);
         setPtab('screen');
       }} toast=${setToast} /></div>`
@@ -601,15 +622,28 @@ function Uso() {
 
 const DEV_LOG = W('DEV_LOG', {});
 
-const DEV_DIAG = W('DEV_DIAG', {});
+const diagOf = id => [
+  ...homeModel()
+    .entitiesOf(id)
+    .map(e => ['haInfo', ['Entidad', 'Entity'], e]),
+  ...Object.values(homeModel().readTable(id)).map(r => [
+    r.icon || 'gauge',
+    r.n,
+    typeof r.v === 'number'
+      ? uNum(r.v, 2) + (r.u ? ' ' + r.u : '')
+      : r.v == null || ['unavailable', 'unknown'].includes(r.v)
+        ? '—'
+        : uState(String(r.v)),
+  ]),
+];
 
 function DevExtras({ id, toast }) {
   const [diag, setDiag] = useState(false);
   const log = DEV_LOG[id] || [],
-    dg = DEV_DIAG[id] || [];
+    dg = diagOf(id);
   return html`<div className="dev dex">
     <div className="sec"><span>${T('Actividad de hoy', 'Today’s activity')}</span></div>
-    <div className="dex-log">${log.map(([t, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${t}</span><span>${T(...x)}</span></div>`)}</div>
+    <div className="dex-log">${!log.length && html`<span className="sub">—</span>`}${log.map(([t, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${t}</span><span>${T(...x)}</span></div>`)}</div>
     <button type="button" className="dex-fold" aria-expanded=${diag} onClick=${() => setDiag(!diag)}><${Ic} n="info" s=${16} /><span>${T('Diagnóstico', 'Diagnostics')}</span><${Ic} n=${diag ? 'chevUp' : 'chevDown'} s=${16} w=${2} /></button>
     ${diag && html`<div className="dex-diag">${dg.map(([ic, n, val], i) => html`<div key=${i} className="r2"><${Ic} n=${ic} s=${16} c="#5F6E66" /><span>${T(...n)}</span><b className=${n[0] === 'Entidad' ? 'mono' : ''}>${Array.isArray(val) ? T(...val) : val}</b><span></span></div>`)}</div>`}
     <button type="button" className="btn dex-ha" onClick=${() => toast(T('Abre este aparato en Home Assistant.', 'Opens this device in Home Assistant.'))}><${Ic} n="haInfo" s=${16} />${T('Abrir en Home Assistant', 'Open in Home Assistant')}</button>
@@ -621,8 +655,8 @@ const LAYERS = [
   ['infra', ['Infraestructura', 'Infrastructure'], 'lan'],
 ];
 
-function NowCards({ blocks, st, room, onOpen, toast }) {
-  return html`<div className="nowp">${blocks.map(b => html`<section key=${b.id} className="ncard" aria-label=${b.title || T(...nowType(b.type)[1])}><div className="ncard-h"><${Ic} n=${nowType(b.type)[2]} s=${14} w=${2} /><span className="ell">${b.title || T(...nowType(b.type)[1])}</span></div><${NowBody} b=${b} st=${st} room=${room} onOpen=${onOpen} toast=${toast} /></section>`)}
+function NowCards({ blocks, room, onOpen, toast }) {
+  return html`<div className="nowp">${blocks.map(b => html`<section key=${b.id} className="ncard" aria-label=${b.title || T(...nowType(b.type)[1])}><div className="ncard-h"><${Ic} n=${nowType(b.type)[2]} s=${14} w=${2} /><span className="ell">${b.title || T(...nowType(b.type)[1])}</span></div><${NowBody} b=${b} room=${room} onOpen=${onOpen} toast=${toast} /></section>`)}
     ${!blocks.length && html`<span className="nempty">${T('El panel Ahora está vacío.', 'The Now panel is empty.')}</span>`}</div>`;
 }
 

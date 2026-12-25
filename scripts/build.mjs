@@ -74,7 +74,7 @@ await build({
   format: 'esm',
   target: 'es2022',
   outfile: '.work/hm-ui/test-entry.js',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { __HOMEMANAGER_VERSION__: JSON.stringify(version), 'process.env.NODE_ENV': '"production"' },
   loader: { '.woff2': 'dataurl' },
   legalComments: 'none',
   charset: 'utf8',

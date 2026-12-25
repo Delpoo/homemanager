@@ -221,7 +221,7 @@ const placeName19 = () =>
 
 function markDirty19() {
   const c = ctxNow();
-  if (!c) return;
+  if (!c || homeCtx19(c)) return;
   DIRTY[c].add(placeName19());
   paintEdit19();
 }
@@ -330,7 +330,60 @@ function alertsPop20() {
   });
 }
 
+async function homeRecover20() {
+  const session = homeSession();
+  const [draft, remotes] = await Promise.all([session.recoverable(), designs19() ? designs19().recoverable() : []]);
+  if ((!draft && !remotes.length) || !document.querySelector('.top')) return;
+  const changes = draft ? draft.changes : [];
+  const each = f => remotes.forEach(r => f(designs19().of(r.controlId)));
+  const when = new Date(Math.max(...[...remotes, ...(draft ? [draft] : [])].map(d => d.at))).toLocaleString(lang === 'en' ? 'en' : 'es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  hmDialog19({
+    icon: 'clock',
+    title: L19('Quedaron cambios sin guardar', 'There are unsaved changes'),
+    text: when,
+    list: [...new Set([...changes.map(changeName19), ...remotes.map(r => designName19(r.controlId))])],
+    buttons: [
+      [
+        L19('Descartar', 'Discard'),
+        'danger',
+        () => {
+          session.forget();
+          each(d => d.forget());
+          ptoast(L19('Cambios descartados', 'Changes discarded'));
+        },
+      ],
+      [
+        L19('Recuperar', 'Recover'),
+        'pri',
+        () => {
+          session.recover();
+          each(d => d.recover());
+          if (!draft) {
+            showDesign19(remotes[0].controlId);
+            go(designSession19() ? 'disenador' : 'controles');
+            return;
+          }
+          const parts = changes.map(x => x.part);
+          const sym = changes.find(x => x.part === 'symbol' && homeModel().symbol(x.id));
+          if (sym) storeSymbol(sym.id);
+          go(sym ? 'ficha' : parts.every(x => x === 'panel') ? 'paneles' : 'ajustes');
+        },
+      ],
+    ],
+  });
+}
+
 function hmRecover20() {
+  if (env.join) {
+    homeRecover20();
+    return;
+  }
   hmDialog19({
     icon: 'clock',
     title: L19('Quedaron cambios sin guardar', 'There are unsaved changes'),

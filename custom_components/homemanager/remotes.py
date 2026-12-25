@@ -14,10 +14,11 @@ from homeassistant.util.file import WriteError
 from homeassistant.util.json import SerializationError
 
 from .const import DOMAIN
+from .control_design import replaced_design
 from .control_revision import NOT_SENT, check, stamp, stored
 from .ir_model import IrRemote, IrSignal, parts_input
 from .model import ModelError
-from .piece_look import wanted_function
+from .piece_look import wanted_function, wanted_ids
 from .rf import RfManager
 from .rf_model import MAX_BUTTONS, MAX_REMOTES, _function, _text, append_layout_button, remove_layout_button, slug
 
@@ -110,6 +111,11 @@ class RemotesLibrary:
         """Revision of an infrared remote (control_revision.py); None until it changes."""
         raw = self._ir_data["remotes"].get(remote_id)
         return stored(raw.get("updated_at")) if isinstance(raw, dict) else None
+
+    def ir_design(self, remote_id: str) -> Any:
+        """The new interface's design of an infrared remote (control_design.py), as it was stored."""
+        raw = self._ir_data["remotes"].get(remote_id)
+        return raw.get("design") if isinstance(raw, dict) else None
 
     def ir_ids_taken(self) -> set[str]:
         """Ids of infrared remotes, present and retired: a new remote never reuses one."""
@@ -344,6 +350,14 @@ class RemotesLibrary:
         updated = await self._replace_ir(remote_id, {**raw, "parts": stored_parts} if stored_parts else raw)
         assert updated is not None
         return updated
+
+    async def async_put_ir_design(self, remote_id: str, design: dict[str, Any] | None, expected: Any = NOT_SENT) -> None:
+        """Replaces the new interface's design of an IR remote; null takes it away."""
+        self._check_ir(remote_id, expected)
+        remote = self.ir_remote(remote_id)
+        raw = {key: value for key, value in self._ir_data["remotes"][remote_id].items() if key != "design"}
+        design = replaced_design(self.ir_design(remote_id), design, set(remote.buttons) | wanted_ids(remote.layout))
+        await self._replace_ir(remote_id, {**raw, "design": design} if design is not None else raw)
 
     def public(self) -> dict[str, Any]:
         """Project RF in place so its IDs, storage and rollback remain intact."""

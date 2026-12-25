@@ -10,6 +10,8 @@ saving are for administrators. The old commands (`rf/*`, `remotes/ir/*`, `remote
 - `remotes/control/get|save|delete|learn`: HomeManager's own controls (`ha`, `none`), administrators;
 - `remotes/control/parts/save` (stage 5): the fans and lights of any learned control, IR or RF, for Home Assistant
   (`rf/parts/save` generalized; that one keeps working for RF remotes as it was), administrators;
+- `remotes/control/design/save`: the design the new interface's Editor draws for any control (control_design.py),
+  administrators; `app_version` as the homes' writes send it (app_websocket.py);
 - `remotes/absolute/send`: what a reader does with a full-state air (send, apply a program, resend,
   save the favourite, POWERFUL); `remotes/absolute` stays the administrator's command;
 - `remotes/absolute/state` (+ `/subscribe`): the state and programs of every full-state control;
@@ -31,6 +33,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .absolute_remotes import DATA_ABSOLUTE, SEND_COMMANDS, AbsoluteRemotes
 from .app_validation import MAX_FUNCTION
+from .app_websocket import APP_VERSION, _homes, _same_program
 from .const import DOMAIN, MAX_SUBSCRIPTIONS_TOTAL
 from .control_revision import NOT_SENT
 from .controls import DATA_CONTROLS, HmControls
@@ -101,7 +104,7 @@ def _still_reader(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
 def async_register(hass: HomeAssistant) -> None:
     for command in (ws_controls, ws_controls_subscribe, ws_press, ws_control_get, ws_control_save, ws_control_delete,
                     ws_control_learn, ws_absolute_send, ws_absolute_state, ws_absolute_state_subscribe, ws_control_parts_save,
-                    ws_resend):
+                    ws_control_design_save, ws_resend):
         websocket_api.async_register_command(hass, command)
 
 
@@ -348,6 +351,29 @@ async def ws_control_parts_save(hass: HomeAssistant, connection: websocket_api.A
         task = hass.async_create_task(controls.async_put_parts(msg["control_id"], msg["parts"],
                                                                msg.get("expected_updated_at", NOT_SENT)),
                                       "HomeManager control parts")
+        return await asyncio.shield(task)
+
+    await _send(connection, msg["id"], work())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({
+    vol.Required("type"): "homemanager/remotes/control/design/save",
+    vol.Required("control_id"): CONTROL_ID,
+    # null takes the design away: the control shows its type's template again.
+    vol.Required("design"): vol.Any(None, dict),
+    # Required, unlike in the older commands: a design is never saved over one its author did not see.
+    vol.Required("expected_updated_at"): REVISION,
+    vol.Required("app_version"): APP_VERSION,
+})
+@websocket_api.async_response
+async def ws_control_design_save(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Answers {updated_at}, the control's revision after this same save."""
+    async def work() -> dict[str, Any]:
+        _same_program(_homes(hass), msg["app_version"])
+        controls = _controls(hass)
+        task = hass.async_create_task(controls.async_put_design(msg["control_id"], msg["design"], msg["expected_updated_at"]),
+                                      "HomeManager control design")
         return await asyncio.shield(task)
 
     await _send(connection, msg["id"], work())
