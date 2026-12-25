@@ -190,7 +190,7 @@ test('with no home on the server, «Save» does not say it was saved', async ({ 
   expect(errors).toEqual([]);
 });
 
-// —— The Editor: a control's design, on a stand-in server that keeps them (HomeManager's cannot yet) ————————————————
+// —— The Editor: a control's design ——————————————————————————————————————————————————————————————————————
 
 const LAMP = 'rf:desk-light';
 const FAN = 'rf:ceiling-fan';
@@ -219,7 +219,7 @@ async function openEditor(page, root, control) {
 test('the Editor: opening is no change, and «Save the remote» stores that design and nothing else', async ({
   page,
 }) => {
-  const { root, errors } = await open(page, { designs: true });
+  const { root, errors } = await open(page);
   const canvas = await openEditor(page, root, LAMP);
   await expect(changes(root)).toBeHidden();
   const was = await canvas.cols();
@@ -245,7 +245,7 @@ test('the Editor: opening is no change, and «Save the remote» stores that desi
 test('the Editor: «Discard» shows the saved design again, also when leaving, and Undo does not bring it back', async ({
   page,
 }) => {
-  const { root, errors } = await open(page, { designs: true });
+  const { root, errors } = await open(page);
   let canvas = await openEditor(page, root, LAMP);
   const was = await canvas.cols();
   await canvas.more();
@@ -271,7 +271,7 @@ test('the Editor: «Discard» shows the saved design again, also when leaving, a
 });
 
 test('two devices on one design: it asks, and either answer is what stays', async ({ page }) => {
-  const { root, errors } = await open(page, { designs: true });
+  const { root, errors } = await open(page);
   const elsewhere = cols =>
     page.evaluate(
       ([id, n]) => {
@@ -308,7 +308,7 @@ test('two devices on one design: it asks, and either answer is what stays', asyn
 });
 
 test('with no connection the design stays here, and the next save stores it once', async ({ page }) => {
-  const { root, errors } = await open(page, { designs: true });
+  const { root, errors } = await open(page);
   const canvas = await openEditor(page, root, LAMP);
   const was = await canvas.cols();
   await canvas.more();
@@ -330,7 +330,7 @@ for (const [how, leave] of [
   ['the page loaded again', page => page.reload()],
 ])
   test(`designs and home left at once are offered together, and saved together: ${how}`, async ({ page }) => {
-    const { root } = await open(page, { designs: true });
+    const { root } = await open(page);
     let canvas = await openEditor(page, root, LAMP);
     const was = await canvas.cols();
     await page.evaluate(() => window.hm.api().go('ficha'));
@@ -338,7 +338,7 @@ for (const [how, leave] of [
     await page.evaluate(() => window.hm.api().go('disenador'));
     await canvas.more();
     await leave(page);
-    const { root: again, errors } = await open(page, { designs: true });
+    const { root: again, errors } = await open(page);
     await expect(dialog(again).locator('li')).toHaveText(['Sheet · Reading lamp', /^Remote · /]);
     await dialog(again).getByRole('button', { name: 'Recover' }).click();
     await expect(nameField(again)).toHaveValue('Reading lamp');
@@ -352,7 +352,7 @@ for (const [how, leave] of [
 test('a design left alone opens the Editor when it is recovered; «Discard» removes its draft', async ({ page }) => {
   const visit = async () => {
     await page.evaluate(() => window.hm?.panels.forEach(p => p.remove())).catch(() => {});
-    return open(page, { designs: true });
+    return open(page);
   };
   let { root } = await visit();
   const canvas = await openEditor(page, root, FAN);
@@ -380,7 +380,7 @@ test('a symbol with two remotes: editing the second leaves the first as it was',
   const free = { do: '', control: '', piece: '' };
   const gestures = { tap: { ...fan.gestures.tap, ...free }, hold: { ...fan.gestures.hold, ...free } };
   Object.assign(fan, { controls: [], pieces: [], gestures });
-  const { root, errors } = await open(page, { designs: true, world: { ...world, home } });
+  const { root, errors } = await open(page, { world: { ...world, home } });
   await page.evaluate(() => window.hm.api().go('controles'));
   await expect(root.locator('#home-name')).toHaveText(home.name);
   const name = world.ha.controls[FAN].name ?? FAN.slice(3);
@@ -395,5 +395,41 @@ test('a symbol with two remotes: editing the second leaves the first as it was',
   await save(root).click();
   await expect.poll(() => designAt(page, FAN)).not.toBeNull();
   expect(await designAt(page, LAMP)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('a button copied and one added in the Editor are saved, with ids the server takes', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const remote = AC.controls[0];
+  await openEditor(page, root, remote);
+  const pieces = () => page.evaluate(id => window.hm.el().joined.model.design(id).controls, remote);
+  const stored = async () => (await designAt(page, remote))?.controls.map(c => c.id);
+  const before = (await pieces()).map(c => c.id);
+  // a function of two words: `acMode` is not an id
+  await root.locator('.blrow', { hasText: 'Mode' }).getByTitle('Edit the button').first().click();
+  await root.locator('.el-head').getByTitle('Duplicate').click();
+  await save(root).click();
+  await expect.poll(stored).toEqual([...before, expect.stringMatching(/^ac-mode-/)]);
+  // saved, it goes back to the Ficha
+  await openEditor(page, root, remote);
+  await root.getByRole('button', { name: 'New button' }).click();
+  await root.locator('.gtiles .gtile').first().click();
+  await save(root).click();
+  await expect.poll(async () => (await stored()).length).toBe(before.length + 2);
+  await expect(dialog(root)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a remote deleted on another device: its design cannot be saved, only let go', async ({ page }) => {
+  const { root, errors } = await open(page);
+  const canvas = await openEditor(page, root, FAN);
+  await canvas.more();
+  await page.evaluate(id => window.hm.server.removeControl(id), FAN);
+  await save(root).click();
+  await expect(dialog(root).locator('b')).toHaveText('Another device deleted this remote');
+  await expect(dialog(root).getByRole('button')).toHaveText(['Keep editing', 'Discard']);
+  await dialog(root).getByRole('button', { name: 'Discard' }).click();
+  await expect(changes(root)).toBeHidden();
+  expect(await page.evaluate(() => Object.keys(window.hm.server.designs))).not.toContain(FAN);
   expect(errors).toEqual([]);
 });

@@ -4,7 +4,7 @@ import { demoWorld } from './demo-world.mjs';
 
 // The interface over a home joined with its saving (docs/hm-ui-model.md «The pieces together»), through the adapter's
 // fake connection to a stand-in server (tests/browser/fixtures/hm-ui-server.js). What was saved is read from that
-// server's document, never from the screen alone. The real panel passes no saving yet, so it is not what this shows.
+// server's document, never from the screen alone. The sidebar panel itself is in panel-saving.browser.spec.mjs.
 const world = demoWorld();
 const AC = world.home.symbols.find(s => s.id === 'lounge-ac');
 
@@ -197,9 +197,9 @@ test('the background in use and a space’s area are saved', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('the Editor’s own save does not say the server has it', async ({ page }) => {
+test('the Editor on a symbol with no control: its save does not say the server has it', async ({ page }) => {
   const { root, errors } = await open(page);
-  await openFicha(root);
+  await openFicha(root, world.home.symbols.find(s => s.type === 'light' && !s.controls.length).name);
   await page.evaluate(() => window.hm.api().go('disenador'));
   await page.keyboard.press('Control+s');
   await expect(root.locator('#ptoast')).toContainText('Not stored on the server yet');

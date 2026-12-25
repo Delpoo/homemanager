@@ -2,11 +2,11 @@
 // opened over it, each through the adapter's fake connection. Nothing real is reached.
 import { createAdapter, fakeConnection, refusal } from '/.work/hm-ui/adapter/test-entry.js';
 import { joinHome } from '/.work/hm-ui/model/test-entry.js';
+import { designRefusal } from './control-design.js';
 import { normalizeHome, validateHome, withDefaults } from '/.work/hm-ui/model/schema.js';
 
 const HOME = 'homemanager/app/home/';
-/** The designs of the controls: HomeManager's server has no command that holds one, so these are the tests' own. */
-const DESIGN = 'test/control/design/';
+const CONTROL = 'homemanager/remotes/control/';
 const copy = v => JSON.parse(JSON.stringify(v));
 /** The document as the server stores it. */
 const stored = document => normalizeHome(withDefaults(copy(document)));
@@ -72,17 +72,29 @@ export class StandInServer {
   stamp() {
     return `2026-01-01T10:00:00.${String(++this.clock).padStart(6, '0')}+00:00`;
   }
-  /** Over the design whose `updated_at` is given, with the rules of control_revision.py. */
-  saveDesign({ control_id, design, expected_updated_at }) {
+  /** As docs/remotes.md has it («Diseño de la interfaz nueva»). */
+  saveDesign({ control_id, design, expected_updated_at, app_version }) {
+    if (app_version !== this.version) throw refusal('version_mismatch', `server:${this.version}`);
     const now = this.designs[control_id]?.updated_at;
-    if (expected_updated_at !== now) throw refusal('revision_conflict', `updated_at:${now ?? 'null'}`);
+    if (!now || expected_updated_at !== now) throw refusal('revision_conflict', `updated_at:${now ?? 'null'}`);
+    const buttons = this.ha.controls[control_id].buttons.map(b => b.id);
+    const why = design && designRefusal(design, buttons);
+    if (why) throw refusal('invalid_design', why);
     this.designs[control_id] = { design: copy(design), updated_at: this.stamp() };
     for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
     return { updated_at: this.designs[control_id].updated_at };
   }
   /** Another device's save of a control's design. */
   editDesign(control_id, design) {
-    this.saveDesign({ control_id, design, expected_updated_at: this.designs[control_id].updated_at });
+    const expected_updated_at = this.designs[control_id].updated_at;
+    this.saveDesign({ control_id, design, expected_updated_at, app_version: this.version });
+  }
+  /** Another device deletes a control. */
+  removeControl(control_id) {
+    const { [control_id]: _gone, ...controls } = this.ha.controls;
+    this.ha = { ...this.ha, controls };
+    delete this.designs[control_id];
+    for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
   }
   /** Another device's save. */
   edit(change) {
@@ -114,10 +126,11 @@ export class StandInServer {
         return { ...this.summary(home_id), document: this.homes[home_id].document };
       },
       [`${HOME}save`]: write(m => this.save(m)),
-      [`${DESIGN}save`]: write(m => this.saveDesign(m)),
-      [`${DESIGN}get`]: ({ control_id }) => {
-        if (!this.designs[control_id]) throw refusal('control_not_found');
-        return this.designs[control_id];
+      [`${CONTROL}design/save`]: write(m => this.saveDesign(m)),
+      [`${CONTROL}get`]: ({ control_id }) => {
+        const control = controlsOf(this.ha, this.designs).find(c => c.id === control_id);
+        if (!control) throw refusal('control_not_found');
+        return control;
       },
       [`${HOME}subscribe`]: null,
       'homemanager/image/get': ({ sha256 }) => {
@@ -140,19 +153,6 @@ export class StandInServer {
     return connection;
   }
 }
-
-/** Where a panel saves its controls' designs (`DesignStore`), on that server. */
-export const designStore = connection => ({
-  read: async control_id => {
-    const { design, updated_at } = await connection.sendMessagePromise({ type: `${DESIGN}get`, control_id });
-    return { design, updatedAt: updated_at };
-  },
-  save: async (control_id, design, expected) => {
-    const expected_updated_at = expected?.updatedAt;
-    const message = { type: `${DESIGN}save`, control_id, design, expected_updated_at };
-    return { updatedAt: (await connection.sendMessagePromise(message)).updated_at };
-  },
-});
 
 /** A device over the server: what the panel is given to open its home, once everything was read. */
 export async function openDevice(server, { drafts, appVersion = server.version } = {}) {

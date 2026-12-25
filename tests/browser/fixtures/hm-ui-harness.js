@@ -53,23 +53,13 @@ hm.openSaved = async ({ world, drafts = false, appVersion, user = 'u1', ...optio
   return hm.open({ ...options, user, join: device.join });
 };
 /** The panel as the integration registers it (`config`), with only what Home Assistant gives it: it opens and saves its
- * home by itself, through `hass.connection`, on the stand-in server of release `version`. `designs`: that server also
- * keeps the controls' designs, which HomeManager's cannot yet. */
-hm.openReal = async ({
-  world,
-  version,
-  config = { saving: true },
-  designs = false,
-  lang = 'en',
-  user = 'u1',
-  admin = true,
-}) => {
-  const { StandInServer, designStore } = await import('./hm-ui-server.js');
+ * home by itself, through `hass.connection`, on the stand-in server of release `version`. */
+hm.openReal = async ({ world, version, config = { saving: true }, lang = 'en', user = 'u1', admin = true }) => {
+  const { StandInServer } = await import('./hm-ui-server.js');
   hm.server ??= new StandInServer(world, version);
   const connection = hm.server.connect();
   const el = document.createElement('homemanager-test');
   el.panel = { config };
-  if (designs) el.designStore = designStore;
   el.hass = {
     connection,
     states: hm.server.ha.states,

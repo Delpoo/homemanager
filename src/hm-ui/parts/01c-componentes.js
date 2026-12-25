@@ -1866,12 +1866,16 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   return html`<div className=${root('bare gap', V && 'v')} style=${{ width: W, height: H, gap: 4 * z, ...vars }}>${['chevUp', 'stop', 'chevDown'].map((nn, i) => key(nn, i, { flex: 1, alignSelf: 'stretch' }))}</div>`;
 }
 
+function pieceId19(fn) {
+  return fn.replace(/[A-Z]/g, x => '-' + x.toLowerCase()) + '-' + Math.random().toString(36).slice(2, 7);
+}
+
 function newCtl(fnId, extra = {}, half) {
   const f = FN[fnId],
     forms = formsOf(fnId);
   const planForm = f.k === 'value' ? 'swipe' : f.k === 'rel' ? 'rocker' : f.k === 'options' ? 'cycle' : forms[0][0];
   const base = {
-    id: fnId + '_' + Math.random().toString(36).slice(2, 7),
+    id: pieceId19(fnId),
     fn: fnId,
     name: '',
     icon: f.icDef || f.ic,
@@ -2922,7 +2926,7 @@ function cannotSave19(c, then, session) {
       remote
         ? L19('Otro equipo borró este control', 'Another device deleted this remote')
         : L19('Otro equipo borró este hogar', 'Another device deleted this home'),
-      [keep, anyway],
+      [keep, remote ? [L19('Descartar', 'Discard'), 'danger', () => session.discard()] : anyway],
     ],
     reload: () => ['reset', L19('Recargá la página', 'Reload the page'), [keep]],
     invalid: () => [

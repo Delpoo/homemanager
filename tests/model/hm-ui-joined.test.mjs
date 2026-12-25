@@ -13,6 +13,7 @@ import {
 } from '../../.work/hm-ui/adapter/test-entry.js';
 import { normalizeHome, validateHome, withDefaults } from '../../.work/hm-ui/model/schema.js';
 import { joinHome } from '../../.work/hm-ui/model/test-entry.js';
+import { designRefusal } from '../browser/fixtures/control-design.js';
 import { demoWorld } from '../hm-ui/demo-world.mjs';
 
 const { home: DEMO } = demoWorld();
@@ -40,8 +41,7 @@ const told = async () => {
 const HOME = 'homemanager/app/home/';
 const HEAR = `${HOME}subscribe`;
 const HEAR_CONTROLS = 'homemanager/remotes/controls/subscribe';
-/** Only this test's server has these two: the real one has no command that holds a design whole. */
-const DESIGN = 'test/control/design/';
+const CONTROL = 'homemanager/remotes/control/';
 const piece = id => ({ id, fn: 'power', name: '', plan: { on: false } });
 const design = (...ids) => ({ controls: ids.map(piece), canvas: { cols: 4, gap: 8 }, tmpl: 'light' });
 
@@ -90,9 +90,11 @@ class Server {
     this.tell(HEAR, { home_id, revision: this.homes[home_id].revision, deleted: false });
     return this.summary(home_id);
   }
-  saveDesign({ control_id, expected_updated_at, design }) {
+  saveDesign({ control_id, expected_updated_at, design, app_version }) {
+    if (app_version !== VERSION) throw refusal('version_mismatch', `server:${VERSION}`);
     const now = this.controls[control_id];
-    if (now?.updated_at !== expected_updated_at)
+    assert.equal(designRefusal(design, ['toggle']), null);
+    if (!now || now.updated_at !== expected_updated_at)
       throw refusal('revision_conflict', `updated_at:${now?.updated_at ?? 'null'}`);
     this.controls[control_id] = { design: copy(design), updated_at: this.stamp() };
     this.tell(HEAR_CONTROLS, {});
@@ -104,7 +106,7 @@ class Server {
       return { ...this.summary(id), document: this.homes[id].document };
     };
     const list = () =>
-      Object.entries(this.controls).map(([id, { updated_at }]) => {
+      Object.entries(this.controls).map(([id, { design, updated_at }]) => {
         const row = {
           id: 'toggle',
           name: 'On / off',
@@ -115,7 +117,8 @@ class Server {
           has_signal: true,
         };
         const [signal, remote_id] = id.split(':');
-        return { id, how: 'learn', signal, remote_id, name: remote_id, buttons: [row], layout: null, updated_at };
+        const about = { id, how: 'learn', signal, remote_id, name: remote_id, buttons: [row], layout: null };
+        return { ...about, design, updated_at };
       });
     const connection = fakeConnection({
       'homemanager/app/homes': () => ({
@@ -136,11 +139,11 @@ class Server {
       area_registry_updated: null,
       device_registry_updated: null,
       entity_registry_updated: null,
-      [`${DESIGN}get`]: ({ control_id }) => {
+      [`${CONTROL}get`]: ({ control_id }) => {
         if (!this.controls[control_id]) throw refusal('control_not_found');
-        return this.controls[control_id];
+        return list().find(c => c.id === control_id);
       },
-      [`${DESIGN}save`]: m => this.write(connection, () => this.saveDesign(m)),
+      [`${CONTROL}design/save`]: m => this.write(connection, () => this.saveDesign(m)),
     });
     this.connections.push(connection);
     return connection;
@@ -168,18 +171,7 @@ async function device(server, { drafts, prepare = () => {} } = {}) {
   const adapter = createAdapter(connection, { states: { 'light.desk': { state: 'off', attributes: {} } } });
   await adapter.ready;
   await pass(TELL_MS);
-  const designStore = {
-    read: async control_id => {
-      const { design, updated_at } = await connection.sendMessagePromise({ type: `${DESIGN}get`, control_id });
-      return { design, updatedAt: updated_at };
-    },
-    save: async (control_id, design, expected) => {
-      const expected_updated_at = expected?.updatedAt;
-      const message = { type: `${DESIGN}save`, control_id, design, expected_updated_at };
-      return { updatedAt: (await connection.sendMessagePromise(message)).updated_at };
-    },
-  };
-  const joined = joinHome({ connection, adapter, appVersion: VERSION, drafts, designStore });
+  const joined = joinHome({ connection, adapter, appVersion: VERSION, drafts });
   const { model, history } = joined;
   const it = {
     ...joined,
@@ -250,7 +242,7 @@ test('another device’s save shows here when nothing is pending, and clears wha
   assert.equal(a.session.dirty(), false);
   assert.deepEqual(a.history.can('plan'), { undo: false, redo: false });
   assert.equal(a.history.can(`control:${LAMP}`).undo, true);
-  assert.deepEqual(a.pieces(LAMP), ['mine'], 'the design being edited is not touched');
+  assert.deepEqual(a.pieces(LAMP), ['a', 'b', 'mine'], 'the design being edited is not touched');
 });
 
 test('two devices change the home at once: the second is asked, sends nothing meanwhile, and either answer works', async () => {
@@ -549,12 +541,19 @@ test('closing stops every piece, with the adapter still running', async () => {
 test('a control is saved by itself, with its own conflict, and the home and its twin know nothing of it', async () => {
   const server = new Server();
   const [a, b] = [await device(server), await device(server)];
-  // the list does not bring the designs, so the first save looks at what the server has before it goes over it
+  assert.deepEqual(a.pieces(LAMP), ['a', 'b'], 'the list of controls brings it');
+  const { updated_at } = server.controls[LAMP];
   a.add(LAMP, 'x');
-  assert.equal(await a.designs.of(LAMP).save(), false);
-  assert.deepEqual(pieces(server, LAMP), ['a', 'b'], 'nobody’s design is lost unseen');
-  assert.equal(await a.designs.of(LAMP).keepMine(), true);
-  assert.deepEqual(pieces(server, LAMP), ['x']);
+  assert.equal(await a.designs.of(LAMP).save(), true);
+  const { id: _id, ...sent } = a.connection.messages.findLast(m => m.type === `${CONTROL}design/save`);
+  assert.deepEqual(sent, {
+    type: 'homemanager/remotes/control/design/save',
+    control_id: LAMP,
+    design: design('a', 'b', 'x'),
+    expected_updated_at: updated_at,
+    app_version: VERSION,
+  });
+  assert.deepEqual(pieces(server, LAMP), ['a', 'b', 'x']);
   assert.deepEqual(pieces(server, TWIN), ['a', 'b']);
   await told();
   assert.deepEqual(a.designs.unsaved(), []);
@@ -563,7 +562,7 @@ test('a control is saved by itself, with its own conflict, and the home and its 
   a.add(LAMP, 'y');
   b.add(LAMP, 'z');
   assert.equal(await a.designs.of(LAMP).save(), true, 'over the `updated_at` the last save gave');
-  assert.deepEqual(pieces(server, LAMP), ['x', 'y']);
+  assert.deepEqual(pieces(server, LAMP), ['a', 'b', 'x', 'y']);
   assert.equal(b.designs.of(LAMP).state().behind, false);
   await told();
   assert.equal(b.designs.of(LAMP).state().behind, true, 'the list of controls says it changed');
@@ -571,30 +570,30 @@ test('a control is saved by itself, with its own conflict, and the home and its 
   assert.equal(b.designs.of(LAMP).state().problem.kind, 'conflict');
   b.designs.of(LAMP).takeTheirs();
   await settle();
-  assert.deepEqual(b.pieces(LAMP), ['x', 'y']);
+  assert.deepEqual(b.pieces(LAMP), ['a', 'b', 'x', 'y']);
   assert.equal(b.history.can(`control:${LAMP}`).undo, false);
 
   a.history.undo(`control:${LAMP}`);
-  assert.deepEqual([a.pieces(LAMP), a.designs.unsaved()], [['x'], [LAMP]], 'undone after saving, it is to be saved');
+  assert.deepEqual(
+    [a.pieces(LAMP), a.designs.unsaved()],
+    [['a', 'b', 'x'], [LAMP]],
+    'undone after saving, it is to be saved',
+  );
 });
 
 test('a design’s save with its answer lost is known when the connection is back', async () => {
   const server = new Server();
   const a = await device(server);
   a.add(LAMP, 'x');
-  await a.designs.of(LAMP).save();
-  await a.designs.of(LAMP).keepMine();
-  await told();
-  a.add(LAMP, 'y');
   server.next = ['lost'];
   assert.equal(await a.designs.of(LAMP).save(), false);
   assert.deepEqual(a.designs.unsaved(), [LAMP]);
-  const sent = a.connection.count(`${DESIGN}save`);
+  const sent = a.connection.count(`${CONTROL}design/save`);
   a.connection.restore();
   await told();
-  assert.deepEqual(pieces(server, LAMP), ['x', 'y']);
+  assert.deepEqual(pieces(server, LAMP), ['a', 'b', 'x']);
   assert.deepEqual([a.designs.unsaved(), a.designs.of(LAMP).state().problem], [[], null]);
-  assert.equal(a.connection.count(`${DESIGN}save`), sent);
+  assert.equal(a.connection.count(`${CONTROL}design/save`), sent);
 });
 
 test('in all of it a press is a dry run, and nothing is sent but what reads, follows and saves', async () => {

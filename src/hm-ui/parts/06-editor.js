@@ -332,7 +332,7 @@ function Disenador() {
       commit(o => {
         const d = {
           ...structuredClone(c),
-          id: c.fn + '_' + Math.random().toString(36).slice(2, 7),
+          id: pieceId19(c.fn),
           plan: { ...c.plan, on: false },
           grid: { ...c.grid, y: -1 },
         };

@@ -1,7 +1,6 @@
 import { VERSION } from '../../version.js';
 import { createAdapter, type HmAdapter } from '../adapter/index.js';
 import type { WorldHa } from '../model/model.js';
-import type { DesignStore } from '../model/design-session.js';
 import { browserDesignDrafts, browserDrafts } from './drafts.js';
 import { mountHmUi, prefixedStorage, type Mounted, type MountOptions } from './host.js';
 import { joinHome, type Joined, type JoinOptions } from './join.js';
@@ -49,8 +48,6 @@ export function themeOf(hass: PanelHass, saved: string | null | undefined): 'lig
 /** The HomeManager sidebar panel. */
 export class HomeManagerPanel extends HTMLElement {
   protected mountOptions: Partial<MountOptions> = {};
-  /** Where the controls' designs are saved. HomeManager's server has no command that holds one; the tests give one. */
-  protected designStore?: (connection: JoinOptions['connection']) => DesignStore;
   panel?: PanelInfo;
   private readonly shadow = this.attachShadow({ mode: 'open' });
   private mounted?: Mounted;
@@ -112,9 +109,9 @@ export class HomeManagerPanel extends HTMLElement {
     if (this.adapter !== adapter) return;
     const userId = user?.id ?? '';
     const drafts = browserDrafts(userId);
-    const designs = { designStore: this.designStore?.(connection), designDrafts: browserDesignDrafts(userId) };
+    const designDrafts = browserDesignDrafts(userId);
     this.show(
-      model => (this.joined = joinHome({ connection, adapter, appVersion: VERSION, model, drafts, ...designs })),
+      model => (this.joined = joinHome({ connection, adapter, appVersion: VERSION, model, drafts, designDrafts })),
     );
   }
 

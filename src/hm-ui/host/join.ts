@@ -4,7 +4,7 @@
  * each piece's own. Pure TypeScript, no DOM.
  */
 import { WORLD_KEYS, type HaConnection, type HmAdapter } from '../adapter/index.js';
-import { createDesigns, type DesignDrafts, type Designs, type DesignStore } from '../model/design-session.js';
+import { createDesigns, serverDesigns, type DesignDrafts, type Designs } from '../model/design-session.js';
 import { createHistory, type History } from '../model/history.js';
 import { createModel, type HmModel, type ModelOptions } from '../model/model.js';
 import type { SavingOptions } from '../model/saving.js';
@@ -20,8 +20,6 @@ export interface JoinOptions extends SavingOptions {
   /** The product tables, as `createModel` takes them. */
   model?: ModelOptions;
   drafts?: DraftStore;
-  /** Missing, no design can be saved: the server has no command that holds one yet. */
-  designStore?: DesignStore;
   designDrafts?: DesignDrafts;
 }
 
@@ -30,7 +28,7 @@ export interface Joined {
   history: History;
   /** The saving of the home; null until the adapter has read one. */
   session(): HomeSession | null;
-  designs: Designs | null;
+  designs: Designs;
   /** Writes the drafts now: the page may be put away. */
   flush(): Promise<void>;
   /** Keeps the drafts before it returns: the page is being closed. */
@@ -41,10 +39,12 @@ export interface Joined {
 
 /** One home: to open another, close this one first. */
 export function joinHome(options: JoinOptions): Joined {
-  const { connection, adapter, appVersion, drafts, designStore, designDrafts, now, later } = options;
+  const { connection, adapter, appVersion, drafts, designDrafts, now, later } = options;
+  const send: Send = message => connection.sendMessagePromise(message);
   const model = createModel(adapter.world(), options.model);
   const history = createHistory({ model, now });
-  const designs = designStore ? createDesigns({ model, store: designStore, drafts: designDrafts, now, later }) : null;
+  const store = serverDesigns(send, appVersion);
+  const designs = createDesigns({ model, store, drafts: designDrafts, now, later });
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
   let heard: number | null = null;
@@ -58,7 +58,7 @@ export function joinHome(options: JoinOptions): Joined {
       model,
       homeId: stored.home_id,
       stored: { document, revision: stored.revision },
-      send: message => connection.sendMessagePromise(message),
+      send,
       appVersion,
       drafts,
       now,
@@ -88,7 +88,7 @@ export function joinHome(options: JoinOptions): Joined {
   /** Saves that were cut off may have been stored. Nothing is sent again by itself. */
   const onReady = () => {
     void session?.check();
-    void designs?.check();
+    void designs.check();
   };
 
   const { home, problems, states, controls, registry, areas, equipment, images } = WORLD_KEYS;
@@ -107,17 +107,17 @@ export function joinHome(options: JoinOptions): Joined {
     session: () => session,
     designs,
     flush: async () => {
-      await Promise.all([session?.flush(), designs?.flush()]);
+      await Promise.all([session?.flush(), designs.flush()]);
     },
     leave: () => {
       session?.leave();
-      designs?.leave();
+      designs.leave();
     },
     close: () => {
       offs.forEach(off => off());
       connection.removeEventListener('ready', onReady);
       history.close();
-      designs?.close();
+      designs.close();
       session?.close();
     },
   };

@@ -1,5 +1,5 @@
 {
-  "about": "The template designs of an air conditioner and a TV, as the interface starts them (src/hm-ui startingDesign).",
+  "about": "The template designs of an air conditioner and a TV, as the interface starts them (startingDesign), and designs the server refuses for a control with the buttons power and mute.",
   "ac": {
     "controls": [
       {"id": "power", "fn": "power", "name": "", "icon": "power", "g": {"swipe": false, "sens": "m", "step": 1, "hold": "none", "holdCmd": "", "tap": "open"}, "panel": {"on": true, "form": "round", "o": "h", "size": "m", "style": ""}, "plan": {"on": true, "at": "w", "form": "round", "o": "h", "size": "m", "fine": false, "w": 100, "h": 40, "dx": -59, "dy": 0, "show": "icon", "vis": "always", "corners": "", "relief": "raised", "bg": "", "fg": "", "op": 100, "grow": true, "locked": false, "style": ""}, "look": {"show": "", "anim": "style"}, "disp": {"middle": "value", "state": "sent"}, "cmds": ["Power"], "grid": {"x": 0, "y": 0, "w": 1, "h": 1}},
@@ -42,5 +42,28 @@
     ],
     "canvas": {"cols": 4, "rows": 0, "gap": 8, "radius": 26, "style": "", "body": "", "accent": "#8E6FD8"},
     "tmpl": "tv"
+  },
+  "refused": {
+    "no pieces": {"canvas": {}, "tmpl": ""},
+    "pieces that are no list": {"controls": {}, "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "no canvas": {"controls": [], "tmpl": ""},
+    "no template": {"controls": [], "canvas": {}},
+    "a template that is no type": {"controls": [], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": "Not a type"},
+    "a piece that is no object": {"controls": ["power"], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece without an id": {"controls": [{"fn": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece's id in capitals": {"controls": [{"id": "Power", "fn": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece's id with a line": {"controls": [{"id": "power\n", "fn": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece's id too long": {"controls": [{"id": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp", "fn": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece's id that is a number": {"controls": [{"id": 1, "fn": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "one id twice": {"controls": [{"id": "power", "fn": "power"}, {"id": "power", "fn": "mute"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a piece without a function": {"controls": [{"id": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a function that is no name": {"controls": [{"id": "power", "fn": "a b"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a button of nobody": {"controls": [{"id": "power", "fn": "power", "buttons": ["power", "nobody"]}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a button by its name": {"controls": [{"id": "power", "fn": "power", "buttons": ["Power"]}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a button that is no text": {"controls": [{"id": "power", "fn": "power", "buttons": [null]}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a held button of nobody": {"controls": [{"id": "power", "fn": "power", "holdButton": "nobody"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "a step's button of nobody": {"controls": [{"id": "power", "fn": "power", "sequence": [{"button": "power"}, {"wait": 800}, {"button": "nobody"}]}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "buttons that are no list": {"controls": [{"id": "power", "fn": "power", "buttons": "power"}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""},
+    "steps that are no list": {"controls": [{"id": "power", "fn": "power", "sequence": {"button": "power"}}], "canvas": {"cols": 4, "rows": 0, "gap": 8}, "tmpl": ""}
   }
 }

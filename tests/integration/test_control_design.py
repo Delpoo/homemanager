@@ -1,6 +1,7 @@
 """Saving a control's design for the new interface (`remotes/control/design/save`, control_design.py).
 
-The designs are the interface's own templates (tests/fixtures/control-designs.json). The same rules for the three
+The designs are the interface's own templates and the ones to refuse are shared with the interface's stand-in server
+(tests/fixtures/control-designs.json, tests/browser/fixtures/control-design.js). The same rules for the three
 kinds of control: `rf:`, `ir:` and `hm:`. All names, codes and timings are synthetic, and only the fake emitters of
 tests/ha_fake exist.
 """
@@ -191,27 +192,7 @@ async def test_only_a_control_that_exists_takes_a_design(hass, hass_storage, peo
 
 
 BAD = {
-    "no pieces": {"canvas": {}, "tmpl": ""},
-    "pieces that are no list": _design(controls={}),
-    "no canvas": {"controls": [], "tmpl": ""},
-    "no template": {"controls": [], "canvas": {}},
-    "a template that is no type": _design(tmpl="Not a type"),
-    "a piece that is no object": _design("power"),
-    "a piece without an id": _design({"fn": "power"}),
-    "a piece's id in capitals": _design(_piece(id="Power")),
-    "a piece's id with a line": _design(_piece(id="power\n")),
-    "a piece's id too long": _design(_piece(id="p" * 65)),
-    "a piece's id that is a number": _design(_piece(id=1)),
-    "one id twice": _design(_piece(), _piece(fn="mute")),
-    "a piece without a function": _design({"id": "power"}),
-    "a function that is no name": _design(_piece(fn="a b")),
-    "a button of nobody": _design(_piece(buttons=["power", "nobody"])),
-    "a button by its name": _design(_piece(buttons=["Power"])),
-    "a button that is no text": _design(_piece(buttons=[None])),
-    "a held button of nobody": _design(_piece(holdButton="nobody")),
-    "a step's button of nobody": _design(_piece(sequence=[{"button": "power"}, {"wait": 800}, {"button": "nobody"}])),
-    "buttons that are no list": _design(_piece(buttons="power")),
-    "steps that are no list": _design(_piece(sequence={"button": "power"})),
+    **DESIGNS["refused"],
     "too many pieces": _design(*(_piece(id=f"p-{n}") for n in range(MAX_DESIGN_PIECES + 1))),
     "too large": _design(_piece(name="x" * MAX_DESIGN_BYTES)),
     "too deep": _design(_piece(look=json.loads("[" * 20 + "]" * 20))),

@@ -3,13 +3,14 @@
  * (`saving.ts`) and the control's `updated_at` as its revision. Every control is saved by itself, by its whole id:
  * `ir:lamp` and `rf:lamp` are two.
  *
- * The server's `layout` cannot hold a design whole, so no command of the server's is named here: a `DesignStore` is
- * what is missing. Pure TypeScript, no DOM and no Home Assistant.
+ * Pure TypeScript, no DOM and no Home Assistant: it gets a `DesignStore`, which `serverDesigns` makes over the server's
+ * commands (docs/remotes.md).
  */
 import { designChanges, designDocument, type DesignChange } from './design.js';
 import type { MockDesign, WorldControl, HmModel } from './model.js';
-import { clone, sameJson } from './json.js';
+import { clone, sameJson, type Json } from './json.js';
 import { createSaving, type Kept, type Saving, type SavingOptions } from './saving.js';
+import type { Send } from './session.js';
 
 /**
  * Where the designs are kept. Both commands fail as Home Assistant's connection does, with the server's codes:
@@ -19,15 +20,30 @@ export interface DesignStore {
   /** A control's design and `updated_at` now; `design` null while it has none of its own. */
   read(controlId: string): Promise<{ design: MockDesign | null; updatedAt: string | null }>;
   /**
-   * Saves a design over the control as it was at `expected.updatedAt` (`expected_updated_at`; null is a control from
-   * before revisions), or, with `expected` null, creates the control. Gives the new `updated_at`.
+   * Saves a design over the control as it was at `expected` (`expected_updated_at`; null is a control from before
+   * revisions). Gives the new `updated_at`. It never creates a control: a design has no signals to bring back.
    */
-  save(
-    controlId: string,
-    design: MockDesign,
-    expected: { updatedAt: string | null } | null,
-  ): Promise<{ updatedAt: string }>;
+  save(controlId: string, design: MockDesign, expected: string | null): Promise<string>;
 }
+
+/** The designs on HomeManager's server. */
+export const serverDesigns = (send: Send, appVersion: string): DesignStore => ({
+  read: async controlId => {
+    const message = { type: 'homemanager/remotes/control/get', control_id: controlId };
+    const { design, updated_at } = (await send(message)) as Json;
+    return { design: (design as MockDesign | null | undefined) ?? null, updatedAt: (updated_at as string) || null };
+  },
+  save: async (controlId, design, expected) => {
+    const answer = (await send({
+      type: 'homemanager/remotes/control/design/save',
+      control_id: controlId,
+      design,
+      expected_updated_at: expected,
+      app_version: appVersion,
+    })) as Json;
+    return answer?.updated_at as string;
+  },
+});
 
 /** What was not saved of a design, kept in this browser as the home's is (`DraftStore`), one per control. */
 export type KeptDesign = Kept<MockDesign, string | null>;
@@ -100,14 +116,17 @@ export function createDesigns({ model, store, drafts, now, later }: DesignsOptio
         show: design => model.replaceDesign(id, design),
         watch: fn => model.subscribe(`control:${id}`, fn),
         normal: design => designDocument(clone(design)),
-        // the full schema of a design is stage 5's: until then the store alone can refuse one
+        // the full schema of a design is stage 5's: until then the server alone can refuse one
         check: () => [],
         changes: designChanges,
         read: async () => {
           const got = await store.read(id);
           return { document: got.design ?? model.startingDesign(id), revision: got.updatedAt };
         },
-        store: async (design, over) => (await store.save(id, design, over && { updatedAt: over.revision }))?.updatedAt,
+        store: async (design, over) => {
+          if (!over) throw { code: 'control_not_found' };
+          return store.save(id, design, over.revision);
+        },
         isRevision: (value): value is string => typeof value === 'string',
         goneCodes: ['control_not_found', 'remote_not_found'],
         // `control_revision.py` gives each one later than the last, always written the same way

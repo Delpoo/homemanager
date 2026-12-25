@@ -801,13 +801,14 @@ the browser undoes an IndexedDB write that a closing page left halfway, so that 
 
 ### Saving a control's design
 
-`createDesigns({ model, store })` (`design-session.ts`) saves each control's design by itself, with the rules above and
+`createDesigns({ model, store, drafts })` (`design-session.ts`) saves each control's design by itself, with the rules above and
 the control's `updated_at` as its revision. It is created with the model, before anything is edited.
 
-**No server behind it yet:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one, until the server can
-hold a design ([What the server holds of a design](#what-the-server-holds-of-a-design)). No design is saved today.
+`store` is a `DesignStore` (`read`, `save`); `serverDesigns(send, appVersion)` makes it over the server's commands
+`homemanager/remotes/control/get` and `homemanager/remotes/control/design/save` ([remotes.md](remotes.md)). The server
+refuses a design with an id it cannot take, so the interface gives a new piece one that fits (`pieceId19`).
 
-**In the screens**, with a store: what is not saved of the home and of the designs is one list, «Guardar» saves each
+**In the screens:** what is not saved of the home and of the designs is one list, «Guardar» saves each
 design by itself and then the home, and «Descartar» leaves all that the list names. A save that does not finish stops
 there and says of which it was. Another version of a design is shown at once and clears the Editor's own undo. A symbol
 with two controls opens the design of the one that was chosen. A control that no symbol uses has no saving: the Editor
@@ -821,8 +822,8 @@ says that it is not stored.
   changes, saving asks. A control that only changed its name or its buttons is no conflict: the design goes over its new
   `updated_at`.
 - **A late list:** one read before a save and delivered after it has an older `updated_at` and changes nothing.
-- **Deleted elsewhere:** with changes here it is `deleted`, and only `keepMine()` creates the control again (its learned
-  signals do not come back); `discard()` lets it go. With none, it just leaves.
+- **Deleted elsewhere:** with changes here it is `deleted`: a design never creates a control, which would have no signals,
+  so nothing is sent and `discard()` lets it go. With none, it just leaves.
 - **A list that did not bring the design:** the first save looks at the server before it stores anything, so it never goes
   over a design nobody saw.
 - **Drafts:** one per control (`drafts`, a `DesignDrafts`; `browserDesignDrafts` in the panel), with the home's rules.
@@ -857,7 +858,7 @@ No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dr
 
 ## The pieces together
 
-`joinHome({ connection, adapter, appVersion, model, drafts, designStore, designDrafts })` (`src/hm-ui/host/join.ts`) puts one open home
+`joinHome({ connection, adapter, appVersion, model, drafts, designDrafts })` (`src/hm-ui/host/join.ts`) puts one open home
 together: it creates the model from what the adapter has read, the saving of the home and of the designs, and the undo.
 The rules stay in each piece; this one only says who tells whom.
 
@@ -886,7 +887,7 @@ What is wired today:
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
 | The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state reaches the model, but the plan shows it only when it is drawn again from the start |
 | Saving the home, its drafts | the same |
-| Saving a design, its drafts | only the tests give the panel a `designStore`: the server has no command that can hold one |
+| Saving a design, its drafts | the same |
 | Undo and redo | no: the screens keep their own |
 | `joinHome` | by `panel-class.ts`, the same |
 

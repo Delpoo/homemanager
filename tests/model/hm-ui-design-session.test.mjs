@@ -1,11 +1,11 @@
 // Saving a control's design (src/hm-ui/model/design-session.ts, docs/hm-ui-model.md «Saving a control's design»):
-// several devices over one stand-in server that keeps the rules of control_revision.py. No command of the real server
-// holds a design whole yet; nothing real is reached. Every name is invented.
+// several devices over one stand-in server that keeps the rules of control_revision.py; nothing real is reached. Every name is invented.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createModel } from '../../.work/hm-ui/model/model.js';
 import { createDesigns, designChanges } from '../../.work/hm-ui/model/test-entry.js';
+import { designRefusal } from '../browser/fixtures/control-design.js';
 
 const read = rel => JSON.parse(readFileSync(new URL(`../fixtures/${rel}`, import.meta.url), 'utf8'));
 const DEMO = read('world-demo.json');
@@ -54,17 +54,17 @@ class Server {
     },
     save: async (id, given, expected) => {
       await settled();
-      this.log.push(['save', id, copy(expected)]);
+      this.log.push(['save', id, expected]);
       const fate = this.next.shift();
       if (fate === 'cut') throw LOST;
       if (fate && fate !== 'lost') throw { code: fate, message: 'server:9.9.9' };
       const now = this.controls[id];
-      if (expected && !now) throw { code: 'revision_conflict', message: 'updated_at:null' };
-      if (now && (!expected || expected.updatedAt !== now.updatedAt))
+      if (!now) throw { code: 'revision_conflict', message: 'updated_at:null' };
+      if (expected !== now.updatedAt)
         throw { code: 'revision_conflict', message: `updated_at:${now.updatedAt ?? 'null'}` };
       this.change(id, { design: given });
       if (fate === 'lost') throw LOST;
-      return { updatedAt: this.controls[id].updatedAt };
+      return this.controls[id].updatedAt;
     },
   };
 }
@@ -99,6 +99,13 @@ function device(server, { bare = false, drafts } = {}) {
   };
 }
 
+test('the stand-in servers refuse the designs HomeManager’s refuses, and take the templates', () => {
+  // the same file is checked against control_design.py in tests/integration/test_control_design.py
+  const { refused, ac, tv } = read('control-designs.json');
+  for (const [what, given] of Object.entries(refused)) assert.ok(designRefusal(given, ['power', 'mute']), what);
+  for (const given of [ac, tv]) assert.equal(designRefusal(given, []), null);
+});
+
 test('looking at a design, opening a piece or undoing by hand is nothing to save, and nothing is sent', async () => {
   const server = new Server();
   const a = device(server);
@@ -125,7 +132,7 @@ test('a save sends the design whole with the `updated_at` it was read with, and 
     canvas: { ...d.canvas, gap: 0 },
   }));
   assert.equal(await a.of(LAMP).save(), true);
-  assert.deepEqual(server.saves, [['save', LAMP, { updatedAt: before }]]);
+  assert.deepEqual(server.saves, [['save', LAMP, before]]);
   const stored = design('a', 'b');
   stored.controls.push(piece('c', { g: { hold: 'open' }, look: { show: '' } }));
   stored.canvas.gap = 0;
@@ -333,7 +340,7 @@ test('a list of controls read before a save and delivered after it does not brin
   assert.deepEqual(a.designs.unsaved(), []);
 });
 
-test('a control deleted elsewhere is not brought back unless the owner says so', async () => {
+test('a control deleted elsewhere is not brought back by its design, whatever is chosen', async () => {
   const server = new Server();
   const [a, b] = [device(server), device(server)];
   a.add(LAMP, 'mine');
@@ -357,9 +364,11 @@ test('a control deleted elsewhere is not brought back unless the owner says so',
   await b.hear();
   assert.equal(b.of(LAMP), null);
   assert.deepEqual(b.designs.unsaved(), []);
-  assert.equal(await a.of(LAMP).keepMine(), true);
-  assert.deepEqual(server.saves.at(-1), ['save', LAMP, null], 'created');
-  assert.deepEqual(server.ids(LAMP), ['a', 'b', 'mine']);
+  const sent = server.saves.length;
+  assert.equal(await a.of(LAMP).keepMine(), false);
+  assert.equal(server.saves.length, sent, 'a design has no signals to bring back: nothing is sent');
+  assert.equal(a.of(LAMP).state().problem.kind, 'deleted');
+  assert.equal(server.controls[LAMP], undefined);
 });
 
 test('a control deleted elsewhere can be let go: its changes leave with it', async () => {
@@ -381,7 +390,7 @@ test('a control from before revisions has no `updated_at`: deleted elsewhere, it
   const [a, b] = [device(server), device(server)];
   a.add(LAMP, 'mine');
   assert.equal(await a.of(LAMP).save(), true);
-  assert.deepEqual(server.saves.at(-1)[2], { updatedAt: null });
+  assert.equal(server.saves.at(-1)[2], null);
   b.add(LAMP, 'late');
   delete server.controls[LAMP];
   assert.equal(await b.of(LAMP).save(), false);
