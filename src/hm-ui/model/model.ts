@@ -55,7 +55,16 @@ import {
 import { emitters, equipmentById, equipmentSpace, microphones, type Equipment } from './equipment.js';
 import { sameDesign } from './design.js';
 import { clone } from './json.js';
-import { entityDevice, liveValues, type LiveValues } from './live.js';
+import {
+  entityDevice,
+  isPower,
+  liveValues,
+  recorded,
+  recordedValue,
+  type LiveValues,
+  type RecordedField,
+  type RecordedSource,
+} from './live.js';
 
 export * from './ids.js';
 export * from './coords.js';
@@ -309,6 +318,10 @@ export interface HmModel {
    * (`switch.x`); null for no symbol, and for an entity Home Assistant does not have.
    */
   liveValues(id: string): LiveValues | null;
+  /** Where the past of one of those values is recorded; null when nothing records it. */
+  recorded(id: string, field: RecordedField): RecordedSource | null;
+  /** The same of an entity, or of one of its attributes; `power`: what is read is W. Null when nobody has it. */
+  recordedValue(entity: string, attribute: string): (RecordedSource & { power: boolean }) | null;
 
   // Panels (PANS23 and Paneles' list by kind)
   panelOf(symbolId: string): PanelView | null;
@@ -824,6 +837,14 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       notify(designKeys(to));
     },
 
+    recorded: (id, field) => {
+      const s = symbol(id);
+      return s ? recorded(s, ha.states, field) : null;
+    },
+    recordedValue: (entity, attribute) =>
+      Object.hasOwn(ha.states, entity)
+        ? { ...recordedValue(entity, attribute, ha.states), power: !attribute && isPower(ha.states[entity]) }
+        : null,
     liveValues: id => {
       const s = symbol(id) ?? (Object.hasOwn(ha.states, id) ? entityDevice(id) : null);
       return s ? liveValues(s, ha.states, assumed[id]) : null;

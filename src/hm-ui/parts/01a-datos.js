@@ -2330,18 +2330,6 @@ const REMOTE_KIND = {};
 
 const HOURS = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}h`);
 
-const DAYS7 = () => [
-  T('Lun', 'Mon'),
-  T('Mar', 'Tue'),
-  T('Mié', 'Wed'),
-  T('Jue', 'Thu'),
-  T('Vie', 'Fri'),
-  T('Sáb', 'Sat'),
-  T('Hoy', 'Today'),
-];
-
-const DAYS30 = Array.from({ length: 30 }, (_, i) => String(i + 1));
-
 const ROBOT_CTLS = {
   clean: newCtl('clean', { panel: { form: 'pill', size: 'm' } }),
   dock: newCtl('dock', { panel: { form: 'pill', size: 'm' } }),

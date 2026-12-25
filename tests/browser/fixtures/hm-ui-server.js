@@ -64,6 +64,14 @@ export class StandInServer {
     /** What a button does to an entity: `{ 'ir:air power': ['climate.air', { state: 'off' }] }`. */
     this.hears = {};
     this.watchers = [];
+    /** What the recorder kept: `{ entity: [[when, state, attributes?]] }`, and the hourly means `[[start, mean]]`. */
+    this.past = {};
+    this.means = {};
+    /** Whether Home Assistant has its recorder. */
+    this.recorder = true;
+    /** Every reading of it that was asked, and what the next ones do, as `fates`. */
+    this.reads = [];
+    this.readFates = [];
     /** What the next saves do: a code (refused), 'lost' (stored, its answer lost), 'cut' (the line falls first). */
     this.next = [];
   }
@@ -164,7 +172,33 @@ export class StandInServer {
     const was = this.ha.states[entity];
     const next = { state: state ?? was.state, attributes: { ...was.attributes, ...attributes } };
     this.ha = { ...this.ha, states: { ...this.ha.states, [entity]: next } };
+    this.past[entity]?.push([Date.now(), next.state, next.attributes]);
     this.watchers.forEach(fn => fn(this.ha.states));
+  }
+  /** `history/history_during_period`, as Home Assistant answers it: when in seconds, and first how it was at the start. */
+  history({ start_time, entity_ids, no_attributes }) {
+    const from = Date.parse(start_time);
+    this.reads.push(['history', ...entity_ids]);
+    const rows = id => {
+      const all = this.past[id] ?? [];
+      const before = all.filter(([at]) => at <= from).slice(-1);
+      return [...before, ...all.filter(([at]) => at > from)].map(([at, s, a = {}]) => ({
+        s,
+        a: no_attributes ? {} : a,
+        lu: Math.max(at, from) / 1000,
+      }));
+    };
+    return Object.fromEntries(entity_ids.map(id => [id, rows(id)]).filter(([, list]) => list.length));
+  }
+  /** `recorder/statistics_during_period`, by the hour. */
+  statistics({ start_time, end_time, statistic_ids }) {
+    const [from, to] = [Date.parse(start_time), Date.parse(end_time)];
+    this.reads.push(['statistics', ...statistic_ids]);
+    const rows = id =>
+      (this.means[id] ?? [])
+        .filter(([start]) => start >= from && start < to)
+        .map(([start, mean]) => ({ start, end: start + HOUR, mean }));
+    return Object.fromEntries(statistic_ids.map(id => [id, rows(id)]).filter(([, list]) => list.length));
   }
   /** What a device does when it obeys. */
   obey(entity, change) {
@@ -283,6 +317,17 @@ export class StandInServer {
         if (!this.states) throw refusal('not_loaded');
         return { home_id: this.homeId, deleted: false, symbols: copy(this.states) };
       },
+      'history/history_during_period': write(
+        m => {
+          if (!this.recorder) throw refusal('unknown_command');
+          return this.history(m);
+        },
+        () => this.readFates,
+      ),
+      'recorder/statistics_during_period': write(
+        m => this.statistics(m),
+        () => this.readFates,
+      ),
       'homemanager/image/get': ({ sha256 }) => {
         const [, format, content] = /^data:image\/([a-z]+)[^,]*,(.*)$/.exec(this.images[sha256]);
         return { format, content, sha256 };

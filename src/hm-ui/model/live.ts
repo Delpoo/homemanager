@@ -223,3 +223,70 @@ export function liveValues(
     moisture: read('moisture'),
   };
 }
+
+/** What a chart of Uso draws of a symbol. */
+export type RecordedField = 'on' | 'temp' | 'set' | 'humidity' | 'power';
+/** Where a value is recorded, and how what was recorded is read: as a number, W for a power, and 1 or 0 for on. */
+export interface RecordedSource {
+  entity: string;
+  attribute: string;
+  read(value: unknown): number | null;
+}
+
+/** An entity, or one of its attributes, as a panel's chart names it; a power in W (`unit` says which are). */
+export function recordedValue(
+  entity: string,
+  attribute: string,
+  states: Readonly<Record<string, HaState>>,
+): RecordedSource {
+  const unit = attribute || !Object.hasOwn(states, entity) ? undefined : states[entity].attributes?.unit_of_measurement;
+  const to = WATTS.get(unit) ?? 1;
+  return {
+    entity,
+    attribute,
+    read: v => {
+      const n = number(v);
+      return n === null ? null : n * to;
+    },
+  };
+}
+/** Whether an entity's state is a power, which `recordedValue` reads in W. */
+export const isPower = (s: HaState | undefined): boolean => WATTS.has(s?.attributes?.unit_of_measurement);
+
+/** Where the value `liveValues` gives comes from, for its past; null: nothing records it. */
+export function recorded(
+  symbol: Device,
+  states: Readonly<Record<string, HaState>>,
+  field: RecordedField,
+): RecordedSource | null {
+  const has = (entity: string) => (Object.hasOwn(states, entity) ? states[entity] : undefined);
+  const { entity, attribute, readingType, sensor, threshold } = symbol.stateSource;
+  if (field === 'on') {
+    if (readingType === 'measured' && sensor) {
+      const power = recordedValue(sensor, '', states);
+      const read = (v: unknown) => {
+        const w = power.read(v);
+        return w === null ? null : Number(w > threshold);
+      };
+      return { ...power, read };
+    }
+    // what it only assumes it is at was never known
+    if (readingType !== 'reported' || !entity || has(entity)?.attributes?.assumed_state === true) return null;
+    const read = (v: unknown) => {
+      const on = reportedOn(entity, v, !attribute);
+      return on === null ? null : Number(on);
+    };
+    return { entity, attribute, read };
+  }
+  const id = { temp: 'temperature', humidity: 'humidity', power: 'power', set: '' }[field];
+  const own = symbol.readings.filter(r => id && (r.id === id || new RegExp(`^${id}_\\d+$`).test(r.id)));
+  const now = (r: { entity: string; attribute: string }) => {
+    const s = has(r.entity);
+    return !s ? null : number(r.attribute ? s.attributes?.[r.attribute] : s.state);
+  };
+  const r = own.find(x => now(x) !== null) ?? own[0];
+  if (r) return recordedValue(r.entity, r.attribute, states);
+  const climate = symbol.entities.find(e => ['climate', 'humidifier'].includes(domain(e)));
+  const part = { temp: 'current_temperature', humidity: 'current_humidity', set: 'temperature', power: '' }[field];
+  return climate && part ? recordedValue(climate, part, states) : null;
+}

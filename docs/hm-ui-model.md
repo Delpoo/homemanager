@@ -686,8 +686,9 @@ else of a device (`liveOf(id)`), so its plan, its device screens, the Control ta
   leaves it as it was; with the answer lost it is «Not confirmed by the server», and the list says which once it is back.
   Nothing is sent again by itself. A panel with no home of the server (`saving` missing, as Home Assistant has it today)
   sends nothing.
-- **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
-  last clean) and the rooms a robot can clean.
+- **The past** (every chart, the day's use, a door's openings) is what Home Assistant recorded ([Records](#records)).
+- **Not read yet**, and shown as `—`: the last clean, the rooms a robot can clean, the day's activity and what each
+  device of a meter uses.
 - The types with no screen of their own (fan, purifier, plant, custom) list their entities and readings in Diagnostics,
   as every other type does.
 
@@ -696,6 +697,28 @@ TV, cover or robot that only Home Assistant drives has it too, as the mockup's l
 
 `liveValues('switch.x')` gives the same of one entity by itself, for what a panel names without a symbol (its switches,
 scenes and buttons); null when Home Assistant does not have it.
+
+## Records
+
+What Home Assistant recorded of a value, for the charts of Uso and Paneles (`records.ts`, `createRecords`;
+`Joined.records`). It only reads, and only what a chart on show asks for.
+
+- `of(entity, attribute, span)` gives its marks (`{ at, value }`: what it was from then until the next) and a `phase`:
+  `waiting` («…»), `known`, `none` («No data») or `failed` («Could not be read»; asked again a minute later at the
+  earliest, while the chart is there). `24h` and `7d` read `history/history_during_period`; `30d` of a sensor with
+  `state_class: measurement` reads its hourly means (`recorder/statistics_during_period`), and its states for the last
+  hours, since the recorder keeps the states for a few days only.
+- **From then on it follows the states** that Home Assistant reports. With the connection lost nobody knows: the line stops
+  there, and once it is back what was missed is read.
+- **Nothing is filled in.** Unavailable, unknown and what was not recorded are null, and the line has a gap there.
+  `stretches(span, now)` are the hours or the days of a chart, by this device's calendar, and `measure` the mean of each
+  over the time it was known. A total (kWh, the time on today, how many openings) is given only when the whole of it was
+  recorded, else `—`; a peak or a range is of what was seen.
+- **Where a value is recorded** (`recorded(id, field)`) is where [`liveValues`](#live-values) takes it from: the symbol's
+  reading, else its climate's attribute; `on` by its state source. What only sends, or assumes its state, has no past.
+- **In Paneles** a chart, the energy and the tiles read the entity or the attribute that the block names, or that reading
+  of the panel's symbol; `state` is its time on. Nothing moves by itself.
+- The pieces of a design with a chart (`sparkData`) draw an example in the Editor and the Ficha, and nothing in Uso.
 
 ## Orders
 
@@ -1042,6 +1065,10 @@ sends, each phase, each failure, and that nothing goes twice. `tests/hm-ui/uso-o
 panel, over the stand-in server and its invented devices, which obey, obey late or do not, and
 `tests/hm-ui/paneles-orders.browser.spec.mjs` the same from Paneles' «Use». `tests/hm-ui/ajustes-claims.browser.spec.mjs` checks that
 Ajustes tells nothing as done, running or in order without it.
+
+`tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
+the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the
+stand-in server's invented recorder.
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its
