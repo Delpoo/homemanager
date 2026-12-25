@@ -882,13 +882,28 @@ them. It is null without `orders`, since a new automation runs as soon as it is 
   for and never written twice, one save at a time.
 - **None is a document too** (`null`): creating goes over «there is none» and deleting leaves none, so both have the same
   conflicts. A deletion waits for the save like any other change.
-- **What is left blank** (a name, an entity, an action, a time) is `invalid` and is not sent. What Home Assistant does not
+- **What is left blank** (a name, an entity, a state, an action, a time) is `invalid` and is not sent. What Home Assistant does not
   take is `refused` with `invalid_automation`, and nothing is stored.
 - **Undo** (`undo`, `redo`, `can`) is one history for all of them, 60 steps, with quick edits as one. What was saved can be
   undone and is then something to save: undoing a creation takes it away, undoing a deletion puts back the very same
   configuration. Another version of an automation (`discard`, `takeTheirs`, another device's) clears its steps.
 - **What another device saves** shows by itself when that changes its state (its name, active or paused), when it is
   opened again and when the connection comes back.
+
+**What the editor can say** (`automation-draft.ts`). `toHa` writes the editor's «when, only if, do» for Home Assistant, and
+`draftOf` reads one that Home Assistant has, also in its older or shorter ways of writing the same (`platform`, `service`,
+`for: "00:05:00"`, one entity in a list). It gives a draft only when writing it back says the very same; anything else is
+null, and that automation is not edited here: a blueprint, a template, a device, event or zone trigger, several entities or
+areas at once, `from`, seconds, a brightness of 255, more data than the one value of the action, a step with a name of its
+own, `choose`, `wait_for_trigger` or any other kind of step. `configOf` keeps what the editor does not show (`description`,
+`mode`, `variables`), and gives the stored configuration itself when the draft says what it says, so going back by hand is
+no change.
+
+**What it offers** (`automation-catalog.ts`) is what Home Assistant has: its entities by their place, without the hidden
+ones and the settings of a device, each with its states, unit and limits; an action's value only where the device supports
+it; the remotes with a `button` entity, by the attributes HomeManager gives them; and whoever the home's alerts are sent
+to (`alerts.phones`). One that an automation names and Home Assistant no longer has shows its id. «HomeManager» is an alert
+in the Alerts block (`homemanager.raise_alert`), of 80 characters at most, in every home of this Home Assistant.
 
 **Limits.** Between the reading and the writing of one save there are some milliseconds in which another editor could
 save the same automation: if that one was first, it is lost without asking (if it was last, it is a conflict). What is
@@ -1194,7 +1209,8 @@ refused, lost, cancelled, sent, failed and reloaded. `tests/model/hm-ui-automati
 `tests/hm-ui/automations.browser.spec.mjs` do the same with the automations; what they take as Home Assistant's answers is
 asked of a real core in `tests/integration/test_automations.py`. Creating and editing them is in
 `tests/model/hm-ui-automation-edits.test.mjs`, over the API that `tests/integration/test_automation_config.py` asks of a
-real core.
+real core. `tests/model/hm-ui-automation-draft.test.mjs` reads and writes every kind of trigger, condition and action the
+editor has (`tests/fixtures/automation-drafts.json`), which that same core stores as they are.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the
