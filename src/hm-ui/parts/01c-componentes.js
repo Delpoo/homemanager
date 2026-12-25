@@ -286,6 +286,10 @@ const designs19 = () => (env.join && homeModel() && HM_JOINED.designs) || null;
 
 const alertSilencer = () => (env.join && homeModel() && HM_JOINED.silence) || null;
 
+const orders19 = () => (env.join && homeModel() && HM_JOINED.orders) || null;
+
+const orderOf = id => (orders19() ? orders19().of(id) : null);
+
 const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
 
 const designName19 = id => L19('Control · ', 'Remote · ') + homeModel().nameOf(id);
@@ -349,6 +353,12 @@ function designsReplaced(changed) {
   draw();
 }
 
+const cmdPart = c =>
+  String(c)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
 function fnCmd(fn) {
   const [f, part] = String(fn || '').split('.');
   const F = FN[f];
@@ -359,16 +369,7 @@ function fnCmd(fn) {
     const i = (F.opts || []).findIndex(o => (Array.isArray(o) ? o[0] : o.id) === part);
     return i < 0 ? '' : cmds[i] || '';
   }
-  if (F.k === 'pad')
-    return (
-      cmds.find(
-        c =>
-          c
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '_')
-            .replace(/^_+|_+$/g, '') === part,
-      ) || ''
-    );
+  if (F.k === 'pad') return cmds.find(c => cmdPart(c) === part) || '';
   const i = { up: 0, down: 1, on: 0, off: 1, start: 0, pause: 1 }[part];
   return i === undefined ? '' : cmds[i] || '';
 }
@@ -705,7 +706,21 @@ function Spark({ data, w, h, color, area = true, sw = 2 }) {
   return html`<svg width=${w} height=${h} viewBox=${`0 0 ${w} ${h}`} aria-hidden="true" style=${{ display: 'block' }}>${area && html`<path d=${d + ` L${w} ${h} L0 ${h} Z`} fill=${color} opacity=".18"></path>`}<path d=${d} fill="none" stroke=${color} strokeWidth=${sw} strokeLinejoin="round" strokeLinecap="round"></path></svg>`;
 }
 
-function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactive, ctx, live: liveIn }) {
+function Ctl({ c, v: vIn, onV: onVIn, place, onSend, fit, st = 'normal', acc: accIn, inactive, ctx, live: liveIn }) {
+  const [held, setHeld] = useState(undefined);
+  const sends = !onVIn,
+    v = sends && held !== undefined ? held : vIn;
+  const onV = onVIn || (u => setHeld(x => (typeof u === 'function' ? u(x === undefined ? vIn : x) : u)));
+  useEffect(() => {
+    if (held === undefined) return undefined;
+    const drop = () => setHeld(undefined);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    return () => {
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', drop);
+    };
+  }, [held]);
   const live = !!(liveIn || (ctx && ctx.live)),
     nd = live && v == null;
   const pickedAt = x => (live && x == null ? -1 : x || 0);
@@ -785,7 +800,10 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     ...vars,
     ...extra,
   });
-  const send = t => onSend && onSend(inactive && t !== '@open' && t !== '@power' ? '@inactive' : t);
+  const send = (t, how) => {
+    if (sends) setHeld(undefined);
+    if (onSend) onSend(inactive && !sends && t !== '@open' && t !== '@power' ? '@inactive' : t, how);
+  };
   const haSrc = String(c.src || '').startsWith('ha:');
   const cmd = i =>
     haSrc
@@ -806,18 +824,25 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     return Math.max(f.min, Math.min(f.max, y));
   };
   const I = (ic, s = 18, w = 2) => html`<${Ic} n=${ic} s=${isz(s)} w=${w} />`;
-  const bump = k => {
+  const bump = (k, hold) => {
     if (!k) return;
     if (isNum) {
       onV(x => clampV((x ?? f.def ?? f.min) + k * step));
       const by = c.sendBy || 'updown';
       send(
         by === 'advance' ? cmd(0) : by === 'level' ? fmtV(f, clampV((val ?? f.min) + k * step)) : cmd(k > 0 ? 0 : 1),
+        by === 'level' && !nd ? { to: clampV(val + k * step) } : { by: k, step, held: !!hold },
       );
     } else if (f.k === 'options') {
       const L = (c.opts || optsOf(f)).length;
       onV(x => ((((x || 0) + k) % L) + L) % L);
+      if (sends) sendOpt(pickedAt(val), (((pickedAt(val) + k) % L) + L) % L, L);
     }
+  };
+  const every = (go, ms) => {
+    let n = 0;
+    const t = setInterval(() => (sends && ++n > 40 ? clearInterval(t) : go()), ms);
+    return t;
   };
   const repeat = k => {
     if (c.g.hold !== 'repeat') {
@@ -825,7 +850,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       return null;
     }
     bump(k);
-    return setInterval(() => bump(k), 130);
+    return every(() => bump(k, true), 130);
   };
   const tapAct = () => {
     if (c.g.tap === 'power') send('@power');
@@ -867,27 +892,32 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   const sendOpt = (from, to, L) => {
     const cs = Array.from({ length: L }, (_, i) => cmd(i));
     if (!cs.every(x => x && x === cs[0])) {
-      send(cmd(to));
+      send(cmd(to), { to });
       return;
     }
     const k = (((to - from) % L) + L) % L;
-    if (k) send(cs[0] + (k > 1 ? ' ×' + k : ''));
+    if (k) send(cs[0] + (k > 1 ? ' ×' + k : ''), { to, times: k, blind: from < 0 });
   };
   const sendNum = (from, to) => {
     const by = c.sendBy || 'updown';
     if (by === 'level') {
-      send(fmtV(f, to));
+      send(fmtV(f, to), { to });
       return;
     }
     const k = Math.round((to - from) / step);
     if (!k) return;
+    const how = { to, by: k, step };
     if (by === 'advance') {
       const L = nSteps(f) || 1,
         kk = ((k % L) + L) % L;
-      send(cmd(0) + (kk > 1 ? ' ×' + kk : ''));
+      send(cmd(0) + (kk > 1 ? ' ×' + kk : ''), { ...how, times: kk });
       return;
     }
-    send(cmd(k > 0 ? 0 : 1) + (Math.abs(k) > 1 ? ' ×' + Math.abs(k) : ''));
+    send(cmd(k > 0 ? 0 : 1) + (Math.abs(k) > 1 ? ' ×' + Math.abs(k) : ''), how);
+  };
+  const setTo = x => {
+    onV(() => x);
+    if (sends) sendNum(val, x);
   };
   const ctxCtl = fn => ctx && ctx.controls && ctx.controls.find(x => x.fn === fn);
   const pwC = ctxCtl('power') || ctxCtl('clean');
@@ -1009,7 +1039,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     const icons = opts.every(o => o[1]) && lk.show !== 'text';
     return html`<div className=${root('bare segw multi')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)}>
       <div className="seg-track key" style=${{ borderRadius: R('pill'), padding: 4 * z }}>
-        <div className="seg-in" style=${{ gap: 4 * z }}>${opts.map((o, i) => html`<button key=${o[0]} type="button" className=${cx('seg-b', mask & (1 << i) && 'sel')} style=${{ borderRadius: R('pill'), fontSize: Math.max(10, 12 * Math.min(1.15, z)), gap: 4 * z }} onPointerDown=${e => e.stopPropagation()} onClick=${() => onV(() => mask ^ (1 << i))} title=${T(...o[2])} aria-pressed=${!!(mask & (1 << i))}>${icons ? I(o[1], 16) : html`<span className="seg-t">${T(...o[2])}</span>`}${mask & (1 << i) ? html`<i className="selck">${I('check', 9, 3)}</i>` : null}</button>`)}</div>
+        <div className="seg-in" style=${{ gap: 4 * z }}>${opts.map((o, i) => html`<button key=${o[0]} type="button" className=${cx('seg-b', mask & (1 << i) && 'sel')} style=${{ borderRadius: R('pill'), fontSize: Math.max(10, 12 * Math.min(1.15, z)), gap: 4 * z }} onPointerDown=${e => e.stopPropagation()} onClick=${() => (sends ? send('', { to: i }) : onV(() => mask ^ (1 << i)))} title=${T(...o[2])} aria-pressed=${!!(mask & (1 << i))}>${icons ? I(o[1], 16) : html`<span className="seg-t">${T(...o[2])}</span>`}${mask & (1 << i) ? html`<i className="selck">${I('check', 9, 3)}</i>` : null}</button>`)}</div>
       </div>
     </div>`;
   }
@@ -1177,7 +1207,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         el.removeEventListener('pointerup', end);
         el.removeEventListener('pointercancel', end);
         if (last === v0) return;
-        if (c.sendBy === 'level' || (ctx && ctx.via === 'ha')) send(fmtV(f, last));
+        if (c.sendBy === 'level' || (ctx && ctx.via === 'ha') || sends) send(fmtV(f, last), { to: last });
         else {
           const secs = (Math.abs(last - v0) / (f.max - f.min || 1)) * (c.travel ?? 18);
           send(
@@ -1254,7 +1284,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   }
   if (isNum && p.form === 'slider') {
     const pct = pctNow();
-    return html`<div className=${root('bare', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => onV(() => clampV(f.min + (V ? 1 - fr : fr) * (f.max - f.min))) })}>
+    return html`<div className=${root('bare', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => setTo(clampV(f.min + (V ? 1 - fr : fr) * (f.max - f.min))) })}>
       <i className="track" style=${V ? { left: '50%', top: 6, bottom: 6, width: 6, marginLeft: -3, background: f.grad || undefined } : { top: '50%', left: 6, right: 6, height: 6, marginTop: -3, background: f.grad || undefined }}></i>
       ${!f.grad && !nd && html`<i className="track on" style=${V ? { left: '50%', bottom: 6, width: 6, marginLeft: -3, height: `calc(${pct * 100}% - ${pct * 12}px)` } : { top: '50%', left: 6, height: 6, marginTop: -3, width: `calc(${pct * 100}% - ${pct * 12}px)` }}></i>`}
       ${!nd && html`<i className="thumb" style=${V ? { left: '50%', bottom: `calc(${pct * 100}% - ${pct * 12}px)`, transform: 'translate(-50%, 50%)', width: 20 * z, height: 20 * z } : { top: '50%', left: `calc(${pct * 100}% - ${pct * 12}px + 6px)`, transform: 'translate(-50%, -50%)', width: 20 * z, height: 20 * z }}></i>`}
@@ -1295,7 +1325,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   if (isNum && p.form === 'steps') {
     const k = nSteps(f),
       idx = nd ? -1 : Math.round((val - f.min) / f.step);
-    return html`<div className=${root('bare gap', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, gap: 4 * z, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => onV(() => clampV(f.min + Math.min(k - 1, Math.floor((V ? 1 - fr : fr) * k)) * f.step)) })}>
+    return html`<div className=${root('bare gap', V && 'v')} style=${{ width: W, height: H, opacity: (lk.op ?? 100) / 100, gap: 4 * z, ...vars }} title=${ctlName(c)} ...${g({ onStep: bump, onTap: fr => setTo(clampV(f.min + Math.min(k - 1, Math.floor((V ? 1 - fr : fr) * k)) * f.step)) })}>
       ${Array.from({ length: k }, (_, i) => html`<i key=${i} className=${cx('stp key', i <= idx && 'on')} style=${{ borderRadius: R(8 * z), fontSize: Math.max(10, 12 * z), alignSelf: 'stretch' }}>${fmtV(f, f.min + i * f.step)}</i>`)}
     </div>`;
   }
@@ -1335,6 +1365,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     const on = f.k === 'toggle' && !!val;
     const runSeq = () => {
       const sq = c.seq || [];
+      if (sends) return send('', { no: true });
       sq.forEach((s0, i) =>
         setTimeout(
           () =>
@@ -1354,26 +1385,26 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
     };
     const press = () => {
       if (c.fn === 'sendState') {
-        send(ssText24(c, ctx));
+        send(ssText24(c, ctx), { no: true });
         return;
       }
       if (c.fn === 'cleanRooms') {
-        send(crText24(c, ctx) || T('Elegí al menos un ambiente', 'Pick at least one room'));
+        send(crText24(c, ctx) || T('Elegí al menos un ambiente', 'Pick at least one room'), { no: true });
         return;
       }
       if (f.k === 'toggle') {
         onV(x => !x);
-        send(cmd(on ? (c.cmds?.[1] ? 1 : 0) : 0));
+        send(cmd(on ? (c.cmds?.[1] ? 1 : 0) : 0), nd ? {} : { to: !on });
       } else if (f.sub === 'seq') runSeq();
-      else send(cmd(0));
+      else send(cmd(0), {});
     };
     const hold = () =>
       c.g.hold === 'open'
         ? (send('@open'), null)
         : c.g.hold === 'repeat'
-          ? setInterval(() => send(cmd(0)), 300)
+          ? every(() => send(cmd(0), { held: true }), 300)
           : c.g.hold === 'other'
-            ? (send(c.g.holdCmd || '—'), null)
+            ? (send(c.g.holdCmd || '—', { only: true }), null)
             : null;
     const ic = on && (c.iconOn || f.icOn) ? c.iconOn || f.icOn : c.icon || f.ic;
     const symA = el =>
@@ -1421,7 +1452,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
       cur = nd ? ['', '', ['—', '—']] : opts[idx] || opts[0];
     const pick = i => {
       onV(() => i);
-      send(cmd(i));
+      send(cmd(i), { to: i });
     };
     const oLabel = (o, sz) =>
       f.sw
@@ -1594,7 +1625,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   }
 
   const key = (ic, i, style) =>
-    html`<button key=${i} type="button" className="padb key" ...${pfx} onClick=${() => send(cmd(i))} style=${{ borderRadius: R(undefined), ...style }}>${typeof ic === 'string' && ICONS[ic] ? I(ic, 18, 2.2) : html`<b style=${{ fontSize: 14 * z }}>${ic}</b>`}</button>`;
+    html`<button key=${i} type="button" className="padb key" ...${pfx} onClick=${() => send(cmd(i), { key: cmd(i) })} style=${{ borderRadius: R(undefined), ...style }}>${typeof ic === 'string' && ICONS[ic] ? I(ic, 18, 2.2) : html`<b style=${{ fontSize: 14 * z }}>${ic}</b>`}</button>`;
 
   const PS = Math.round(Math.min(W, H));
   const popSide = (() => {
@@ -1628,7 +1659,9 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
         });
         ctx.setVals(patch);
       }
-      send(T('Programa', 'Preset') + ' «' + (Array.isArray(pg.n) ? T(...pg.n) : pg.n) + '» · ' + presetSummary(pg));
+      send(T('Programa', 'Preset') + ' «' + (Array.isArray(pg.n) ? T(...pg.n) : pg.n) + '» · ' + presetSummary(pg), {
+        no: true,
+      });
     };
     if (!ps.length)
       return html`<div className=${root('bare emptyp')} style=${{ width: W, height: H, ...vars }}>${I('presetIc', 18)}<span>${T('Sin programas · se agregan en «Qué hace»', 'No presets · add them in «What it does»')}</span></div>`;
@@ -1669,7 +1702,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
           ? I(k.ic, sz, 2.2)
           : html`<b style=${{ fontSize: (String(k.ic || '').length > 2 ? 11 : 15) * Math.min(1.2, z) }}>${k.ic || '·'}</b>`;
     const keyB = (k, i, st0) =>
-      html`<button key=${i} type="button" className=${cx('padb key', isCol(k) && 'colk')} ...${pfx} onClick=${() => send(k.cmd || '—')} title=${k.lb || cmdLabel(k.cmd || '')} style=${{ borderRadius: R(undefined), ...(isCol(k) ? { '--k-bg': k.ic } : {}), ...st0 }}>${face(k)}</button>`;
+      html`<button key=${i} type="button" className=${cx('padb key', isCol(k) && 'colk')} ...${pfx} onClick=${() => send(k.cmd || '—', { key: k.cmd })} title=${k.lb || cmdLabel(k.cmd || '')} style=${{ borderRadius: R(undefined), ...(isCol(k) ? { '--k-bg': k.ic } : {}), ...st0 }}>${face(k)}</button>`;
     if (gf === 'pop')
       return html`<div className=${root('bare popw')} ref=${popRef} style=${{ width: W, height: H, ...vars }}>
       <button type="button" className=${cx('key popk', pop && 'on')} style=${{ width: PS, height: PS, borderRadius: R(999) }} onClick=${() => setPop(!pop)} title=${ctlName(c)} aria-expanded=${pop}>${c.fn === 'numpad' && (!c.icon || c.icon === f.ic) ? html`<b style=${{ fontSize: 14 * z, letterSpacing: '.04em' }}>123</b>` : I(c.icon || f.ic || 'dots', 20)}</button>
@@ -1695,7 +1728,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
             dy = ev.clientY - sy;
           const k =
             Math.hypot(dx, dy) < 14 ? ks[4] : Math.abs(dx) > Math.abs(dy) ? ks[dx > 0 ? 3 : 2] : ks[dy > 0 ? 1 : 0];
-          send((k && k.cmd) || '—');
+          send((k && k.cmd) || '—', { key: k && k.cmd });
         };
         window.addEventListener('pointerup', upF);
       };
@@ -1878,7 +1911,7 @@ function Ctl({ c, v, onV, place, onSend, fit, st = 'normal', acc: accIn, inactiv
   if (c.fn === 'colors') {
     const cols = ['#E5534B', '#3FA34D', '#E8B623', '#3D7BE0'];
     const sq = p.form === 'square';
-    return html`<div className=${root('bare', sq ? 'quad' : 'gap')} style=${{ width: W, height: H, gap: 4 * z, ...vars }}>${cols.map((col, i) => html`<button key=${i} type="button" className="padb key colk" ...${pfx} onClick=${() => send(cmd(i))} style=${{ borderRadius: R(undefined), flex: sq ? undefined : 1, alignSelf: 'stretch', '--k-bg': col, '--k-fg': '#FFFFFF' }} aria-label=${stepsOf('colors')[i]}></button>`)}</div>`;
+    return html`<div className=${root('bare', sq ? 'quad' : 'gap')} style=${{ width: W, height: H, gap: 4 * z, ...vars }}>${cols.map((col, i) => html`<button key=${i} type="button" className="padb key colk" ...${pfx} onClick=${() => send(cmd(i), { key: cmd(i) })} style=${{ borderRadius: R(undefined), flex: sq ? undefined : 1, alignSelf: 'stretch', '--k-bg': col, '--k-fg': '#FFFFFF' }} aria-label=${stepsOf('colors')[i]}></button>`)}</div>`;
   }
   if (c.fn === 'numpad') {
     return html`<div className=${root('bare numgrid')} style=${{ width: W, height: H, gap: 4 * z, ...vars }}>${['1', '2', '3', '4', '5', '6', '7', '8', '9', '-/--', '0', '↵'].map((d, i) => html`<button key=${i} type="button" className="padb key" ...${pfx} onClick=${() => send(d)} style=${{ borderRadius: R(undefined), fontSize: 15 * z }}><b>${d}</b></button>`)}</div>`;
@@ -2368,8 +2401,8 @@ function ControlBody({
   const edit = mode === 'edit';
 
   const [fb, setFb] = useState({});
-  const sent = (c, t) => {
-    if (onSend) onSend(c, t);
+  const sent = (c, t, how) => {
+    if (onSend) onSend(c, t, how);
     if (edit || s.live || !t || String(t)[0] === '@') return;
     const m = confirmOf(s, c, t),
       id = c.id,
@@ -2493,9 +2526,10 @@ function ControlBody({
       const w = c.grid.w * cell + (c.grid.w - 1) * cv.gap,
         h = c.grid.h * cell + (c.grid.h - 1) * cv.gap;
       return html`<div key=${c.id} className=${cx('cel', edit && 'edit', sel === c.id && 'chosen', edit && isNew === c.id && 'isnew', edit && clash(c.id) && 'clash', dim && dim(c) && 'dim', cur && cur(c) && 'cur')} style=${{ left: pad + at(c.grid.x), top: pad + at(c.grid.y), width: w, height: h }} onPointerDown=${edit ? e => drag(e, c, 'move') : undefined} title=${edit ? ctlName(c) : undefined}>
-        <div className=${cx('cel-in', edit && 'inert')}><${Ctl} c=${c} v=${s.ctlVal[c.id]} onV=${setVal(c.id)} place="panel" fit=${[w, h]} st=${pickStyle(c.panel.style, cv.style, s.symStyle)} acc=${cv.accent} inactive=${missOf(s, c).length > 0} ctx=${ctxV} onSend=${t => sent(c, t)} /></div>
+        <div className=${cx('cel-in', edit && 'inert')}><${Ctl} c=${c} v=${s.ctlVal[c.id]} onV=${s.sends ? undefined : setVal(c.id)} place="panel" fit=${[w, h]} st=${pickStyle(c.panel.style, cv.style, s.symStyle)} acc=${cv.accent} inactive=${missOf(s, c).length > 0} ctx=${ctxV} onSend=${(t, how) => sent(c, t, how)} /></div>
         ${helpOn && !edit && html`<i className="hnum">${order.findIndex(x => x.id === c.id) + 1}</i>`}
         ${fb[c.id] && html`<i className=${cx('fb', 'fb-' + fb[c.id].st)} title=${fbTip(fb[c.id])}><${Ic} n=${fbIc(fb[c.id])} s=${12} w=${2.6} />${fb[c.id].n ? html`<b>${fb[c.id].n}</b>` : null}</i>`}
+        ${s.order && s.order.from === c.id && html`<${OrderMark} o=${s.order} />`}
         ${edit && missOf(s, c).length > 0 && html`<i className="missb" title=${T('Sin botón aprendido: ', 'No learned button: ') + missOf(s, c).map(cmdLabel).join(', ')}>!</i>`}
         ${edit && sel === c.id && html`<i className="rsz" onPointerDown=${e => drag(e, c, 'size')} title=${T('Arrastrá para agrandar o achicar', 'Drag to resize')}><${Ic} n="resizeC" s=${12} w=${2.4} /></i>`}
         ${edit && sel === c.id && onPick && html`<span className="ctb" onPointerDown=${e => e.stopPropagation()}><button type="button" onClick=${() => onPick('dup', c)} title=${T('Duplicar', 'Duplicate')}><${Ic} n="copy" s=${14} /></button><button type="button" className=${c.plan.on ? 'on' : ''} onClick=${() => onPick('plan', c)} title=${c.plan.on ? T('Está en el plano', 'On the plan') : T('Ponerlo en el plano', 'Put it on the plan')}><${Ic} n="planIc" s=${14} /></button><button type="button" className="del" onClick=${() => onPick('del', c)} title=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${14} /></button></span>`}
@@ -2605,7 +2639,7 @@ function NowBody({ b, room, onOpen, toast }) {
   if (b.type === 'control') {
     const d = udev(b.dev || symbolOfType('ac'));
     if (!d) return null;
-    return html`<div className="nctl">${row(d.id, d.kind === 'robot' ? uState(liveOf(d.id).state) : liveText(d.id))}<button type="button" className="ib" title=${T('Prender / apagar', 'Turn on / off')} aria-label=${T('Prender / apagar', 'Turn on / off')} onClick=${() => say(notSent())}><${Ic} n="power" s=${17} /></button></div>`;
+    return html`<div className="nctl">${row(d.id, html`${orderOf(d.id) && html`<${OrderMark} o=${orderOf(d.id)} />`}${d.kind === 'robot' ? uState(liveOf(d.id).state) : liveText(d.id)}`)}<button type="button" className="ib" title=${T('Prender / apagar', 'Turn on / off')} aria-label=${T('Prender / apagar', 'Turn on / off')} onClick=${() => uSend(d.id, { fn: 'power', to: flipOf(liveOf(d.id)) }, say, flipSays(d.id))}><${Ic} n="power" s=${17} /></button></div>`;
   }
   return null;
 }

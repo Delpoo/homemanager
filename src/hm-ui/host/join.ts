@@ -7,6 +7,7 @@ import { errorOf, WORLD_KEYS, type HaConnection, type HmAdapter } from '../adapt
 import { createDesigns, serverDesigns, type DesignDrafts, type Designs } from '../model/design-session.js';
 import { createHistory, type History } from '../model/history.js';
 import { createModel, type HmModel, type ModelOptions } from '../model/model.js';
+import { createOrders, type Orders } from '../model/orders.js';
 import type { SavingOptions } from '../model/saving.js';
 import { createSession, type DraftStore, type HomeSession, type Send } from '../model/session.js';
 
@@ -21,6 +22,8 @@ export interface JoinOptions extends SavingOptions {
   model?: ModelOptions;
   drafts?: DraftStore;
   designDrafts?: DesignDrafts;
+  /** Whether what a person asks of a device is sent. It is its own yes: saving a home moves nothing. */
+  orders?: boolean;
 }
 
 export interface Joined {
@@ -35,6 +38,8 @@ export interface Joined {
    * alerts says that it is silenced, and when that ends. It never rejects.
    */
   silence(alertId: string): Promise<{ until: string } | { code: string }>;
+  /** What is asked of the devices and what became of it; null unless `JoinOptions.orders` says so. */
+  orders: Orders | null;
   /** Writes the drafts now: the page may be put away. */
   flush(): Promise<void>;
   /** Keeps the drafts before it returns: the page is being closed. */
@@ -51,6 +56,8 @@ export function joinHome(options: JoinOptions): Joined {
   const history = createHistory({ model, now });
   const store = serverDesigns(send, appVersion);
   const designs = createDesigns({ model, store, drafts: designDrafts, now, later });
+  let online = true;
+  const orders = options.orders ? createOrders({ model, send, online: () => online, later }) : null;
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
   let heard: number | null = null;
@@ -93,12 +100,20 @@ export function joinHome(options: JoinOptions): Joined {
   };
   /** Saves that were cut off may have been stored. Nothing is sent again by itself. */
   const onReady = () => {
+    online = true;
     void session?.check();
     void designs.check();
   };
 
+  const onLost = () => {
+    online = false;
+  };
+
   const { home, problems, states, controls, registry, areas, equipment, images, alerts, assumed } = WORLD_KEYS;
-  const takeWorld = () => model.replaceWorld(adapter.world());
+  const takeWorld = () => {
+    model.replaceWorld(adapter.world());
+    orders?.check();
+  };
   const offs = [
     ...[states, controls, registry, areas, equipment, images, alerts, assumed].map(key =>
       adapter.subscribe(key, takeWorld),
@@ -107,6 +122,7 @@ export function joinHome(options: JoinOptions): Joined {
     adapter.subscribe(problems, hearHome),
   ];
   connection.addEventListener('ready', onReady);
+  if (orders) connection.addEventListener('disconnected', onLost);
   hearHome();
 
   return {
@@ -114,6 +130,7 @@ export function joinHome(options: JoinOptions): Joined {
     history,
     session: () => session,
     designs,
+    orders,
     silence: async alert_id => {
       try {
         const message = { type: 'homemanager/alerts/silence', home_id: adapter.homeId(), alert_id };
@@ -133,6 +150,8 @@ export function joinHome(options: JoinOptions): Joined {
     close: () => {
       offs.forEach(off => off());
       connection.removeEventListener('ready', onReady);
+      if (orders) connection.removeEventListener('disconnected', onLost);
+      orders?.close();
       history.close();
       designs.close();
       session?.close();

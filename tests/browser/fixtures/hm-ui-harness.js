@@ -68,6 +68,9 @@ hm.openReal = async ({ world, version, config = { saving: true }, lang = 'en', u
     user: { id: user, is_admin: admin },
   };
   document.getElementById('slot').append(el);
+  hm.server.watchers.push(states => {
+    el.hass = { ...el.hass, states };
+  });
   (hm.devices ??= []).push({ connection, saves: () => connection.count('homemanager/app/home/save') });
   hm.panels.push(el);
   return hm.panels.length - 1;

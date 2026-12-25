@@ -169,13 +169,13 @@ const opened = [];
 afterEach(() => opened.splice(0).forEach(d => d.leave()));
 
 /** A device: everything a screen will use, joined. */
-async function device(server, { drafts, prepare = () => {} } = {}) {
+async function device(server, { drafts, prepare = () => {}, orders } = {}) {
   const connection = server.connect();
   prepare(connection);
   const adapter = createAdapter(connection, { states: { 'light.desk': { state: 'off', attributes: {} } } });
   await adapter.ready;
   await pass(TELL_MS);
-  const joined = joinHome({ connection, adapter, appVersion: VERSION, drafts });
+  const joined = joinHome({ connection, adapter, appVersion: VERSION, drafts, orders });
   const { model, history } = joined;
   const it = {
     ...joined,
@@ -590,6 +590,55 @@ test('closing stops every piece, with the adapter still running', async () => {
   assert.equal(a.history.can('plan').undo, false);
   assert.deepEqual(a.designs.unsaved(), []);
   assert.equal(await a.session.save(), false);
+});
+
+test('what is asked of a device goes once, with its own yes, and never again with the connection', async () => {
+  const server = new Server();
+  assert.equal((await device(server)).orders, null, 'saving a home moves nothing');
+  const calls = [];
+  let lose;
+  let listening = 0;
+  const prepare = connection => {
+    const real = connection.sendMessagePromise;
+    connection.sendMessagePromise = m => {
+      if (m.type !== 'call_service') return real(m);
+      calls.push(m);
+      return calls.length > 1 ? Promise.resolve({}) : new Promise((_, no) => (lose = no));
+    };
+    for (const [name, by] of [
+      ['addEventListener', 1],
+      ['removeEventListener', -1],
+    ]) {
+      const listen = connection[name];
+      connection[name] = (type, ...given) => ((listening += type === 'disconnected' ? by : 0), listen(type, ...given));
+    }
+  };
+  const a = await device(server, { prepare, orders: true });
+  const boiler = async state => {
+    a.adapter.setStates({ 'switch.boiler': { state, attributes: {} } });
+    await pass(TELL_MS);
+  };
+  await boiler('off');
+  const on = () => a.orders.send('boiler', { fn: 'power', to: true });
+  const now = () => a.orders.of('boiler')?.phase;
+  assert.equal(on(), null);
+  a.connection.drop();
+  lose(3);
+  await settle();
+  assert.deepEqual([now(), a.orders.of('boiler').code], ['failed', 'connection_lost']);
+  assert.equal(on(), 'offline');
+  a.connection.restore();
+  await told();
+  await pass(60_000);
+  assert.equal(calls.length, 1, 'neither the lost one nor the refused one goes when it is back');
+  assert.equal(on(), null);
+  await settle();
+  assert.equal(now(), 'received');
+  await boiler('on');
+  assert.deepEqual([now(), calls.length], ['confirmed', 2]);
+  const before = listening;
+  a.close();
+  assert.equal(listening, before - 1, 'closed, it does not follow the connection');
 });
 
 test('a control is saved by itself, with its own conflict, and the home and its twin know nothing of it', async () => {
