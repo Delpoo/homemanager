@@ -358,6 +358,37 @@ test('the alerts and what is assumed of a device that only sends reach the model
   assert.deepEqual([a.name('desk-light'), a.session.dirty(), a.saves()], ['Mine', true, 0]);
 });
 
+test('silencing an alert is the server’s to do: it answers until when, or why not, and nothing else changes', async () => {
+  const SILENCE = 'homemanager/alerts/silence';
+  const server = new Server();
+  const a = await device(server);
+  a.rename('desk-light', 'Mine');
+  const sent = () => a.connection.messages.filter(m => m.type === SILENCE);
+  const until = '2026-01-01T11:00:00+00:00';
+  a.connection.answers[SILENCE] = { silenced_until: until };
+  assert.deepEqual(await a.silence('rule:x'), { until });
+  assert.deepEqual(sent(), [{ type: SILENCE, home_id: DEMO.id, alert_id: 'rule:x' }]);
+  assert.deepEqual(a.model.alerts(), [], 'only the server’s list says which are silenced');
+
+  for (const bad of [null, {}, { silenced_until: null }, { silenced_until: 'later' }]) {
+    a.connection.answers[SILENCE] = bad;
+    assert.deepEqual(await a.silence('rule:x'), { code: 'invalid_answer' });
+  }
+  for (const code of ['unknown_alert', 'not_loaded']) {
+    a.connection.answers[SILENCE] = () => {
+      throw refusal(code);
+    };
+    assert.deepEqual(await a.silence('rule:x'), { code });
+  }
+  a.connection.answers[SILENCE] = () => a.connection.drop();
+  assert.deepEqual(await a.silence('rule:x'), { code: 'connection_lost' });
+  const asked = sent().length;
+  a.connection.restore();
+  await told();
+  assert.equal(sent().length, asked, 'nothing is sent again by itself');
+  assert.deepEqual([a.name('desk-light'), a.session.dirty(), a.saves()], ['Mine', true, 0]);
+});
+
 test('a save cut off by a lost connection: the edits stay, nothing is sent again by itself, and saving again works', async () => {
   const server = new Server();
   const a = await device(server);

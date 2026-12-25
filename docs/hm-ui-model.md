@@ -662,13 +662,19 @@ else of a device (`liveOf(id)`), so its plan, its device screens, the Control ta
   Only a light known to be on glows, only an open door has its halo and only a cleaning robot turns.
 - **Pieces and controls** (`ctlLive`): each function has its value (`LIVE_FN`), and `Ctl` with `live` draws a null one
   as `—`, with no fill, no thumb and nothing chosen.
-- **A tap sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
+- **A tap on a device sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
   is drawn. The same goes for a slider, which goes back to its value.
 - **The active alerts** (`alerts()`) are the server's list (`homemanager/alerts/subscribe`): Now, the count on top and its
   list, the count of each space, a door's screen and Paneles' own Now show them (`alertList`). Null, nobody can
   say (HomeManager is loading, reloading or refuses, or the connection is lost), is `—` in Now and in the count on top;
   an empty list is «Nothing to check», with no count. The assumed states go to `—` at the same moments. A silenced alert is still active: it
-  stays, marked. The interface works none out by itself, and it cannot silence one yet.
+  stays, marked. The interface works none out by itself.
+- **«Mute 1 h»** on a door's screen, one for each of its alerts, asks the server (`silence(alertId)` of `joinHome`,
+  `homemanager/alerts/silence`). Until it answers nothing is said to be muted and the button waits. The mark and its hour
+  are the ones of the server's list, which also says when the silence ends: this device's clock decides nothing. A refusal
+  leaves it as it was; with the answer lost it is «Not confirmed by the server», and the list says which once it is back.
+  Nothing is sent again by itself. A panel with no home of the server (`saving` missing, as Home Assistant has it today)
+  sends nothing.
 - **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
   last clean) and the rooms a robot can clean.
 - The types with no screen of their own (fan, purifier, plant, custom) list their entities and readings in Diagnostics,

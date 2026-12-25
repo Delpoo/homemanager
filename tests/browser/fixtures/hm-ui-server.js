@@ -9,6 +9,7 @@ const HOME = 'homemanager/app/home/';
 const CONTROL = 'homemanager/remotes/control/';
 const ALERTS = 'homemanager/alerts/subscribe';
 const STATES = 'homemanager/state/subscribe';
+const HOUR = 3600000;
 const copy = v => JSON.parse(JSON.stringify(v));
 /** The document as the server stores it. */
 const stored = document => normalizeHome(withDefaults(copy(document)));
@@ -44,6 +45,8 @@ export class StandInServer {
     this.clock = 0;
     /** What `alerts/subscribe` and `state/subscribe` give (alerts.py, state_source.py): null, the command is refused. */
     this.alerts = [];
+    /** Until when each alert is silenced, by its id. */
+    this.silenced = {};
     this.states = Object.fromEntries(
       world.home.symbols.map(s => [s.id, { state: null, reading_type: s.stateSource.readingType, since: null }]),
     );
@@ -122,7 +125,23 @@ export class StandInServer {
     for (const c of this.connections) c.emit(ALERTS, this.alertsNow());
   }
   alertsNow() {
-    return { home_id: this.homeId, deleted: false, alerts: copy(this.alerts) };
+    const alerts = this.alerts.map(a => ({ ...a, silenced_until: this.silenced[a.id] ?? a.silenced_until }));
+    return { home_id: this.homeId, deleted: false, alerts: copy(alerts) };
+  }
+  /** As alerts.py: an hour from now by this clock; everyone hears the new list first, and again when the hour ends. */
+  silence({ home_id, alert_id }) {
+    if (!this.homes[home_id]) throw refusal('home_not_found');
+    if (!this.alerts.some(a => a.id === alert_id)) throw refusal('unknown_alert');
+    const tellAll = () => this.connections.forEach(c => c.emit(ALERTS, this.alertsNow()));
+    const until = new Date(Date.now() + HOUR).toISOString();
+    this.silenced[alert_id] = until;
+    setTimeout(() => {
+      if (this.silenced[alert_id] !== until) return;
+      delete this.silenced[alert_id];
+      tellAll();
+    }, HOUR);
+    tellAll();
+    return { silenced_until: until };
   }
   /** What the server assumes of a symbol that only sends once something was sent: one event, with that symbol alone. */
   assume(symbol, state, since = '2026-01-01T10:00:00+00:00') {
@@ -183,6 +202,7 @@ export class StandInServer {
         if (!this.alerts) throw refusal('not_loaded');
         return this.alertsNow();
       },
+      'homemanager/alerts/silence': write(m => this.silence(m)),
       [STATES]: () => {
         if (!this.states) throw refusal('not_loaded');
         return { home_id: this.homeId, deleted: false, symbols: copy(this.states) };

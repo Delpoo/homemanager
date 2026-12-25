@@ -508,8 +508,8 @@ async def test_a_silence_asked_from_the_app_outlives_a_reload_and_ends_by_itself
 
     # HomeManager is reloaded with the app open: it says so, and nothing is known until it is asked again.
     assert await hass.config_entries.async_unload(setup_integration.entry_id)
-    assert (await client.receive_json())["event"] == {"home_id": "flat", "closed": True}
-    assert (await ask("subscribe"))["error"]["code"] == "not_loaded"
+    assert (await ask("subscribe")).get("event") == {"home_id": "flat", "closed": True}, "said before anything else"
+    assert (await client.receive_json())["error"]["code"] == "not_loaded"
     assert (await ask("silence", alert_id="rule:open"))["error"]["code"] == "not_loaded"
     assert await hass.config_entries.async_setup(setup_integration.entry_id)
     await hass.async_block_till_done(wait_background_tasks=True)

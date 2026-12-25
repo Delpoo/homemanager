@@ -284,6 +284,8 @@ const homeSession = () => {
 
 const designs19 = () => (env.join && homeModel() && HM_JOINED.designs) || null;
 
+const alertSilencer = () => (env.join && homeModel() && HM_JOINED.silence) || null;
+
 const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
 
 const designName19 = id => L19('Control · ', 'Remote · ') + homeModel().nameOf(id);

@@ -403,24 +403,47 @@ function ClimateScreen({ st }) {
   </div>`;
 }
 
+function MuteBtn({ alert, toast }) {
+  const [busy, setBusy] = useState(false);
+  const until = at => T('Silenciada hasta', 'Muted until') + ' ' + uWhen(at);
+  if (alert.silenced)
+    return html`<button type="button" className="btn" disabled=${true} title=${until(alert.silenced)} aria-label=${until(alert.silenced)}><${Ic} n="volumeOff" s=${16} />${T('Hasta', 'Until') + ' ' + uWhen(alert.silenced)}</button>`;
+  const mute = async () => {
+    const silence = alertSilencer();
+    if (!silence) return toast(notSent());
+    setBusy(true);
+    const got = await silence(alert.key);
+    setBusy(false);
+    toast(
+      got.until
+        ? until(got.until)
+        : got.code === 'unknown_alert'
+          ? T('Esa alerta ya terminó', 'That alert is over')
+          : got.code === 'connection_lost' || got.code === 'invalid_answer'
+            ? T('Sin confirmación del servidor', 'Not confirmed by the server')
+            : T('No se pudo silenciar', 'Could not mute it'),
+    );
+  };
+  return html`<button type="button" className="btn" disabled=${busy} aria-busy=${busy} onClick=${mute}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button>`;
+}
+
 function DoorScreen({ id, st, toast }) {
   const opens = W('DoorScreen.opens', []),
-    alert = (alertList() || []).find(a => a.id === id);
+    alerts = (alertList() || []).filter(a => a.id === id);
   const d0 = new Date(),
     nowAt = ((d0.getHours() + d0.getMinutes() / 60) / 24) * 100;
   return html`<div className="dev">
     <div className=${cx('hero', st.on && 'alert')}><div className="col"><span className="sub">${(homeModel().symbol(id) || {}).name || ''}</span><b className="big" title=${assumedTip(st)}>${liveText(id)}</b><span className="sub">${W('DoorScreen.since', '')}</span></div>${st.on && html`<span className="halo-mini"></span>`}</div>
-    ${
-      alert &&
-      html`<div className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
+    ${alerts.map(
+      alert => html`<div key=${alert.key} className="card pad col" style=${{ gap: 8, borderColor: '#F0C98A', background: '#FFF7EA' }}>
       <span className="row" style=${{ gap: 8, alignItems: 'center' }}><${Ic} n="warn" s=${18} c="#D98B1F" w=${2} /><b style=${{ fontWeight: 500 }} title=${uWhen(alert.since)}>${alert.what}</b><span className="chip-live" style=${{ background: SEVC[alert.sev] }}>${T(...SEVN[alert.sev])}</span></span>
-      <div className="row" style=${{ gap: 6 }}><button type="button" className="btn" onClick=${() => toast(notSent())}><${Ic} n="bell" s=${16} />${T('Silenciar 1 h', 'Mute 1 h')}</button><button type="button" className="btn" onClick=${() => {
+      <div className="row" style=${{ gap: 6 }}><${MuteBtn} alert=${alert} toast=${toast} /><button type="button" className="btn" onClick=${() => {
         showSymbol(id);
         storeSet({ open: { rules: true }, flash: 'mod-rules' });
         go('ficha');
       }}><${Ic} n="pencil" s=${16} />${T('Editar alerta', 'Edit alert')}</button></div>
-    </div>`
-    }
+    </div>`,
+    )}
     <div className="sec"><span>${W('DoorScreen.opensToday', '')}</span></div>
     <div className="timeline">${opens.map(([a, b], i) => html`<i key=${i} style=${{ left: `${(a / 24) * 100}%`, width: `${Math.max(0.6, ((b - a) / 24) * 100)}%` }} title=${`${Math.floor(a)}:${String(Math.round((a % 1) * 60)).padStart(2, '0')}`}></i>`)}<b style=${{ left: `${nowAt}%` }}></b></div>
     <div className="row sub" style=${{ justifyContent: 'space-between', fontSize: 11 }}><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>24h</span></div>

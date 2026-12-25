@@ -333,7 +333,7 @@ async def test_a_reload_says_it_is_over_and_keeps_what_was_assumed(hass, sources
     assert first["symbols"] == {"lamp": {"state": "on", "reading_type": "sendOnly", "since": since}}
 
     assert await hass.config_entries.async_unload(setup_integration.entry_id)
-    assert (await client.receive_json())["event"] == {"home_id": "flat", "closed": True}
+    assert (await client.receive_json(timeout=5))["event"] == {"home_id": "flat", "closed": True}
     assert (await subscribe())["error"]["code"] == "not_loaded"
 
     assert await hass.config_entries.async_setup(setup_integration.entry_id)

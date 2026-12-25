@@ -345,11 +345,7 @@ test('Now, the count on top, the spaces and the door have the server’s alerts,
   const warning = body.locator('.card', { hasText: 'Back door left open' });
   await expect(warning.locator('.chip-live')).toHaveText('Critical');
 
-  // it cannot be muted from here yet: it says so, and stays
   const before = await sent(page);
-  await warning.getByRole('button', { name: 'Mute 1 h' }).click();
-  await expect(root.locator('.u2 .toast')).toHaveText('Nothing is sent yet');
-  await expect(warning).toBeVisible();
   // its rules are in the device's sheet: looking at them changes nothing
   await warning.getByRole('button', { name: 'Edit alert' }).click();
   await expect.poll(() => page.evaluate(() => window.hm.api().screen())).toBe('ficha');
@@ -465,6 +461,102 @@ test('while HomeManager reloads, or the connection is lost, no alert nor assumed
   await expect(pill).toHaveText('2');
   await root.getByRole('button', { name: 'Back to Now' }).click();
   await expect(alerts.locator('.nrow')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('«Mute 1 h» shows what the server answers: nothing before it, and until the hour it gave is over', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
+  const { root, errors } = await open(page);
+  const SILENCE = 'homemanager/alerts/silence';
+  const door = { id: 'rule:door-open', name: 'Back door left open', severity: 'crit', symbol: 'back-door' };
+  const low = { id: 'battery:door', kind: 'battery', name: 'Back door', symbol: 'back-door' };
+  await server(page, 'setAlerts', [door, low]);
+  const body = await openDevice(root, 'Back door');
+  const cardOf = what => body.locator('.card', { hasText: what });
+  const warning = cardOf('Back door left open');
+  const mute = warning.getByRole('button', { name: 'Mute 1 h' });
+  const muted = warning.getByRole('button', { name: /^Muted until / });
+  const toast = root.locator('.u2 .toast');
+  const asked = () => page.evaluate(t => window.hm.devices[0].connection.messages.filter(m => m.type === t), SILENCE);
+  /** Until when the server has it silenced, as the interface writes it. */
+  const until = () =>
+    page.evaluate(() =>
+      new Date(window.hm.server.silenced['rule:door-open']).toLocaleString('en', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
+
+  // no answer yet: it is not muted, and a second tap does not ask again
+  await page.evaluate(t => (window.hm.release = window.hm.devices[0].connection.hold(t)), SILENCE);
+  await mute.click();
+  await expect(mute).toBeDisabled();
+  await expect(toast).toHaveCount(0);
+  await expect(muted).toHaveCount(0);
+  await page.evaluate(() => window.hm.release());
+  await expect(muted).toBeDisabled();
+  const at = await until();
+  await expect(muted).toHaveText(`Until ${at}`);
+  await expect(toast).toHaveText(`Muted until ${at}`);
+  expect(await asked()).toEqual([{ type: SILENCE, home_id: world.home.id, alert_id: door.id }]);
+  // it is still active, and the device's other alert is not muted
+  await expect(root.locator('#top-alerts')).toHaveText('2');
+  await expect(cardOf('Low battery').getByRole('button', { name: 'Mute 1 h' })).toBeEnabled();
+
+  // HomeManager reloaded: the silence is the server's, so it is there again
+  await server(page, 'unload');
+  await expect(warning).toHaveCount(0);
+  await server(page, 'load');
+  await page.clock.fastForward(2500);
+  await expect(muted).toHaveText(`Until ${at}`);
+
+  // a minute before the hour is over, and after it
+  await page.clock.fastForward('58:00');
+  await expect(muted).toHaveCount(1);
+  await page.clock.fastForward('02:00');
+  await expect(mute).toBeEnabled();
+  await expect(muted).toHaveCount(0);
+  expect((await asked()).length).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('an alert that could not be muted says so and stays as it was; with the answer lost, the server’s list decides', async ({
+  page,
+}) => {
+  const { root, errors } = await open(page, { lang: 'es' });
+  const door = { id: 'rule:door-open', name: 'Puerta abierta', severity: 'crit', symbol: 'back-door' };
+  await server(page, 'setAlerts', [door]);
+  const body = await openDevice(root, 'Back door');
+  const mute = body.getByRole('button', { name: 'Silenciar 1 h' });
+  const muted = body.getByRole('button', { name: /^Silenciada hasta / });
+  const toast = root.locator('.u2 .toast');
+  const next = fate => page.evaluate(f => void window.hm.server.next.push(f), fate);
+  const restore = () => page.evaluate(() => window.hm.devices[0].connection.restore());
+  for (const [fate, says] of [
+    ['not_loaded', 'No se pudo silenciar'],
+    ['unknown_alert', 'Esa alerta ya terminó'],
+  ]) {
+    await next(fate);
+    await mute.click();
+    await expect(toast).toHaveText(says);
+    await expect(mute).toBeEnabled();
+  }
+  // the line falls before the server hears it, and then after
+  await next('cut');
+  await mute.click();
+  await expect(toast).toHaveText('Sin confirmación del servidor');
+  await expect(root.locator('#top-alerts')).toHaveText('—');
+  await restore();
+  await expect(mute).toBeEnabled();
+  await next('lost');
+  await mute.click();
+  await expect(toast).toHaveText('Sin confirmación del servidor');
+  await expect(mute).toHaveCount(0);
+  await expect(muted).toHaveCount(0);
+  await restore();
+  await expect(muted).toHaveText(/^Hasta \d/);
   expect(errors).toEqual([]);
 });
 
