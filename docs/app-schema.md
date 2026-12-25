@@ -693,7 +693,8 @@ part role, which has no `button.*` entity, is pressed too. A control may serve s
 there are several homes, so the request names the symbol: with `when`, when the timer fires the
 server reads that symbol's state with `state_source.py` (off and on as it computes them for the
 symbol's state source, PLAN l.615) and presses only if the device is off (`'off'`) or on (`'on'`).
-If the home or the symbol no longer exists then, it presses nothing.
+If the home or the symbol no longer exists then, it presses nothing. `timers/subscribe` tells what came of each one
+([hm-ui-model.md](hm-ui-model.md#timers)).
 
 **What `full` draws.** A control block in `full` draws the symbol's whole (main) control, and
 `keys` adds extra buttons under it; `null` = none (`ids = b.keys || (mode === 'keys' ?

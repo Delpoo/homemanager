@@ -11,6 +11,14 @@ who started it, so Home Assistant checks their rights. It is either
   `remotes/press` does, so an RF button with a part role (no `button.*` entity) is pressed too. With
   `when` (`off` or `on`) it is pressed only if the symbol's state (state_source.py) is that when the timer
   fires; an unknown state presses nothing. If the home or the symbol is gone by then, nothing is pressed.
+
+Websocket (readers, as the homes): `homemanager/timers/start` answers the timer once it is saved and
+`timers/cancel` once it will not run. `timers/subscribe` pushes `{timers}`, the whole list, on each change, and with it
+`ended`, `{id, result, code}`, when it is about one that is over: `running` (its moment came), then what came of it:
+`sent` (Home Assistant ran the action, or the button's signal went out: not that the device did it), `skipped`
+(`code`: `gone`, `other_state` or `unknown_state`) or `failed` (the error's code); `cancelled`; or `late` (it was too
+late after a restart). `{closed: true}` comes last of all when HomeManager is unloaded: nothing more comes, and the
+client subscribes again.
 """
 from __future__ import annotations
 
@@ -28,7 +36,7 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.components.websocket_api import messages
 from homeassistant.core import Context, HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceNotFound, Unauthorized
 from homeassistant.helpers.event import async_track_point_in_utc_time
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
@@ -110,6 +118,17 @@ def _public(item: dict[str, Any]) -> dict[str, Any]:
     return {key: item[key] for key in (BUTTON_KEYS if "control" in item else SERVICE_KEYS)}
 
 
+def _code(error: Exception) -> str:
+    """The code of what a due timer ran into, as the websocket API gives it for the same action asked by hand."""
+    if isinstance(error, ModelError):
+        return error.code
+    if isinstance(error, Unauthorized):
+        return "unauthorized"
+    if isinstance(error, ServiceNotFound):
+        return "not_found"
+    return "home_assistant_error" if isinstance(error, HomeAssistantError) else "unknown_error"
+
+
 def _label(item: dict[str, Any]) -> str:
     return f"{item['control']} {item['button']}" if "control" in item else item["entity_id"]
 
@@ -133,7 +152,7 @@ class Timers:
         self.store = _IrStore(hass, 1, "homemanager.timers", private=True, atomic_writes=True)
         self.items: dict[str, dict[str, Any]] = {}
         self.cancels: dict[str, Callable[[], None]] = {}
-        self.listeners: set[Callable[[], None]] = set()
+        self.listeners: set[Callable[[dict[str, Any]], None]] = set()
         self.lock = asyncio.Lock()
         self.writable = True
         self.unstarted: Callable[[], None] | None = None
@@ -164,7 +183,7 @@ class Timers:
                 self.hass.async_create_task(self._async_due(ident, now))
             else:
                 _LOGGER.info("HomeManager timer for %s was too late after a restart and was dropped", _label(item))
-                await self._async_forget(ident)
+                await self._async_forget(ident, "late")
 
     async def async_close(self) -> None:
         if self.unstarted:
@@ -173,6 +192,7 @@ class Timers:
         for cancel in self.cancels.values():
             cancel()
         self.cancels.clear()
+        self._tell({"closed": True})
         self.listeners.clear()
         async with self.lock:
             self.writable = False
@@ -181,13 +201,18 @@ class Timers:
         return [_public(item) for item in sorted(self.items.values(), key=lambda item: item["end"])]
 
     @callback
-    def async_subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
+    def async_subscribe(self, listener: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+        """The listener gets each event of `timers/subscribe`."""
         self.listeners.add(listener)
         return lambda: self.listeners.discard(listener)
 
-    def _changed(self) -> None:
+    def _tell(self, event: dict[str, Any]) -> None:
         for listener in list(self.listeners):
-            listener()
+            listener(event)
+
+    def _changed(self, ident: str = "", result: str = "", code: str = "") -> None:
+        ended = {"ended": {"id": ident, "result": result, "code": code}} if result else {}
+        self._tell({"timers": self.public(), **ended})
 
     async def _save(self, items: dict[str, dict[str, Any]]) -> None:
         if not self.writable or self.hass.is_stopping:
@@ -245,9 +270,9 @@ class Timers:
             raise ModelError("unknown_timer", "that timer is no longer running")
         if cancel := self.cancels.pop(ident, None):
             cancel()
-        await self._async_forget(ident)
+        await self._async_forget(ident, "cancelled")
 
-    async def _async_forget(self, ident: str) -> None:
+    async def _async_forget(self, ident: str, result: str) -> None:
         async with self.lock:
             items = {key: value for key, value in self.items.items() if key != ident}
             try:
@@ -255,17 +280,20 @@ class Timers:
             except (ModelError, HomeAssistantError, OSError):
                 # It is gone for this run even if the file could not be written.
                 self.items = items
-        self._changed()
+        self._changed(ident, result)
 
     async def _async_due(self, ident: str, _now: datetime) -> None:
         self.cancels.pop(ident, None)
         item = self.items.get(ident)
         if item is None:
             return
-        await self._async_forget(ident)
-        if "control" in item:
-            await self._async_press(item)
-            return
+        # Before anything is waited for: from here on it runs, so it can no longer be answered that it was cancelled.
+        self.items = {key: value for key, value in self.items.items() if key != ident}
+        await self._async_forget(ident, "running")
+        result, code = await (self._async_press(item) if "control" in item else self._async_call(item))
+        self._changed(ident, result, code)
+
+    async def _async_call(self, item: dict[str, Any]) -> tuple[str, str]:
         domain = item["entity_id"].split(".")[0]
         try:
             await self.hass.services.async_call(
@@ -274,18 +302,20 @@ class Timers:
             )
         except Exception as error:  # noqa: BLE001 - a timer must never stop the others
             _LOGGER.warning("HomeManager timer could not run %s.%s on %s: %s", domain, item["service"], item["entity_id"], error)
+            return "failed", _code(error)
+        return "sent", ""
 
-    async def _async_press(self, item: dict[str, Any]) -> None:
+    async def _async_press(self, item: dict[str, Any]) -> tuple[str, str]:
         """Presses the button, unless its symbol is gone or (with `when`) not off or on as it asks."""
         if self._symbol(item["home"], item["symbol"]) is None:
             _LOGGER.info("HomeManager timer pressed nothing: its home or symbol no longer exists")
-            return
+            return "skipped", "gone"
         if item["when"] is not None:
             sources = self.hass.data.get(_DATA_STATE_SOURCE)
             state = sources.state(item["home"], item["symbol"]) if sources is not None else None
             if state != item["when"]:
                 _LOGGER.debug("HomeManager timer pressed nothing: the device is %s, not %s", state or "unknown", item["when"])
-                return
+                return "skipped", "other_state" if state else "unknown_state"
         controls = self.hass.data.get(_DATA_CONTROLS)
         try:
             if controls is None:
@@ -293,6 +323,8 @@ class Timers:
             await controls.async_press(item["control"], item["button"], Context(user_id=item["user_id"]))
         except Exception as error:  # noqa: BLE001 - a timer must never stop the others
             _LOGGER.warning("HomeManager timer could not press %s: %s", _label(item), error)
+            return "failed", _code(error)
+        return "sent", ""
 
 
 def _timers(hass: HomeAssistant, connection: websocket_api.ActiveConnection) -> Timers:
@@ -316,7 +348,7 @@ def async_register(hass: HomeAssistant) -> None:
 @websocket_api.websocket_command({vol.Required("type"): "homemanager/timers/subscribe"})
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Sends the running timers now and again each time one starts, ends or is cancelled."""
+    """Sends the running timers now, and again each time one starts, is over or is cancelled, with what came of it."""
     msg_id = msg["id"]
     try:
         manager = _timers(hass, connection)
@@ -325,12 +357,12 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
 
     @callback
-    def push() -> None:
-        connection.send_message(websocket_api.event_message(msg_id, {"timers": manager.public()}))
+    def push(event: dict[str, Any]) -> None:
+        connection.send_message(websocket_api.event_message(msg_id, event))
 
     connection.subscriptions[msg_id] = manager.async_subscribe(push)
     connection.send_result(msg_id)
-    push()
+    push({"timers": manager.public()})
 
 
 _SERVICE_START = {

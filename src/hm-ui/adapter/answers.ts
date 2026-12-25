@@ -2,7 +2,7 @@
  * The server's answers in the shape of the interface's world (docs/hm-ui-model.md, «Creating the model»). Pure
  * functions: an answer that does not have the expected shape throws `invalid_answer`.
  */
-import type { Assumed, HomeAlert, WorldControl } from '../model/model.js';
+import type { Assumed, HomeAlert, HomeTimer, Timers, WorldControl } from '../model/model.js';
 import { validateHome, withDefaults, type HomeDocument, type ImageRef } from '../model/schema.js';
 import { AdapterError } from './connection.js';
 
@@ -170,6 +170,34 @@ export function toAssumed(
     else delete out[id];
   }
   return out;
+}
+
+const RESULTS = ['running', 'sent', 'skipped', 'failed', 'cancelled', 'late'] as const;
+/** How many of those that are over are kept: the events come one by one, and are told together. */
+const OVER = 32;
+/**
+ * The timers that run, the whole list in each event (timers.py), and what came of those that are over, one with each
+ * event, put after what the ones before said (`was`). They are of every home of the server.
+ */
+export function toTimers(event: unknown, was: Timers | null): Timers {
+  const e = row(event, 'timers');
+  const running = rows(e.timers, 'timers').map((t): HomeTimer => {
+    const end = Date.parse(text(t.end));
+    const what = text(t.control)
+      ? { control: text(t.control), button: text(t.button), home: text(t.home), symbol: text(t.symbol) }
+      : { entity: text(t.entity_id), service: text(t.service) };
+    if (!text(t.id) || Number.isNaN(end) || Object.values(what).some(v => !v))
+      throw new AdapterError('invalid_answer', 'timers: not a timer');
+    const at = { id: text(t.id), end, minutes: typeof t.minutes === 'number' ? t.minutes : 0 };
+    return 'control' in what ? { ...at, ...what, when: text(t.when) } : { ...at, ...what };
+  });
+  const over = was?.over ?? [];
+  if (e.ended === undefined) return { running, over };
+  const { id, result, code } = row(e.ended, 'timers');
+  const known = RESULTS.find(r => r === result);
+  if (!text(id) || !known) throw new AdapterError('invalid_answer', 'timers: not how one ended');
+  const said = { id: text(id), result: known, code: text(code) };
+  return { running, over: [...over.filter(o => o.id !== said.id), said].slice(-OVER) };
 }
 
 // —— Home Assistant's registries ——————————————————————————————————————————————————————————

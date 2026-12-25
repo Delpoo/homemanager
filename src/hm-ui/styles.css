@@ -5885,7 +5885,7 @@ button {
 :is(.f2, .u2, .v15) .cel .fb-wait::after {
   animation-delay: 0.5s;
 }
-.u2 .omark {
+:is(.u2, .aj19) .omark {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -5897,16 +5897,16 @@ button {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   animation: fbin 0.22s ease-out;
 }
-.u2 .om-go {
+:is(.u2, .aj19) .om-go {
   background: #2d6cdf;
 }
 .u2 .om-ok {
   background: #3f8f5f;
 }
-.u2 .om-late {
+:is(.u2, .aj19) .om-late {
   background: #b86e00;
 }
-.u2 .om-bad {
+:is(.u2, .aj19) .om-bad {
   background: #c0392b;
 }
 .u2 .cel > .omark {

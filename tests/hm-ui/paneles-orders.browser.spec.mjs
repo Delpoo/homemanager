@@ -41,7 +41,9 @@ const orders = page => page.evaluate(() => window.hm.server.orders.splice(0));
 const asked = page =>
   page.evaluate(
     () =>
-      window.hm.devices[0].connection.messages.filter(m => /^call_service$|remotes\/press$|timer/.test(m.type)).length,
+      window.hm.devices[0].connection.messages.filter(m =>
+        /^call_service$|remotes\/press$|timers\/(start|cancel)$/.test(m.type),
+      ).length,
   );
 const row = (body, name) => body.locator('.onrow22', { hasText: name });
 const rows = body => body.locator('.onrow22 .onr-b .ell');
@@ -147,13 +149,8 @@ test('keys, switches and shortcuts go through the same orders, each to its own d
   expect(errors).toEqual([]);
 });
 
-test('timers and automations start nothing here, and what opens nothing does not say it does', async ({ page }) => {
+test('a shortcut that opens nothing does not say it does', async ({ page }) => {
   const { root, body, errors, toast } = await open(page);
-  await body.locator('.tq-chip').first().click();
-  await expect(toast).toHaveText('Timers do not work yet');
-  await body.getByRole('button', { name: 'Other' }).click();
-  await body.getByRole('button', { name: 'Start' }).click();
-  await expect(body.locator('.tmr')).toHaveCount(0);
   await body.locator('.scut', { hasText: 'Den TV' }).click();
   await expect(toast).toHaveText('Den TV · does not open from here yet');
   // a device with a panel does open

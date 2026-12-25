@@ -74,7 +74,116 @@ const withSave19 = () => T('Listo: se guarda con «Guardar» arriba.', 'Done: it
 
 const notYet19 = () => T('Todavía no funciona', 'Does not work yet');
 
-const noTimers19 = () => T('Los temporizadores todavía no funcionan', 'Timers do not work yet');
+const timerWhy = code =>
+  code === 'off'
+    ? notSent()
+    : code === 'unknown_timer'
+      ? T('Ya no estaba en marcha', 'It was no longer running')
+      : code === 'too_many_timers'
+        ? T('Ya hay demasiados en marcha', 'Too many are running already')
+        : code === 'timers_unavailable'
+          ? T('El servidor no pudo guardarlo', 'The server could not save it')
+          : code === 'invalid_timer'
+            ? T('El servidor no lo aceptó', 'The server did not take it')
+            : orderWhy(code);
+
+const symName19 = id => T(...dev20(id)[2]) || id;
+
+const timerLook19 = t => {
+  const { symbol, key } = timers19().look(t);
+  const icon = (symbol && dev20(symbol)[1]) || 'clock';
+  if (key) return [icon, symName19(symbol), keyName20(symbol, key)];
+  if (t.control) {
+    const { buttons } = (homeModel().ha().controls || {})[t.control] || {};
+    const b = (buttons || []).find(x => x.id === t.button);
+    return [icon, symbol ? symName19(symbol) : homeModel().nameOf(t.control), (b && b.label) || t.button];
+  }
+  const domain = t.entity.split('.')[0];
+  const s = (SVC23[domain === 'media_player' ? 'media' : domain] || []).find(x => x[0] === t.service);
+  return [icon, symbol ? symName19(symbol) : homeModel().nameOf(t.entity), s ? T(...s[1]) : t.service];
+};
+
+const TIMER_OVER = {
+  running: ['send', 'go', () => T('Enviando…', 'Sending…')],
+  sent: ['send', 'got', () => T('Se envió', 'It was sent')],
+  other_state: ['clock', 'late', () => T('No se envió, ya estaba así', 'Not sent, it already was')],
+  unknown_state: ['help', 'late', () => T('No se envió, no se sabe cómo estaba', 'Not sent, what it was at is not known')],
+  gone: ['help', 'late', () => T('No se envió, ya no está en la casa', 'Not sent, it is no longer in the home')],
+  late: ['clock', 'late', () => T('No se envió, pasó su hora', 'Not sent, its time had passed')],
+};
+
+const timerOver19 = o =>
+  TIMER_OVER[o.result === 'skipped' ? o.code : o.result] || ['warn', 'bad', () => timerWhy(o.code)];
+
+const timerSays = a => {
+  const what = a.symbol ? symName19(a.symbol) + ' › ' + keyName20(a.symbol, a.key) + ' · ' : '';
+  return (
+    what +
+    (a.phase === 'failed'
+      ? timerWhy(a.code)
+      : a.doing === 'start'
+        ? T('En marcha en el servidor', 'Running on the server')
+        : T('Cancelado', 'Cancelled'))
+  );
+};
+
+const timerLeft19 = t => {
+  const sec = Math.max(0, Math.ceil((t.end - Date.now()) / 1000)),
+    m = Math.floor(sec / 60);
+  return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ':' + String(sec % 60).padStart(2, '0');
+};
+
+function useTimers19(at, say) {
+  const [, setBeat] = useState(0);
+  const told = useRef(say);
+  told.current = say;
+  useEffect(() => {
+    const beat = () => setBeat(n => n + 1);
+    const timers = timers19();
+    const off =
+      timers &&
+      timers.subscribe(a => {
+        beat();
+        if (a && a.phase !== 'sending' && screen === at) told.current(a);
+      });
+    const t = setInterval(beat, 1000);
+    return () => {
+      if (off) off();
+      clearInterval(t);
+    };
+  }, []);
+  const timers = timers19();
+  const asked = timers ? timers.asked().filter(a => a.phase === 'sending') : [];
+  return {
+    running: timers ? timers.running() : null,
+    over: timers ? timers.over() : [],
+    starts: from => asked.some(a => a.doing === 'start' && a.from === from),
+    ends: id => asked.some(a => a.doing === 'cancel' && a.id === id),
+  };
+}
+
+const timerStart19 = (dev, key, min, from, toast) => {
+  const no = timers19() ? timers19().start(dev, key, min, from) : 'off';
+  if (no) toast(timerWhy(no));
+};
+
+const timerCancel19 = (id, toast) => {
+  const no = timers19().cancel(id);
+  if (no) toast(timerWhy(no));
+};
+
+const timerRows19 = (A, toast) => [
+  ...A.over.map(o => {
+    const [icon, name, what] = timerLook19(o),
+      [ic, look, says] = timerOver19(o);
+    return html`<div key=${o.id} className="li tmr over"><span className="tile"><${Ic} n=${icon} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${name} › ${what}</b><span className="sub">${says()}</span></span><i className=${'omark om-' + look} aria-hidden="true"><${Ic} n=${ic} s=${12} w=${2.6} /></i></div>`;
+  }),
+  ...(A.running || []).map(t => {
+    const [icon, name, what] = timerLook19(t),
+      ends = A.ends(t.id);
+    return html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${icon} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${name} › ${what}</b><span className="sub tnum">${ends ? T('Cancelando…', 'Cancelling…') : T('en', 'in') + ' ' + timerLeft19(t)}</span></span><button type="button" className="ib sm" data-nav="1" disabled=${ends} onClick=${() => timerCancel19(t.id, toast)} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer') + ' · ' + name + ' › ' + what}><${Ic} n="close" s=${15} w=${2} /></button></div>`;
+  }),
+];
 
 const noAutos19 = () => T('Las automatizaciones todavía no funcionan acá', 'Automations do not work here yet');
 
@@ -1031,11 +1140,10 @@ function AjAutos20({ toast }) {
   const [hist, setHist] = useState('');
   const [code, setCode] = useState('');
   const [nt, setNt] = useState(null);
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick(x => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const TM = useTimers19('ajustes', a => {
+    if (a.from === 'ajustes' && a.phase === 'done') setNt(null);
+    toast(timerSays(a));
+  });
   const upd = (id, p) =>
     autoSet(S => {
       S.list = S.list.map(u => (u.id === id ? { ...u, ...(typeof p === 'function' ? p(u) : p) } : u));
@@ -1062,10 +1170,7 @@ function AjAutos20({ toast }) {
       }} onNo=${() => setAsk('')} />`
     }
   </div>`;
-  const left = t => {
-    const m = Math.max(0, Math.round((t.end - Date.now()) / 60000));
-    return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
-  };
+  const tmRows = timerRows19(TM, toast);
   return html`<div className="aj19 v15">
     <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${A.list.length || '—'}</span></div>
     <div className="card">${A.list.map(
@@ -1097,19 +1202,16 @@ function AjAutos20({ toast }) {
       setOpen(id);
       toast(noAutos19());
     }}><${Ic} n="plus" s=${16} w=${2.2} />${T('Nueva automatización', 'New automation')}</button>
-    <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${A.timers.length || '—'}</span></div>
+    <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${TM.running ? TM.running.length : '—'}</span></div>
     <div className="card">${
-      A.timers.length
-        ? A.timers.map(
-            t =>
-              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" data-nav="1" onClick=${() => toast(noTimers19())} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,
-          )
-        : html`<div className="li"><i className="led off"></i><span className="sub">${T('Sin dato', 'No data')}</span><span></span></div>`
+      tmRows.length
+        ? tmRows
+        : html`<div className="li"><i className="led off"></i><span className="sub">${TM.running ? T('Ninguno en marcha', 'None running') : T('Sin dato', 'No data')}</span><span></span></div>`
     }</div>
     ${
       nt
-        ? html`<div className="card pad col" style=${{ gap: 8, overflow: 'visible' }}><${Drop22} wide value=${nt.dev} groups=${devOpts22()} onChange=${v => setNt({ ...nt, dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><${Drop22} wide value=${nt.key} groups=${keyOpts22(nt.dev)} onChange=${v => setNt({ ...nt, key: v })} label=${T('Qué hace', 'What it does')} /><div className="row" style=${{ gap: 8 }}><span className="sub">${T('En', 'In')}</span><${Step19} value=${nt.min} onChange=${v => setNt({ ...nt, min: v })} unit="min" steps=${DUR_STEPS} /></div><div className="foot19"><button type="button" className="btn" data-nav="1" onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" onClick=${() => toast(noTimers19())}><${Ic} n="play" s=${15} />${T('Iniciar', 'Start')}</button></div></div>`
-        : html`<button type="button" className="btn w" data-nav="1" onClick=${() => setNt({ dev: offDev22(), key: 'off', min: 30 })}><${Ic} n="clock" s=${16} />${T('Nuevo temporizador', 'New timer')}</button>`
+        ? html`<div className="card pad col" style=${{ gap: 8, overflow: 'visible' }}><${Drop22} wide value=${nt.dev} groups=${devOpts22()} onChange=${v => setNt({ ...nt, dev: v, key: timerKey22(v) })} label=${T('Aparato', 'Device')} /><${Drop22} wide value=${nt.key} groups=${keyOpts22(nt.dev)} onChange=${v => setNt({ ...nt, key: v })} label=${T('Qué hace', 'What it does')} /><div className="row" style=${{ gap: 8 }}><span className="sub">${T('En', 'In')}</span><${Step19} value=${nt.min} onChange=${v => setNt({ ...nt, min: Math.max(1, v) })} unit="min" steps=${DUR_STEPS} /></div><div className="foot19"><button type="button" className="btn" data-nav="1" onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" disabled=${TM.starts('ajustes')} onClick=${() => timerStart19(nt.dev, nt.key, nt.min, 'ajustes', toast)}><${Ic} n="play" s=${15} />${TM.starts('ajustes') ? T('Enviando…', 'Sending…') : T('Iniciar', 'Start')}</button></div></div>`
+        : html`<button type="button" className="btn w" data-nav="1" onClick=${() => setNt({ dev: offDev22(), key: timerKey22(offDev22()), min: 30 })}><${Ic} n="clock" s=${16} />${T('Nuevo temporizador', 'New timer')}</button>`
     }
   </div>`;
 }

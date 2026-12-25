@@ -2597,9 +2597,27 @@ const acts20 = () => {
   ];
 };
 
-const devOpts22 = () => [[null, devs20().map(([k, ic, n]) => [k, ic, T(...n)])]];
+const timerKeys22 = dev => AKEYS20(dev).map(k => k[0]).filter(k => homeModel().resolveKey(dev, k, 'timer'));
 
-const keyOpts22 = dev => [[null, AKEYS20(dev).map(([k, ic, n]) => [k, ic, T(...n)])]];
+const timerKey22 = dev => timerKeys22(dev)[0] || 'off';
+
+const devOpts22 = now => [
+  [
+    null,
+    devs20()
+      .filter(([k]) => k === now || timerKeys22(k).length)
+      .map(([k, ic, n]) => [k, ic, T(...n)]),
+  ],
+];
+
+const keyOpts22 = (dev, now) => [
+  [
+    null,
+    AKEYS20(dev)
+      .filter(([k]) => k === now || timerKeys22(dev).includes(k))
+      .map(([k, ic, n]) => [k, ic, T(...n)]),
+  ],
+];
 
 const CTX_OF = { ficha: 'plan', ajustes: 'plan', disenador: 'control', paneles: 'panel' };
 
@@ -2811,7 +2829,7 @@ const TOURS = {
   ],
 };
 
-const AUTO20 = { list: null, timers: null, subs: new Set() };
+const AUTO20 = { list: null, subs: new Set() };
 
 const autoSet = fn => {
   fn(AUTO20);

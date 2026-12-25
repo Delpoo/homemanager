@@ -9,6 +9,8 @@ const HOME = 'homemanager/app/home/';
 const CONTROL = 'homemanager/remotes/control/';
 const ALERTS = 'homemanager/alerts/subscribe';
 const STATES = 'homemanager/state/subscribe';
+const TIMERS = 'homemanager/timers/subscribe';
+const MINUTE = 60000;
 const HOUR = 3600000;
 const copy = v => JSON.parse(JSON.stringify(v));
 /** The document as the server stores it. */
@@ -45,6 +47,12 @@ export class StandInServer {
     this.clock = 0;
     /** What `alerts/subscribe` and `state/subscribe` give (alerts.py, state_source.py): null, the command is refused. */
     this.alerts = [];
+    /** The timers that run (timers.py), and what the next starts and cancels do, as `fates`. */
+    this.timers = [];
+    this.timerFates = [];
+    /** How long an action that is due takes to answer, and the code it fails with. */
+    this.dueTakes = 0;
+    this.dueFails = '';
     /** Until when each alert is silenced, by its id. */
     this.silenced = {};
     this.states = Object.fromEntries(
@@ -130,11 +138,84 @@ export class StandInServer {
     this.loaded = false;
     for (const c of this.connections) {
       for (const type of [ALERTS, STATES]) c.emit(type, { home_id: this.homeId, closed: true });
+      c.emit(TIMERS, { closed: true });
       c.forget('homemanager/');
     }
   }
   load() {
     this.loaded = true;
+    // what came due meanwhile: done if it is not too late
+    for (const t of [...this.timers])
+      if (Date.parse(t.end) <= Date.now())
+        if (Date.now() - Date.parse(t.end) <= 15 * MINUTE) this.due(t.id);
+        else this.endTimer(t.id, 'late');
+  }
+  tellTimers(ended) {
+    for (const c of this.connections) c.emit(TIMERS, { timers: copy(this.timers), ...(ended && { ended }) });
+  }
+  endTimer(id, result, code = '') {
+    this.timers = this.timers.filter(t => t.id !== id);
+    this.tellTimers({ id, result, code });
+  }
+  /** What a symbol is at, as state_source.py has it: `on`, `off` or null. */
+  stateOf(symbol) {
+    const { readingType, entity } = symbol.stateSource;
+    if (readingType === 'sendOnly') return this.states[symbol.id]?.state ?? null;
+    const state = this.ha.states[entity]?.state;
+    return !state || ['unavailable', 'unknown'].includes(state) ? null : state === 'off' ? 'off' : 'on';
+  }
+  /** As timers.py: it is checked, it runs from now by this clock, and everyone hears the list before the answer. */
+  startTimer({ type: _type, id: _id, ...asked }) {
+    const { minutes, control, button, home, symbol, entity_id } = asked;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440) throw refusal('invalid_timer');
+    if (control) {
+      const s = this.homes[home]?.document.symbols.find(x => x.id === symbol);
+      const known = this.ha.controls[control]?.buttons.find(b => b.id === button);
+      if (!s?.controls.includes(control) || !known?.hasSignal) throw refusal('invalid_timer');
+    } else if (!this.ha.states[entity_id]) throw refusal('invalid_timer');
+    if (this.timers.length >= 32) throw refusal('too_many_timers');
+    const more = control ? { when: null } : { data: {} };
+    const end = new Date(Date.now() + minutes * MINUTE).toISOString();
+    const timer = { id: `timer-${++this.clock}`, ...more, ...asked, end };
+    this.timers = [...this.timers, timer].sort((a, b) => Date.parse(a.end) - Date.parse(b.end));
+    setTimeout(() => this.loaded && this.due(timer.id), minutes * MINUTE);
+    this.tellTimers();
+    return copy(timer);
+  }
+  cancelTimer({ timer_id }) {
+    if (!this.timers.some(t => t.id === timer_id)) throw refusal('unknown_timer');
+    this.endTimer(timer_id, 'cancelled');
+    return null;
+  }
+  due(id) {
+    const timer = this.timers.find(t => t.id === id);
+    if (!timer) return;
+    this.endTimer(id, 'running');
+    const finish = () => {
+      const [result, code] = this.runTimer(timer);
+      this.tellTimers({ id, result, code });
+    };
+    if (this.dueTakes) setTimeout(finish, this.dueTakes);
+    else finish();
+  }
+  /** What it does at its moment, and what came of it. */
+  runTimer({ control, button, when, home, symbol, entity_id, service, data }) {
+    try {
+      if (this.dueFails) throw refusal(this.dueFails);
+      if (!control) {
+        const target = { entity_id };
+        this.act({ domain: entity_id.split('.')[0], service, service_data: data, target });
+        return ['sent', ''];
+      }
+      const s = this.homes[home]?.document.symbols.find(x => x.id === symbol);
+      if (!s) return ['skipped', 'gone'];
+      const state = this.stateOf(s);
+      if (when && state !== when) return ['skipped', state ? 'other_state' : 'unknown_state'];
+      this.press({ control_id: control, button_id: button });
+      return ['sent', ''];
+    } catch (error) {
+      return ['failed', error.code];
+    }
   }
   /** The alerts active now, each with what it does not say filled. */
   setAlerts(alerts) {
@@ -312,6 +393,15 @@ export class StandInServer {
       call_service: write(
         m => this.act(m),
         () => this.fates,
+      ),
+      [TIMERS]: () => ({ timers: copy(this.timers) }),
+      'homemanager/timers/start': write(
+        m => this.startTimer(m),
+        () => this.timerFates,
+      ),
+      'homemanager/timers/cancel': write(
+        m => this.cancelTimer(m),
+        () => this.timerFates,
       ),
       [STATES]: () => {
         if (!this.states) throw refusal('not_loaded');

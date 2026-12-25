@@ -132,6 +132,40 @@ export interface WorldHa {
   /** Home Assistant's areas by id (its area registry): the place shown where a device or equipment has no space. */
   areas: Record<string, { name: string }>;
 }
+/** A timer that runs in the server: what it does once at its moment, a button of a symbol or an entity's action. */
+export type HomeTimer = {
+  id: string;
+  /** Its moment, by the server's clock. */
+  end: number;
+  minutes: number;
+} & (
+  | {
+      control: string;
+      button: string;
+      /** Pressed only if the symbol is `off` or `on` then; '' whatever it is at. */
+      when: string;
+      home: string;
+      symbol: string;
+    }
+  | { entity: string; service: string }
+);
+/**
+ * What the server says of a timer that is over: its moment came (`running`), then that its order went out (`sent`, not
+ * that the device did it), that there was nothing to send (`skipped`) or what went wrong (`failed`); somebody cancelled
+ * it, or it was too late after a restart.
+ */
+export interface TimerEnd {
+  id: string;
+  result: 'running' | 'sent' | 'skipped' | 'failed' | 'cancelled' | 'late';
+  /** For `skipped`: `gone`, `other_state` or `unknown_state`. For `failed`: the error's. */
+  code: string;
+}
+export interface Timers {
+  running: readonly HomeTimer[];
+  /** Those that ended while somebody listened, the last one last. */
+  over: readonly TimerEnd[];
+}
+
 export interface World {
   home?: HomeDocument;
   ha?: Partial<WorldHa>;
@@ -141,6 +175,8 @@ export interface World {
   alerts?: HomeAlert[] | null;
   /** The state assumed of each symbol that only sends, by symbol; one with nothing sent yet is not in it. */
   assumed?: Record<string, Assumed> | null;
+  /** The server's timers, the next one first; null: the server has not said. */
+  timers?: Timers | null;
 }
 export interface ModelOptions {
   /** The product tables (KINDS without its example device, the templates…); empty when missing. */
@@ -207,6 +243,8 @@ export const KEYS = {
   alerts: 'alerts',
   /** The state assumed of any symbol that only sends (told beside each symbol's own key). */
   assumed: 'assumed',
+  /** The server's timers. */
+  timers: 'timers',
   /** Told beside the others when it was no edit: another version of the home (`home`) or of a design was put in place. */
   replaced: (what: string) => `replaced:${what}`,
 } as const;
@@ -241,6 +279,8 @@ export interface HmModel {
   ha(): WorldHa;
   /** The home's active alerts, in the server's order; null when the server has not said: not the same as none. */
   alerts(): readonly HomeAlert[] | null;
+  /** The server's timers, those that run and those that are over; null when it has not said. */
+  timers(): Timers | null;
 
   // Symbols by id
   symbols(): HomeSymbol[];
@@ -405,6 +445,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   };
   let images: Readonly<Record<string, string>> = Object.freeze({ ...(world?.images || {}) });
   let alerts: readonly HomeAlert[] | null = world?.alerts ?? null;
+  let timers: Timers | null = world?.timers ?? null;
   let assumed: Readonly<Record<string, Assumed>> = world?.assumed ?? {};
   let home: HomeDocument = world?.home ? withDefaults(world.home) : emptyHome(product);
   let sel = '';
@@ -689,6 +730,10 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
       alerts = next.alerts;
       keys.push(KEYS.alerts);
     }
+    if (next.timers !== undefined && !same(timers, next.timers)) {
+      timers = next.timers;
+      keys.push(KEYS.timers);
+    }
     if (next.assumed !== undefined) {
       const now = next.assumed ?? {};
       const ids = differing(assumed, now, same);
@@ -715,6 +760,7 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     replaceWorld,
     ha: () => ha,
     alerts: () => alerts,
+    timers: () => timers,
 
     symbols: () => home.symbols,
     symbol,

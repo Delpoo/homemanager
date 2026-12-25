@@ -65,6 +65,13 @@ async def world(hass, hass_storage, bundle_dir, hass_admin_user):
     return {"timers": hass.data[DATA_TIMERS], "rf_sent": rf_sent, "recorded": recorded, "admin": hass_admin_user}
 
 
+def _results(timers):
+    """What came of each timer that was due, as `timers/subscribe` says it."""
+    told = []
+    timers.async_subscribe(lambda event: told.append((event["ended"]["result"], event["ended"]["code"])) if "ended" in event else None)
+    return told
+
+
 async def _later(hass, minutes):
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes))
     await hass.async_block_till_done()
@@ -106,7 +113,9 @@ async def test_with_when_it_presses_only_if_the_device_is_off_or_on(hass, world,
     # The state that counts is the one when the timer fires, not when it was started.
     hass.states.async_set("switch.test_heater", state)
     await hass.async_block_till_done()
+    told = _results(world["timers"])
     await _later(hass, 31)
+    assert told == [("running", ""), ("sent", "") if pressed else ("skipped", "other_state")]
     assert len(world["recorded"]) == (1 if pressed else 0)
     if pressed:
         assert world["recorded"][0].context.user_id == world["admin"].id
@@ -115,8 +124,9 @@ async def test_with_when_it_presses_only_if_the_device_is_off_or_on(hass, world,
 async def test_with_when_an_unknown_state_presses_nothing(hass, world):
     await world["timers"].async_start({"control": "rf:test-fan", "button": "fan", "when": "off", "home": "flat",
                                        "symbol": "ceiling-lamp", "minutes": 5}, None)
+    told = _results(world["timers"])
     await _later(hass, 6)
-    assert world["rf_sent"] == []
+    assert world["rf_sent"] == [] and told == [("running", ""), ("skipped", "unknown_state")]
 
 
 async def test_a_timer_whose_symbol_or_home_is_gone_presses_nothing(hass, world):
@@ -131,8 +141,9 @@ async def test_a_timer_whose_symbol_or_home_is_gone_presses_nothing(hass, world)
     assert world["rf_sent"] == [] and len(world["recorded"]) == 1
     await timers.async_start({"control": "hm:test-heater-remote", "button": "power", "home": "flat", "symbol": "heater", "minutes": 10}, None)
     await delete(hass, "flat")
+    told = _results(timers)
     await _later(hass, 22)
-    assert len(world["recorded"]) == 1 and timers.public() == []
+    assert len(world["recorded"]) == 1 and timers.public() == [] and told == [("running", ""), ("skipped", "gone")]
 
 
 async def test_a_button_timer_is_checked_when_started(hass, world):

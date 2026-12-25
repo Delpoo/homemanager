@@ -102,13 +102,9 @@ const NOT_A_VIEW = [
   ["title=${T('Quitar", 'removes a row', 6],
   ['seq: x.seq.filter((q, j) => j !== i)', 'removes a step of a sequence', 1],
   ["title=${T('No es ese', 'Not that one')}", 'an answer', 1],
-  ["title=${T('Cancelar temporizador', 'Cancel timer')}", 'an action in Home Assistant', 1],
+  ["title=${T('Cancelar temporizador', 'Cancel timer')}", 'asks the server to cancel it, in Ajustes and in Paneles', 1],
   ["title=${T('Que tenga su propio panel', 'Give it its own panel')}", 'an action', 1],
-  [
-    "title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}",
-    'stops learning or cancels a timer of Paneles: actions',
-    2,
-  ],
+  ["title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}", 'stops learning: an action', 1],
   ['class="tc-x"', 'the × of the guide: HM_API.opened closes it by its class', 1],
   ['onClick=${() => setMin(!min)}', 'folds the list of spaces of Uso in place', 1],
 ];

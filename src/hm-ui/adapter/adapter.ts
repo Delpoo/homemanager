@@ -6,13 +6,14 @@
  * Pure TypeScript, no DOM. It reads and follows; it never saves, and it never sends a signal: `press` hands its
  * message to a transport.
  */
-import type { Assumed, Equipment, HaState, HomeAlert, World, WorldControl } from '../model/model.js';
+import type { Assumed, Equipment, HaState, HomeAlert, Timers, World, WorldControl } from '../model/model.js';
 import {
   imagesOf,
   isClosed,
   toAlerts,
   toAreas,
   toAssumed,
+  toTimers,
   toControls,
   toDevices,
   toEntities,
@@ -40,7 +41,7 @@ const NOT_YET = new Set(['not_loaded', 'unknown_command', 'timeout']);
 
 /**
  * What is read, each by itself: a problem names one of these. `rf` and `ir` are the two halves of the equipment;
- * `alerts` and `assumed` have no command to read them: their events carry them.
+ * `alerts`, `assumed` and `timers` have no command to read them: their events carry them.
  */
 export type Part =
   | 'homes'
@@ -53,7 +54,8 @@ export type Part =
   | 'rf'
   | 'ir'
   | 'alerts'
-  | 'assumed';
+  | 'assumed'
+  | 'timers';
 export const PARTS: readonly Part[] = [
   'homes',
   'home',
@@ -66,6 +68,7 @@ export const PARTS: readonly Part[] = [
   'ir',
   'alerts',
   'assumed',
+  'timers',
 ];
 
 export interface PartProblem {
@@ -92,6 +95,8 @@ export const WORLD_KEYS = {
   alerts: 'alerts',
   /** The state assumed of any symbol that only sends. */
   assumed: 'assumed',
+  /** The timers that run, of every home, and those that are over. */
+  timers: 'timers',
   problems: 'problems',
   /** Any entity's state; the subscriber gets which. */
   states: 'states',
@@ -157,8 +162,10 @@ type Source = keyof Data;
 interface Told {
   alerts: HomeAlert[] | null;
   assumed: Record<string, Assumed> | null;
+  timers: Timers | null;
 }
-const isTold = (part: Part): part is keyof Told => part === 'alerts' || part === 'assumed';
+const TOLD: readonly Part[] = ['alerts', 'assumed', 'timers'];
+const isTold = (part: Part): part is keyof Told => TOLD.includes(part);
 const SOURCES = PARTS.filter((p): p is Source => p !== 'images' && !isTold(p));
 
 const TAKE: { [S in Source]: (answer: unknown) => Data[S] } = {
@@ -197,13 +204,14 @@ const FOLLOWS = {
   },
   alerts: { reads: [], message: home_id => ({ type: 'homemanager/alerts/subscribe', home_id }) },
   assumed: { reads: [], message: home_id => ({ type: 'homemanager/state/subscribe', home_id }) },
+  timers: { reads: [], message: () => ({ type: 'homemanager/timers/subscribe' }) },
 } satisfies Partial<Record<Part, { reads: Source[]; message: (homeId: string) => FollowMessage }>>;
 type Followed = keyof typeof FOLLOWS;
 const FOLLOWED = Object.keys(FOLLOWS) as Followed[];
 /** What is followed for one home, so again when another one opens. */
 const OF_HOME: readonly Followed[] = ['home', 'alerts', 'assumed'];
 /** What HomeManager itself tells: it forgets all of it when it is unloaded, and only `Told` hears that it was. */
-const OF_HM: readonly Followed[] = ['home', 'controls', 'alerts', 'assumed'];
+const OF_HM: readonly Followed[] = ['home', 'controls', 'alerts', 'assumed', 'timers'];
 
 const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Home Assistant keeps the object of an entity that did not change; a new object may still say the same. */
@@ -220,7 +228,7 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
   let closed = false;
 
   const data: Partial<Data> = {};
-  const told: Told = { alerts: null, assumed: null };
+  const told: Told = { alerts: null, assumed: null, timers: null };
   let images: Record<string, string> = {};
   let registry: Record<string, RegistryEntry> = {};
   let equipment: Equipment[] = [];
@@ -432,6 +440,7 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     if (isClosed(event)) return unloaded();
     try {
       if (part === 'alerts') tell(part, toAlerts(event, homeId));
+      else if (part === 'timers') tell(part, toTimers(event, (!first && told.timers) || null));
       else tell(part, toAssumed(event, homeId, (!first && told.assumed) || {}));
       solved(problemId(part, 'read'));
     } catch (error) {
@@ -527,7 +536,7 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
         ha: { states, controls: data.controls ?? NONE, registry, equipment, areas: data.areas ?? NONE },
         images,
         // while another home opens, the one on show has none of its own
-        ...(data.home && data.home.summary.home_id !== homeId ? { alerts: null, assumed: null } : told),
+        ...(data.home && data.home.summary.home_id !== homeId ? { ...told, alerts: null, assumed: null } : told),
       }),
     homes: () => data.homes?.homes ?? [],
     openHomeSummary: () => data.home?.summary ?? null,

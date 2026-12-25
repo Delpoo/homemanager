@@ -11,6 +11,7 @@ import { createOrders, type Orders } from '../model/orders.js';
 import { createRecords, type Records } from '../model/records.js';
 import type { SavingOptions } from '../model/saving.js';
 import { createSession, type DraftStore, type HomeSession, type Send } from '../model/session.js';
+import { createTimers, type TimerRunner } from '../model/timers.js';
 
 export interface JoinOptions extends SavingOptions {
   /** The adapter's own connection. The adapter only reads through it; the saves go through it too. */
@@ -41,6 +42,8 @@ export interface Joined {
   silence(alertId: string): Promise<{ until: string } | { code: string }>;
   /** What is asked of the devices and what became of it; null unless `JoinOptions.orders` says so. */
   orders: Orders | null;
+  /** The server's timers. It starts and cancels them only with `JoinOptions.orders`: without it, they are only read. */
+  timers: TimerRunner;
   /** What Home Assistant recorded, for the charts. It only reads, and only what a chart asks for. */
   records: Records;
   /** Writes the drafts now: the page may be put away. */
@@ -61,6 +64,7 @@ export function joinHome(options: JoinOptions): Joined {
   const designs = createDesigns({ model, store, drafts: designDrafts, now, later });
   let online = true;
   const orders = options.orders ? createOrders({ model, send, online: () => online, later }) : null;
+  const timers = createTimers({ model, send: options.orders ? send : null, online: () => online, later });
   const records = createRecords({ model, send, now, later });
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
@@ -115,14 +119,27 @@ export function joinHome(options: JoinOptions): Joined {
     records.lost();
   };
 
-  const { home, problems, states, controls, registry, areas, equipment, images, alerts, assumed } = WORLD_KEYS;
+  const {
+    home,
+    problems,
+    states,
+    controls,
+    registry,
+    areas,
+    equipment,
+    images,
+    alerts,
+    assumed,
+    timers: timersKey,
+  } = WORLD_KEYS;
   const takeWorld = () => {
     model.replaceWorld(adapter.world());
     orders?.check();
+    timers.check();
     records.check();
   };
   const offs = [
-    ...[states, controls, registry, areas, equipment, images, alerts, assumed].map(key =>
+    ...[states, controls, registry, areas, equipment, images, alerts, assumed, timersKey].map(key =>
       adapter.subscribe(key, takeWorld),
     ),
     adapter.subscribe(home, hearHome),
@@ -138,6 +155,7 @@ export function joinHome(options: JoinOptions): Joined {
     session: () => session,
     designs,
     orders,
+    timers,
     records,
     silence: async alert_id => {
       try {
@@ -161,6 +179,7 @@ export function joinHome(options: JoinOptions): Joined {
       connection.removeEventListener('disconnected', onLost);
       records.close();
       orders?.close();
+      timers.close();
       history.close();
       designs.close();
       session?.close();

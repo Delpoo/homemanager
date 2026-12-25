@@ -36,24 +36,13 @@ const sent = page =>
   page.evaluate(() =>
     window.hm.devices[0].connection.messages
       .map(m => m.type)
-      .filter(t => /call_service|press|timer|automation|silence|create|update|delete|save/.test(t)),
+      .filter(t => /call_service|press|timers\/(start|cancel)|automation|silence|create|update|delete|save/.test(t)),
   );
 const nothingDone = async (page, root, errors) => {
   await expect(root.locator('#tedit-chg b')).toHaveText('0');
   expect(await sent(page)).toEqual([]);
   expect(errors).toEqual([]);
 };
-
-test('a timer does not start, and none is said to be running or not', async ({ page }) => {
-  const { root, at, says, errors } = await open(page, 'Automations');
-  await expect(at).toContainText('Timers · —');
-  await expect(at).toContainText('No data');
-  await at.getByRole('button', { name: 'New timer' }).click();
-  await says(at.getByRole('button', { name: 'Start' }), 'Timers do not work yet');
-  await expect(at.locator('.tmr')).toHaveCount(0);
-  await expect(at.getByRole('button', { name: 'Start' })).toBeVisible();
-  await nothingDone(page, root, errors);
-});
 
 test('an automation is a draft: not active, not run, and its conditions say what is known', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T10:00:00Z') });
