@@ -4,6 +4,12 @@
  * each piece's own. Pure TypeScript, no DOM.
  */
 import { errorOf, WORLD_KEYS, type HaConnection, type HmAdapter } from '../adapter/index.js';
+import {
+  createAutomationEdits,
+  homeAssistantAutomations,
+  type AutomationEdits,
+  type CallApi,
+} from '../model/automation-edits.js';
 import { createAutomations, type Automations } from '../model/automations.js';
 import { createDesigns, serverDesigns, type DesignDrafts, type Designs } from '../model/design-session.js';
 import { createHistory, type History } from '../model/history.js';
@@ -27,6 +33,8 @@ export interface JoinOptions extends SavingOptions {
   designDrafts?: DesignDrafts;
   /** Whether what a person asks of a device is sent. It is its own yes: saving a home moves nothing. */
   orders?: boolean;
+  /** Home Assistant's REST API (`hass.callApi`), where its automations are kept. */
+  api?: CallApi;
 }
 
 export interface Joined {
@@ -47,6 +55,11 @@ export interface Joined {
   timers: TimerRunner;
   /** Home Assistant's automations, as `timers`: without `JoinOptions.orders` they are only read. */
   automations: Automations;
+  /**
+   * Creating, changing and deleting them; null without `JoinOptions.orders`, since a new one runs as soon as it is saved,
+   * or without `JoinOptions.api`.
+   */
+  automationEdits: AutomationEdits | null;
   /** What Home Assistant recorded, for the charts. It only reads, and only what a chart asks for. */
   records: Records;
   /** Whether Home Assistant is on the line: without it, what it last said may no longer be so. */
@@ -77,6 +90,10 @@ export function joinHome(options: JoinOptions): Joined {
     online: () => online,
     later,
   });
+  const automationEdits =
+    options.orders && options.api
+      ? createAutomationEdits({ model, store: homeAssistantAutomations(options.api, () => online), now, later })
+      : null;
   const records = createRecords({ model, send, now, later });
   let session: HomeSession | null = null;
   /** What the adapter last said of the home: its revision, or null when it was deleted. */
@@ -124,6 +141,7 @@ export function joinHome(options: JoinOptions): Joined {
     records.back();
     void session?.check();
     void designs.check();
+    automationEdits?.back();
   };
 
   const onLost = () => {
@@ -149,6 +167,7 @@ export function joinHome(options: JoinOptions): Joined {
     orders?.check();
     timers.check();
     automations.check();
+    automationEdits?.check();
     records.check();
   };
   const offs = [
@@ -170,6 +189,7 @@ export function joinHome(options: JoinOptions): Joined {
     orders,
     timers,
     automations,
+    automationEdits,
     records,
     online: () => online,
     silence: async alert_id => {
@@ -196,6 +216,7 @@ export function joinHome(options: JoinOptions): Joined {
       orders?.close();
       timers.close();
       automations.close();
+      automationEdits?.close();
       history.close();
       designs.close();
       session?.close();

@@ -82,16 +82,17 @@ const ends = it => it.report(null, { current: 0 });
 test('the automations are Home Assistant’s, by name, with what it says of each and nothing that it does not', () => {
   const it = lab();
   assert.deepEqual(it.autos.list(), [
-    { entity: 'automation.night_mode', name: 'automation.night_mode', on: false, running: null, last: null },
-    { entity: BLINDS, name: 'Morning blinds', on: true, running: 0, last: Date.parse(EARLY) },
+    { entity: 'automation.night_mode', id: '', name: 'automation.night_mode', on: false, running: null, last: null },
+    { entity: BLINDS, id: 'blinds', name: 'Morning blinds', on: true, running: 0, last: Date.parse(EARLY) },
   ]);
   it.report('on', { last_triggered: null });
   assert.equal(it.autos.of(BLINDS).last, 0, 'never');
   it.report('unavailable', {});
   const gone = { on: null, running: null };
-  assert.deepEqual({ ...it.autos.of(BLINDS), last: 0 }, { entity: BLINDS, name: 'Morning blinds', ...gone, last: 0 });
+  const blinds = { entity: BLINDS, id: 'blinds', name: 'Morning blinds' };
+  assert.deepEqual({ ...it.autos.of(BLINDS), last: 0 }, { ...blinds, ...gone, last: 0 });
   const other = 'automation.gone';
-  assert.deepEqual(it.autos.of(other), { entity: other, name: other, ...gone, last: null });
+  assert.deepEqual(it.autos.of(other), { entity: other, id: '', name: other, ...gone, last: null });
   assert.deepEqual([it.autos.run(BLINDS), it.autos.setOn(other, true)], ['gone', 'gone']);
   assert.deepEqual(it.sent, []);
 });
