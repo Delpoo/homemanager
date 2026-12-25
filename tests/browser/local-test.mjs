@@ -12,13 +12,13 @@ import path from 'node:path';
  *
  * `panelBuild`: the sidebar panel's pages (tests/browser/fixtures/hm-ui-harness.js) load the test build of the panel
  * (.work/hm-ui/test-entry.js, not minified). With 'published' they get the panel as published instead
- * (dist/homemanager-app.js, minified), plus the test build's small helpers (maxwOf, prefixedStorage, browserDrafts,
+ * (dist/homemanager-app.js, minified), plus the test build's small helpers (maxwOf, prefixedStorage, the drafts,
  * MAXW); the Playwright project «published panel» runs the panel's tests that way. A helper comes from the test build in
  * both projects: a test that only uses one says nothing about the published panel. */
 const PUBLISHED_PANEL = `// The sidebar panel as published, with the test build's helpers (tests/browser/local-test.mjs, panelBuild)
 import '/dist/homemanager-app.js';
 export const HomeManagerPanel = customElements.get('homemanager-app');
-export { maxwOf, prefixedStorage, browserDrafts, MAXW } from '/.work/hm-ui/test-entry.js?helpers';
+export { maxwOf, prefixedStorage, browserDesignDrafts, browserDrafts, MAXW } from '/.work/hm-ui/test-entry.js?helpers';
 `;
 export const test = base.extend({
   cardBuild: ['published', { option: true }],

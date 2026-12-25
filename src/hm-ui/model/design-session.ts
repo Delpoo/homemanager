@@ -9,7 +9,7 @@
 import { designChanges, designDocument, type DesignChange } from './design.js';
 import type { MockDesign, WorldControl, HmModel } from './model.js';
 import { clone, sameJson } from './json.js';
-import { createSaving, type Saving } from './saving.js';
+import { createSaving, type Kept, type Saving, type SavingOptions } from './saving.js';
 
 /**
  * Where the designs are kept. Both commands fail as Home Assistant's connection does, with the server's codes:
@@ -29,12 +29,27 @@ export interface DesignStore {
   ): Promise<{ updatedAt: string }>;
 }
 
+/** What was not saved of a design, kept in this browser as the home's is (`DraftStore`), one per control. */
+export type KeptDesign = Kept<MockDesign, string | null>;
+export interface DesignDrafts {
+  /** The controls with a draft. */
+  list(): Promise<string[]>;
+  read(controlId: string): Promise<KeptDesign | undefined>;
+  write(controlId: string, kept: KeptDesign): Promise<void>;
+  last?(controlId: string, kept: KeptDesign): void;
+  remove(controlId: string): Promise<void>;
+}
+
 export interface DesignSession
-  extends Omit<
-    Saving<MockDesign, string | null, DesignChange>,
-    'recoverable' | 'recover' | 'forget' | 'flush' | 'leave' | 'close'
-  > {
+  extends Omit<Saving<MockDesign, string | null, DesignChange>, 'flush' | 'leave' | 'close'> {
   readonly controlId: string;
+}
+
+export interface DesignsOptions extends SavingOptions {
+  model: HmModel;
+  store: DesignStore;
+  /** Missing, a design that is not saved is lost when the page is left. */
+  drafts?: DesignDrafts;
 }
 
 export interface Designs {
@@ -44,6 +59,11 @@ export interface Designs {
   unsaved(): string[];
   /** Looks at what the server has of every design edited here: after the connection came back. */
   check(): Promise<void>;
+  /** The drafts an earlier visit left, each waiting for its session's `recover` or `forget`. */
+  recoverable(): Promise<{ controlId: string; at: number; changes: DesignChange[] }[]>;
+  /** Writes the drafts now, or, with the page being closed, before it returns (`saving.ts`). */
+  flush(): Promise<void>;
+  leave(): void;
   /** Told of every change of any of them. */
   subscribe(fn: () => void): () => void;
   close(): void;
@@ -59,8 +79,14 @@ const UNREAD = '';
 const seen = (c: WorldControl | undefined) => c && { design: c.design, updatedAt: c.updatedAt ?? null };
 
 /** Create it with the model, before anything is edited: a design's edits start from the control as it was then. */
-export function createDesigns({ model, store }: { model: HmModel; store: DesignStore }): Designs {
-  type Open = { session: DesignSession; hear: () => void; close: () => void };
+export function createDesigns({ model, store, drafts, now, later }: DesignsOptions): Designs {
+  type Open = {
+    session: DesignSession;
+    hear: () => void;
+    flush: () => Promise<void>;
+    leave: () => void;
+    close: () => void;
+  };
   const open = new Map<string, Open>();
   const subs = new Set<() => void>();
   const tell = () => subs.forEach(f => f());
@@ -86,8 +112,15 @@ export function createDesigns({ model, store }: { model: HmModel; store: DesignS
         goneCodes: ['control_not_found', 'remote_not_found'],
         // `control_revision.py` gives each one later than the last, always written the same way
         isOlder: (a, b) => b !== null && (a === null || a < b),
+        drafts: drafts && {
+          read: () => drafts.read(id),
+          write: kept => drafts.write(id, kept),
+          last: kept => drafts.last?.(id, kept),
+          remove: () => drafts.remove(id),
+        },
       },
       { document: model.savedDesign(id), revision: first.design === undefined ? UNREAD : (first.updatedAt ?? null) },
+      { now, later },
     );
     let last = seen(first);
     const stop = saving.subscribe(tell);
@@ -98,23 +131,30 @@ export function createDesigns({ model, store }: { model: HmModel; store: DesignS
         discard: () => {
           if (saving.state().problem?.kind !== 'deleted') return saving.discard();
           model.replaceDesign(id, clone(model.savedDesign(id)));
+          // the control is gone and so are the changes: its draft leaves with them, after any write on its way
+          void saving
+            .flush()
+            .then(() => drafts?.remove(id))
+            .catch(() => undefined);
           drop(id);
         },
       },
       /** The world has something new of the control: another device's, or this session's own save. */
       hear: () => {
-        const now = seen(control(id));
-        if (sameJson(now, last)) return;
-        last = now;
-        if (now) {
+        const next = seen(control(id));
+        if (sameJson(next, last)) return;
+        last = next;
+        if (next) {
           // a list that does not bring the designs leaves it to be read
-          const document = now.design === null ? model.startingDesign(id) : now.design;
-          void saving.told({ revision: now.updatedAt, ...(document && { document }) });
+          const document = next.design === null ? model.startingDesign(id) : next.design;
+          void saving.told({ revision: next.updatedAt, ...(document && { document }) });
         }
         // a control that is gone takes with it a design nobody edited here
         else if (saving.state().saving || model.editedDesigns().includes(id)) void saving.told(null);
         else drop(id);
       },
+      flush: saving.flush,
+      leave: saving.leave,
       close: () => {
         stop();
         saving.close();
@@ -154,6 +194,20 @@ export function createDesigns({ model, store }: { model: HmModel; store: DesignS
     check: async () => {
       await Promise.all([...open.values()].map(o => o.session.check()));
     },
+    recoverable: async () => {
+      const ids = await (drafts?.list() ?? Promise.resolve([])).catch(() => []);
+      const found = await Promise.all(
+        ids.map(async controlId => {
+          const draft = await get(controlId)?.session.recoverable();
+          return draft ? [{ controlId, ...draft }] : [];
+        }),
+      );
+      return found.flat();
+    },
+    flush: async () => {
+      await Promise.all([...open.values()].map(o => o.flush()));
+    },
+    leave: () => open.forEach(o => o.leave()),
     subscribe: fn => {
       subs.add(fn);
       return () => void subs.delete(fn);

@@ -214,6 +214,8 @@ export function createSaving<D, R, C>(
     soon();
     tell();
   });
+  // a design's saving opens with its first edit, which nobody was watching yet
+  if (drafts && dirty()) soon();
 
   const settle = (document: D, revision: R) => {
     base = { document, revision, gone: false };

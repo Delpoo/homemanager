@@ -73,7 +73,7 @@ class Server {
  * A device: its own model and designs over the server; `hear` gives it the list of controls as it is now. `bare`: a list
  * that does not bring the designs, as the server's today.
  */
-function device(server, { bare = false } = {}) {
+function device(server, { bare = false, drafts } = {}) {
   const list = () => {
     const controls = {};
     for (const [id, c] of Object.entries(copy(server.controls)))
@@ -87,7 +87,7 @@ function device(server, { bare = false } = {}) {
     return controls;
   };
   const model = createModel({ home: copy(DEMO), ha: { ...copy(HA), controls: list() } });
-  const designs = createDesigns({ model, store: server.store });
+  const designs = createDesigns({ model, store: server.store, drafts });
   return {
     model,
     designs,
@@ -497,4 +497,91 @@ test('whoever listens is told, and nothing is told or sent after close', async (
   assert.equal(await session.save(), false);
   assert.equal(told, 0);
   assert.equal(server.log.length, 0);
+});
+
+/** This browser's drafts of designs, by control. */
+function browser() {
+  const kept = new Map();
+  return {
+    kept,
+    list: async () => [...kept.keys()],
+    read: async id => copy(kept.get(id) ?? null) ?? undefined,
+    write: async (id, draft) => void kept.set(id, copy(draft)),
+    last: (id, draft) => void kept.set(id, copy(draft)),
+    remove: async id => void kept.delete(id),
+  };
+}
+
+test('a design left unsaved is offered on the next visit, for its control only, and saved once recovered', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  a.designs.leave();
+  assert.deepEqual([...drafts.kept.keys()], [LAMP], 'kept before `leave` returned');
+  a.designs.close();
+
+  const b = device(server, { drafts });
+  const offered = await b.designs.recoverable();
+  assert.deepEqual(
+    offered.map(({ controlId, changes }) => [controlId, changes]),
+    [[LAMP, [{ part: 'piece', id: 'c', name: '', how: 'added' }]]],
+  );
+  assert.deepEqual(b.designs.unsaved(), [], 'nothing is put in place before the owner says so');
+  b.of(LAMP).recover();
+  assert.deepEqual(b.ids(LAMP), ['a', 'b', 'c']);
+  assert.equal(await b.of(LAMP).save(), true);
+  await b.designs.flush();
+  assert.deepEqual(server.ids(LAMP), ['a', 'b', 'c']);
+  assert.deepEqual(server.ids(TWIN), ['a', 'b']);
+  assert.equal(drafts.kept.size, 0);
+  b.designs.close();
+});
+
+test('a draft of a design another device saved since asks before it goes over it; forgetting it removes it', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  await a.designs.flush();
+  a.designs.close();
+  server.change(LAMP, { design: design('a', 'z') });
+
+  const b = device(server, { drafts });
+  assert.equal((await b.designs.recoverable()).length, 1);
+  b.of(LAMP).recover();
+  assert.equal(await b.of(LAMP).save(), false);
+  assert.equal(b.of(LAMP).state().problem.kind, 'conflict');
+  assert.deepEqual(server.ids(LAMP), ['a', 'z']);
+  await b.designs.flush();
+  b.designs.close();
+
+  const c = device(server, { drafts });
+  assert.equal((await c.designs.recoverable()).length, 1, 'still kept: nobody chose');
+  c.of(LAMP).forget();
+  await c.designs.flush();
+  await settled();
+  assert.equal(drafts.kept.size, 0);
+  assert.deepEqual(c.ids(LAMP), ['a', 'z']);
+  c.designs.close();
+});
+
+test('discarding the design of a control deleted elsewhere leaves no draft of it', async () => {
+  const server = new Server();
+  const drafts = browser();
+  const a = device(server, { drafts });
+  await settled();
+  a.add(LAMP, 'c');
+  a.designs.leave();
+  delete server.controls[LAMP];
+  await a.hear();
+  a.of(LAMP)?.discard();
+  a.designs.unsaved().forEach(id => a.of(id)?.discard());
+  await settled();
+  await settled();
+  assert.deepEqual(a.designs.unsaved(), []);
+  assert.equal(drafts.kept.size, 0);
+  a.designs.close();
 });

@@ -129,7 +129,7 @@ not carry it.
 ## What the world has no place for
 
 - **Of a control:** `how`, `signal`, `emitter`, `icon`, `description` and each button's `icon`. Its `layout` is not a
-  `MockDesign`, so `design` is never filled.
+  `MockDesign`, so `design` is missing until the server's list brings one.
 - **Of the equipment:** the server's own ids. A row has one id, but RF uses the node's and IR uses one for the emitter
   and another for the receiver (`esphome:<hash>`, which is not a valid `Equipment.id`).
 - **Home Assistant's devices:** only their areas are used, so a symbol's `haDevices` have no names.

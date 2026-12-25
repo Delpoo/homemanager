@@ -1,8 +1,9 @@
 /**
  * Where the panel keeps what was not saved (docs/hm-ui-model.md «Saving»): this browser's IndexedDB, one draft per
- * Home Assistant user and home. A home with its pictures' references can be larger than localStorage allows.
+ * Home Assistant user and home, and one per control whose design is not saved. A home with its pictures' references can be larger than localStorage allows.
  * Every failure (private window, blocked, full) rejects, and the session goes on without a draft.
  */
+import type { DesignDrafts, KeptDesign } from '../model/design-session.js';
 import type { Draft, DraftStore } from '../model/session.js';
 import { prefixedStorage } from './host.js';
 
@@ -14,7 +15,8 @@ const done = <T>(request: IDBRequest<T>): Promise<T> =>
     request.onerror = () => reject(request.error);
   });
 
-export function browserDrafts(userId: string, name = 'homemanager-app'): DraftStore {
+/** Every draft of a user, each by its id. */
+function browserStore(userId: string, name: string) {
   let opened: Promise<IDBDatabase> | null = null;
   const open = () =>
     (opened ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -33,7 +35,7 @@ export function browserDrafts(userId: string, name = 'homemanager-app'): DraftSt
       opened = null;
       throw error;
     }));
-  const key = (homeId: string) => [userId, homeId];
+  const key = (id: string) => [userId, id];
   /** A write counts once the whole transaction is stored, not when its request is accepted. */
   const write = async (work: (store: IDBObjectStore) => IDBRequest): Promise<void> => {
     const tx = (await open()).transaction(STORE, 'readwrite');
@@ -44,30 +46,64 @@ export function browserDrafts(userId: string, name = 'homemanager-app'): DraftSt
     work(tx.objectStore(STORE));
     await stored;
   };
+  const ask = async <T>(work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> =>
+    done(work((await open()).transaction(STORE).objectStore(STORE)));
   /** The draft of a page that was closed: the browser undoes an IndexedDB write that is not done by then. */
   const last = prefixedStorage(`hm-app:${userId}:draft:`);
-  const lastOf = (homeId: string): Draft | undefined => {
+  const lastOf = <T>(id: string): T | undefined => {
     try {
-      return (JSON.parse(last?.getItem(homeId) ?? 'null') as Draft | null) ?? undefined;
+      return (JSON.parse(last?.getItem(id) ?? 'null') as T | null) ?? undefined;
     } catch {
       return undefined;
     }
   };
   return {
-    read: async homeId => {
-      const left = lastOf(homeId);
-      const request = open().then(db => done(db.transaction(STORE).objectStore(STORE).get(key(homeId))));
-      const kept = (await (left ? request.catch(() => undefined) : request)) as Draft | undefined;
+    ids: async (): Promise<string[]> => {
+      const left = Array.from({ length: last?.length ?? 0 }, (_, i) => last!.key(i)!);
+      const all = ask(store => store.getAllKeys(IDBKeyRange.bound([userId], [userId, []])));
+      const kept = (await (left.length ? all.catch(() => []) : all)) as string[][];
+      return [...new Set([...left, ...kept.map(k => k[1])])];
+    },
+    read: async <T extends { at: number }>(id: string): Promise<T | undefined> => {
+      const left = lastOf<T>(id);
+      const request = ask(store => store.get(key(id)));
+      const kept = (await (left ? request.catch(() => undefined) : request)) as T | undefined;
       return left && !(kept && kept.at > left.at) ? left : kept;
     },
-    write: async draft => {
-      await write(store => store.put(draft, key(draft.homeId)));
-      if ((lastOf(draft.homeId)?.at ?? Infinity) <= draft.at) last?.removeItem(draft.homeId);
+    write: async <T extends { at: number }>(id: string, draft: T): Promise<void> => {
+      await write(store => store.put(draft, key(id)));
+      if ((lastOf<T>(id)?.at ?? Infinity) <= draft.at) last?.removeItem(id);
     },
-    last: draft => last?.setItem(draft.homeId, JSON.stringify(draft)),
-    remove: async homeId => {
-      last?.removeItem(homeId);
-      await write(store => store.delete(key(homeId)));
+    last: (id: string, draft: unknown): void => last?.setItem(id, JSON.stringify(draft)),
+    remove: async (id: string): Promise<void> => {
+      last?.removeItem(id);
+      await write(store => store.delete(key(id)));
     },
+  };
+}
+
+const DATABASE = 'homemanager-app';
+
+export function browserDrafts(userId: string, name = DATABASE): DraftStore {
+  const store = browserStore(userId, name);
+  return {
+    read: homeId => store.read<Draft>(homeId),
+    write: draft => store.write(draft.homeId, draft),
+    last: draft => store.last(draft.homeId, draft),
+    remove: store.remove,
+  };
+}
+
+/** Beside the homes' drafts: no home's id has a «/». */
+const DESIGN = 'design/';
+
+export function browserDesignDrafts(userId: string, name = DATABASE): DesignDrafts {
+  const store = browserStore(userId, name);
+  return {
+    list: async () => (await store.ids()).filter(id => id.startsWith(DESIGN)).map(id => id.slice(DESIGN.length)),
+    read: controlId => store.read<KeptDesign>(DESIGN + controlId),
+    write: (controlId, kept) => store.write(DESIGN + controlId, kept),
+    last: (controlId, kept) => store.last(DESIGN + controlId, kept),
+    remove: controlId => store.remove(DESIGN + controlId),
   };
 }
