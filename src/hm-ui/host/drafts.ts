@@ -4,6 +4,7 @@
  * Every failure (private window, blocked, full) rejects, and the session goes on without a draft.
  */
 import type { Draft, DraftStore } from '../model/session.js';
+import { prefixedStorage } from './host.js';
 
 const STORE = 'drafts';
 
@@ -43,10 +44,30 @@ export function browserDrafts(userId: string, name = 'homemanager-app'): DraftSt
     work(tx.objectStore(STORE));
     await stored;
   };
+  /** The draft of a page that was closed: the browser undoes an IndexedDB write that is not done by then. */
+  const last = prefixedStorage(`hm-app:${userId}:draft:`);
+  const lastOf = (homeId: string): Draft | undefined => {
+    try {
+      return (JSON.parse(last?.getItem(homeId) ?? 'null') as Draft | null) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  };
   return {
-    read: async homeId =>
-      (await done((await open()).transaction(STORE).objectStore(STORE).get(key(homeId)))) as Draft | undefined,
-    write: draft => write(store => store.put(draft, key(draft.homeId))),
-    remove: homeId => write(store => store.delete(key(homeId))),
+    read: async homeId => {
+      const left = lastOf(homeId);
+      const request = open().then(db => done(db.transaction(STORE).objectStore(STORE).get(key(homeId))));
+      const kept = (await (left ? request.catch(() => undefined) : request)) as Draft | undefined;
+      return left && !(kept && kept.at > left.at) ? left : kept;
+    },
+    write: async draft => {
+      await write(store => store.put(draft, key(draft.homeId)));
+      if ((lastOf(draft.homeId)?.at ?? Infinity) <= draft.at) last?.removeItem(draft.homeId);
+    },
+    last: draft => last?.setItem(draft.homeId, JSON.stringify(draft)),
+    remove: async homeId => {
+      last?.removeItem(homeId);
+      await write(store => store.delete(key(homeId)));
+    },
   };
 }

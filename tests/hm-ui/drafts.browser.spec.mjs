@@ -30,6 +30,31 @@ test('a draft survives a reload, one per user and home, and goes away when remov
   expect(await run('luis', 'read', 'home-1')).not.toBeNull();
 });
 
+test('the draft of a page that was closed is kept at once, and the newest one is read', async ({ page }) => {
+  await page.goto('/tests/browser/fixtures/hm-ui.html');
+  await page.waitForFunction(() => window.hm?.ready);
+  const got = await page.evaluate(async () => {
+    const { browserDrafts } = await import('/.work/hm-ui/test-entry.js');
+    const drafts = browserDrafts('u1');
+    const draft = (at, name) => ({ homeId: 'h1', at, revision: 1, base: {}, document: { name } });
+    const read = async d => (await d.read('h1'))?.document.name;
+    const out = [];
+    await drafts.write(draft(1, 'first'));
+    drafts.last(draft(3, 'at the end'));
+    out.push(await read(drafts), await read(browserDrafts('u2')));
+    // one that was on its way does not take the place of the last
+    await drafts.write(draft(2, 'late'));
+    out.push(await read(drafts));
+    await drafts.write(draft(4, 'next visit'));
+    out.push(await read(drafts), localStorage.length);
+    drafts.last(draft(5, 'again'));
+    await drafts.remove('h1');
+    out.push(await read(drafts));
+    return out;
+  });
+  expect(got).toEqual(['at the end', undefined, 'at the end', 'next visit', 0, undefined]);
+});
+
 test('without IndexedDB every use rejects, which the session takes as «no drafts»', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/hm-ui.html');
   const out = await page.evaluate(async () => {

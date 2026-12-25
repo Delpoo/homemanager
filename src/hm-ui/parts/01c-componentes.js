@@ -2820,22 +2820,21 @@ function clearDirty19(c = ctxNow()) {
   paintEdit19();
 }
 
+const notStored19 = () => L19('Todavía sin guardar en el servidor · ', 'Not stored on the server yet · ');
+
 function saveCtx19(c = ctxNow(), then) {
   if (homeCtx19(c)) {
     saveHome19(c, then);
     return;
   }
   clearDirty19(c);
-  ptoast(
-    (env.join
-      ? L19('Todavía sin guardar en el servidor · ', 'Not stored on the server yet · ')
-      : L19('Guardado ✓ · ', 'Saved ✓ · ')) + ctxWhat(c),
-  );
+  ptoast((env.join ? notStored19() : L19('Guardado ✓ · ', 'Saved ✓ · ')) + ctxWhat(c));
   if (then) then();
 }
 
 async function saveHome19(c, then, anyway) {
   const session = homeSession();
+  if (!session) ptoast(notStored19() + ctxWhat(c));
   if (!session || session.state().saving) return;
   const at = screen;
   panelsToHome22();

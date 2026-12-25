@@ -83,12 +83,15 @@ const model = createModel(world, { product, random });
 ### How the interface gets it
 
 - **The host** (`src/hm-ui/host/host.ts`) takes the home as `mountOptions.world` and passes it to
-  `start(env)` as `env.world`, with `env.createModel`. The real panel passes no world in stage 2,
-  so it shows an empty home (its top bar shows no name); stage 3 passes the server's home.
+  `start(env)` as `env.world`, with `env.createModel`. With none it shows an empty home (its top bar shows no name).
 - **Or joined with its saving:** `mountOptions.join`, a function that gets the product tables and gives
   `joinHome`'s result ([The pieces together](#the-pieces-together)). The interface then uses its model, and draws again
-  when another version of the home is put in place. Unmounting closes it. Only the tests pass it
-  (`hm.openSaved`, over `tests/browser/fixtures/hm-ui-server.js`); with `world`, or nothing, all is as in the mockup.
+  when another version of the home is put in place. Unmounting closes it. With `world`, or nothing, all is as in the
+  mockup.
+- **The sidebar panel** (`panel-class.ts`) joins the server's home by itself through `hass.connection`, with its drafts,
+  when it is registered with `config: { saving: true }`. It shows the home once it was read. The integration registers it
+  with `config={}`, so in Home Assistant it still reads and saves nothing; the tests ask for it (`hm.openReal`, over
+  `tests/browser/fixtures/hm-ui-server.js`; `hm.openSaved` passes `join` directly).
 - **The parts** build the model the first time something asks for it (`homeModel()` in
   `01c-componentes.js`), never while they load. They hand it the product tables they own: `KINDS`
   without the example device, `SHOW_DEFAULT`, `STATE_COLORS`, `ANIM_DEF`, `KIND_COLOR`,
@@ -810,6 +813,9 @@ a save arrives before its answer, so events wait until the answer is known.
 **Drafts.** One second after a change, what is not saved is kept in this browser (`src/hm-ui/host/drafts.ts`, IndexedDB,
 by user and home) with the revision it started from. The next visit offers it (`recoverable()`, `recover()`,
 `forget()`) and nothing is written over it meanwhile. A draft of an older revision always asks before it is saved.
+The panel does not wait for that second when a phone puts the page away (`flush()`) or when it is closed (`leave()`):
+the browser undoes an IndexedDB write that a closing page left halfway, so that last draft goes to `localStorage`, before
+`leave()` returns, and the next visit reads the newest of both. A draft too big for `localStorage` has only IndexedDB.
 
 ### Saving a control's design
 
@@ -889,11 +895,11 @@ What is wired today:
 | Piece | In the panel |
 |---|---|
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
-| The adapter, `replaceWorld` | no: only the tests connect them |
-| Saving the home, its drafts | no: only the tests pass the joined home, whose «Guardar» then saves it |
+| The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state reaches the model, but the plan shows it only when it is drawn again from the start |
+| Saving the home, its drafts | the same |
 | Saving a design | no, and the server has no command that can hold one |
 | Undo and redo | no: the screens keep their own |
-| `joinHome` | no: `host.ts` does not call it |
+| `joinHome` | by `panel-class.ts`, the same |
 
 ## Tests
 

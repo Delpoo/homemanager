@@ -74,6 +74,8 @@ export interface Draft extends Kept<HomeDocument, number> {
 export interface DraftStore {
   read(homeId: string): Promise<Draft | undefined>;
   write(draft: Draft): Promise<void>;
+  /** Keeps it before it returns, for a page that is being closed; `read` gives the newest of both. */
+  last?(draft: Draft): void;
   remove(homeId: string): Promise<void>;
 }
 
@@ -135,6 +137,7 @@ export function createSession(options: SessionOptions): HomeSession {
           return draft?.homeId === homeId ? draft : undefined;
         },
         write: kept => drafts.write({ homeId, ...kept }),
+        last: kept => drafts.last?.({ homeId, ...kept }),
         remove: () => drafts.remove(homeId),
       },
     },

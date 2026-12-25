@@ -32,7 +32,7 @@ export interface DesignStore {
 export interface DesignSession
   extends Omit<
     Saving<MockDesign, string | null, DesignChange>,
-    'recoverable' | 'recover' | 'forget' | 'flush' | 'close'
+    'recoverable' | 'recover' | 'forget' | 'flush' | 'leave' | 'close'
   > {
   readonly controlId: string;
 }

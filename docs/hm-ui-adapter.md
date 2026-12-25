@@ -6,8 +6,9 @@ to date. It reads and follows. It does not save, and it never sends a signal.
 
 - **Code:** `src/hm-ui/adapter/` (`index.ts` has the public names). Pure TypeScript: no DOM, no React.
 - **Tests:** `tests/hm-ui/adapter.test.mjs`, over a fake connection (`fake.ts`).
-- **Not wired yet:** nothing in the panel uses it. That is the rest of stage 3. `joinHome` puts it together with the
-  model and the saving ([hm-ui-model.md](hm-ui-model.md), «The pieces together»); so far only the tests call it.
+- **Wired but off:** the panel uses it only when it is registered with `config: { saving: true }`, which only the tests
+  do. `joinHome` puts it together with the model and the saving ([hm-ui-model.md](hm-ui-model.md), «The pieces
+  together»).
 
 ```ts
 const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });

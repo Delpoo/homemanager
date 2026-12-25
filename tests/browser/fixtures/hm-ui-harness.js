@@ -52,6 +52,26 @@ hm.openSaved = async ({ world, drafts = false, appVersion, user = 'u1', ...optio
   (hm.devices ??= []).push(device);
   return hm.open({ ...options, user, join: device.join });
 };
+/** The panel as the integration registers it (`config`), with only what Home Assistant gives it: it opens and saves its
+ * home by itself, through `hass.connection`, on the stand-in server of release `version`. */
+hm.openReal = async ({ world, version, config = { saving: true }, lang = 'en', user = 'u1', admin = true }) => {
+  const { StandInServer } = await import('./hm-ui-server.js');
+  hm.server ??= new StandInServer(world, version);
+  const connection = hm.server.connect();
+  const el = document.createElement('homemanager-test');
+  el.panel = { config };
+  el.hass = {
+    connection,
+    states: hm.server.ha.states,
+    language: lang,
+    themes: { darkMode: false },
+    user: { id: user, is_admin: admin },
+  };
+  document.getElementById('slot').append(el);
+  (hm.devices ??= []).push({ connection, saves: () => connection.count('homemanager/app/home/save') });
+  hm.panels.push(el);
+  return hm.panels.length - 1;
+};
 hm.el = (k = 0) => hm.panels[k];
 hm.root = (k = 0) => hm.panels[k].shadowRoot;
 hm.api = (k = 0) => hm.panels[k].mounted.api;

@@ -2,8 +2,6 @@
  * The pieces of a home together (docs/hm-ui-model.md «The pieces together»): the model over what the adapter reads,
  * the saving of the home and of its controls' designs, and what can be undone. It says who tells whom; the rules are
  * each piece's own. Pure TypeScript, no DOM.
- *
- * Nothing mounts it yet: `host.ts` still gives the interface the world it is handed.
  */
 import { WORLD_KEYS, type HaConnection, type HmAdapter } from '../adapter/index.js';
 import { createDesigns, type Designs, type DesignStore } from '../model/design-session.js';
@@ -32,6 +30,10 @@ export interface Joined {
   /** The saving of the home; null until the adapter has read one. */
   session(): HomeSession | null;
   designs: Designs | null;
+  /** Writes the drafts now: the page may be put away. */
+  flush(): Promise<void>;
+  /** Keeps the drafts before it returns: the page is being closed. */
+  leave(): void;
   /** Stops everything but the adapter; what was not saved stays as a draft. */
   close(): void;
 }
@@ -103,6 +105,10 @@ export function joinHome(options: JoinOptions): Joined {
     history,
     session: () => session,
     designs,
+    flush: async () => {
+      await session?.flush();
+    },
+    leave: () => session?.leave(),
     close: () => {
       offs.forEach(off => off());
       connection.removeEventListener('ready', onReady);
