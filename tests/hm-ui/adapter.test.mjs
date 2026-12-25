@@ -834,7 +834,7 @@ test('the errors of the server, of Home Assistant’s client and of the program 
 
 // —— A lost connection ——————————————————————————————————————————————————————————————————————
 
-test('a lost connection keeps the world and is reported; when it is back everything is read and followed again', async () => {
+test('a lost connection keeps what was read and is reported; when it is back everything is read and followed again', async () => {
   const { connection, adapter } = await opens();
   const world = copy(adapter.world());
   const held = connection.hold(COMMAND.controls);
@@ -859,7 +859,7 @@ test('a lost connection keeps the world and is reported; when it is back everyth
       'home follow',
     ],
   );
-  assert.deepEqual(copy(adapter.world()), world);
+  assert.deepEqual(copy(adapter.world()), { ...world, alerts: null, assumed: null });
 
   const doc = { ...copy(DEMO), name: 'Saved meanwhile' };
   connection.answers[COMMAND.home] = opened(doc, 2);
@@ -1002,9 +1002,9 @@ test('what the server refuses to say, or says in another shape, is not known, an
       assert.deepEqual([adapter.world()[part], adapter.problems()], [known, []]);
     }
 
-    // the connection comes back but HomeManager is not loaded: what it said is no longer so by anyone's word
+    // without a connection nobody says it any more, nor when it is back but HomeManager is not loaded
     connection.drop();
-    assert.deepEqual(adapter.world()[part], known);
+    assert.equal(adapter.world()[part], null);
     connection.answers[command] = refuse('not_loaded');
     connection.restore();
     await settle();
@@ -1012,6 +1012,55 @@ test('what the server refuses to say, or says in another shape, is not known, an
     connection.answers[command] = good;
     await pass(RETRY_MS[0]);
     assert.deepEqual([adapter.world()[part], adapter.problems()], [known, []]);
+  }
+});
+
+test('HomeManager reloaded with Home Assistant up: nothing it said stays, and it is asked again until it is back', async () => {
+  const good = { [ALERTS]: alertsNow([ALERT]), [ASSUMED]: statesNow({ lamp: sends('on') }) };
+  const OURS = ['home', 'controls', 'alerts', 'assumed'];
+  for (const [first, second] of [
+    [ALERTS, ASSUMED],
+    [ASSUMED, ALERTS],
+  ]) {
+    const { connection, adapter } = await opens(good);
+    const all = connection.answers;
+    // twice: the wait starts over once it was back
+    for (const revision of [2, 3]) {
+      const { ha, home } = adapter.world();
+      assert.deepEqual([adapter.world().alerts.length, adapter.world().assumed.lamp.on], [1, true]);
+      const told = listen(adapter, WORLD_KEYS.alerts, WORLD_KEYS.assumed);
+      connection.emit(first, { home_id: 'demo', closed: true });
+      assert.deepEqual([adapter.world().alerts, adapter.world().assumed], [null, null], 'at once');
+      connection.emit(second, { home_id: 'demo', closed: true });
+      connection.forget(H);
+      const absent = Object.keys(all).filter(c => c.startsWith(H));
+      connection.answers = { ...all, ...Object.fromEntries(absent.map(c => [c, refuse('not_loaded')])) };
+      await pass(TELL_MS);
+      assert.deepEqual(told.map(([key]) => key).sort(), ['alerts', 'assumed']);
+      const missing = () => adapter.problems().map(p => [p.part, p.doing, p.code]);
+      assert.deepEqual(
+        missing(),
+        OURS.map(part => [part, 'follow', 'not_loaded']),
+      );
+      assert.deepEqual(adapter.world().home, home, 'the plan stays');
+      assert.equal(adapter.world().ha.controls, ha.controls);
+
+      // still away the first time it is asked
+      const asked = connection.count(ALERTS);
+      await pass(RETRY_MS[0] - TELL_MS - 1);
+      assert.equal(connection.count(ALERTS), asked);
+      await pass(1);
+      assert.equal(connection.count(ALERTS), asked + 1);
+      assert.equal(adapter.world().alerts, null);
+      connection.answers = { ...all, [COMMAND.home]: opened({ ...copy(DEMO), name: `Saved ${revision}` }, revision) };
+      await pass(RETRY_MS[1]);
+      await pass(TELL_MS);
+      assert.deepEqual([adapter.world().alerts.length, adapter.world().assumed.lamp.on], [1, true]);
+      assert.equal(adapter.world().home.name, `Saved ${revision}`, 'what was saved meanwhile is not missed');
+      assert.deepEqual(adapter.problems(), []);
+      assert.deepEqual(connection.open(), FOLLOWED, 'one subscription each');
+    }
+    adapter.close();
   }
 });
 

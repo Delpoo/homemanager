@@ -3570,15 +3570,18 @@ function alertsCame() {
 }
 
 function paintAlerts() {
-  const list = alertList() || [],
+  const said = alertList(),
+    list = said || [],
+    unknown = !said && !!HM_JOINED && !!HM_JOINED.session(),
     a = { n: list.length, crit: list.some(x => x.sev === 'crit') },
     b = $('#top-alerts');
   if (!b) return;
-  b.hidden = !a.n;
+  b.hidden = !a.n && !unknown;
   b.classList.toggle('crit', !!a.crit);
-  b.querySelector('b').textContent = a.n;
-  const lab =
-    lang === 'es'
+  b.querySelector('b').textContent = unknown ? '—' : a.n;
+  const lab = unknown
+    ? T('Alertas: sin datos', 'Alerts: no data')
+    : lang === 'es'
       ? a.n === 1
         ? '1 alerta activa'
         : a.n + ' alertas activas'

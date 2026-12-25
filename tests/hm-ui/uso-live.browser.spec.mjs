@@ -291,7 +291,8 @@ test('Now, the count on top, the spaces and the door have the server’s alerts,
   const alerts = card(root, 'Alerts');
   const pill = root.locator('#top-alerts');
   await expect(alerts.locator('.nempty')).toHaveText('—');
-  await expect(pill).toBeHidden();
+  await expect(pill).toHaveText('—');
+  await expect(pill).toHaveAttribute('aria-label', 'Alerts: no data');
   // HomeManager finishes loading, and there is none
   await page.evaluate(() => Object.assign(window.hm.server, { alerts: [], states: {} }));
   await expect(alerts.locator('.nempty')).toHaveText('Nothing to check');
@@ -414,6 +415,56 @@ test('a device that only takes orders shows the last one as assumed, never as kn
     'fan.tower_fan': { state: 'unknown', attributes: { assumed_state: true } },
   });
   await shows(root, { 'Ceiling fan': '50 %?', 'Lounge blind': '0 %?', 'Tower fan': '—' });
+  expect(errors).toEqual([]);
+});
+
+test('while HomeManager reloads, or the connection is lost, no alert nor assumed state stays; then it has the new ones', async ({
+  page,
+}) => {
+  const { root, errors } = await open(page);
+  const alerts = card(root, 'Alerts');
+  const pill = root.locator('#top-alerts');
+  const door = { id: 'rule:door-open', name: 'Back door left open', severity: 'crit', symbol: 'back-door' };
+  const hall = { id: 'battery:hall', kind: 'battery', name: 'Hall sensor', symbol: 'hall-climate' };
+  await server(page, 'setAlerts', [door, hall]);
+  await server(page, 'assume', 'den-ac', 'on');
+  await shows(root, { 'Den AC': 'On?', 'Lounge AC': '23°' });
+  const body = await openDevice(root, 'Back door');
+  const warning = body.locator('.card', { hasText: 'Back door left open' });
+  await expect(warning).toBeVisible();
+
+  const unknown = async () => {
+    await expect(pill).toHaveText('—');
+    await expect(pill).not.toHaveClass(/crit/);
+    await expect(warning).toHaveCount(0);
+    await expect(root.locator('.u2 .roombar .rcount')).toHaveCount(0);
+    // what Home Assistant itself reports is still there
+    await shows(root, { 'Den AC': '—', 'Lounge AC': '23°' });
+    await pill.click();
+    await expect(root.locator('.apop20 .ap-h span')).toHaveText('—');
+    await expect(root.locator('.apop20 .ap-row')).toHaveCount(0);
+    await pill.click();
+    await expect(root.locator('.apop20')).toHaveCount(0);
+  };
+  await server(page, 'unload');
+  await unknown();
+  // what happened meanwhile was told to no one
+  await server(page, 'setAlerts', [hall]);
+  await server(page, 'assume', 'den-ac', 'off');
+  await server(page, 'load');
+  await expect(pill).toHaveText('1');
+  await shows(root, { 'Den AC': 'Off?' });
+  await expect(warning).toHaveCount(0);
+  await server(page, 'setAlerts', [hall, door]);
+  await expect(warning).toBeVisible();
+
+  await page.evaluate(() => window.hm.devices[0].connection.drop());
+  await unknown();
+  await page.evaluate(() => window.hm.devices[0].connection.restore());
+  await expect(warning).toBeVisible();
+  await expect(pill).toHaveText('2');
+  await root.getByRole('button', { name: 'Back to Now' }).click();
+  await expect(alerts.locator('.nrow')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
 

@@ -26,6 +26,8 @@ export interface FakeConnection extends HaConnection {
   open(): string[];
   /** Sends an event to every open subscription of a type. */
   emit(type: string, event?: unknown): void;
+  /** The server forgets the open subscriptions whose type starts so without a word, as HomeManager does when unloaded. */
+  forget(prefix: string): void;
   /** Keeps the answers of a type back until the function it returns is called. */
   hold(type: string): () => void;
   /** Loses the connection; `restore` brings it back. */
@@ -83,6 +85,9 @@ export function fakeConnection(answers: Record<string, FakeAnswer>): FakeConnect
     open: () => [...subscriptions.values()].map(s => s.name).sort(),
     emit: (type, event = {}) => {
       for (const s of [...subscriptions.values()]) if (s.name === type) s.callback(event);
+    },
+    forget: prefix => {
+      for (const [key, s] of [...subscriptions]) if (s.name.startsWith(prefix)) subscriptions.delete(key);
     },
     hold: type => {
       let release = () => {};

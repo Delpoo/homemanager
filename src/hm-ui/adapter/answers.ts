@@ -125,6 +125,9 @@ const saidOf = (event: unknown, homeId: string, what: string): Row | null | unde
   const e = row(event, what);
   return e.home_id !== homeId ? undefined : e.deleted === true ? null : e;
 };
+/** HomeManager was unloaded (alerts.py, state_source.py): nothing more comes, and what it said may no longer hold. */
+export const isClosed = (event: unknown): boolean =>
+  typeof event === 'object' && event !== null && (event as Row).closed === true;
 const SEVERITIES = ['crit', 'warn', 'info'] as const;
 const KINDS = ['rule', 'offline', 'battery', 'raised'] as const;
 /** The home's active alerts, the whole list in each event (alerts.py), in the server's order. */

@@ -50,6 +50,7 @@ export class StandInServer {
     this.designs = {};
     for (const id of Object.keys(this.ha.controls ?? {})) this.designs[id] = { design: null, updated_at: this.stamp() };
     this.connections = [];
+    this.loaded = true;
     /** What the next saves do: a code (refused), 'lost' (stored, its answer lost), 'cut' (the line falls first). */
     this.next = [];
   }
@@ -103,6 +104,17 @@ export class StandInServer {
     delete this.designs[control_id];
     for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
   }
+  /** HomeManager is unloaded with Home Assistant up: it says so where it can, forgets everyone and answers nothing. */
+  unload() {
+    this.loaded = false;
+    for (const c of this.connections) {
+      for (const type of [ALERTS, STATES]) c.emit(type, { home_id: this.homeId, closed: true });
+      c.forget('homemanager/');
+    }
+  }
+  load() {
+    this.loaded = true;
+  }
   /** The alerts active now, each with what it does not say filled. */
   setAlerts(alerts) {
     const whole = { kind: 'rule', severity: 'warn', symbol: '', rule: '', node: '', silenced_until: null };
@@ -138,7 +150,19 @@ export class StandInServer {
       if (fate === 'lost') connection.drop();
       return answer;
     };
-    const connection = fakeConnection({
+    const whileLoaded = answers =>
+      Object.fromEntries(
+        Object.entries(answers).map(([type, answer]) => [
+          type,
+          !type.startsWith('homemanager/')
+            ? answer
+            : m => {
+                if (!this.loaded) throw refusal('not_loaded');
+                return typeof answer === 'function' ? answer(m) : answer;
+              },
+        ]),
+      );
+    const answers = {
       'homemanager/app/homes': () => ({
         homes: Object.keys(this.homes).map(id => this.summary(id)),
         app_version: this.version,
@@ -178,7 +202,8 @@ export class StandInServer {
       area_registry_updated: null,
       device_registry_updated: null,
       entity_registry_updated: null,
-    });
+    };
+    const connection = fakeConnection(whileLoaded(answers));
     this.connections.push(connection);
     return connection;
   }

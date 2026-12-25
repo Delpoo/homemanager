@@ -9,6 +9,7 @@
 import type { Assumed, Equipment, HaState, HomeAlert, World, WorldControl } from '../model/model.js';
 import {
   imagesOf,
+  isClosed,
   toAlerts,
   toAreas,
   toAssumed,
@@ -152,7 +153,7 @@ interface Data {
 }
 /** What one command answers; the images are one command each. */
 type Source = keyof Data;
-/** What the server says by itself: null until it does, and again when it refuses to go on. */
+/** What the server says by itself: null until it does, and again as soon as it can no longer be heard. */
 interface Told {
   alerts: HomeAlert[] | null;
   assumed: Record<string, Assumed> | null;
@@ -201,6 +202,8 @@ type Followed = keyof typeof FOLLOWS;
 const FOLLOWED = Object.keys(FOLLOWS) as Followed[];
 /** What is followed for one home, so again when another one opens. */
 const OF_HOME: readonly Followed[] = ['home', 'alerts', 'assumed'];
+/** What HomeManager itself tells: it forgets all of it when it is unloaded, and only `Told` hears that it was. */
+const OF_HM: readonly Followed[] = ['home', 'controls', 'alerts', 'assumed'];
 
 const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Home Assistant keeps the object of an entity that did not change; a new object may still say the same. */
@@ -266,11 +269,13 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
         retrying = undefined;
         tries++;
         const parts = new Set([...problems.values()].filter(p => NOT_YET.has(p.code)).map(p => p.part));
-        // A part that was not there has lost its subscription too.
-        for (const part of FOLLOWED) if (parts.has(part)) void follow(part);
-        const reads = SOURCES.filter(s => parts.has(s)).map(read);
-        if (parts.has('images')) reads.push(readImages());
-        void Promise.all(reads).then(() => {
+        // A part that was not there has lost its subscription too, and may have changed meanwhile.
+        const lost = FOLLOWED.filter(part => parts.has(part));
+        const work = lost.map(follow);
+        const sources = new Set([...SOURCES.filter(s => parts.has(s)), ...lost.flatMap(part => FOLLOWS[part].reads)]);
+        for (const source of sources) work.push(read(source));
+        if (parts.has('images')) work.push(readImages());
+        void Promise.all(work).then(() => {
           if (![...problems.values()].some(p => NOT_YET.has(p.code))) tries = 0;
         });
       },
@@ -414,8 +419,17 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     (told as Told)[part] = value;
     mark(part);
   };
+  /** Unknown until HomeManager is back and says it again: it is asked as what is not there yet. */
+  const unloaded = () => {
+    for (const part of OF_HM) {
+      unfollow(part);
+      if (isTold(part)) tell(part, null);
+      failed(part, 'follow', new AdapterError('not_loaded', 'HomeManager was unloaded'));
+    }
+  };
   /** An event that says it all. One that cannot be read leaves the part unknown: what it said is not what was heard. */
   const hear = (part: keyof Told, event: unknown, first: boolean) => {
+    if (isClosed(event)) return unloaded();
     try {
       if (part === 'alerts') tell(part, toAlerts(event, homeId));
       else tell(part, toAssumed(event, homeId, (!first && told.assumed) || {}));
@@ -468,7 +482,10 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     line = {};
     const lost = [...following.keys()];
     following.clear();
-    for (const part of lost) failed(part, 'follow', { code: 'connection_lost', message: 'Connection lost' });
+    for (const part of lost) {
+      if (isTold(part)) tell(part, null);
+      failed(part, 'follow', { code: 'connection_lost', message: 'Connection lost' });
+    }
   };
   const onReady = () => void startAll();
   connection.addEventListener('disconnected', onLost);

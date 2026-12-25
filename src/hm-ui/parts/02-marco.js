@@ -298,7 +298,8 @@ function alertsPop20() {
     old.remove();
     return;
   }
-  const list = alertList() || [];
+  const said = alertList();
+  const list = said || [];
   const about = a =>
     [a.what, uWhen(a.since), a.silenced && L19('silenciada hasta', 'muted until') + ' ' + uWhen(a.silenced)]
       .filter(Boolean)
@@ -308,7 +309,7 @@ function alertsPop20() {
   pop.setAttribute('role', 'dialog');
   const svg = (n, s = 16) =>
     `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"></path></svg>`;
-  pop.innerHTML = `<div class="ap-h"><b>${L19('Alertas activas', 'Active alerts')}</b><span>${list.length}</span></div>${list.map((a, i) => `<${a.id ? `button type="button" data-i="${i}"` : 'div'} class="ap-row"><span class="ap-ic ${a.sev}" title="${L19(...SEVN[a.sev])}">${svg(a.icon)}</span><span class="ap-tx"><b>${esc(a.name)}</b><small>${esc(about(a))}</small></span>${a.id ? svg('chevRight', 15) + '</button>' : '</div>'}`).join('')}`;
+  pop.innerHTML = `<div class="ap-h"><b>${L19('Alertas activas', 'Active alerts')}</b><span>${said ? list.length : '—'}</span></div>${list.map((a, i) => `<${a.id ? `button type="button" data-i="${i}"` : 'div'} class="ap-row"><span class="ap-ic ${a.sev}" title="${L19(...SEVN[a.sev])}">${svg(a.icon)}</span><span class="ap-tx"><b>${esc(a.name)}</b><small>${esc(about(a))}</small></span>${a.id ? svg('chevRight', 15) + '</button>' : '</div>'}`).join('')}`;
   document.getElementById('app').appendChild(pop);
   const off = e => {
     if (!pop.contains(e.target) && !e.target.closest('#top-alerts')) {

@@ -484,6 +484,44 @@ async def test_websocket_lists_each_change_and_takes_silence_and_dismiss(hass, a
     assert (await client.receive_json())["event"] == {"home_id": "flat", "deleted": True, "alerts": []}
 
 
+async def test_a_silence_asked_from_the_app_outlives_a_reload_and_ends_by_itself(hass, setup_integration, hass_ws_client, freezer):
+    hass.states.async_set("binary_sensor.test_door", "on")
+    await save(hass, home("flat", [symbol("door", "door", entities=["binary_sensor.test_door"])],
+                          rules=[rule("open", "door", "state", "=", "on")]))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    client = await hass_ws_client(hass)
+
+    async def ask(message_type, **fields):
+        await client.send_json_auto_id({"type": f"homemanager/alerts/{message_type}", "home_id": "flat", **fields})
+        return await client.receive_json()
+
+    async def silences():
+        """What the next event says of each alert."""
+        return {alert["id"]: alert["silenced_until"] for alert in (await client.receive_json())["event"]["alerts"]}
+
+    assert (await ask("subscribe"))["success"]
+    assert await silences() == {"rule:open": None}
+    until = (dt_util.utcnow() + timedelta(hours=1)).isoformat()
+    listed = await ask("silence", alert_id="rule:open")
+    assert listed["event"]["alerts"][0]["silenced_until"] == until, "the list comes before the answer"
+    assert (await client.receive_json())["result"] == {"silenced_until": until}
+
+    # HomeManager is reloaded with the app open: it says so, and nothing is known until it is asked again.
+    assert await hass.config_entries.async_unload(setup_integration.entry_id)
+    assert (await client.receive_json())["event"] == {"home_id": "flat", "closed": True}
+    assert (await ask("subscribe"))["error"]["code"] == "not_loaded"
+    assert (await ask("silence", alert_id="rule:open"))["error"]["code"] == "not_loaded"
+    assert await hass.config_entries.async_setup(setup_integration.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await ask("subscribe"))["success"]
+    assert await silences() == {"rule:open": until}
+
+    await _at(hass, freezer, timedelta(minutes=59, seconds=59))
+    assert hass.data[DATA_ALERTS].public("flat")[0]["silenced_until"] == until
+    await _at(hass, freezer, timedelta(seconds=1))
+    assert await silences() == {"rule:open": None}
+
+
 async def test_websocket_readers_only(hass, setup_integration, hass_ws_client, hass_read_only_access_token):
     await save(hass, home("flat", []))
     client = await hass_ws_client(hass, hass_read_only_access_token)

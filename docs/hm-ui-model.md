@@ -665,8 +665,9 @@ else of a device (`liveOf(id)`), so its plan, its device screens, the Control ta
 - **A tap sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
   is drawn. The same goes for a slider, which goes back to its value.
 - **The active alerts** (`alerts()`) are the server's list (`homemanager/alerts/subscribe`): Now, the count on top and its
-  list, the count of each space, a door's screen and Paneles' own Now show them (`alertList`). Null, the server has not
-  said (it is loading, or refused), is `—`; an empty list is «Nothing to check». A silenced alert is still active: it
+  list, the count of each space, a door's screen and Paneles' own Now show them (`alertList`). Null, nobody can
+  say (HomeManager is loading, reloading or refuses, or the connection is lost), is `—` in Now and in the count on top;
+  an empty list is «Nothing to check», with no count. The assumed states go to `—` at the same moments. A silenced alert is still active: it
   stays, marked. The interface works none out by itself, and it cannot silence one yet.
 - **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
   last clean) and the rooms a robot can clean.
