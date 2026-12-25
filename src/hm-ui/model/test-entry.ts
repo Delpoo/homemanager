@@ -4,6 +4,7 @@ export { createDesigns } from './design-session.js';
 export { carry, createHistory } from './history.js';
 export { joinHome } from '../host/join.js';
 export { createRecords, measure, stretches } from './records.js';
+export { createAutomationEdits, homeAssistantAutomations } from './automation-edits.js';
 export { createAutomations } from './automations.js';
 export { createTimers, OVER_MS } from './timers.js';
 export { ANSWER_MS, CONFIRM_MS, KEEP_MS, createOrders, planOrder } from './orders.js';

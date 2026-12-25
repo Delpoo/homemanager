@@ -866,7 +866,34 @@ are only read.
 - **Nothing is sent again by itself**, and one like it is not sent while it is on its way.
 - **The history** is the traces that Home Assistant keeps (five by default), and **how it is written** its
   `automation/config`; what cannot be read is «No data».
-- **Creating, editing and deleting** are not here yet: a new one is a draft of this page that says so.
+
+### Creating and editing them
+
+`src/hm-ui/model/automation-edits.ts` (`createAutomationEdits`, `Joined.automationEdits`) creates, changes and deletes
+them. It is null without `orders`, since a new automation runs as soon as it is saved, and without `hass.callApi`.
+
+- **Where they are:** `automations.yaml`, through the API of Home Assistant's own editor
+  (`config/automation/config/<id>`: `GET`, `POST`, `DELETE`, administrators only). HomeManager keeps no copy, and Home
+  Assistant validates, writes the file under its own lock and loads the automation again. One that is in another file, or
+  has no `id`, is `elsewhere`: that API does not have it, so it is not edited.
+- **Stored means read back.** That API has no revision, so the configuration is the revision: a save reads the file, is
+  refused (`revision_conflict`) if it is not what the edits started from, writes, and reads it again. Only then is it
+  saved. The rest are [the home's rules](#saving) (`saving.ts`): a conflict waits for the owner, a lost answer is looked
+  for and never written twice, one save at a time.
+- **None is a document too** (`null`): creating goes over «there is none» and deleting leaves none, so both have the same
+  conflicts. A deletion waits for the save like any other change.
+- **What is left blank** (a name, an entity, an action, a time) is `invalid` and is not sent. What Home Assistant does not
+  take is `refused` with `invalid_automation`, and nothing is stored.
+- **Undo** (`undo`, `redo`, `can`) is one history for all of them, 60 steps, with quick edits as one. What was saved can be
+  undone and is then something to save: undoing a creation takes it away, undoing a deletion puts back the very same
+  configuration. Another version of an automation (`discard`, `takeTheirs`, another device's) clears its steps.
+- **What another device saves** shows by itself when that changes its state (its name, active or paused), when it is
+  opened again and when the connection comes back.
+
+**Limits.** Between the reading and the writing of one save there are some milliseconds in which another editor could
+save the same automation: if that one was first, it is lost without asking (if it was last, it is a conflict). What is
+not saved is lost when the panel is closed: these have no drafts in the browser. Saving one that is running stops that
+run, as in Home Assistant's own editor.
 
 ## Ids
 
@@ -1098,7 +1125,7 @@ close(); // then adapter.close()
   adapter gets it, it opens. Nothing should be edited until then.
 - **The connection comes back:** both savings look at what the server has, so a save whose answer was lost is known to be
   stored. Nothing is sent again by itself: the owner saves again.
-- **`orders`** is null unless `joinHome` was given `orders: true` ([Orders](#orders)).
+- **`orders`** is null unless `joinHome` was given `orders: true` ([Orders](#orders)); `automationEdits` also needs `api`.
 - **Closing** stops every piece but the adapter; what was not saved stays as a draft.
 - **One home:** to open another, close this one first.
 
@@ -1165,7 +1192,9 @@ Ajustes tells nothing as done, running or in order without it.
 `tests/hm-ui/timers.browser.spec.mjs` from Paneles and Ajustes over the stand-in server, by the page's own clock: started,
 refused, lost, cancelled, sent, failed and reloaded. `tests/model/hm-ui-automations.test.mjs` and
 `tests/hm-ui/automations.browser.spec.mjs` do the same with the automations; what they take as Home Assistant's answers is
-asked of a real core in `tests/integration/test_automations.py`.
+asked of a real core in `tests/integration/test_automations.py`. Creating and editing them is in
+`tests/model/hm-ui-automation-edits.test.mjs`, over the API that `tests/integration/test_automation_config.py` asks of a
+real core.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the

@@ -10,6 +10,8 @@ import type { Send } from './session.js';
 
 export interface Automation {
   entity: string;
+  /** Its id in Home Assistant's file, by which it is edited; '' when it has none. */
+  id: string;
   name: string;
   /** Whether its triggers run it; null: Home Assistant does not have it, or does not say. */
   on: boolean | null;
@@ -149,6 +151,7 @@ export function createAutomations(options: AutomationsOptions): Automations {
     const known = s?.state === 'on' || s?.state === 'off';
     return {
       entity,
+      id: typeof a.id === 'string' ? a.id : '',
       name: typeof a.friendly_name === 'string' && a.friendly_name ? a.friendly_name : entity,
       on: known ? s!.state === 'on' : null,
       running: known && typeof a.current === 'number' ? a.current : null,

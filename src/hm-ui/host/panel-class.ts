@@ -13,6 +13,7 @@ export interface PanelHass {
   user?: { id?: string; is_admin?: boolean };
   states?: WorldHa['states'];
   connection?: JoinOptions['connection'];
+  callApi?: JoinOptions['api'];
   /** The user's choice for HA's sidebar: «always_hidden» hides it also on a wide screen. */
   dockedSidebar?: string;
   /** Inside HA's phone app: when the app has a menu of its own, HA shows no menu button. */
@@ -112,7 +113,9 @@ export class HomeManagerPanel extends HTMLElement {
     const drafts = browserDrafts(userId);
     const designDrafts = browserDesignDrafts(userId);
     const orders = this.panel?.config?.orders === true;
-    const options = { connection, adapter, appVersion: VERSION, drafts, designDrafts, orders };
+    // Home Assistant gives a new `hass` with each state: the one of now is asked
+    const api: JoinOptions['api'] = this._hass!.callApi && ((...ask) => this._hass!.callApi!(...ask));
+    const options = { connection, adapter, appVersion: VERSION, drafts, designDrafts, orders, api };
     this.show(model => (this.joined = joinHome({ ...options, model })));
   }
 
