@@ -318,6 +318,35 @@ async def test_websocket_sends_the_home_then_each_change(hass, sources, hass_ws_
     assert (await client.receive_json())["error"]["code"] == "home_not_found"
 
 
+async def test_a_reload_says_it_is_over_and_keeps_what_was_assumed(hass, sources, setup_integration, hass_ws_client):
+    await save(hass, home("flat", [symbol("lamp", "light", state=source("sendOnly"))]))
+    await sources.async_assume("flat", "lamp", True)
+    since = sources.public("flat")["lamp"]["since"]
+    client = await hass_ws_client(hass)
+
+    async def subscribe():
+        await client.send_json_auto_id({"type": "homemanager/state/subscribe", "home_id": "flat"})
+        return await client.receive_json()
+
+    assert (await subscribe())["success"]
+    first = (await client.receive_json())["event"]
+    assert first["symbols"] == {"lamp": {"state": "on", "reading_type": "sendOnly", "since": since}}
+
+    assert await hass.config_entries.async_unload(setup_integration.entry_id)
+    assert (await client.receive_json(timeout=5))["event"] == {"home_id": "flat", "closed": True}
+    assert (await subscribe())["error"]["code"] == "not_loaded"
+
+    assert await hass.config_entries.async_setup(setup_integration.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert (await subscribe())["success"]
+    assert (await client.receive_json())["event"] == first
+    # The subscription from before the reload hears nothing any more: one event, for the new one.
+    await hass.data[DATA_STATE_SOURCE].async_assume("flat", "lamp", False)
+    assert (await client.receive_json())["event"]["symbols"]["lamp"]["state"] == "off"
+    await client.send_json_auto_id({"type": "homemanager/state/subscribe", "home_id": "nowhere"})
+    assert (await client.receive_json())["error"]["code"] == "home_not_found"
+
+
 async def test_the_state_keeps_going_with_no_one_subscribed(hass, sources):
     """The app is closed: nobody subscribes, and the state is still followed (alerts and timers read it)."""
     hass.states.async_set("switch.test_plug", "off")

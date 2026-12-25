@@ -49,8 +49,8 @@ is.
 | `press(controlId, buttonId)` | [Pressing](#pressing) |
 | `close()` | ends every subscription and timer; an answer that arrives later changes nothing |
 
-The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `areas`, `equipment`, `problems`, `states`
-(any entity) and `entity(id)`.
+The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `areas`, `equipment`, `alerts`, `assumed`,
+`problems`, `states` (any entity) and `entity(id)`.
 
 ## What it reads
 
@@ -79,15 +79,34 @@ The keys are `WORLD_KEYS`: `homes`, `home`, `images`, `controls`, `registry`, `a
   class `sound_pressure`, unit dB, dBA or dBFS, or an id ending in `sound_level`), except signal strengths. Its id is
   the entity's object id. A node's id is its ESPHome name, or its infrared hash when `rf/devices` does not know it.
 
+### What the server says by itself
+
+| Part | Command | What it gives |
+|---|---|---|
+| `alerts` | `homemanager/alerts/subscribe` | the home's active alerts, the whole list in each event: `World.alerts` |
+| `assumed` | `homemanager/state/subscribe` | the state assumed of each symbol that only sends: `World.assumed`, by symbol |
+
+- **There is no command to read them:** the first event has everything. In `assumed` the next ones have only the symbols
+  that changed, so they add to it; after a reconnect the first one replaces it.
+- **Only `sendOnly` states are taken.** The `reported` and `measured` ones are Home Assistant's to say.
+- **Null is «not known»**, which is not an empty list: before the first event, when the command is refused, when an event
+  cannot be read (`invalid_answer`), when the home is deleted, while another home opens, and from the moment nobody can
+  say it any more: the connection is lost or HomeManager is unloaded.
+- **`{ home_id, closed: true }`** is the last event of both when HomeManager is unloaded with Home Assistant up (reloaded,
+  updated or disabled). See [Following](#following).
+
 ## Following
 
 - **Bursts:** the first event waits 100 ms for the rest, then each part named is read once. Answers that arrive within
   30 ms are one update, and a subscriber of several keys is called once.
 - **One read at a time per part:** an event during a read asks once more when it ends.
 - **An answer equal to the last one** tells no one and keeps the same objects.
-- **A lost connection** keeps the world. When it is back, everything is read and followed again. The adapter
-  subscribes itself (`resubscribe: false`): Home Assistant's client does it without saying when it fails, as it does
+- **A lost connection** keeps what was read; the alerts and the assumed states go to null at once. When it is back,
+  everything is read and followed again. The adapter subscribes itself (`resubscribe: false`): Home Assistant's client does it without saying when it fails, as it does
   while HomeManager is still loading.
+- **HomeManager unloaded** (`closed`): it has forgotten every subscription, the home's and the controls' too, which are
+  told nothing. The alerts and the assumed states go to null at once, and those four parts are `not_loaded`: they are
+  asked again as below, and what they read is read again, so nothing saved meanwhile is missed.
 - **Not there yet:** `not_loaded`, `unknown_command` and `timeout` are asked again after 2, 5, 15 and then every 30
   seconds. Any other refusal waits for an event, a reconnect or `reload()`.
 
@@ -121,7 +140,8 @@ none.
 ## The fake connection
 
 `fakeConnection(answers)` answers each command by its type and behaves as Home Assistant's client does. `emit` sends an
-event, `hold` keeps answers back, `drop` and `restore` lose the connection and bring it back, and `refusal(code)` is
+event (what a subscription's own answer gives, unless null, is its first one), `hold` keeps answers back, `forget` ends
+subscriptions without a word, `drop` and `restore` lose the connection and bring it back, and `refusal(code)` is
 what a refused command rejects with. An answer that is a function may call `drop()` itself: the command was done and only
 its answer was lost. Tests import it from `.work/hm-ui/adapter/test-entry.js`; the panel's bundle does
 not carry it.
@@ -137,6 +157,4 @@ not carry it.
 ## Known limits
 
 - **The list of homes has no event** of its own: a home created elsewhere shows after `reload()` or a reconnect.
-- **HomeManager reloaded without restarting Home Assistant** drops its subscriptions without a word: `reload()` brings
-  them back.
 - **A node with RF only and no entities** says nothing when it goes offline: its `on` waits for the next read.

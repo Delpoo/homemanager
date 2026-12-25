@@ -1,6 +1,6 @@
 // The adapter (docs/hm-ui-adapter.md): the world built from a fake Home Assistant connection. The answers have the
 // shape the server gives in tests/integration (test_app_homes, test_controls, test_control_parts, test_rf,
-// test_node_availability, test_plan_images); every name is invented.
+// test_node_availability, test_plan_images, test_alerts, test_state_source); every name is invented.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
@@ -165,6 +165,22 @@ const imageAnswer = ({ sha256 }) => {
   return { format: { 'svg+xml': 'svg', png: 'png', jpeg: 'jpg' }[type], content, sha256 };
 };
 const H = 'homemanager/';
+const SINCE = '2026-01-01T10:00:00+00:00';
+const ALERT = {
+  id: 'rule:door-open',
+  kind: 'rule',
+  name: 'Back door left open',
+  severity: 'crit',
+  symbol: 'back-door',
+  rule: 'door-open',
+  node: '',
+  since: SINCE,
+  silenced_until: null,
+};
+/** What the server says by itself: the home's alerts, and its symbols' states. */
+const alertsNow = (alerts, more) => ({ home_id: 'demo', deleted: false, alerts, ...more });
+const statesNow = (symbols, more) => ({ home_id: 'demo', deleted: false, symbols, ...more });
+const sends = (state, since = SINCE) => ({ state, reading_type: 'sendOnly', since });
 const answers = (more = {}) => ({
   [`${H}app/homes`]: { homes: [summary(DEMO)], app_version: '0.16.0' },
   [`${H}app/home/get`]: ({ home_id }) => {
@@ -175,6 +191,8 @@ const answers = (more = {}) => ({
   [`${H}image/get`]: imageAnswer,
   [`${H}remotes/controls`]: { controls: CONTROLS },
   [`${H}remotes/controls/subscribe`]: null,
+  [`${H}alerts/subscribe`]: ({ home_id }) => alertsNow([], { home_id }),
+  [`${H}state/subscribe`]: ({ home_id }) => statesNow({}, { home_id }),
   [`${H}rf/devices`]: RF,
   [`${H}remotes/ir/devices`]: IR,
   'config/area_registry/list': AREAS,
@@ -201,8 +219,10 @@ const FOLLOWED = [
   'area_registry_updated',
   'device_registry_updated',
   'entity_registry_updated',
+  `${H}alerts/subscribe`,
   `${H}app/home/subscribe`,
   `${H}remotes/controls/subscribe`,
+  `${H}state/subscribe`,
 ];
 const refuse = code => () => {
   throw refusal(code);
@@ -253,6 +273,8 @@ test('the first reading asks each command once, with its exact message, and buil
       ...shas.map(({ scope, sha256 }) => ({ type: 'homemanager/image/get', scope, sha256 })),
       { type: 'homemanager/remotes/controls' },
       { type: 'homemanager/remotes/controls/subscribe' },
+      { type: 'homemanager/alerts/subscribe', home_id: 'demo' },
+      { type: 'homemanager/state/subscribe', home_id: 'demo' },
       { type: 'homemanager/rf/devices' },
       { type: 'homemanager/remotes/ir/devices' },
       { type: 'config/area_registry/list' },
@@ -359,6 +381,8 @@ test('no code path sends a signal: the adapter’s sources name no other command
     ...Object.values(COMMAND).filter(c => c.startsWith(H)),
     `${H}app/home/subscribe`,
     `${H}remotes/controls/subscribe`,
+    `${H}alerts/subscribe`,
+    `${H}state/subscribe`,
   ];
   assert.deepEqual(Object.keys(named).sort(), [...reads, `${H}remotes/press`].sort());
   assert.deepEqual([...named[`${H}remotes/press`]], ['press.ts'], 'only the dry run knows the press');
@@ -698,7 +722,10 @@ const TOUCHES = {
   ir: ['equipment'],
 };
 
-for (const part of PARTS)
+/** The parts with a command that reads them; the alerts and the assumed states come by themselves. */
+const READ = PARTS.filter(p => COMMAND[p]);
+
+for (const part of READ)
   test(`when ${part} cannot be read the rest is there, and it is reported by its name`, async () => {
     const whole = (await opens({}, { homeId: 'demo' })).adapter;
     for (const code of ['unauthorized', 'not_loaded', 'home_not_found']) {
@@ -711,7 +738,7 @@ for (const part of PARTS)
     }
   });
 
-for (const part of PARTS.filter(p => p !== 'images'))
+for (const part of READ.filter(p => p !== 'images'))
   test(`when ${part} fails later, or answers something else, what was read stays`, async () => {
     const { connection, adapter } = await opens();
     const before = copy(Object.values(PIECES).map(of => of(adapter)));
@@ -807,7 +834,7 @@ test('the errors of the server, of Home Assistant’s client and of the program 
 
 // —— A lost connection ——————————————————————————————————————————————————————————————————————
 
-test('a lost connection keeps the world and is reported; when it is back everything is read and followed again', async () => {
+test('a lost connection keeps what was read and is reported; when it is back everything is read and followed again', async () => {
   const { connection, adapter } = await opens();
   const world = copy(adapter.world());
   const held = connection.hold(COMMAND.controls);
@@ -821,9 +848,18 @@ test('a lost connection keeps the world and is reported; when it is back everyth
       .problems()
       .map(p => `${p.part} ${p.doing}`)
       .sort(),
-    ['areas follow', 'controls follow', 'controls read', 'devices follow', 'entities follow', 'home follow'],
+    [
+      'alerts follow',
+      'areas follow',
+      'assumed follow',
+      'controls follow',
+      'controls read',
+      'devices follow',
+      'entities follow',
+      'home follow',
+    ],
   );
-  assert.deepEqual(copy(adapter.world()), world);
+  assert.deepEqual(copy(adapter.world()), { ...world, alerts: null, assumed: null });
 
   const doc = { ...copy(DEMO), name: 'Saved meanwhile' };
   connection.answers[COMMAND.home] = opened(doc, 2);
@@ -864,6 +900,196 @@ test('a reconnect finds Home Assistant up and HomeManager still loading: it gets
   await pass(RETRY_MS[0]);
   assert.deepEqual(adapter.problems(), []);
   assert.deepEqual(connection.open(), FOLLOWED);
+});
+
+// —— What the server says by itself ——————————————————————————————————————————————————————————
+
+const ALERTS = `${H}alerts/subscribe`;
+const ASSUMED = `${H}state/subscribe`;
+
+test('the alerts come whole in each event, in the server’s order; none is not the same as not known', async () => {
+  const { connection, adapter } = await opens({ [ALERTS]: alertsNow([ALERT]) });
+  const door = {
+    id: 'rule:door-open',
+    kind: 'rule',
+    name: 'Back door left open',
+    severity: 'crit',
+    symbol: 'back-door',
+    since: SINCE,
+    silencedUntil: null,
+  };
+  assert.deepEqual(adapter.world().alerts, [door]);
+  const told = listen(adapter, WORLD_KEYS.alerts);
+  const later = '2026-01-01T11:30:00+00:00';
+  const node = { ...ALERT, id: 'offline-node:n', kind: 'offline', name: 'Test node', severity: 'warn', symbol: '' };
+  connection.emit(ALERTS, alertsNow([{ ...ALERT, silenced_until: later }, node]));
+  await pass(TELL_MS);
+  assert.deepEqual(told.splice(0), [['alerts', ['alerts']]]);
+  assert.deepEqual(adapter.world().alerts[0], { ...door, silencedUntil: later });
+  assert.deepEqual(
+    adapter.world().alerts.map(a => [a.id, a.symbol]),
+    [
+      ['rule:door-open', 'back-door'],
+      ['offline-node:n', ''],
+    ],
+  );
+  connection.emit(ALERTS, alertsNow([]));
+  connection.emit(ALERTS, alertsNow([]));
+  await pass(TELL_MS);
+  assert.deepEqual(adapter.world().alerts, []);
+  assert.equal(told.splice(0).length, 1);
+  // the home is gone: nobody watches it any more
+  connection.emit(ALERTS, alertsNow([], { deleted: true }));
+  await pass(TELL_MS);
+  assert.equal(adapter.world().alerts, null);
+  assert.deepEqual(adapter.problems(), []);
+});
+
+test('only the state of the symbols that only send is taken; each event after the first adds to it', async () => {
+  const { connection, adapter } = await opens({
+    [ASSUMED]: statesNow({
+      lamp: sends('on'),
+      fan: sends(null, null),
+      plug: { state: 'on', reading_type: 'reported', since: SINCE },
+      pump: { state: 'off', reading_type: 'measured', since: SINCE },
+    }),
+  });
+  assert.deepEqual(adapter.world().assumed, { lamp: { on: true, at: SINCE } });
+  const told = listen(adapter, WORLD_KEYS.assumed);
+  const say = async symbols => {
+    connection.emit(ASSUMED, statesNow(symbols));
+    await pass(TELL_MS);
+    return adapter.world().assumed;
+  };
+  assert.deepEqual(await say({ fan: sends('off') }), {
+    lamp: { on: true, at: SINCE },
+    fan: { on: false, at: SINCE },
+  });
+  assert.deepEqual(told.splice(0), [['assumed', ['assumed']]]);
+  await say({ plug: { state: 'off', reading_type: 'reported', since: SINCE } });
+  assert.deepEqual(told, [], 'a state that is read is Home Assistant’s to say');
+  assert.deepEqual(await say({ fan: null }), { lamp: { on: true, at: SINCE } }, 'a symbol that is gone');
+  assert.deepEqual(await say({ lamp: { state: 'on', reading_type: 'reported', since: SINCE } }), {});
+});
+
+test('what the server refuses to say, or says in another shape, is not known, and is reported', async () => {
+  for (const [part, command, good] of [
+    ['alerts', ALERTS, alertsNow([ALERT])],
+    ['assumed', ASSUMED, statesNow({ lamp: sends('on') })],
+  ]) {
+    const refused = await opens({ [command]: refuse('unauthorized') });
+    assert.equal(refused.adapter.world()[part], null);
+    assert.deepEqual(
+      refused.adapter.problems().map(p => [p.part, p.doing, p.code]),
+      [[part, 'follow', 'unauthorized']],
+    );
+
+    const { connection, adapter } = await opens({ [command]: good });
+    const known = adapter.world()[part];
+    assert.ok(known);
+    for (const bad of [
+      'x',
+      { ...good, alerts: 7, symbols: 7 },
+      { ...good, alerts: [{ id: 'x' }], symbols: { lamp: 7 } },
+    ]) {
+      connection.emit(command, bad);
+      assert.equal(adapter.world()[part], null);
+      assert.deepEqual(
+        adapter.problems().map(p => [p.part, p.doing, p.code]),
+        [[part, 'read', 'invalid_answer']],
+      );
+      connection.emit(command, good);
+      assert.deepEqual([adapter.world()[part], adapter.problems()], [known, []]);
+    }
+
+    // without a connection nobody says it any more, nor when it is back but HomeManager is not loaded
+    connection.drop();
+    assert.equal(adapter.world()[part], null);
+    connection.answers[command] = refuse('not_loaded');
+    connection.restore();
+    await settle();
+    assert.equal(adapter.world()[part], null);
+    connection.answers[command] = good;
+    await pass(RETRY_MS[0]);
+    assert.deepEqual([adapter.world()[part], adapter.problems()], [known, []]);
+  }
+});
+
+test('HomeManager reloaded with Home Assistant up: nothing it said stays, and it is asked again until it is back', async () => {
+  const good = { [ALERTS]: alertsNow([ALERT]), [ASSUMED]: statesNow({ lamp: sends('on') }) };
+  const OURS = ['home', 'controls', 'alerts', 'assumed'];
+  for (const [first, second] of [
+    [ALERTS, ASSUMED],
+    [ASSUMED, ALERTS],
+  ]) {
+    const { connection, adapter } = await opens(good);
+    const all = connection.answers;
+    // twice: the wait starts over once it was back
+    for (const revision of [2, 3]) {
+      const { ha, home } = adapter.world();
+      assert.deepEqual([adapter.world().alerts.length, adapter.world().assumed.lamp.on], [1, true]);
+      const told = listen(adapter, WORLD_KEYS.alerts, WORLD_KEYS.assumed);
+      connection.emit(first, { home_id: 'demo', closed: true });
+      assert.deepEqual([adapter.world().alerts, adapter.world().assumed], [null, null], 'at once');
+      connection.emit(second, { home_id: 'demo', closed: true });
+      connection.forget(H);
+      const absent = Object.keys(all).filter(c => c.startsWith(H));
+      connection.answers = { ...all, ...Object.fromEntries(absent.map(c => [c, refuse('not_loaded')])) };
+      await pass(TELL_MS);
+      assert.deepEqual(told.map(([key]) => key).sort(), ['alerts', 'assumed']);
+      const missing = () => adapter.problems().map(p => [p.part, p.doing, p.code]);
+      assert.deepEqual(
+        missing(),
+        OURS.map(part => [part, 'follow', 'not_loaded']),
+      );
+      assert.deepEqual(adapter.world().home, home, 'the plan stays');
+      assert.equal(adapter.world().ha.controls, ha.controls);
+
+      // still away the first time it is asked
+      const asked = connection.count(ALERTS);
+      await pass(RETRY_MS[0] - TELL_MS - 1);
+      assert.equal(connection.count(ALERTS), asked);
+      await pass(1);
+      assert.equal(connection.count(ALERTS), asked + 1);
+      assert.equal(adapter.world().alerts, null);
+      connection.answers = { ...all, [COMMAND.home]: opened({ ...copy(DEMO), name: `Saved ${revision}` }, revision) };
+      await pass(RETRY_MS[1]);
+      await pass(TELL_MS);
+      assert.deepEqual([adapter.world().alerts.length, adapter.world().assumed.lamp.on], [1, true]);
+      assert.equal(adapter.world().home.name, `Saved ${revision}`, 'what was saved meanwhile is not missed');
+      assert.deepEqual(adapter.problems(), []);
+      assert.deepEqual(connection.open(), FOLLOWED, 'one subscription each');
+    }
+    adapter.close();
+  }
+});
+
+test('after a reconnect what the server says first replaces what it had said', async () => {
+  const { connection, adapter } = await opens({ [ASSUMED]: statesNow({ lamp: sends('on'), fan: sends('on') }) });
+  connection.drop();
+  connection.answers[ASSUMED] = statesNow({ fan: sends('off') });
+  connection.restore();
+  await settle();
+  assert.deepEqual(adapter.world().assumed, { fan: { on: false, at: SINCE } });
+});
+
+test('a home that opens never shows the alerts or the assumed states of the one before', async () => {
+  const { connection, adapter } = await opens(
+    { ...twoHomes, [ALERTS]: ({ home_id }) => alertsNow(home_id === 'demo' ? [ALERT] : [], { home_id }) },
+    { homeId: 'demo' },
+  );
+  assert.equal(adapter.world().alerts.length, 1);
+  const release = connection.hold(COMMAND.home);
+  const opening = adapter.openHome('cabin');
+  await settle();
+  assert.equal(adapter.world().home.id, 'demo');
+  assert.deepEqual([adapter.world().alerts, adapter.world().assumed], [null, null]);
+  release();
+  await opening;
+  assert.deepEqual([adapter.world().home.id, adapter.world().alerts], ['cabin', []]);
+  // a late word about the other home is not about this one
+  connection.emit(ALERTS, alertsNow([ALERT]));
+  assert.deepEqual([adapter.world().alerts, adapter.problems()], [[], []]);
 });
 
 // —— Closing ————————————————————————————————————————————————————————————————————————————

@@ -22,13 +22,15 @@ nothing while it lasts, even if the alert ends and comes back. Active and silenc
 restart keeps them; once Home Assistant has started every check is read again and what no longer holds ends.
 
 Websocket (readers, as the homes): `homemanager/alerts/subscribe` pushes `{home_id, deleted, alerts}` with the
-home's whole list on each change; `alerts/silence`, `alerts/unsilence` and `alerts/dismiss`.
+home's whole list on each change, and `{home_id, closed: true}` last of all when HomeManager is unloaded: nothing
+more comes and what was said may no longer hold, so the client subscribes again; `alerts/silence`,
+`alerts/unsilence` and `alerts/dismiss`.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from functools import partial
@@ -190,7 +192,8 @@ class _Check:
                 "severity": self.severity, "symbol": self.symbol, "rule": self.rule, "node": self.node}
 
 
-Listener = Callable[[str, list[dict[str, Any]], bool], None]
+# (home, its alerts, deleted); no list at all: HomeManager is being unloaded and says nothing more.
+Listener = Callable[[str, list[dict[str, Any]] | None, bool], None]
 
 
 class Alerts:
@@ -277,7 +280,9 @@ class Alerts:
         for cancel in self._silence_ends.values():
             cancel()
         self._silence_ends.clear()
-        self._listeners.clear()
+        listeners, self._listeners = self._listeners, {}
+        for home_id, found in listeners.items():
+            self._tell(home_id, found, None)
         if self._saving is not None:
             await asyncio.shield(self._saving)
 
@@ -304,8 +309,11 @@ class Alerts:
 
     @callback
     def _publish(self, home_id: str, deleted: bool = False) -> None:
-        alerts = [] if deleted else self.public(home_id)
-        for listener in list(self._listeners.get(home_id, ())):
+        self._tell(home_id, self._listeners.get(home_id, ()), [] if deleted else self.public(home_id), deleted)
+
+    @staticmethod
+    def _tell(home_id: str, listeners: Iterable[Listener], alerts: list[dict[str, Any]] | None, deleted: bool = False) -> None:
+        for listener in list(listeners):
             try:
                 listener(home_id, alerts, deleted)
             except Exception:  # noqa: BLE001 - one observer never stops the others
@@ -835,7 +843,7 @@ def async_register(hass: HomeAssistant) -> None:
 @websocket_api.websocket_command({vol.Required("type"): "homemanager/alerts/subscribe", vol.Required("home_id"): HOME_ID})
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Readers: the home's active alerts now and again on each change, `{home_id, deleted, alerts}`."""
+    """Readers: the home's active alerts now and again on each change, `{home_id, deleted, alerts}` (module docstring)."""
     msg_id = msg["id"]
     if not _read_allowed(hass, connection, msg_id):
         return
@@ -844,8 +852,11 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
 
     @callback
-    def forward(home_id: str, alerts: list[dict[str, Any]], deleted: bool) -> None:
-        if _still_reader(hass, connection):
+    def forward(home_id: str, alerts: list[dict[str, Any]] | None, deleted: bool) -> None:
+        if alerts is None:
+            # The readers left with the store, and this says nothing of the home.
+            connection.send_message(websocket_api.event_message(msg_id, {"home_id": home_id, "closed": True}))
+        elif _still_reader(hass, connection):
             connection.send_message(websocket_api.event_message(msg_id, {"home_id": home_id, "deleted": deleted, "alerts": alerts}))
 
     try:

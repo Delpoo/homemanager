@@ -3,15 +3,18 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createModel, reportedOn } from '../../.work/hm-ui/model/model.js';
+import { KEYS, createModel, reportedOn } from '../../.work/hm-ui/model/model.js';
 
 const text = rel => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
 const HOME = JSON.parse(text('tests/fixtures/world-demo.json'));
 const HA = JSON.parse(text('tests/fixtures/world-demo-ha.json'));
 const copy = v => JSON.parse(JSON.stringify(v));
 
-/** The live values of the demo home with these entities changed (null: gone) and this patch of the symbol. */
-function values(id, states = {}, symbol = {}) {
+/**
+ * The live values of the demo home with these entities changed (null: gone), this patch of the symbol and what the
+ * server assumes of the symbols that only send.
+ */
+function values(id, states = {}, symbol = {}, assumed = undefined) {
   const home = copy(HOME);
   const ha = copy(HA);
   Object.assign(
@@ -21,7 +24,7 @@ function values(id, states = {}, symbol = {}) {
   for (const [entity, state] of Object.entries(states))
     if (state === null) delete ha.states[entity];
     else ha.states[entity] = { attributes: {}, ...state };
-  return createModel({ home, ha, images: {} }).liveValues(id);
+  return createModel({ home, ha, images: {}, assumed }).liveValues(id);
 }
 const picked = (all, like) => Object.fromEntries(Object.keys(like).map(k => [k, all[k]]));
 const says = (id, like, ...rest) => assert.deepEqual(picked(values(id, ...rest), like), like, id);
@@ -140,6 +143,60 @@ test('on and off follow the state source: measured by its power, never guessed w
   says('lounge-ac', { on: false }, aux(false), { stateSource: attribute });
   says('lounge-ac', { on: null }, aux('warming'), { stateSource: attribute });
   says('lounge-ac', { on: null }, {}, { stateSource: { ...attribute, entity: '', attribute: '' } });
+});
+
+const SINCE = '2026-01-01T10:00:00+00:00';
+
+test('what a device that only sends was last sent is assumed, never known; with nothing sent it is neither', () => {
+  const sent = on => ({ 'den-ac': { on, at: SINCE } });
+  says('den-ac', { on: null, assumed: null });
+  says('den-ac', { on: null, assumed: { on: true, at: SINCE }, set: null, mode: null }, {}, {}, sent(true));
+  says('den-ac', { on: null, assumed: { on: false, at: SINCE } }, {}, {}, sent(false));
+  says('desk-light', { on: null, assumed: null }, {}, {}, sent(true));
+  // the symbol was given a state to read and the server has not heard yet: what it assumed says nothing of it
+  const { stateSource } = HOME.symbols.find(s => s.id === 'lounge-ac');
+  says('den-ac', { on: true, assumed: null }, {}, { stateSource }, sent(false));
+  says('den-ac', { on: null, assumed: null }, { 'climate.lounge_ac': null }, { stateSource }, sent(false));
+});
+
+test('an entity that says it assumes its own state confirms nothing either', () => {
+  const fan = (state, more) => ({ 'fan.ceiling_fan': { state, attributes: { percentage: 50, ...more } } });
+  says('ceiling-fan', { on: true, assumed: null }, fan('on', { assumed_state: false }));
+  says('ceiling-fan', { on: null, assumed: { on: true, at: null }, speed: 50 }, fan('on', { assumed_state: true }));
+  says('ceiling-fan', { on: null, assumed: { on: false, at: null } }, fan('off', { assumed_state: true }));
+  // nothing sent yet, or away
+  for (const state of ['unknown', 'unavailable'])
+    says('ceiling-fan', { on: null, assumed: null }, fan(state, { assumed_state: true }));
+  // the power of a sensor of its own is a measure whatever its entity assumes
+  const air = { state: 'cool', attributes: { assumed_state: true } };
+  says('office-ac', { on: false, assumed: null }, { 'climate.office_ac': air });
+});
+
+test('the model tells who shows a symbol when what is assumed of it changes, and only then', () => {
+  const model = createModel({ home: copy(HOME), ha: copy(HA), images: {} });
+  const told = [];
+  model.subscribe(KEYS.assumed, changed => told.push([...changed].sort()));
+  const assumed = { 'den-ac': { on: true, at: SINCE } };
+  model.replaceWorld({ assumed });
+  model.replaceWorld({ assumed: copy(assumed) });
+  assert.deepEqual(told.splice(0), [['assumed', 'symbol:den-ac']]);
+  assert.deepEqual(model.liveValues('den-ac').assumed, { on: true, at: SINCE });
+  model.replaceWorld({ ha: copy(HA) });
+  assert.ok(model.liveValues('den-ac').assumed, 'a world that does not say leaves it');
+  model.replaceWorld({ assumed: null });
+  assert.equal(model.liveValues('den-ac').assumed, null);
+  assert.deepEqual(told, [['assumed', 'symbol:den-ac']]);
+});
+
+test('the alerts are the server’s list: null until it says, and none is a list too', () => {
+  const model = createModel({ home: copy(HOME), ha: copy(HA), images: {} });
+  const told = [];
+  model.subscribe(KEYS.alerts, changed => told.push([...changed]));
+  assert.equal(model.alerts(), null);
+  const alert = { id: 'rule:x', kind: 'rule', name: 'X', severity: 'warn', symbol: '', since: SINCE };
+  for (const alerts of [[], [], [{ ...alert, silencedUntil: null }], null]) model.replaceWorld({ alerts });
+  assert.equal(model.alerts(), null);
+  assert.deepEqual(told, [['alerts'], ['alerts'], ['alerts']]);
 });
 
 test('a state is read as on or off with the server’s own words', () => {

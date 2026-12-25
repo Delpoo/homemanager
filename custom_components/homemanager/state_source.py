@@ -27,13 +27,14 @@ Alerts (alerts.py), timers that press a button only when needed (timers.py) and 
 
 A state is `on`, `off` or None (unknown). `homemanager/state/subscribe` sends a home's states, then one message
 per change of one symbol: `{home_id, deleted, symbols: {<symbol>: {state, reading_type, since} | null}}`
-(null: the symbol is gone; `deleted`: the home is gone, `symbols` empty).
+(null: the symbol is gone; `deleted`: the home is gone, `symbols` empty). `{home_id, closed: true}` comes last of all
+when HomeManager is unloaded: nothing more comes, so the client subscribes again.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
@@ -256,7 +257,8 @@ class _Watch:
         return {"state": self.state, "reading_type": self.reading_type, "since": self.since.isoformat() if self.since else None}
 
 
-Listener = Callable[[str, dict[str, dict[str, Any] | None], bool], None]
+# (home, the symbols that changed, deleted); no symbols at all: HomeManager is being unloaded and says nothing more.
+Listener = Callable[[str, dict[str, dict[str, Any] | None] | None, bool], None]
 
 
 class StateSources:
@@ -311,8 +313,10 @@ class StateSources:
         for watches in self.symbols.values():
             for watch in watches.values():
                 self._stop_rising(watch)
-        self._listeners.clear()
         self._watchers.clear()
+        listeners, self._listeners = self._listeners, {}
+        for home_id, found in listeners.items():
+            self._tell(home_id, found, None)
         if self._saving is not None:
             await asyncio.shield(self._saving)
 
@@ -498,17 +502,21 @@ class StateSources:
 
     @callback
     def _emit(self, home_id: str, symbols: dict[str, dict[str, Any] | None], *, deleted: bool = False) -> None:
-        for listener in list(self._listeners.get(home_id, ())):
-            try:
-                listener(home_id, symbols, deleted)
-            except Exception:  # noqa: BLE001 - one observer never stops the others
-                _LOGGER.debug("A HomeManager state observer could not receive an update")
+        self._tell(home_id, self._listeners.get(home_id, ()), symbols, deleted)
         for watcher in list(self._watchers):
             for symbol_id in symbols:
                 try:
                     watcher(home_id, symbol_id)
                 except Exception:  # noqa: BLE001
                     _LOGGER.exception("A HomeManager state watcher failed")
+
+    @staticmethod
+    def _tell(home_id: str, listeners: Iterable[Listener], symbols: dict[str, dict[str, Any] | None] | None, deleted: bool = False) -> None:
+        for listener in list(listeners):
+            try:
+                listener(home_id, symbols, deleted)
+            except Exception:  # noqa: BLE001 - one observer never stops the others
+                _LOGGER.debug("A HomeManager state observer could not receive an update")
 
     # —— sendOnly: what was sent ——
 
@@ -736,8 +744,11 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
 
     @callback
-    def forward(home_id: str, symbols: dict[str, dict[str, Any] | None], deleted: bool) -> None:
-        if _still_reader(hass, connection):
+    def forward(home_id: str, symbols: dict[str, dict[str, Any] | None] | None, deleted: bool) -> None:
+        if symbols is None:
+            # The readers left with the store, and this says nothing of the home.
+            connection.send_message(websocket_api.event_message(msg_id, {"home_id": home_id, "closed": True}))
+        elif _still_reader(hass, connection):
             connection.send_message(websocket_api.event_message(msg_id, {"home_id": home_id, "deleted": deleted, "symbols": symbols}))
 
     try:

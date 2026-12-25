@@ -17,6 +17,7 @@ export type ReadMessage =
 export type FollowMessage =
   | { type: 'homemanager/app/home/subscribe'; home_id: string }
   | { type: 'homemanager/remotes/controls/subscribe' }
+  | { type: 'homemanager/alerts/subscribe' | 'homemanager/state/subscribe'; home_id: string }
   | {
       type: 'subscribe_events';
       event_type: 'area_registry_updated' | 'device_registry_updated' | 'entity_registry_updated';

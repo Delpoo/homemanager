@@ -6,10 +6,13 @@
  * Pure TypeScript, no DOM. It reads and follows; it never saves, and it never sends a signal: `press` hands its
  * message to a transport.
  */
-import type { Equipment, HaState, World, WorldControl } from '../model/model.js';
+import type { Assumed, Equipment, HaState, HomeAlert, World, WorldControl } from '../model/model.js';
 import {
   imagesOf,
+  isClosed,
+  toAlerts,
   toAreas,
+  toAssumed,
   toControls,
   toDevices,
   toEntities,
@@ -35,8 +38,22 @@ export const TELL_MS = 30;
 export const RETRY_MS: readonly number[] = [2000, 5000, 15000, 30000];
 const NOT_YET = new Set(['not_loaded', 'unknown_command', 'timeout']);
 
-/** What is read, each by itself: a problem names one of these. `rf` and `ir` are the two halves of the equipment. */
-export type Part = 'homes' | 'home' | 'images' | 'controls' | 'areas' | 'devices' | 'entities' | 'rf' | 'ir';
+/**
+ * What is read, each by itself: a problem names one of these. `rf` and `ir` are the two halves of the equipment;
+ * `alerts` and `assumed` have no command to read them: their events carry them.
+ */
+export type Part =
+  | 'homes'
+  | 'home'
+  | 'images'
+  | 'controls'
+  | 'areas'
+  | 'devices'
+  | 'entities'
+  | 'rf'
+  | 'ir'
+  | 'alerts'
+  | 'assumed';
 export const PARTS: readonly Part[] = [
   'homes',
   'home',
@@ -47,6 +64,8 @@ export const PARTS: readonly Part[] = [
   'entities',
   'rf',
   'ir',
+  'alerts',
+  'assumed',
 ];
 
 export interface PartProblem {
@@ -69,6 +88,10 @@ export const WORLD_KEYS = {
   registry: 'registry',
   areas: 'areas',
   equipment: 'equipment',
+  /** The home's active alerts. */
+  alerts: 'alerts',
+  /** The state assumed of any symbol that only sends. */
+  assumed: 'assumed',
   problems: 'problems',
   /** Any entity's state; the subscriber gets which. */
   states: 'states',
@@ -130,7 +153,13 @@ interface Data {
 }
 /** What one command answers; the images are one command each. */
 type Source = keyof Data;
-const SOURCES = PARTS.filter((p): p is Source => p !== 'images');
+/** What the server says by itself: null until it does, and again as soon as it can no longer be heard. */
+interface Told {
+  alerts: HomeAlert[] | null;
+  assumed: Record<string, Assumed> | null;
+}
+const isTold = (part: Part): part is keyof Told => part === 'alerts' || part === 'assumed';
+const SOURCES = PARTS.filter((p): p is Source => p !== 'images' && !isTold(p));
 
 const TAKE: { [S in Source]: (answer: unknown) => Data[S] } = {
   homes: toHomes,
@@ -153,7 +182,7 @@ const ASK: Record<Source, (homeId: string) => ReadMessage> = {
   rf: () => ({ type: 'homemanager/rf/devices' }),
   ir: () => ({ type: 'homemanager/remotes/ir/devices' }),
 };
-/** The parts with events of their own, and what each event asks to read again. */
+/** The parts with events of their own, and what each event asks to read again (nothing when it says it all). */
 const FOLLOWS = {
   home: { reads: ['home', 'homes'], message: home_id => ({ type: 'homemanager/app/home/subscribe', home_id }) },
   controls: { reads: ['controls'], message: () => ({ type: 'homemanager/remotes/controls/subscribe' }) },
@@ -166,9 +195,15 @@ const FOLLOWS = {
     reads: ['entities'],
     message: () => ({ type: 'subscribe_events', event_type: 'entity_registry_updated' }),
   },
-} satisfies Partial<Record<Source, { reads: Source[]; message: (homeId: string) => FollowMessage }>>;
+  alerts: { reads: [], message: home_id => ({ type: 'homemanager/alerts/subscribe', home_id }) },
+  assumed: { reads: [], message: home_id => ({ type: 'homemanager/state/subscribe', home_id }) },
+} satisfies Partial<Record<Part, { reads: Source[]; message: (homeId: string) => FollowMessage }>>;
 type Followed = keyof typeof FOLLOWS;
 const FOLLOWED = Object.keys(FOLLOWS) as Followed[];
+/** What is followed for one home, so again when another one opens. */
+const OF_HOME: readonly Followed[] = ['home', 'alerts', 'assumed'];
+/** What HomeManager itself tells: it forgets all of it when it is unloaded, and only `Told` hears that it was. */
+const OF_HM: readonly Followed[] = ['home', 'controls', 'alerts', 'assumed'];
 
 const same = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Home Assistant keeps the object of an entity that did not change; a new object may still say the same. */
@@ -185,6 +220,7 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
   let closed = false;
 
   const data: Partial<Data> = {};
+  const told: Told = { alerts: null, assumed: null };
   let images: Record<string, string> = {};
   let registry: Record<string, RegistryEntry> = {};
   let equipment: Equipment[] = [];
@@ -233,11 +269,13 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
         retrying = undefined;
         tries++;
         const parts = new Set([...problems.values()].filter(p => NOT_YET.has(p.code)).map(p => p.part));
-        // A part that was not there has lost its subscription too.
-        for (const part of FOLLOWED) if (parts.has(part)) void follow(part);
-        const reads = SOURCES.filter(s => parts.has(s)).map(read);
-        if (parts.has('images')) reads.push(readImages());
-        void Promise.all(reads).then(() => {
+        // A part that was not there has lost its subscription too, and may have changed meanwhile.
+        const lost = FOLLOWED.filter(part => parts.has(part));
+        const work = lost.map(follow);
+        const sources = new Set([...SOURCES.filter(s => parts.has(s)), ...lost.flatMap(part => FOLLOWS[part].reads)]);
+        for (const source of sources) work.push(read(source));
+        if (parts.has('images')) work.push(readImages());
+        void Promise.all(work).then(() => {
           if (![...problems.values()].some(p => NOT_YET.has(p.code))) tries = 0;
         });
       },
@@ -376,16 +414,47 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     following.delete(part);
     void end(was?.stop);
   };
+  const tell = <P extends keyof Told>(part: P, value: Told[P] | undefined) => {
+    if (value === undefined || same(told[part], value)) return;
+    (told as Told)[part] = value;
+    mark(part);
+  };
+  /** Unknown until HomeManager is back and says it again: it is asked as what is not there yet. */
+  const unloaded = () => {
+    for (const part of OF_HM) {
+      unfollow(part);
+      if (isTold(part)) tell(part, null);
+      failed(part, 'follow', new AdapterError('not_loaded', 'HomeManager was unloaded'));
+    }
+  };
+  /** An event that says it all. One that cannot be read leaves the part unknown: what it said is not what was heard. */
+  const hear = (part: keyof Told, event: unknown, first: boolean) => {
+    if (isClosed(event)) return unloaded();
+    try {
+      if (part === 'alerts') tell(part, toAlerts(event, homeId));
+      else tell(part, toAssumed(event, homeId, (!first && told.assumed) || {}));
+      solved(problemId(part, 'read'));
+    } catch (error) {
+      tell(part, null);
+      failed(part, 'read', error);
+    }
+  };
   const follow = async (part: Followed): Promise<void> => {
     unfollow(part);
-    if (closed || (part === 'home' && !homeId)) return;
+    if (closed || (OF_HOME.includes(part) && !homeId)) return;
     const mine: { stop?: () => unknown } = {};
+    let first = true;
     const on = line;
     following.set(part, mine);
     const current = () => following.get(part) === mine;
     try {
       const stop = await connection.subscribeMessage(
-        () => void (current() && readSoon(FOLLOWS[part].reads)),
+        event => {
+          if (!current()) return;
+          if (isTold(part)) hear(part, event, first);
+          else readSoon(FOLLOWS[part].reads);
+          first = false;
+        },
         FOLLOWS[part].message(homeId),
         { resubscribe: false },
       );
@@ -394,7 +463,9 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
         solved(problemId(part, 'follow'));
       } else if (on === line) void end(stop);
     } catch (error) {
-      if (current()) failed(part, 'follow', error);
+      if (!current()) return;
+      if (isTold(part)) tell(part, null);
+      failed(part, 'follow', error);
     }
   };
 
@@ -411,7 +482,10 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     line = {};
     const lost = [...following.keys()];
     following.clear();
-    for (const part of lost) failed(part, 'follow', { code: 'connection_lost', message: 'Connection lost' });
+    for (const part of lost) {
+      if (isTold(part)) tell(part, null);
+      failed(part, 'follow', { code: 'connection_lost', message: 'Connection lost' });
+    }
   };
   const onReady = () => void startAll();
   connection.addEventListener('disconnected', onLost);
@@ -423,7 +497,9 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
     forget('home');
     solved(problemId('home', 'read'));
     solved(problemId('home', 'follow'));
-    void follow('home');
+    // The alerts and the assumed states of a home are never shown with another's symbols
+    if (id !== data.home?.summary.home_id) (['alerts', 'assumed'] as const).forEach(part => tell(part, null));
+    OF_HOME.forEach(part => void follow(part));
     await read('home');
   };
 
@@ -450,6 +526,8 @@ export function createAdapter(connection: HaConnection, options: AdapterOptions 
         ...(data.home ? { home: data.home.document } : {}),
         ha: { states, controls: data.controls ?? NONE, registry, equipment, areas: data.areas ?? NONE },
         images,
+        // while another home opens, the one on show has none of its own
+        ...(data.home && data.home.summary.home_id !== homeId ? { alerts: null, assumed: null } : told),
       }),
     homes: () => data.homes?.homes ?? [],
     openHomeSummary: () => data.home?.summary ?? null,
