@@ -535,7 +535,7 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
   if (b.type === 'log')
     return html`<div className="bk">${head}${b.dev ? html`<span className="sub">${T(...dev20(b.dev)[2])}</span>` : null}<div className="dex-log">${W('Block19.log', []).map(([tm, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${tm}</span><span>${T(...x)}</span></div>`)}</div></div>`;
   if (b.type === 'autos') return html`<${AutosBlock20} b=${b} toast=${toast} />`;
-  if (b.type === 'timers') return html`<${TimersBlock20} b=${b} use=${use} toast=${toast} />`;
+  if (b.type === 'timers') return html`<${TimersBlock20} b=${b} sym=${sym} use=${use} toast=${toast} />`;
   if (b.type === 'controls') {
     const D = dev20(cs);
     const c = D[3];
@@ -1048,7 +1048,10 @@ const QUICK22 = [
   { dev: 'tv', key: 'off', min: 45 },
 ];
 const quick22 = () =>
-  QUICK22.map(q => ({ ...q, dev: (devs20().find(d => d[3] === q.dev) || [''])[0] })).filter(q => q.dev);
+  QUICK22.map(q => ({
+    ...q,
+    dev: (devs20().find(d => d[3] === q.dev && timerKeys22(d[0]).includes(q.key)) || [''])[0],
+  })).filter(q => q.dev);
 const keyed22 = () => {
   const all = devs20();
   const ks = d => homeModel().symbolKeys(d[0]).length;
@@ -1056,48 +1059,43 @@ const keyed22 = () => {
 };
 const offDev22 = () => {
   const all = devs20();
-  const pw = d => (DEVKEYS20[d[3]] || []).some(k => k[0] === 'power');
-  return (all.find(d => d[3] === 'light') || all.find(pw) || all[0] || [''])[0];
+  const off = d => timerKeys22(d[0]).includes('off');
+  return (all.find(d => d[3] === 'light' && off(d)) || all.find(off) || all.find(d => timerKeys22(d[0]).length) || all[0] || [''])[0];
 };
 
 const minTx22 = m =>
   m >= 60 ? (m % 60 ? Math.floor(m / 60) + ' h ' + (m % 60) : Math.floor(m / 60) + ' h') : m + ' min';
 
-function TimersBlock20({ b, use, toast }) {
-  const A = useAuto20();
-  const [, tick] = useState(0);
+function TimersBlock20({ b, sym, use, toast }) {
   const [other, setOther] = useState(null);
-  useEffect(() => {
-    const t = setInterval(() => tick(x => x + 1), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const left = t => {
-    const sec = Math.max(0, Math.round((t.end - Date.now()) / 1000));
-    const m = Math.floor(sec / 60);
-    return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ':' + String(sec % 60).padStart(2, '0');
-  };
-  const startT = () => toast(noTimers19());
-  const running = use ? [] : A.timers;
+  const A = useTimers19('paneles', a => {
+    if (!use) return;
+    if (a.from === b.id && a.phase === 'done') setOther(null);
+    toast(timerSays(a));
+  });
+  const start = (dev, key, min, from) => use && timerStart19(dev || sym, key, min, from, toast);
+  const rows = use ? timerRows19(A, toast) : [];
   const quick = b.quick;
   return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div>
     ${
-      running.length
-        ? html`<div className="card">${running.map(
-            t =>
-              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub tnum">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" onClick=${() =>
-                autoSet(S => {
-                  S.timers = S.timers.filter(x => x.id !== t.id);
-                })} title=${T('Cancelar', 'Cancel')} aria-label=${T('Cancelar', 'Cancel')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,
-          )}</div>`
-        : null
+      rows.length
+        ? html`<div className="card">${rows}</div>`
+        : use && !A.running
+          ? html`<div className="card"><div className="li"><i className="led off"></i><span className="sub">${T('Sin dato', 'No data')}</span><span></span></div></div>`
+          : null
     }
-    <div className="tq-chips">${quick.map((q, i) => html`<button key=${i} type="button" className="tq-chip" onClick=${startT} title=${T(...dev20(q.dev)[2]) + ' › ' + keyName20(q.dev, q.key)}><${Ic} n=${dev20(q.dev)[1]} s=${15} /><span><b>${minTx22(q.min)}</b><small className="ell">${keyName20(q.dev, q.key)}</small></span></button>`)}${b.other !== false && html`<button type="button" className=${cx('tq-chip more', other && 'on')} onClick=${() => setOther(other ? null : { dev: 'ac', key: 'off', min: 30 })} title=${T('Otro', 'Other')}><${Ic} n="plus" s=${15} w=${2.2} /><span><b>${T('Otro', 'Other')}</b></span></button>`}</div>
+    <div className="tq-chips">${quick.map((q, i) => {
+      const dev = q.dev || sym,
+        from = b.id + ' ' + i,
+        busy = A.starts(from);
+      return html`<button key=${i} type="button" className="tq-chip" disabled=${busy} onClick=${() => start(q.dev, q.key, q.min, from)} title=${T(...dev20(dev)[2]) + ' › ' + keyName20(dev, q.key)}><${Ic} n=${dev20(dev)[1]} s=${15} /><span><b>${minTx22(q.min)}</b><small className="ell">${busy ? T('Enviando…', 'Sending…') : keyName20(dev, q.key)}</small></span></button>`;
+    })}${b.other !== false && html`<button type="button" className=${cx('tq-chip more', other && 'on')} onClick=${() => setOther(other ? null : { dev: offDev22(), key: timerKey22(offDev22()), min: 30 })} title=${T('Otro', 'Other')}><${Ic} n="plus" s=${15} w=${2.2} /><span><b>${T('Otro', 'Other')}</b></span></button>`}</div>
     ${
       other &&
       html`<div className="tq-new">
-      <${Drop22} value=${other.dev} groups=${devOpts22()} onChange=${v => setOther({ ...other, dev: v, key: 'off' })} label=${T('Aparato', 'Device')} />
+      <${Drop22} value=${other.dev} groups=${devOpts22()} onChange=${v => setOther({ ...other, dev: v, key: timerKey22(v) })} label=${T('Aparato', 'Device')} />
       <div className="tq-2"><${Drop22} compact value=${other.key} groups=${keyOpts22(other.dev)} onChange=${v => setOther({ ...other, key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${other.min} onChange=${v => setOther({ ...other, min: Math.max(1, v) })} unit="min" steps=${DUR_STEPS} /></div>
-      <div className="foot19"><button type="button" className="btn" onClick=${() => setOther(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${startT}><${Ic} n="play" s=${14} />${T('Empezar', 'Start')}</button></div>
+      <div className="foot19"><button type="button" className="btn" onClick=${() => setOther(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" disabled=${A.starts(b.id)} onClick=${() => start(other.dev, other.key, other.min, b.id)}><${Ic} n="play" s=${14} />${A.starts(b.id) ? T('Enviando…', 'Sending…') : T('Empezar', 'Start')}</button></div>
     </div>`
     }
   </div>`;
@@ -1109,11 +1107,11 @@ function TimersEd22({ b, upd }) {
   return html`<div className="sec"><span>${T('Atajos', 'Shortcuts')} · ${quick.length}</span></div>
     <div className="col" style=${{ gap: 8 }}>${quick.map(
       (q, i) => html`<div key=${i} className="tq-ed">
-      <div className="tq-2"><${Drop22} value=${q.dev} groups=${devOpts22()} onChange=${v => v !== q.dev && setQ(i, { dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><button type="button" className="ib sm danger" onClick=${() => upd({ quick: quick.filter((x, j) => j !== i) })} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>
-      <div className="tq-2"><${Drop22} compact value=${q.key} groups=${keyOpts22(q.dev)} onChange=${v => setQ(i, { key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${q.min} onChange=${v => setQ(i, { min: minutes22(v) })} unit="min" steps=${DUR_STEPS} /></div>
+      <div className="tq-2"><${Drop22} value=${q.dev} groups=${devOpts22(q.dev)} onChange=${v => v !== q.dev && setQ(i, { dev: v, key: timerKey22(v) })} label=${T('Aparato', 'Device')} /><button type="button" className="ib sm danger" onClick=${() => upd({ quick: quick.filter((x, j) => j !== i) })} title=${T('Quitar', 'Remove')} aria-label=${T('Quitar', 'Remove')}><${Ic} n="trash" s=${15} /></button></div>
+      <div className="tq-2"><${Drop22} compact value=${q.key} groups=${keyOpts22(q.dev, q.key)} onChange=${v => setQ(i, { key: v })} label=${T('Qué hace', 'What it does')} /><${Step19} value=${q.min} onChange=${v => setQ(i, { min: minutes22(v) })} unit="min" steps=${DUR_STEPS} /></div>
     </div>`,
     )}</div>
-    <button type="button" className="btn w" onClick=${() => upd({ quick: [...quick, { dev: offDev22(), key: 'off', min: 15 }] })}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar atajo', 'Add a shortcut')}</button>
+    <button type="button" className="btn w" onClick=${() => upd({ quick: [...quick, { dev: offDev22(), key: timerKey22(offDev22()), min: 15 }] })}><${Ic} n="plus" s=${15} w=${2.2} />${T('Agregar atajo', 'Add a shortcut')}</button>
     <${Row} icon="plus" label=${T('Botón «Otro»', '«Other» button')}><span></span><${Tog} on=${b.other !== false} onChange=${v => upd({ other: v })} label=${T('Botón «Otro»', '«Other» button')} /><//>`;
 }
 

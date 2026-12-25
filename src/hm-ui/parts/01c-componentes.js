@@ -290,6 +290,8 @@ const alertSilencer = () => (env.join && homeModel() && HM_JOINED.silence) || nu
 
 const orders19 = () => (env.join && homeModel() && HM_JOINED.orders) || null;
 
+const timers19 = () => (env.join && homeModel() && HM_JOINED.timers) || null;
+
 const orderOf = id => (orders19() ? orders19().of(id) : null);
 
 const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
@@ -3458,7 +3460,6 @@ function useAuto20() {
   if (!AUTO20.list || !AUTO20.v23) {
     AUTO20.v23 = true;
     AUTO20.list = W('useAuto20.list', []);
-    if (!AUTO20.timers) AUTO20.timers = W('useAuto20.timers', []);
   }
   return AUTO20;
 }

@@ -1,6 +1,6 @@
 // The adapter (docs/hm-ui-adapter.md): the world built from a fake Home Assistant connection. The answers have the
 // shape the server gives in tests/integration (test_app_homes, test_controls, test_control_parts, test_rf,
-// test_node_availability, test_plan_images, test_alerts, test_state_source); every name is invented.
+// test_node_availability, test_plan_images, test_alerts, test_state_source, test_timers); every name is invented.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
@@ -193,6 +193,7 @@ const answers = (more = {}) => ({
   [`${H}remotes/controls/subscribe`]: null,
   [`${H}alerts/subscribe`]: ({ home_id }) => alertsNow([], { home_id }),
   [`${H}state/subscribe`]: ({ home_id }) => statesNow({}, { home_id }),
+  [`${H}timers/subscribe`]: { timers: [] },
   [`${H}rf/devices`]: RF,
   [`${H}remotes/ir/devices`]: IR,
   'config/area_registry/list': AREAS,
@@ -223,6 +224,7 @@ const FOLLOWED = [
   `${H}app/home/subscribe`,
   `${H}remotes/controls/subscribe`,
   `${H}state/subscribe`,
+  `${H}timers/subscribe`,
 ];
 const refuse = code => () => {
   throw refusal(code);
@@ -275,6 +277,7 @@ test('the first reading asks each command once, with its exact message, and buil
       { type: 'homemanager/remotes/controls/subscribe' },
       { type: 'homemanager/alerts/subscribe', home_id: 'demo' },
       { type: 'homemanager/state/subscribe', home_id: 'demo' },
+      { type: 'homemanager/timers/subscribe' },
       { type: 'homemanager/rf/devices' },
       { type: 'homemanager/remotes/ir/devices' },
       { type: 'config/area_registry/list' },
@@ -383,6 +386,7 @@ test('no code path sends a signal: the adapter’s sources name no other command
     `${H}remotes/controls/subscribe`,
     `${H}alerts/subscribe`,
     `${H}state/subscribe`,
+    `${H}timers/subscribe`,
   ];
   assert.deepEqual(Object.keys(named).sort(), [...reads, `${H}remotes/press`].sort());
   assert.deepEqual([...named[`${H}remotes/press`]], ['press.ts'], 'only the dry run knows the press');
@@ -575,7 +579,7 @@ test('an event that changes nothing tells no one and keeps every object', async 
   const { connection, adapter } = await opens();
   const told = listen(adapter, ...Object.values(WORLD_KEYS).filter(k => typeof k === 'string'));
   const world = adapter.world();
-  FOLLOWED.forEach(name => connection.emit(name));
+  FOLLOWED.forEach(name => connection.emit(name, name === TIMERS ? { timers: [] } : {}));
   await burst();
   assert.deepEqual(told, []);
   assert.equal(adapter.world(), world);
@@ -722,7 +726,7 @@ const TOUCHES = {
   ir: ['equipment'],
 };
 
-/** The parts with a command that reads them; the alerts and the assumed states come by themselves. */
+/** The parts with a command that reads them; the alerts, the assumed states and the timers come by themselves. */
 const READ = PARTS.filter(p => COMMAND[p]);
 
 for (const part of READ)
@@ -857,9 +861,10 @@ test('a lost connection keeps what was read and is reported; when it is back eve
       'devices follow',
       'entities follow',
       'home follow',
+      'timers follow',
     ],
   );
-  assert.deepEqual(copy(adapter.world()), { ...world, alerts: null, assumed: null });
+  assert.deepEqual(copy(adapter.world()), { ...world, alerts: null, assumed: null, timers: null });
 
   const doc = { ...copy(DEMO), name: 'Saved meanwhile' };
   connection.answers[COMMAND.home] = opened(doc, 2);
@@ -906,6 +911,26 @@ test('a reconnect finds Home Assistant up and HomeManager still loading: it gets
 
 const ALERTS = `${H}alerts/subscribe`;
 const ASSUMED = `${H}state/subscribe`;
+const TIMERS = `${H}timers/subscribe`;
+/** As timers.py gives them. */
+const PLUG_OFF = {
+  id: 'a1',
+  entity_id: 'switch.plug',
+  service: 'turn_off',
+  data: {},
+  minutes: 30,
+  end: '2026-01-01T10:30:00+00:00',
+};
+const LAMP_ON = {
+  id: 'b2',
+  control: 'ir:lamp',
+  button: 'on',
+  when: null,
+  home: 'demo',
+  symbol: 'lamp',
+  minutes: 45,
+  end: '2026-01-01T10:45:00+00:00',
+};
 
 test('the alerts come whole in each event, in the server’s order; none is not the same as not known', async () => {
   const { connection, adapter } = await opens({ [ALERTS]: alertsNow([ALERT]) });
@@ -972,10 +997,53 @@ test('only the state of the symbols that only send is taken; each event after th
   assert.deepEqual(await say({ lamp: { state: 'on', reading_type: 'reported', since: SINCE } }), {});
 });
 
+test('the timers that run are the last list; those that are over are kept with what came of each', async () => {
+  const { connection, adapter } = await opens({ [TIMERS]: { timers: [PLUG_OFF, LAMP_ON] } });
+  const [plug, lamp] = adapter.world().timers.running;
+  assert.deepEqual(plug, {
+    id: 'a1',
+    end: Date.parse(PLUG_OFF.end),
+    minutes: 30,
+    entity: 'switch.plug',
+    service: 'turn_off',
+  });
+  assert.deepEqual(lamp, {
+    id: 'b2',
+    end: Date.parse(LAMP_ON.end),
+    minutes: 45,
+    control: 'ir:lamp',
+    button: 'on',
+    when: '',
+    home: 'demo',
+    symbol: 'lamp',
+  });
+  const told = listen(adapter, WORLD_KEYS.timers);
+  // the events of one burst are told together, and none is lost
+  connection.emit(TIMERS, { timers: [LAMP_ON], ended: { id: 'a1', result: 'running', code: '' } });
+  connection.emit(TIMERS, { timers: [LAMP_ON], ended: { id: 'a1', result: 'failed', code: 'not_found' } });
+  connection.emit(TIMERS, { timers: [], ended: { id: 'b2', result: 'cancelled', code: '' } });
+  await pass(TELL_MS);
+  assert.deepEqual(told, [['timers', ['timers']]]);
+  assert.deepEqual(adapter.world().timers, {
+    running: [],
+    over: [
+      { id: 'a1', result: 'failed', code: 'not_found' },
+      { id: 'b2', result: 'cancelled', code: '' },
+    ],
+  });
+  // a new subscription starts anew, and an end that is not one of the known is not guessed
+  connection.answers[TIMERS] = { timers: [PLUG_OFF] };
+  await adapter.reload();
+  assert.deepEqual(adapter.world().timers, { running: [plug], over: [] });
+  connection.emit(TIMERS, { timers: [], ended: { id: 'a1', result: 'done' } });
+  assert.equal(adapter.world().timers, null);
+});
+
 test('what the server refuses to say, or says in another shape, is not known, and is reported', async () => {
   for (const [part, command, good] of [
     ['alerts', ALERTS, alertsNow([ALERT])],
     ['assumed', ASSUMED, statesNow({ lamp: sends('on') })],
+    ['timers', TIMERS, { timers: [PLUG_OFF] }],
   ]) {
     const refused = await opens({ [command]: refuse('unauthorized') });
     assert.equal(refused.adapter.world()[part], null);
@@ -989,8 +1057,8 @@ test('what the server refuses to say, or says in another shape, is not known, an
     assert.ok(known);
     for (const bad of [
       'x',
-      { ...good, alerts: 7, symbols: 7 },
-      { ...good, alerts: [{ id: 'x' }], symbols: { lamp: 7 } },
+      { ...good, alerts: 7, symbols: 7, timers: 7 },
+      { ...good, alerts: [{ id: 'x' }], symbols: { lamp: 7 }, timers: [{ ...PLUG_OFF, end: 'soon' }] },
     ]) {
       connection.emit(command, bad);
       assert.equal(adapter.world()[part], null);
@@ -1016,11 +1084,16 @@ test('what the server refuses to say, or says in another shape, is not known, an
 });
 
 test('HomeManager reloaded with Home Assistant up: nothing it said stays, and it is asked again until it is back', async () => {
-  const good = { [ALERTS]: alertsNow([ALERT]), [ASSUMED]: statesNow({ lamp: sends('on') }) };
-  const OURS = ['home', 'controls', 'alerts', 'assumed'];
+  const good = {
+    [ALERTS]: alertsNow([ALERT]),
+    [ASSUMED]: statesNow({ lamp: sends('on') }),
+    [TIMERS]: { timers: [PLUG_OFF] },
+  };
+  const OURS = ['home', 'controls', 'alerts', 'assumed', 'timers'];
   for (const [first, second] of [
     [ALERTS, ASSUMED],
-    [ASSUMED, ALERTS],
+    [ASSUMED, TIMERS],
+    [TIMERS, ALERTS],
   ]) {
     const { connection, adapter } = await opens(good);
     const all = connection.answers;
@@ -1028,15 +1101,17 @@ test('HomeManager reloaded with Home Assistant up: nothing it said stays, and it
     for (const revision of [2, 3]) {
       const { ha, home } = adapter.world();
       assert.deepEqual([adapter.world().alerts.length, adapter.world().assumed.lamp.on], [1, true]);
-      const told = listen(adapter, WORLD_KEYS.alerts, WORLD_KEYS.assumed);
+      assert.equal(adapter.world().timers.running.length, 1);
+      const told = listen(adapter, WORLD_KEYS.alerts, WORLD_KEYS.assumed, WORLD_KEYS.timers);
       connection.emit(first, { home_id: 'demo', closed: true });
-      assert.deepEqual([adapter.world().alerts, adapter.world().assumed], [null, null], 'at once');
+      const { alerts, assumed, timers } = adapter.world();
+      assert.deepEqual([alerts, assumed, timers], [null, null, null], 'at once');
       connection.emit(second, { home_id: 'demo', closed: true });
       connection.forget(H);
       const absent = Object.keys(all).filter(c => c.startsWith(H));
       connection.answers = { ...all, ...Object.fromEntries(absent.map(c => [c, refuse('not_loaded')])) };
       await pass(TELL_MS);
-      assert.deepEqual(told.map(([key]) => key).sort(), ['alerts', 'assumed']);
+      assert.deepEqual(told.map(([key]) => key).sort(), ['alerts', 'assumed', 'timers']);
       const missing = () => adapter.problems().map(p => [p.part, p.doing, p.code]);
       assert.deepEqual(
         missing(),

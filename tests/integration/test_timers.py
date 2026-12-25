@@ -1,9 +1,11 @@
 """Timers run one action at a set moment, inside Home Assistant, and survive a restart. Synthetic entities only."""
+import asyncio
 from datetime import timedelta
 
 import pytest
 
 from homeassistant.core import ServiceCall
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
@@ -34,7 +36,7 @@ async def test_a_timer_runs_once_at_its_moment_with_its_starter_context(hass, se
     calls: list[ServiceCall] = async_mock_service(hass, "climate", "set_temperature")
     timers: Timers = hass.data[DATA_TIMERS]
     seen = []
-    timers.async_subscribe(lambda: seen.append(len(timers.public())))
+    timers.async_subscribe(seen.append)
     started = await timers.async_start({"entity_id": "climate.synthetic_ac", "service": "set_temperature", "data": {"temperature": 25}, "minutes": 30}, hass_admin_user.id)
     assert [t["id"] for t in timers.public()] == [started["id"]] and "user_id" not in started
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=29))
@@ -45,7 +47,56 @@ async def test_a_timer_runs_once_at_its_moment_with_its_starter_context(hass, se
     assert len(calls) == 1
     assert calls[0].data["temperature"] == 25
     assert calls[0].context.user_id == hass_admin_user.id
-    assert timers.public() == [] and seen == [1, 0]
+    # Started, its moment came, and what came of it: that the action ran, not what the device did.
+    assert timers.public() == [] and seen == [
+        {"timers": [started]},
+        {"timers": [], "ended": {"id": started["id"], "result": "running", "code": ""}},
+        {"timers": [], "ended": {"id": started["id"], "result": "sent", "code": ""}},
+    ]
+
+
+@pytest.mark.parametrize(("error", "code"), [
+    (HomeAssistantError("no answer"), "home_assistant_error"), (Unauthorized(), "unauthorized"), (RuntimeError("bug"), "unknown_error"),
+    (None, "not_found"),
+])
+async def test_what_went_wrong_when_it_was_due_is_told(hass, setup_integration, error, code):
+    async def fail(_call: ServiceCall) -> None:
+        raise error
+
+    hass.states.async_set("switch.synthetic_plug", "on")
+    hass.services.async_register("switch", "turn_off", fail)
+    timers: Timers = hass.data[DATA_TIMERS]
+    started = await timers.async_start({"entity_id": "switch.synthetic_plug", "service": "turn_off", "minutes": 5}, None)
+    if error is None:
+        hass.services.async_remove("switch", "turn_off")
+    seen = []
+    timers.async_subscribe(seen.append)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=6))
+    await hass.async_block_till_done()
+    assert [event["ended"]["result"] for event in seen] == ["running", "failed"]
+    assert seen[-1]["ended"] == {"id": started["id"], "result": "failed", "code": code}
+
+
+async def test_one_that_already_runs_is_not_answered_as_cancelled(hass, setup_integration):
+    """Its moment came and its removal is still being written: the action goes, so the cancel is refused."""
+    hass.states.async_set("switch.synthetic_plug", "on")
+    calls = async_mock_service(hass, "switch", "turn_off")
+    timers: Timers = hass.data[DATA_TIMERS]
+    started = await timers.async_start({"entity_id": "switch.synthetic_plug", "service": "turn_off", "minutes": 5}, None)
+    written, save = asyncio.Event(), timers.store.async_save
+
+    async def slow_save(data) -> None:
+        await written.wait()
+        await save(data)
+
+    timers.store.async_save = slow_save
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=6))
+    await asyncio.sleep(0)
+    with pytest.raises(ModelError, match="no longer running"):
+        await asyncio.wait_for(timers.async_cancel(started["id"]), 1)
+    written.set()
+    await hass.async_block_till_done()
+    assert len(calls) == 1
 
 
 async def test_cancel_stops_it_and_unknown_devices_or_actions_are_refused(hass, setup_integration):
@@ -84,7 +135,11 @@ async def test_saved_timers_come_back_after_a_restart_and_late_ones_run_or_drop(
     async_fire_time_changed(hass, now + timedelta(minutes=11))
     await hass.async_block_till_done()
     assert len(calls) == 2 and timers.public() == []
+    seen = []
+    timers.async_subscribe(seen.append)
     await timers.async_close()
+    # Nobody hears more from it, so whoever listens is told that what it said may no longer hold.
+    assert seen == [{"closed": True}] and not timers.listeners
 
 
 async def test_a_broken_store_is_left_alone_and_nothing_runs(hass, setup_integration, hass_storage):
@@ -115,7 +170,7 @@ async def test_websocket_lists_starts_and_cancels_for_admins(hass, setup_integra
     await client.send_json({"id": 3, "type": "homemanager/timers/cancel", "timer_id": result["result"]["id"]})
     replies = [await client.receive_json(), await client.receive_json()]
     assert any(r.get("success") for r in replies if r.get("type") == "result")
-    assert any(r.get("event") == {"timers": []} for r in replies)
+    assert {"timers": [], "ended": {"id": result["result"]["id"], "result": "cancelled", "code": ""}} in [r.get("event") for r in replies]
     await client.send_json({"id": 4, "type": "homemanager/timers/cancel", "timer_id": "gone"})
     assert (await client.receive_json())["error"]["code"] == "unknown_timer"
 

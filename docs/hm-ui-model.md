@@ -33,14 +33,15 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 8. [Panels](#panels)
 9. [Live values](#live-values)
 10. [Orders](#orders)
-11. [Ids](#ids)
-12. [Equipment](#equipment)
-13. [Coordinates](#coordinates)
-14. [Saving](#saving)
-15. [Undo and redo](#undo-and-redo)
-16. [The pieces together](#the-pieces-together)
-17. [Tests](#tests)
-18. [Open questions](#open-questions)
+11. [Timers](#timers)
+12. [Ids](#ids)
+13. [Equipment](#equipment)
+14. [Coordinates](#coordinates)
+15. [Saving](#saving)
+16. [Undo and redo](#undo-and-redo)
+17. [The pieces together](#the-pieces-together)
+18. [Tests](#tests)
+19. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -224,7 +225,8 @@ const model = createModel(world, { product, random });
   each and counts them: confirmed, not confirmed, with a problem.
 - **A switch** is the entity its item names, or the one of that reading of the panel's symbol (`srcEnt22`). An entity
   Home Assistant does not have, or an attribute, is `—` and cannot be switched.
-- **Timers and automations do not work yet** from a panel: they say so, and start nothing. A device with no panel of its
+- **Timers** run on the server ([Timers](#timers)): a shortcut starts one in «Use», and the ones that run are listed over
+  the shortcuts. **Automations do not work yet** from a panel: they say so, and start nothing. A device with no panel of its
   own (a TV, a robot) says that it does not open from here.
 - **The space menus** («Space» of Alerts and On now) list the home's spaces, each with its icon
   (`Space.icon`), as Uso's space bar does.
@@ -254,10 +256,11 @@ const model = createModel(world, { product, random });
   symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
   areas from `hass` (stage 4).
 - **Nothing is told as done that was not.** What is not wired yet says «Does not work yet», changes nothing on the
-  screen and counts no change: running or activating an automation, starting or cancelling a timer, creating a home or the
+  screen and counts no change: running or activating an automation, creating a home or the
   missing areas, drawing the areas, applying the review, the plan's copy and this device's own view. A new automation is a
   draft of this page, not active.
-- **What nobody has said is «No data»** and `—`: the state of the home (`HEALTH19`), the timers, the symbols outside the
+- **«Timers»** are the server's, whoever started them ([Timers](#timers)).
+- **What nobody has said is «No data»** and `—`: the state of the home (`HEALTH19`), the timers until the server lists them, the symbols outside the
   spaces, and a condition over an entity that nobody has. Day or night is Home Assistant's `sun.sun`, not this device's
   clock.
 
@@ -390,7 +393,7 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
-| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images`, `alerts`, `assumed` | Any of that part of the world. |
+| `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images`, `alerts`, `assumed`, `timers` | Any of that part of the world. |
 | `KEYS.replaced(what)` (`replaced:<what>`) | Told beside the others when it was no edit: another version of the home (`what` is `home`) or of a design (its key) was put in place. |
 
 One change calls each subscriber once, after the new state is in place. A write to the document
@@ -771,7 +774,38 @@ a line below:
 - A finished order is told for 10 s (`KEEP_MS`). It is of this panel only: another one shows just the state.
 - **A fan's speed** is asked as one of so many levels, and the fan takes it up to its own next one: 83 % of a fan of three
   speeds is confirmed at 100 %, not at the 67 % it had.
-- **Not orders yet:** a panel's timers and automations.
+- **Not orders yet:** a panel's automations. Timers have their own way: see below.
+
+## Timers
+
+`src/hm-ui/model/timers.ts` (`createTimers`, `Joined.timers`) starts and cancels the server's timers
+([timers.py](../custom_components/homemanager/timers.py)), for a panel's block and for Ajustes. As the orders, only the
+laboratory sends them (`config: { saving: true, orders: true }`); without `orders` they are only read.
+
+- **One runs because the server lists it** (`World.timers.running`), never because it was asked for: `start` and `cancel`
+  give a `TimerAsk` that is `sending`, `done` when the server answered, or `failed` with its code. The row leaves the list
+  when the server's list says so. The countdown is this device's clock against the server's `end`; at zero nothing is said
+  here.
+- **What a timer does is resolved when it is started** (`resolveKey(symbol, key, 'timer')`): a service, or a button of the
+  symbol's control with `when` if it is a toggle. A key that could only toggle blindly is not offered, and a shortcut that
+  has one says that there is no way. The menus list only the devices and the keys that a timer can do.
+- **What came of it is what the server tells** (`ended` in the event), shown for a minute (`OVER_MS`):
+
+| `result` | It says |
+|---|---|
+| `running` | «Sending…»: its moment came and the action has not answered |
+| `sent` | «It was sent»: Home Assistant took the action, or the signal went out. What the device did is only its own state |
+| `skipped` | «Not sent», and why: it already was so (`other_state`), nobody knows what it was at (`unknown_state`), the symbol is gone (`gone`) |
+| `failed` | the reason, with the orders' words |
+| `late` | «Not sent, its time had passed»: the server was off for more than 15 minutes |
+| `cancelled` | nothing: it leaves the list, and who asked is told «Cancelled» |
+
+- **Cancelling one whose moment came** is refused (`unknown_timer`, «It was no longer running»): it is out of the list
+  before its action starts, so nothing that went is told as cancelled.
+- **Nothing is sent again by itself**, and the same start or cancel is not sent twice while it is on its way. With the
+  answer lost (`connection_lost`, or none in 30 s) «It may not have arrived»: the list tells, once it is back.
+- **While the server cannot be heard** (no connection, HomeManager unloaded) the list is «No data», and what was over is
+  dropped: whether one ran meanwhile is not known.
 
 ## Ids
 
@@ -996,7 +1030,7 @@ await session()?.save(); // the owner pressed «Guardar»
 close(); // then adapter.close()
 ```
 
-- **States, controls, registry, areas, equipment, images, alerts and assumed states** go from the adapter to the model (`replaceWorld`).
+- **States, controls, registry, areas, equipment, images, alerts, assumed states and timers** go from the adapter to the model (`replaceWorld`).
 - **The home** does not: the adapter says which revision there is, and the session decides (`told`). Its own save is not
   taken for another device's. `home_not_found` is a home that was deleted.
 - **A home that cannot be read yet** (HomeManager still loading): the empty home shows and `session()` is null; when the
@@ -1065,6 +1099,10 @@ sends, each phase, each failure, and that nothing goes twice. `tests/hm-ui/uso-o
 panel, over the stand-in server and its invented devices, which obey, obey late or do not, and
 `tests/hm-ui/paneles-orders.browser.spec.mjs` the same from Paneles' «Use». `tests/hm-ui/ajustes-claims.browser.spec.mjs` checks that
 Ajustes tells nothing as done, running or in order without it.
+
+`tests/model/hm-ui-timers.test.mjs` checks the timers over a server that is a function, and
+`tests/hm-ui/timers.browser.spec.mjs` from Paneles and Ajustes over the stand-in server, by the page's own clock: started,
+refused, lost, cancelled, sent, failed and reloaded.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the
