@@ -176,8 +176,7 @@ test('the home shows once it was read; a panel taken away before that opens noth
   const drawn = () => page.evaluate(() => window.hm.root(0).querySelector('#root')?.children.length ?? 0);
   await page.evaluate(
     async o => {
-      const { StandInServer } = await import('/tests/browser/fixtures/hm-ui-server.js');
-      window.hm.server = new StandInServer(o.world, o.version);
+      window.hm.server = new window.hm.StandInServer(o.world, o.version);
       const connect = window.hm.server.connect.bind(window.hm.server);
       window.hm.server.connect = () => {
         const connection = connect();

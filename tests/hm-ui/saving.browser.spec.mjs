@@ -454,8 +454,7 @@ test('a draft older than another device’s save asks before it goes over it', a
   const errors = await openPage(page);
   await page.evaluate(
     async ([o, id]) => {
-      const { StandInServer } = await import('/tests/browser/fixtures/hm-ui-server.js');
-      window.hm.server = new StandInServer(o.world, '1.2.3');
+      window.hm.server = new window.hm.StandInServer(o.world, '1.2.3');
       window.hm.server.edit(d => (d.symbols.find(s => s.id === id).name = 'From the tablet'));
       await window.hm.openSaved(o);
     },

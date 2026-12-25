@@ -55,8 +55,7 @@ async function open(page, { lang = 'en', file = [BLINDS, NIGHT], set = {}, edit 
   await page.waitForFunction(() => window.hm?.ready);
   await page.evaluate(
     async ([o, automations, more]) => {
-      const { StandInServer } = await import('./hm-ui-server.js');
-      window.hm.server = Object.assign(new StandInServer(o.world, o.version), { automations }, more);
+      window.hm.server = Object.assign(new window.hm.StandInServer(o.world, o.version), { automations }, more);
       await window.hm.openReal(o);
     },
     [{ world, version, lang, config: LIVE }, Object.fromEntries(file.map(c => [c.id, c])), set],
