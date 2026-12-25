@@ -253,6 +253,13 @@ const model = createModel(world, { product, random });
 - **Stays until later:** saving what Ajustes changes (stage 3), the units of a rule's value from the
   symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
   areas from `hass` (stage 4).
+- **Nothing is told as done that was not.** What is not wired yet says «Does not work yet», changes nothing on the
+  screen and counts no change: running or activating an automation, starting or cancelling a timer, creating a home or the
+  missing areas, drawing the areas, applying the review, the plan's copy and this device's own view. A new automation is a
+  draft of this page, not active.
+- **What nobody has said is «No data»** and `—`: the state of the home (`HEALTH19`), the timers, the symbols outside the
+  spaces, and a condition over an entity that nobody has. Day or night is Home Assistant's `sun.sun`, not this device's
+  clock.
 
 ## What it replaces
 
@@ -1033,7 +1040,8 @@ without `orders`, sends and changes nothing.
 `tests/model/hm-ui-orders.test.mjs` checks the orders over the demo home and a server that is a function: what each wish
 sends, each phase, each failure, and that nothing goes twice. `tests/hm-ui/uso-orders.browser.spec.mjs` does it on the
 panel, over the stand-in server and its invented devices, which obey, obey late or do not, and
-`tests/hm-ui/paneles-orders.browser.spec.mjs` the same from Paneles' «Use».
+`tests/hm-ui/paneles-orders.browser.spec.mjs` the same from Paneles' «Use». `tests/hm-ui/ajustes-claims.browser.spec.mjs` checks that
+Ajustes tells nothing as done, running or in order without it.
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its

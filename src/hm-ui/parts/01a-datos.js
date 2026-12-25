@@ -2850,8 +2850,8 @@ const ONOFF23 = (on, off, ic) => [
 const PERSON23 = W('PERSON23', []);
 
 const sunNow23 = () => {
-  const h = new Date().getHours();
-  return h >= 7 && h < 19 ? 'above_horizon' : 'below_horizon';
+  const { state } = homeModel().ha().states['sun.sun'] || {};
+  return state === 'above_horizon' || state === 'below_horizon' ? state : null;
 };
 
 const E23 = W('E23', []);

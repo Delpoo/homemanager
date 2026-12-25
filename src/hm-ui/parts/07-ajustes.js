@@ -72,6 +72,12 @@ const alGen19 = () => {
 
 const withSave19 = () => T('Listo: se guarda con «Guardar» arriba.', 'Done: it is saved with «Save» on top.');
 
+const notYet19 = () => T('Todavía no funciona', 'Does not work yet');
+
+const noTimers19 = () => T('Los temporizadores todavía no funcionan', 'Timers do not work yet');
+
+const noAutos19 = () => T('Las automatizaciones todavía no funcionan acá', 'Automations do not work here yet');
+
 const homeAlerts19 = list => {
   const { alerts } = homeModel().home();
   const mine = new Map(list.filter(a => !a.nw).map(a => [a.id, a]));
@@ -226,6 +232,7 @@ function AjFondo19({ toast }) {
   const [moveTo, setMoveTo] = useState(W('AjFondo19.5804', {}));
   const [ask, setAsk] = useState('');
   const [help, setHelp] = useState('');
+  const outside = W('AjFondo19.outside', []);
   const E = edit && (sets.find(x => x.id === edit.id) || edit);
   const updE = p => setEdit(o => ({ ...o, ...(typeof p === 'function' ? p(o) : p) }));
   const missing = spaces.filter(r => !r.area);
@@ -312,12 +319,9 @@ function AjFondo19({ toast }) {
     return html`<div className="aj19 v15">
     <div className="ajhead"><button type="button" className="ib" data-hm-back="" onClick=${() => setReview(false)} title=${T('Volver', 'Back')} aria-label=${T('Volver', 'Back')}><${Ic} n="chevLeft" s=${20} w=${2} /></button><b>${T('Revisar espacios', 'Review spaces')}</b><span></span></div>
     <div className="revhero"><${PlanThumb19} w=${150} h=${100} />${W('AjFondo19.outsideMarks', null)}</div>
-    <div className="note warn"><${Ic} n="warn" s=${15} /><span>${T('Dos símbolos quedaron fuera de los espacios dibujados. Elegí en qué espacio va cada uno.', 'Two symbols ended up outside the drawn spaces. Choose the space for each one.')}</span><span></span></div>
-    <div className="card">${W('AjFondo19.outside', []).map(([id, ic, n]) => html`<div key=${id} className="li rvrow"><i className="led warn"></i><span className="col" style=${{ minWidth: 0 }}><b className="ell"><${Ic} n=${ic} s=${14} /> ${T(...n)}</b><span className="sub">${T('Fuera de todos los espacios', 'Outside every space')}</span></span><select className="sel sm" value=${moveTo[id]} onChange=${e => setMoveTo(o => ({ ...o, [id]: e.target.value }))} aria-label=${T('Espacio', 'Space')}>${spaces.map(r => html`<option key=${r.id} value=${r.id}>${T(...r.name)}</option>`)}<option value="">${T('Sin espacio', 'No space')}</option></select></div>`)}</div>
-    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setReview(false)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" onClick=${() => {
-      setReview(false);
-      toast(T('Espacios aplicados.', 'Spaces applied.'));
-    }}><${Ic} n="check" s=${15} w=${2.4} />${T('Aplicar', 'Apply')}</button></div>
+    ${outside.length > 0 && html`<div className="note warn"><${Ic} n="warn" s=${15} /><span>${T('Hay símbolos fuera de los espacios dibujados. Elegí en qué espacio va cada uno.', 'There are symbols outside the drawn spaces. Choose the space for each one.')}</span><span></span></div>`}
+    <div className="card">${!outside.length && html`<div className="li"><i className="led off"></i><span className="sub">${T('Sin dato', 'No data')}</span><span></span></div>`}${outside.map(([id, ic, n]) => html`<div key=${id} className="li rvrow"><i className="led warn"></i><span className="col" style=${{ minWidth: 0 }}><b className="ell"><${Ic} n=${ic} s=${14} /> ${T(...n)}</b><span className="sub">${T('Fuera de todos los espacios', 'Outside every space')}</span></span><select className="sel sm" value=${moveTo[id]} onChange=${e => setMoveTo(o => ({ ...o, [id]: e.target.value }))} aria-label=${T('Espacio', 'Space')}>${spaces.map(r => html`<option key=${r.id} value=${r.id}>${T(...r.name)}</option>`)}<option value="">${T('Sin espacio', 'No space')}</option></select></div>`)}</div>
+    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setReview(false)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" onClick=${() => toast(notYet19())}><${Ic} n="check" s=${15} w=${2.4} />${T('Aplicar', 'Apply')}</button></div>
   </div>`;
   return html`<div className="aj19 v15">
     <div className="sec"><span>${T('Fondo del plano', 'Plan background')}</span>${hq('bg')}</div>
@@ -325,6 +329,8 @@ function AjFondo19({ toast }) {
     <div className="sets19">${sets.map(
       x => html`<div key=${x.id} className=${cx('set19', active === x.id && 'on')}>
       <button type="button" className="set-b" onClick=${() => {
+        if (env.join && !homeModel().home().plan.backgrounds.some(b => b.id === x.id))
+          return toast(T('Todavía sin guardar en el servidor.', 'Not stored on the server yet.'));
         setActive(x.id);
         toast(T(`Fondo «${tname(x.name)}» en el plano.`, `Background «${tname(x.name)}» on the plan.`));
       }} aria-pressed=${active === x.id}>
@@ -343,13 +349,17 @@ function AjFondo19({ toast }) {
     <div className="sec"><span>${T('Espacios', 'Spaces')} · ${spaces.length}</span>${hq('sp')}</div>
     ${help === 'sp' && html`<${HelpBox} text=${T('Cada espacio es una zona dibujada sobre el plano. Los símbolos que caen adentro pertenecen a ese espacio.', 'Each space is an area drawn on the plan. Symbols inside it belong to that space.')} onClose=${() => setHelp('')} />`}
     <div className="card">${spaces.map(r => html`<div key=${r.id} className="li sprow"><i className=${cx('led', r.zone ? 'ok' : 'warn')} title=${r.zone ? T('Dibujado en el plano', 'Drawn on the plan') : T('Sin zona dibujada', 'No area drawn')}></i><span className="col" style=${{ minWidth: 0 }}><b className="ell"><${Ic} n=${r.icon} s=${14} /> ${T(...r.name)}</b><span className="sub">${r.zone ? T('Dibujado en el plano', 'Drawn on the plan') : T('Falta dibujar su zona', 'Its area is not drawn')}</span></span><button type="button" className="ib sm" data-nav="1" onClick=${() => toast(T('Abre el editor de zonas en este espacio.', 'Opens the area editor on this space.'))} title=${T('Dibujar o mover', 'Draw or move')} aria-label=${T('Dibujar o mover', 'Draw or move')}><${Ic} n="pencil" s=${15} /></button></div>`)}</div>
-    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(T('Abre el editor de zonas; ‹ vuelve acá.', 'Opens the area editor; ‹ comes back here.'))}><${Ic} n="planIc" s=${15} />${T('Editar zonas', 'Edit areas')}</button><button type="button" className="btn" data-nav="1" onClick=${() => setReview(true)}><${Ic} n="eye" s=${15} />${T('Revisar espacios', 'Review spaces')}<i className="cnt">${W('AjFondo19.toReview', '')}</i></button></div>
+    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(notYet19())}><${Ic} n="planIc" s=${15} />${T('Editar zonas', 'Edit areas')}</button><button type="button" className="btn" data-nav="1" onClick=${() => setReview(true)}><${Ic} n="eye" s=${15} />${T('Revisar espacios', 'Review spaces')}<i className="cnt">${W('AjFondo19.toReview', '')}</i></button></div>
     <div className="sec"><span>${T('Áreas de Home Assistant', 'Home Assistant areas')}</span>${hq('ha')}</div>
     ${help === 'ha' && html`<${HelpBox} text=${T('Cada espacio del plano se corresponde con un área de Home Assistant. Así los aparatos nuevos aparecen en su espacio y las automatizaciones usan los mismos nombres. Un espacio sin área no se pierde: sólo no se comparte con Home Assistant.', 'Each space on the plan matches a Home Assistant area. New devices then show up in their space and automations use the same names. A space with no area is not lost: it is just not shared with Home Assistant.')} onClose=${() => setHelp('')} />`}
     <div className="card">${spaces.map(r => html`<div key=${r.id} className="li harea"><i className=${cx('led', r.area ? 'ok' : 'off')}></i><span className="ell">${T(...r.name)}</span><select className="sel sm" value=${r.area || ''} onChange=${e => {
       const area = e.target.value;
-      setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area: area === '@new' ? r.id : area } : x)));
-      if (env.join && area !== '@new')
+      if (area === '@new') {
+        e.target.value = r.area || '';
+        return toast(notYet19());
+      }
+      setSpaces(l => l.map(x => (x.id === r.id ? { ...x, area } : x)));
+      if (env.join)
         homePut({
           spaces: homeModel()
             .home()
@@ -358,18 +368,10 @@ function AjFondo19({ toast }) {
     }} aria-label=${T('Área de', 'Area of') + ' ' + T(...r.name)}><option value="">${T('Sin área', 'No area')}</option>${haAreas19().map(([v, n]) => html`<option key=${v} value=${v}>${T(...n)}</option>`)}<option value="@new">+ ${T('Crear', 'Create')} «${T(...r.name)}»</option></select></div>`)}</div>
     ${
       missing.length > 0 &&
-      html`<button type="button" className="btn w" onClick=${() => {
-        setSpaces(l => l.map(x => (x.area ? x : { ...x, area: x.id })));
-        toast(
-          T(
-            'Se crearon en Home Assistant las áreas que faltaban.',
-            'The missing areas were created in Home Assistant.',
-          ),
-        );
-      }}><${Ic} n="plus" s=${16} w=${2.2} />${T('Crear en Home Assistant las áreas que faltan', 'Create the missing areas in Home Assistant')}</button>`
+      html`<button type="button" className="btn w" data-nav="1" onClick=${() => toast(notYet19())}><${Ic} n="plus" s=${16} w=${2.2} />${T('Crear en Home Assistant las áreas que faltan', 'Create the missing areas in Home Assistant')}</button>`
     }
     <div className="sec"><span>${T('Copia del plano', 'Plan copy')}</span></div>
-    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(T('Descarga una copia del plano y sus espacios.', 'Downloads a copy of the plan and its spaces.'))}><${Ic} n="download" s=${15} />${T('Exportar', 'Export')}</button><button type="button" className="btn" data-nav="1" onClick=${() => toast(T('Trae una copia guardada; antes muestra qué cambia.', 'Brings a saved copy; it shows what changes first.'))}><${Ic} n="upload" s=${15} />${T('Importar', 'Import')}</button></div>
+    <div className="grid2"><button type="button" className="btn" data-nav="1" onClick=${() => toast(notYet19())}><${Ic} n="download" s=${15} />${T('Exportar', 'Export')}</button><button type="button" className="btn" data-nav="1" onClick=${() => toast(notYet19())}><${Ic} n="upload" s=${15} />${T('Importar', 'Import')}</button></div>
   </div>`;
 }
 
@@ -396,13 +398,9 @@ function AjHomes19({ toast }) {
       )}</div>`
     }
     ${nw.step === 3 && html`<div className="card pad col" style=${{ gap: 6 }}><b>${nw.name || T('Hogar nuevo', 'New home')}</b><span className="sub">${nw.plan || T('Sin plano todavía', 'No plan yet')}</span><span className="sub">${T('Las áreas de Home Assistant se vinculan en Plano y espacios.', 'Home Assistant areas are linked in Plan and spaces.')}</span></div>`}
-    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setNw(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" disabled=${nw.step === 1 && !nw.name} onClick=${() => {
+    <div className="foot19 sticky"><button type="button" className="btn" data-nav="" onClick=${() => setNw(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" disabled=${nw.step === 1 && !nw.name} onClick=${() => {
       if (nw.step < 3) setNw({ ...nw, step: nw.step + 1 });
-      else {
-        setHomes(l => [...l, { id: 'h' + Date.now(), name: nw.name, spaces: 0, syms: 0, active: false }]);
-        setNw(null);
-        toast(T('Hogar creado.', 'Home created.'));
-      }
+      else toast(notYet19());
     }}>${nw.step < 3 ? T('Siguiente', 'Next') : T('Crear', 'Create')}</button></div>
   </div>`;
   return html`<div className="aj19 v15">
@@ -414,20 +412,17 @@ function AjHomes19({ toast }) {
         ${
           x.active
             ? html`<span className="kchip on"><${Ic} n="check" s=${12} w=${2.6} />${T('En uso', 'In use')}</span>`
-            : html`<button type="button" className="btn sm pri" onClick=${() => {
-                setHomes(l => l.map(y => ({ ...y, active: y.id === x.id })));
-                toast(T(`Ahora ves «${x.name}».`, `Now showing «${x.name}».`));
-              }}>${T('Usar', 'Use')}</button>`
+            : html`<button type="button" className="btn sm pri" data-nav="1" onClick=${() => toast(notYet19())}>${T('Usar', 'Use')}</button>`
         }
         <button type="button" className=${cx('ib sm', edit === x.id && 'on')} data-nav="1" onClick=${() => setEdit(edit === x.id ? '' : x.id)} title=${edit === x.id ? T('Listo', 'Done') : T('Renombrar', 'Rename')} aria-label=${T('Renombrar', 'Rename')}><${Ic} n=${edit === x.id ? 'check' : 'pencil'} s=${15} /></button>
-        <button type="button" className="ib sm" data-nav="1" onClick=${() => toast(T('Duplica el hogar con su plano y sus símbolos.', 'Duplicates the home with its plan and symbols.'))} title=${T('Duplicar', 'Duplicate')} aria-label=${T('Duplicar', 'Duplicate')}><${Ic} n="copy" s=${15} /></button>
+        <button type="button" className="ib sm" data-nav="1" onClick=${() => toast(notYet19())} title=${T('Duplicar', 'Duplicate')} aria-label=${T('Duplicar', 'Duplicate')}><${Ic} n="copy" s=${15} /></button>
         <button type="button" className="ib sm danger" disabled=${x.active} onClick=${() => setAsk(x.id)} title=${x.active ? T('No se puede borrar el hogar en uso', 'The home in use cannot be deleted') : T('Borrar', 'Delete')} aria-label=${T('Borrar', 'Delete')}><${Ic} n="trash" s=${15} /></button>
       </div>
       ${
         ask === x.id &&
         html`<div className="home-ask"><${ConfirmBar} text=${T(`¿Borrar «${x.name}» con su plano y sus símbolos?`, `Delete «${x.name}» with its plan and symbols?`)} yes=${T('Borrar', 'Delete')} onYes=${() => {
-          setHomes(l => l.filter(y => y.id !== x.id));
           setAsk('');
+          toast(notYet19());
         }} onNo=${() => setAsk('')} /></div>`
       }
     </div>`,
@@ -441,23 +436,19 @@ const HEALTH19 = W('HEALTH19', []);
 
 function AjHealth19({ toast }) {
   const [f, setF] = useState('all');
-  const [done, setDone] = useState({});
-  const groups = HEALTH19.map(([k, n, ic, lv, rows]) => [k, n, ic, lv, rows.filter((r, i) => !done[k + i])]);
+  const groups = HEALTH19;
+  const known = groups.length > 0;
   const total = groups.reduce((a, g) => a + g[4].length, 0);
   return html`<div className="aj19 v15">
-    <div className="hlhero"><span className=${cx('hl-ring', total ? 'warn' : 'ok')}><b>${total}</b></span><span className="col" style=${{ minWidth: 0 }}><b>${total ? T('Cosas para revisar', 'Things to check') : T('Todo en orden', 'All good')}</b><span className="sub">${W('AjHealth19.checked', '')}</span></span><button type="button" className="ib" data-nav="1" onClick=${() => toast(T('Vuelve a revisar la casa.', 'Checks the home again.'))} title=${T('Revisar de nuevo', 'Check again')} aria-label=${T('Revisar de nuevo', 'Check again')}><${Ic} n="sync" s=${17} /></button></div>
-    <div className="hlfilter" role="radiogroup" aria-label=${T('Mostrar', 'Show')}>${[['all', T('Todo', 'All'), 'listSel', total], ...groups.map(([k, n, ic, , rows]) => [k, T(...n), ic, rows.length])].map(([k, n, ic, c]) => html`<button key=${k} type="button" role="radio" aria-checked=${f === k} className=${cx('hlf', f === k && 'on')} onClick=${() => setF(k)} title=${n}><${Ic} n=${ic} s=${16} /><b>${c}</b><span className="ell">${n}</span></button>`)}</div>
+    <div className="hlhero"><span className=${cx('hl-ring', !known ? 'none' : total ? 'warn' : 'ok')}><b>${known ? total : '—'}</b></span><span className="col" style=${{ minWidth: 0 }}><b>${!known ? T('Sin dato', 'No data') : total ? T('Cosas para revisar', 'Things to check') : T('Todo en orden', 'All good')}</b><span className="sub">${W('AjHealth19.checked', '')}</span></span><button type="button" className="ib" data-nav="1" onClick=${() => toast(notYet19())} title=${T('Revisar de nuevo', 'Check again')} aria-label=${T('Revisar de nuevo', 'Check again')}><${Ic} n="sync" s=${17} /></button></div>
+    <div className="hlfilter" role="radiogroup" aria-label=${T('Mostrar', 'Show')}>${[['all', T('Todo', 'All'), 'listSel', known ? total : '—'], ...groups.map(([k, n, ic, , rows]) => [k, T(...n), ic, rows.length])].map(([k, n, ic, c]) => html`<button key=${k} type="button" role="radio" aria-checked=${f === k} className=${cx('hlf', f === k && 'on')} onClick=${() => setF(k)} title=${n}><${Ic} n=${ic} s=${16} /><b>${c}</b><span className="ell">${n}</span></button>`)}</div>
     ${groups
       .filter(g => (f === 'all' || f === g[0]) && g[4].length)
       .map(
         ([k, n, ic, lv, rows]) => html`<div key=${k} className="hlgrp">
       <div className="sec hlsec"><span>${T(...n)} · ${rows.length}</span></div>
       <div className="card">${rows.map(r => {
-        const i = HEALTH19.find(x => x[0] === k)[4].indexOf(r);
-        return html`<div key=${i} className="li hlrow"><span className="hl-ic"><${Ic} n=${r[0]} s=${16} /><i className=${cx('led', lv)}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...r[1])}</b><span className="sub ell">${T(...r[2])}</span></span><button type="button" className="btn sm" onClick=${() => {
-          setDone(o => ({ ...o, [k + i]: true }));
-          toast(T(...r[3]) + ' · ' + T(...r[1]));
-        }}>${T(...r[3])}</button></div>`;
+        return html`<div key=${r[1][0]} className="li hlrow"><span className="hl-ic"><${Ic} n=${r[0]} s=${16} /><i className=${cx('led', lv)}></i></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...r[1])}</b><span className="sub ell">${T(...r[2])}</span></span><button type="button" className="btn sm" data-nav="1" onClick=${() => toast(notYet19())}>${T(...r[3])}</button></div>`;
       })}</div>
     </div>`,
       )}
@@ -538,7 +529,7 @@ function AjAlerts19({ toast }) {
               upd(a.id, { nw: false });
             }
             setOpen('');
-            toast(env.join ? withSave19() : T('Alerta guardada.', 'Alert saved.'));
+            toast(withSave19());
           }}><${Ic} n="check" s=${15} w=${2.4} />${T('Listo', 'Done')}</button></div>
         </div>`
         }
@@ -922,12 +913,15 @@ function WhenList23({ list, set }) {
   </div>`;
 }
 
+const condLed23 = ok =>
+  html`<i className=${cx('led', ok ? 'ok' : 'off')} title=${ok == null ? T('Sin dato', 'No data') : ok ? T('Ahora se cumple', 'True now') : T('Ahora no se cumple', 'False now')}></i>`;
+
 function CondRow23({ c, set, del, depth }) {
   if (c.k === 'group')
     return html`<${CondGroup23} g=${c} set=${p => set(typeof p === 'function' ? p : x => ({ ...x, ...p }))} depth=${depth + 1} del=${del} />`;
   const ok = condNow23(c);
   return html`<div className="au-row">
-    <div className="au-rh"><span className="tile"><${Ic} n=${C23[c.k][0]} s=${15} /></span><b>${T(...C23[c.k][1])}</b><span className="row" style=${{ gap: 4 }}><i className=${cx('led', ok ? 'ok' : 'off')} title=${ok ? T('Ahora se cumple', 'True now') : T('Ahora no se cumple', 'False now')}></i>${trashBtn23(del)}</span></div>
+    <div className="au-rh"><span className="tile"><${Ic} n=${C23[c.k][0]} s=${15} /></span><b>${T(...C23[c.k][1])}</b><span className="row" style=${{ gap: 4 }}>${condLed23(ok)}${trashBtn23(del)}</span></div>
     ${
       c.k === 'state' &&
       html`<${Drop23} wide search value=${c.e} groups=${entGroups23(e => e.k === 'state')} onChange=${v => set({ e: v, is: ent23(v).opts[0][0] })} label=${T('Qué', 'What')} />
@@ -950,7 +944,7 @@ function CondGroup23({ g, set, depth = 0, del }) {
   const items = g.items || [];
   const setItems = fn => set(x => ({ ...x, items: fn(x.items || []) }));
   return html`<div className=${cx('cg23', 'op-' + g.op, depth > 0 && 'nested')}>
-    <div className="cg-h"><${Seg} small value=${g.op} options=${OPS23()} onChange=${v => set(x => ({ ...x, op: v }))} label=${T('Cuáles se cumplen', 'Which must be true')} /><i className=${cx('led', ok ? 'ok' : 'off')} title=${ok ? T('Ahora se cumple', 'True now') : T('Ahora no se cumple', 'False now')}></i>${depth > 0 ? trashBtn23(del, T('Quitar el grupo', 'Remove the group')) : html`<span></span>`}</div>
+    <div className="cg-h"><${Seg} small value=${g.op} options=${OPS23()} onChange=${v => set(x => ({ ...x, op: v }))} label=${T('Cuáles se cumplen', 'Which must be true')} />${condLed23(ok)}${depth > 0 ? trashBtn23(del, T('Quitar el grupo', 'Remove the group')) : html`<span></span>`}</div>
     ${items.map((c, i) => html`<div key=${i} className="col l23">${i > 0 && html`<span className=${cx('join23', 'op-' + g.op)}>${JOIN23(g.op)}</span>`}<${CondRow23} c=${c} depth=${depth} set=${p => setItems(l => at23(l, i, p))} del=${() => setItems(l => l.filter((_, j) => j !== i))} /></div>`)}
     ${!items.length && depth === 0 && html`<span className="sub">${T('Sin condiciones: corre siempre', 'No conditions: it always runs')}</span>`}
     <${Drop23} add value="" icon="plus" placeholder=${depth > 0 ? T('Agregar al grupo', 'Add to the group') : T('Agregar condición', 'Add a condition')} groups=${[
@@ -1034,7 +1028,6 @@ function AjAutos20({ toast }) {
     setOpenRaw(v);
   };
   const [ask, setAsk] = useState('');
-  const [run, setRun] = useState(null);
   const [hist, setHist] = useState('');
   const [code, setCode] = useState('');
   const [nt, setNt] = useState(null);
@@ -1043,11 +1036,6 @@ function AjAutos20({ toast }) {
     const t = setInterval(() => tick(x => x + 1), 1000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    if (!run || run.i >= run.steps.length) return;
-    const t = setTimeout(() => setRun(r => r && { ...r, i: r.i + 1 }), 650);
-    return () => clearTimeout(t);
-  }, [run && run.i]);
   const upd = (id, p) =>
     autoSet(S => {
       S.list = S.list.map(u => (u.id === id ? { ...u, ...(typeof p === 'function' ? p(u) : p) } : u));
@@ -1060,10 +1048,9 @@ function AjAutos20({ toast }) {
     ${card(1, T('Cuando', 'When'), html`<${WhenList23} list=${u.when} set=${fn => upd(u.id, x => ({ when: fn(x.when) }))} />`)}
     ${card(2, T('Sólo si', 'Only if'), html`<${CondGroup23} g=${u.only} set=${fn => upd(u.id, x => ({ only: typeof fn === 'function' ? fn(x.only) : { ...x.only, ...fn } }))} depth=${0} />`)}
     ${card(3, T('Hacer', 'Do'), html`<${ActList23} list=${u.acts} set=${fn => upd(u.id, x => ({ acts: fn(x.acts) }))} depth=${0} />`)}
-    ${run && run.id === u.id && html`<div className="au-run">${!run.ok && html`<div className="ar-step now"><i className="led warn"></i><span>${T('Hoy no correría: ', 'It would not run now: ')}${condText23(u.only)}</span></div>`}${run.steps.map((t, i) => html`<div key=${i} className=${cx('ar-step', i < run.i ? 'done' : i === run.i ? 'now' : '')}><i className=${cx('led', i < run.i ? 'ok' : i === run.i ? 'ha' : 'off')}></i><span>${t}</span></div>`)}${run.i >= run.steps.length && html`<b className="ar-ok">${T('Listo: corrió bien.', 'Done: it ran fine.')}</b>`}</div>`}
     ${hist === u.id && html`<div className="tl19">${u.runs.length ? u.runs.map(([t, r], i) => html`<div key=${i} className="tl-row"><i className=${cx('led', r === 'ok' ? 'ok' : 'bad')}></i><b>${t}</b><span className=${cx('vchip', r === 'ok' ? 'yes' : 'no')}>${r === 'ok' ? T('Bien', 'Fine') : T('Falló', 'Failed')}</span></div>`) : html`<div className="tl-row"><i className="led off"></i><span className="sub">${T('Todavía no corrió.', 'It has not run yet.')}</span><span></span></div>`}</div>`}
     ${code === u.id && html`<pre className="yaml23" aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}>${yaml23(toHa23(u))}</pre>`}
-    <div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn" data-nav="1" disabled=${!u.acts.length} onClick=${() => setRun({ id: u.id, i: 0, ok: condNow23(u.only), steps: flat23(u.acts) })}><${Ic} n="play" s=${15} />${T('Probar ahora', 'Run now')}</button><button type="button" className=${cx('btn', hist === u.id && 'on')} data-nav="1" onClick=${() => setHist(hist === u.id ? '' : u.id)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === u.id && 'on')} data-nav="1" onClick=${() => setCode(code === u.id ? '' : u.id)} title=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')} aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => setAsk(u.id)} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
+    <div className="foot19"><span className="row" style=${{ gap: 6, flexWrap: 'wrap' }}><button type="button" className="btn" data-nav="1" disabled=${!u.acts.length} onClick=${() => toast(noAutos19())}><${Ic} n="play" s=${15} />${T('Probar ahora', 'Run now')}</button><button type="button" className=${cx('btn', hist === u.id && 'on')} data-nav="1" onClick=${() => setHist(hist === u.id ? '' : u.id)}><${Ic} n="clock" s=${15} />${T('Historial', 'History')}</button><button type="button" className=${cx('ib', code === u.id && 'on')} data-nav="1" onClick=${() => setCode(code === u.id ? '' : u.id)} title=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')} aria-label=${T('Cómo queda en Home Assistant', 'How it is saved in Home Assistant')}><${Ic} n="code23" s=${17} /></button></span><button type="button" className="ib danger" onClick=${() => setAsk(u.id)} title=${T('Borrar automatización', 'Delete automation')} aria-label=${T('Borrar automatización', 'Delete automation')}><${Ic} n="trash" s=${16} /></button></div>
     ${
       ask === u.id &&
       html`<${ConfirmBar} text=${(LANG === 'es' ? '¿Borrar «' : 'Delete «') + nmOf(u) + '»?'} yes=${T('Borrar', 'Delete')} onYes=${() => {
@@ -1080,14 +1067,13 @@ function AjAutos20({ toast }) {
     return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';
   };
   return html`<div className="aj19 v15">
-    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${A.list.length}</span></div>
+    <div className="sec"><span>${T('Automatizaciones', 'Automations')} · ${A.list.length || '—'}</span></div>
     <div className="card">${A.list.map(
       u => html`<div key=${u.id} className=${cx('alrow', open === u.id && 'open')}>
       <div className="li alr aur"><span className="tile"><${Ic} n=${whenIc23(u)} s=${15} /></span><button type="button" className="t tbtn" onClick=${() => {
         setOpen(open === u.id ? '' : u.id);
-        setRun(null);
         setCode('');
-      }} aria-expanded=${open === u.id}><b className="ell">${nmOf(u)}</b><small className="ell">${u.when.length ? u.when.map(trigText20).join(' · ') : T('Sólo con el botón en Ahora', 'Only with the button in Now')} → ${u.acts.length} ${u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions')}</small></button><${Tog} on=${u.on} onChange=${v => upd(u.id, { on: v })} label=${T('Activa', 'Active') + ' · ' + nmOf(u)} /></div>
+      }} aria-expanded=${open === u.id}><b className="ell">${nmOf(u)}</b><small className="ell">${u.when.length ? u.when.map(trigText20).join(' · ') : T('Sólo con el botón en Ahora', 'Only with the button in Now')} → ${u.acts.length} ${u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions')}</small></button><${Tog} on=${u.on} onChange=${() => toast(noAutos19())} label=${T('Activa', 'Active') + ' · ' + nmOf(u)} /></div>
       ${open === u.id && editor(u)}
     </div>`,
     )}</div>
@@ -1099,7 +1085,7 @@ function AjAutos20({ toast }) {
           {
             id,
             name: T('Automatización nueva', 'New automation'),
-            on: true,
+            on: false,
             star: false,
             when: [],
             only: { op: 'and', items: [] },
@@ -1109,32 +1095,21 @@ function AjAutos20({ toast }) {
         ];
       });
       setOpen(id);
+      toast(noAutos19());
     }}><${Ic} n="plus" s=${16} w=${2.2} />${T('Nueva automatización', 'New automation')}</button>
-    <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${A.timers.length}</span></div>
+    <div className="sec"><span>${T('Temporizadores', 'Timers')} · ${A.timers.length || '—'}</span></div>
     <div className="card">${
       A.timers.length
         ? A.timers.map(
             t =>
-              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" data-nav="1" onClick=${() =>
-                autoSet(S => {
-                  S.timers = S.timers.filter(x => x.id !== t.id);
-                })} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,
+              html`<div key=${t.id} className="li tmr"><span className="tile"><${Ic} n=${dev20(t.dev)[1]} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${T(...dev20(t.dev)[2])} › ${keyName20(t.dev, t.key)}</b><span className="sub">${T('en', 'in')} ${left(t)}</span></span><button type="button" className="ib sm" data-nav="1" onClick=${() => toast(noTimers19())} title=${T('Cancelar temporizador', 'Cancel timer')} aria-label=${T('Cancelar temporizador', 'Cancel timer')}><${Ic} n="close" s=${15} w=${2} /></button></div>`,
           )
-        : html`<div className="li"><i className="led off"></i><span className="sub">${T('No hay temporizadores corriendo.', 'No timers running.')}</span><span></span></div>`
+        : html`<div className="li"><i className="led off"></i><span className="sub">${T('Sin dato', 'No data')}</span><span></span></div>`
     }</div>
     ${
       nt
-        ? html`<div className="card pad col" style=${{ gap: 8, overflow: 'visible' }}><${Drop22} wide value=${nt.dev} groups=${devOpts22()} onChange=${v => setNt({ ...nt, dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><${Drop22} wide value=${nt.key} groups=${keyOpts22(nt.dev)} onChange=${v => setNt({ ...nt, key: v })} label=${T('Qué hace', 'What it does')} /><div className="row" style=${{ gap: 8 }}><span className="sub">${T('En', 'In')}</span><${Step19} value=${nt.min} onChange=${v => setNt({ ...nt, min: v })} unit="min" steps=${DUR_STEPS} /></div><div className="foot19"><button type="button" className="btn" data-nav="1" onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" onClick=${() => {
-            autoSet(S => {
-              S.timers = [
-                ...S.timers,
-                { id: 't' + Date.now(), dev: nt.dev, key: nt.key, end: Date.now() + nt.min * 60000 },
-              ];
-            });
-            setNt(null);
-            toast(T('Temporizador en marcha.', 'Timer running.'));
-          }}><${Ic} n="play" s=${15} />${T('Iniciar', 'Start')}</button></div></div>`
-        : html`<button type="button" className="btn w" data-nav="1" onClick=${() => setNt({ dev: 'ac', key: 'off', min: 30 })}><${Ic} n="clock" s=${16} />${T('Nuevo temporizador', 'New timer')}</button>`
+        ? html`<div className="card pad col" style=${{ gap: 8, overflow: 'visible' }}><${Drop22} wide value=${nt.dev} groups=${devOpts22()} onChange=${v => setNt({ ...nt, dev: v, key: 'off' })} label=${T('Aparato', 'Device')} /><${Drop22} wide value=${nt.key} groups=${keyOpts22(nt.dev)} onChange=${v => setNt({ ...nt, key: v })} label=${T('Qué hace', 'What it does')} /><div className="row" style=${{ gap: 8 }}><span className="sub">${T('En', 'In')}</span><${Step19} value=${nt.min} onChange=${v => setNt({ ...nt, min: v })} unit="min" steps=${DUR_STEPS} /></div><div className="foot19"><button type="button" className="btn" data-nav="1" onClick=${() => setNt(null)}>${T('Cancelar', 'Cancel')}</button><button type="button" className="btn pri" data-nav="1" onClick=${() => toast(noTimers19())}><${Ic} n="play" s=${15} />${T('Iniciar', 'Start')}</button></div></div>`
+        : html`<button type="button" className="btn w" data-nav="1" onClick=${() => setNt({ dev: offDev22(), key: 'off', min: 30 })}><${Ic} n="clock" s=${16} />${T('Nuevo temporizador', 'New timer')}</button>`
     }
   </div>`;
 }

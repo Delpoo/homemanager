@@ -1049,7 +1049,7 @@ function TimersBlock20({ b, use, toast }) {
     const m = Math.floor(sec / 60);
     return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ':' + String(sec % 60).padStart(2, '0');
   };
-  const startT = () => toast(T('Los temporizadores todavía no funcionan', 'Timers do not work yet'));
+  const startT = () => toast(noTimers19());
   const running = use ? [] : A.timers;
   const quick = b.quick;
   return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div>
@@ -1092,8 +1092,7 @@ function TimersEd22({ b, upd }) {
 
 function AutosBlock20({ b, toast }) {
   const A = useAuto20();
-  const wait = () =>
-    toast(T('Las automatizaciones todavía no funcionan acá', 'Automations do not work here yet'));
+  const wait = () => toast(noAutos19());
   const list = A.list.filter(u => u.star);
   return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div><div className="card">${
     list.length
