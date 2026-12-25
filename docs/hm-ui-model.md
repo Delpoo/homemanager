@@ -204,11 +204,11 @@ const model = createModel(world, { product, random });
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.
-- **One state per symbol**: what Home Assistant says ([Live values](#live-values)) and over it what was tried in the
-  preview (`live(id)`, `setLive`), so two fans never share one and Uso never shows what was only tried. Paneles' names
-  (`acOn`, `fanOn`, `pOn`…) are mapped to the values' (`on`, `mode`, `set`…). A value nobody reports is still the
-  mockup's in this preview (`PAN_ST0`, until stage 4), and so is a fan's speed; «On now» says only what is reported or
-  tried. Now's own scene and switches keep a bag of Now's.
+- **One state per symbol**: what Home Assistant says ([Live values](#live-values)), so two fans never share one. A value
+  nobody reports is `—`. Only a type's panel that no symbol uses shows example values, and only in «Edit» (`PAN_ST0`).
+- **«Use» sends what «Uso» would** ([Orders](#orders)) and shows only what is reported: no tap changes a value by
+  itself, and a device stays in «On now» until Home Assistant reports it off. «Edit» sends nothing, not even by the
+  keyboard.
 - **«Symbols with this panel»** comes from the model; «Give it its own panel» takes a symbol off the
   list and «Use on another symbol» offers the symbols of the type that open another panel. Both
   change the working copy only, like the blocks (saving them is stage 3: `giveOwnPanel`, `useOn`).
@@ -219,9 +219,13 @@ const model = createModel(world, { product, random });
 - **Its keys** are the type's (`DEVKEYS20`, with the document's ids) that the symbol can do
   (`symbolKeys`, resolveKey); a full block's extra keys leave out `fullKeys`. «Off» is offered only
   in timers and automations.
-- **«On now»** lists the symbols of the types with a power key whose main entity is on in Home
-  Assistant and that were not turned off here, in the home's order, each with its state in words
-  from its bag; a row opens the symbol's panel when it uses its type's panel.
+- **«On now»** lists the symbols of the types with a power key that are on, or assumed on, in the home's order, each with
+  its state in words; a row opens the symbol's panel when it uses its type's panel. «Turn all off» sends one order to
+  each and counts them: confirmed, not confirmed, with a problem.
+- **A switch** is the entity its item names, or the one of that reading of the panel's symbol (`srcEnt22`). An entity
+  Home Assistant does not have, or an attribute, is `—` and cannot be switched.
+- **Timers and automations do not work yet** from a panel: they say so, and start nothing. A device with no panel of its
+  own (a TV, a robot) says that it does not open from here.
 - **The space menus** («Space» of Alerts and On now) list the home's spaces, each with its icon
   (`Space.icon`), as Uso's space bar does.
 - **A shortcut's actions** are Home Assistant's scenes (`scene.*`) and automations
@@ -262,7 +266,7 @@ const model = createModel(world, { product, random });
 | `USO_S` | `ficha(id)` | What Uso showed of «the» device of a type. |
 | `CTL_KIND` | `symbol(id).type` | |
 | Uso's `useState` per type | `liveValues(id)` | [Live values](#live-values). |
-| Paneles' `st` | `liveValues(id)`, `live(id)`, `setLive(id, patch)` | [Live values](#live-values). |
+| Paneles' `st` | `liveValues(id)` | [Live values](#live-values). |
 | `RDES23`, `designOf23`, `openRemote23` | `designKey(symbolId)`, `design(key)`, `setDesign(key, patch)` | [Designs by control](#designs-by-control). |
 | `dupRemote20` | `copyDesign(from, to)` | |
 | `PANS23`, `template19`, `SYMS22`, the list of uses | `panel(ref)`, `panelOf(symbolId)`, `setPanelBlocks`, `symbolsWithPanel`, `symbolsFreeFor`, `giveOwnPanel`, `useOn`, `resetPanel` | [Panels](#panels). |
@@ -332,7 +336,7 @@ a new home (the old one is never edited) and tell the subscribers.
 
 **Live values**
 
-- `liveValues(id)`; `live(id, init?)`, `setLive(id, patch | fn)` ([Live values](#live-values)).
+- `liveValues(id)`, of a symbol or of an entity ([Live values](#live-values)).
 
 **Panels**
 
@@ -377,7 +381,6 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
 | `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place; what is assumed of it. |
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
-| `KEYS.live(id)` (`live:<id>`) | What was tried on a symbol in Paneles' preview. |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
 | `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images`, `alerts`, `assumed` | Any of that part of the world. |
@@ -385,7 +388,7 @@ A screen listens only to what it shows. `KEYS` names what can change:
 
 One change calls each subscriber once, after the new state is in place. A write to the document
 or a design that changes nothing tells no one; a Ficha write always tells its symbol, since its
-interface state may have changed. `setLive` always tells. The subscriber is given the set of all the keys that changed.
+interface state may have changed. The subscriber is given the set of all the keys that changed.
 
 ### Home Assistant's changes
 
@@ -394,7 +397,7 @@ equipment, areas, images, the active alerts and what is assumed of the symbols t
 part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
 
 - **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
-  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and what was tried in Paneles stay too.
+  unsaved edit is never lost here. The selected symbol and the Fichas' interface state stay too.
 - **Designs:** one that nobody edited here follows its control; an edited one stays. Edited means different to save:
   opening a piece in the Editor is not an edit (`sameDesign`, `design.ts`).
 - **A state written again** with a new time and nothing else is no change.
@@ -684,18 +687,25 @@ else of a device (`liveOf(id)`), so its plan, its device screens, the Control ta
 The Control tab shows for a symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light,
 TV, cover or robot that only Home Assistant drives has it too, as the mockup's lamp.
 
-`live(id, init)` and `setLive(id, patch | fn)` keep what was tried on a symbol in Paneles' preview, one bag per symbol
-id. It is never saved, never sent and never reaches Uso.
+`liveValues('switch.x')` gives the same of one entity by itself, for what a panel names without a symbol (its switches,
+scenes and buttons); null when Home Assistant does not have it.
 
 ## Orders
 
-What a person asks of a device from Uso, and what became of it (`orders.ts`, `createOrders`; `Joined.orders`). It is a
+What a person asks of a device from Uso or from Paneles' «Use», and what became of it (`orders.ts`, `createOrders`; `Joined.orders`). It is a
 yes of its own: the panel sends only with `config: { saving: true, orders: true }`, which only the tests ask for, over
 invented devices. The integration registers `config={}`, so in Home Assistant it sends nothing.
 
 `send(symbol, wish)` turns a wish («`temp`, one up», «`power`, on») into messages by the rule of
 [app-schema.md](app-schema.md) «Keys» (`planOrder`): the button of the symbol's controls that serves it
-(`homemanager/remotes/press`), else an action of its entity (`call_service`). It gives null, or why nothing was sent:
+(`homemanager/remotes/press`), else an action of its entity (`call_service`). It gives null, or why nothing was sent.
+
+Paneles asks two more things. `{ key }` is a key of the symbol's type (`keyWish`): what its first function means, sent by
+the button or the action the panel offers it for. And an entity's id in place of a symbol's (`entityDevice`) takes
+`power`, as its switches do, or `service`, one action of its own with its values, as its shortcuts do; a scene, an
+automation and a button are only ever received.
+
+Why nothing was sent:
 
 | Refusal | Uso says | When |
 |---|---|---|
@@ -729,7 +739,9 @@ a line below:
   replaces the one that waits. When one fails, those after it do not go.
 - A slider and the dial send once, on release, and go back to what is reported.
 - A finished order is told for 10 s (`KEEP_MS`). It is of this panel only: another one shows just the state.
-- **Not orders yet:** Paneles' «Use» is still the mockup's preview: its «Sent» and «Turned off» send nothing.
+- **A fan's speed** is asked as one of so many levels, and the fan takes it up to its own next one: 83 % of a fan of three
+  speeds is confirmed at 100 %, not at the 67 % it had.
+- **Not orders yet:** a panel's timers and automations.
 
 ## Ids
 
@@ -1020,7 +1032,8 @@ without `orders`, sends and changes nothing.
 
 `tests/model/hm-ui-orders.test.mjs` checks the orders over the demo home and a server that is a function: what each wish
 sends, each phase, each failure, and that nothing goes twice. `tests/hm-ui/uso-orders.browser.spec.mjs` does it on the
-panel, over the stand-in server and its invented devices, which obey, obey late or do not.
+panel, over the stand-in server and its invented devices, which obey, obey late or do not, and
+`tests/hm-ui/paneles-orders.browser.spec.mjs` the same from Paneles' «Use».
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its
@@ -1038,8 +1051,8 @@ own picture; and focusing every symbol leaves the stage unscrolled.
    `LEARNED22` stay world tables until stages 3 to 5: a world that fills them names each control by its whole id.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
-4. **Starting live values:** Paneles' preview keeps the mockup's values for what Home Assistant does not say (`PAN_ST0`)
-   until stage 4. Uso has none.
+4. **Starting live values:** none, in Uso nor in Paneles. A type's panel that no symbol uses shows the mockup's in «Edit»
+   (`PAN_ST0`).
 5. **Template panels** exist for Now and six types; the other types have `[]` until stage 4 (see [Panels](#panels)).
 6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
    `name`, an entity's `friendly_name`), where `makeInit` had one per language.

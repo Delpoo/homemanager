@@ -55,7 +55,7 @@ import {
 import { emitters, equipmentById, equipmentSpace, microphones, type Equipment } from './equipment.js';
 import { sameDesign } from './design.js';
 import { clone } from './json.js';
-import { liveValues, type LiveValues } from './live.js';
+import { entityDevice, liveValues, type LiveValues } from './live.js';
 
 export * from './ids.js';
 export * from './coords.js';
@@ -185,7 +185,6 @@ export const KEYS = {
   control: (id: string) => `control:${id}`,
   /** Any control's design. */
   designs: 'designs',
-  live: (id: string) => `live:${id}`,
   /** Home Assistant: any entity's state, any entity's registry row, or one entity's state or row. */
   states: 'states',
   registry: 'registry',
@@ -305,11 +304,11 @@ export interface HmModel {
   /** «Duplicar control»: the new control gets a copy of the design (same piece ids). */
   copyDesign(from: string, to: string): void;
 
-  /** What Home Assistant says about the symbol now, null where it says nothing (live.ts); null for no symbol. */
+  /**
+   * What Home Assistant says about the symbol now, null where it says nothing (live.ts), or about an entity by its id
+   * (`switch.x`); null for no symbol, and for an entity Home Assistant does not have.
+   */
   liveValues(id: string): LiveValues | null;
-  // What was tried on a symbol without sending it (Paneles' preview)
-  live(id: string, init?: Record<string, unknown>): Record<string, unknown>;
-  setLive(id: string, patch: Record<string, unknown> | ((s: Record<string, unknown>) => Record<string, unknown>)): void;
 
   // Panels (PANS23 and Paneles' list by kind)
   panelOf(symbolId: string): PanelView | null;
@@ -400,7 +399,6 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
   const designs = new Map<string, MockDesign>();
   /** Each design before any edit made here: its control's own, else its type's template. */
   const starts = new Map<string, MockDesign>();
-  const lives = new Map<string, Record<string, unknown>>();
   const fichas = new Map<
     string,
     {
@@ -827,17 +825,8 @@ export function createModel(world?: World, options: ModelOptions = {}): HmModel 
     },
 
     liveValues: id => {
-      const s = symbol(id);
+      const s = symbol(id) ?? (Object.hasOwn(ha.states, id) ? entityDevice(id) : null);
       return s ? liveValues(s, ha.states, assumed[id]) : null;
-    },
-    live: (id, init = {}) => {
-      if (!lives.has(id)) lives.set(id, { ...init });
-      return lives.get(id)!;
-    },
-    setLive: (id, patch) => {
-      const was = lives.get(id) || {};
-      lives.set(id, { ...was, ...(typeof patch === 'function' ? patch(was) : patch) });
-      notify([KEYS.live(id)]);
     },
 
     panelOf: id => {

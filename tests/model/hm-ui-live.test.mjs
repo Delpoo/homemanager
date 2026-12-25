@@ -219,13 +219,15 @@ test('a state is read as on or off with the server’s own words', () => {
   assert.equal(reportedOn('sensor.x', 12, true), true);
 });
 
-test('the model gives them for the states it has now, and what is tried in a preview changes none', () => {
+test('the model gives them for the states it has now, of a symbol or of an entity by its id', () => {
   const model = createModel({ home: copy(HOME), ha: copy(HA), images: {} });
   assert.equal(model.liveValues('nobody'), null);
-  model.setLive('reading-lamp', { on: false, bri: 5 });
+  assert.equal(model.liveValues('switch.nobody'), null);
+  assert.equal(model.liveValues('light.reading_lamp').on, true);
   assert.equal(model.liveValues('reading-lamp').bri, 50);
   const ha = copy(HA);
   ha.states['light.reading_lamp'] = { state: 'off', attributes: {} };
   model.replaceWorld({ ha });
-  assert.deepEqual(picked(model.liveValues('reading-lamp'), { on: 0, bri: 0 }), { on: false, bri: null });
+  for (const id of ['reading-lamp', 'light.reading_lamp'])
+    assert.deepEqual(picked(model.liveValues(id), { on: 0, bri: 0 }), { on: false, bri: null });
 });

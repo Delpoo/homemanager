@@ -331,6 +331,89 @@ test('steps of a remote go one by one; when one fails, none of the rest goes', a
   assert.equal(two.orders.of('lounge-ac').phase, 'confirmed');
 });
 
+/** Sends a key of a symbol, as a panel's button does, and gives what went and what is waited for. */
+async function pressed(it, id, key) {
+  const no = it.orders.send(id, { key });
+  await settle();
+  const { phase, waiting, already } = it.orders.of(id) ?? {};
+  return no ?? [it.sent.splice(0), already ? 'already' : waiting ? 'waiting' : phase];
+}
+
+test('a panel’s key goes by the button or the action the panel offers it for', async () => {
+  const it = lab();
+  // one button for on and off, a button for each, and a mode
+  assert.deepEqual(await pressed(it, 'lounge-ac', 'power'), [[press('ir:lounge-ac', 'power')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'lounge-ac', 'cool'), [[press('ir:lounge-ac', 'cool')], 'already']);
+  assert.deepEqual(await pressed(it, 'lounge-ac', 'temp_up'), [[press('ir:lounge-ac', 'temp-up')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'ceiling-fan', 'off'), [[press('rf:ceiling-fan', 'fan-off')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'ceiling-fan', 'light'), [[press('rf:ceiling-fan', 'lamp')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'lounge-blind', 'stop'), [[press('rf:lounge-blind', 'stop')], 'already']);
+  assert.deepEqual(await pressed(it, 'lounge-blind', 'off'), [[press('rf:lounge-blind', 'down')], 'waiting']);
+  // nothing reports it
+  assert.deepEqual(await pressed(it, 'desk-light', 'power'), [[press('rf:desk-light', 'light-on')], 'received']);
+  // only Home Assistant's: outright when what it is at is known, and a robot starts whatever it is doing
+  assert.deepEqual(await pressed(it, 'reading-lamp', 'power'), [[call('light.reading_lamp', 'turn_off')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'mop', 'clean'), [[call('vacuum.mop_robot', 'start')], 'waiting']);
+  assert.deepEqual(await pressed(it, 'mop', 'dock'), [[call('vacuum.mop_robot', 'return_to_base')], 'already']);
+  // a key it does not have, or that nothing serves
+  assert.equal(await pressed(it, 'lounge-ac', 'clean'), 'no_way');
+  assert.equal(await pressed(it, 'lounge-ac', 'dry'), 'no_way');
+  assert.deepEqual(it.sent, []);
+});
+
+test('a key’s speed is one of the levels its remote has', async () => {
+  const it = lab();
+  assert.deepEqual(await pressed(it, 'ceiling-fan', 'speed_1'), [[press('rf:ceiling-fan', 'speed-1')], 'waiting']);
+  // the first of three, not of six
+  it.report({ 'fan.ceiling_fan': { attributes: { percentage: 17 } } });
+  assert.equal(it.orders.of('ceiling-fan').phase, 'received');
+  it.report({ 'fan.ceiling_fan': { attributes: { percentage: 33 } } });
+  assert.equal(it.orders.of('ceiling-fan').phase, 'confirmed');
+});
+
+test('a fan of three speeds asked for one of six: the one it takes confirms it, the one it had does not', async () => {
+  const fan = { attributes: { percentage: 67, percentage_step: 100 / 3 } };
+  const it = lab({ states: { 'fan.tower_fan': { state: 'on', ...fan } } });
+  it.orders.send('tower-fan', { fn: 'speed', to: 5, of: 6 });
+  await settle();
+  assert.deepEqual(it.sent, [call('fan.tower_fan', 'set_percentage', { percentage: 83 })]);
+  assert.deepEqual([it.orders.of('tower-fan').waiting, it.orders.of('tower-fan').already], [true, false]);
+  it.report({ 'fan.tower_fan': { attributes: { percentage: 100 } } });
+  assert.equal(it.orders.of('tower-fan').phase, 'confirmed');
+});
+
+test('an entity by its id: a switch is confirmed by its state, a scene by nothing', async () => {
+  const it = lab();
+  assert.equal(it.orders.send('switch.boiler', { fn: 'power', to: true }), null);
+  await settle();
+  assert.deepEqual(it.sent.splice(0), [call('switch.boiler', 'turn_on')]);
+  assert.equal(it.orders.of('switch.boiler').waiting, true);
+  assert.equal(it.orders.of('boiler'), null);
+  it.report({ 'switch.boiler': { state: 'on' } });
+  assert.equal(it.orders.of('switch.boiler').phase, 'confirmed');
+
+  const service = async (entity, name, data) => {
+    it.orders.send(entity, { fn: 'service', service: name, data });
+    await settle();
+    const { phase, waiting, already } = it.orders.of(entity);
+    return [it.sent.splice(0), already ? 'already' : waiting ? 'waiting' : phase];
+  };
+  assert.deepEqual(await service('scene.evening', 'turn_on'), [[call('scene.evening', 'turn_on')], 'received']);
+  assert.deepEqual(await service('light.reading_lamp', 'turn_off'), [
+    [call('light.reading_lamp', 'turn_off')],
+    'waiting',
+  ]);
+  // that it is on says nothing of the brightness asked for
+  const dim = { brightness_pct: 10 };
+  assert.deepEqual(await service('light.reading_lamp', 'turn_on', dim), [
+    [call('light.reading_lamp', 'turn_on', dim)],
+    'received',
+  ]);
+  assert.equal(it.orders.send('switch.nobody', { fn: 'power', to: true }), 'no_way');
+  assert.equal(it.orders.send('', { fn: 'power', to: true }), 'no_way');
+  assert.deepEqual(it.sent, []);
+});
+
 test('a cover is given its time, and the way there is not the place', async () => {
   const it = lab();
   it.orders.send('lounge-blind', { fn: 'position', to: 30 });

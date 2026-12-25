@@ -146,7 +146,6 @@ test('what ends as it began is no step, and neither is what is not an edit', () 
   a.model.setDesign(LAMP, d => ({ controls: d.controls.map(c => ({ ...c, open: true })) }));
   a.model.select('lounge-ac');
   a.model.setFicha('lounge-ac', { tab: 'plan' });
-  a.model.live('desk-light');
   a.model.replaceWorld({ ha: { states: {}, areas: {} }, images: { one: 'data:,' } });
   for (const context of ['plan', 'panels', 'settings', OF_LAMP])
     assert.deepEqual(a.history.can(context), { undo: false, redo: false }, context);

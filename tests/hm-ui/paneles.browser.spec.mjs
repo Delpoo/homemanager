@@ -49,11 +49,13 @@ test('a type panel lists the symbols that open it, and each keeps its own state'
   await mode(root, 'Use');
   const power = root.locator('.pan19 .pf-body .ctl19 .pwr19').first();
   await expect(power).toHaveClass(/\bon\b/);
+  // Nothing is sent from here, so it says so and changes nothing (paneles-orders.browser.spec.mjs has the rest)
   await power.click();
-  await expect(power).not.toHaveClass(/\bon\b/);
+  await expect(root.locator('.pan19 .toast')).toHaveText('Nothing is sent yet');
+  await expect(power).toHaveClass(/\bon\b/);
 
   // The second fan has its own state: given its own panel, the first leaves, and the panel shows the second, off as
-  // Home Assistant says; turned on, the first stays off
+  // Home Assistant says
   await mode(root, 'Edit');
   await root
     .locator('.pan19 .use22', { hasText: 'Ceiling fan' })
@@ -63,18 +65,14 @@ test('a type panel lists the symbols that open it, and each keeps its own state'
   await expect(head(root)).toHaveText('Tower fan');
   await mode(root, 'Use');
   await expect(power).not.toHaveClass(/\bon\b/);
-  await power.click();
-  await expect(power).toHaveClass(/\bon\b/);
 
   await mode(root, 'Edit');
   await root.getByRole('button', { name: 'Use on another symbol' }).click();
   await root.getByRole('option', { name: /Ceiling fan/ }).click();
   await expect(users(root)).toHaveText(['Tower fan', 'Ceiling fan']);
 
-  // The fan turned off in its panel left «On now»
   await pickPanel(root, 'Now');
-  await expect(onNow(root)).toContainText(['Lounge AC']);
-  await expect(onNow(root)).not.toContainText(['Ceiling fan']);
+  await expect(onNow(root)).toContainText(['Lounge AC', 'Reading lamp', 'Ceiling fan', 'Den purifier']);
   expect(errors).toEqual([]);
 });
 
