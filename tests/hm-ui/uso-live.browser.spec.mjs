@@ -17,8 +17,7 @@ async function open(page, { lang = 'en', quiet = false } = {}) {
   await page.waitForFunction(() => window.hm?.ready);
   await page.evaluate(
     async ({ quiet, ...o }) => {
-      const { StandInServer } = await import('/tests/browser/fixtures/hm-ui-server.js');
-      window.hm.server = new StandInServer(o.world, o.version);
+      window.hm.server = new window.hm.StandInServer(o.world, o.version);
       if (quiet) window.hm.server.alerts = window.hm.server.states = null;
       await window.hm.openReal(o);
     },

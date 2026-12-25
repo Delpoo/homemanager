@@ -1,6 +1,9 @@
 // The HomeManager panel (src/hm-ui) as Home Assistant mounts it, with the hooks the tests read:
 // screens that failed to draw (onError) and the product lists (expose).
 import { HomeManagerPanel, browserDrafts, maxwOf, prefixedStorage, MAXW } from '/.work/hm-ui/test-entry.js';
+// Loaded with the page, not when a panel opens: Playwright waited for that load, and in CI, with its made-up clock, some
+// of those waits ended in «Execution context was destroyed».
+import { StandInServer, openDevice } from './hm-ui-server.js';
 
 const serial = v =>
   JSON.parse(
@@ -15,7 +18,7 @@ const serial = v =>
     ),
   );
 
-const hm = (window.hm = { caught: [], lists: null, panels: [], maxwOf, prefixedStorage, MAXW });
+const hm = (window.hm = { caught: [], lists: null, panels: [], maxwOf, prefixedStorage, MAXW, StandInServer });
 
 class TestPanel extends HomeManagerPanel {
   constructor() {
@@ -46,7 +49,6 @@ hm.open = ({ lang = 'en', dark = false, user = 'u1', narrow = false, world, join
 /** The same panel with its home joined to the stand-in server (`hm.server`, one for every panel of the page), which
  * starts with the home of `world`. `drafts`: what is not saved is kept in this browser's IndexedDB. */
 hm.openSaved = async ({ world, drafts = false, appVersion, user = 'u1', ...options }) => {
-  const { StandInServer, openDevice } = await import('./hm-ui-server.js');
   hm.server ??= new StandInServer(world, '1.2.3');
   const device = await openDevice(hm.server, { appVersion, drafts: drafts ? browserDrafts(user) : undefined });
   (hm.devices ??= []).push(device);
@@ -55,7 +57,6 @@ hm.openSaved = async ({ world, drafts = false, appVersion, user = 'u1', ...optio
 /** The panel as the integration registers it (`config`), with only what Home Assistant gives it: it opens and saves its
  * home by itself, through `hass.connection`, on the stand-in server of release `version`. */
 hm.openReal = async ({ world, version, config = { saving: true }, lang = 'en', user = 'u1', admin = true }) => {
-  const { StandInServer } = await import('./hm-ui-server.js');
   hm.server ??= new StandInServer(world, version);
   const connection = hm.server.connect();
   const el = document.createElement('homemanager-test');
