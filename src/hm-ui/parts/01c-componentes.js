@@ -3368,16 +3368,13 @@ function condNow23(c) {
   if (c.k === 'group' || c.items) {
     const r = (c.items || []).map(condNow23);
     if (!r.length) return true;
-    return c.op === 'or' ? r.some(Boolean) : c.op === 'not' ? !r.some(Boolean) : r.every(Boolean);
+    const ends = c.op === 'and' ? false : true;
+    if (r.includes(ends)) return c.op === 'or';
+    return r.includes(null) ? null : c.op !== 'or';
   }
-  if (c.k === 'state') {
-    const e = ent23(c.e);
-    return !!e && e.st === c.is;
-  }
-  if (c.k === 'num') {
-    const e = ent23(c.e);
-    return !!e && (c.op === 'above' ? e.st > c.v : e.st < c.v);
-  }
+  const e = c.k === 'state' || c.k === 'num' ? ent23(c.e) : null;
+  if (c.k === 'state') return e ? e.st === c.is : null;
+  if (c.k === 'num') return e ? (c.op === 'above' ? e.st > c.v : e.st < c.v) : null;
   if (c.k === 'time') {
     const d = new Date(),
       n = d.getHours() * 60 + d.getMinutes(),
@@ -3385,8 +3382,8 @@ function condNow23(c) {
       b = hm23(c.before);
     return (a <= b ? n >= a && n < b : n >= a || n < b) && c.days.includes(d.getDay());
   }
-  if (c.k === 'sun') return sunNow23() === (c.is === 'day' ? 'above_horizon' : 'below_horizon');
-  return false;
+  const sun = c.k === 'sun' ? sunNow23() : null;
+  return sun && sun === (c.is === 'day' ? 'above_horizon' : 'below_horizon');
 }
 
 function trigText20(w) {
@@ -3447,18 +3444,6 @@ function actText20(a) {
   if (a.k === 'wait') return T('Esperar', 'Wait') + ' ' + a.min + ' min';
   if (a.k === 'if') return T('Si', 'If') + ' ' + condText23(a.cond);
   return '';
-}
-
-function flat23(acts) {
-  const out = [];
-  (acts || []).forEach(a => {
-    if (a.k === 'if') {
-      const ok = condNow23(a.cond);
-      out.push(T('Si', 'If') + ' ' + condText23(a.cond) + ' → ' + (ok ? T('sí', 'yes') : T('no', 'no')));
-      out.push(...flat23(ok ? a.then : a.else));
-    } else out.push(actText20(a));
-  });
-  return out;
 }
 
 function useAuto20() {

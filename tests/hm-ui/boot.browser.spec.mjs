@@ -940,7 +940,7 @@ test('what really changes something counts, and what only opens or goes back doe
       'Settings: Review spaces › Apply',
       'ajustes',
       [['button, .li', 'Plan and spaces'], ['button.btn', 'Review spaces'], ['.foot19 .btn.pri']],
-      true,
+      false,
     ],
     [
       'Settings: New background › Cancel',

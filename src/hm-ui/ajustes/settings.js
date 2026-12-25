@@ -133,7 +133,6 @@ function AJUSTES_CLASS(DCLogic) {
         noLocal: ['This device uses the same view', 'Este equipo usa la misma vista'],
         localAt: ['This device opens at:', 'Este equipo abre en:'],
 
-        tInitial: ['Saved: the plan will open here.', 'Guardada: el plano abrirá acá.'],
         h_theme: [
           'Light or dark look of HomeManager. Automatic follows Home Assistant. Only in this browser.',
           'Aspecto claro u oscuro de HomeManager. Automático sigue a Home Assistant. Sólo en este navegador.',
@@ -492,9 +491,9 @@ function AJUSTES_CLASS(DCLogic) {
         localText: s.local ? L.localAt + ' ' + viewName(s.local) : L.noLocal,
         saveInitial: () => {
           if (env.join) setInitial(s.zoom);
-          this.setState({ initial: s.zoom, toast: env.join ? withSave19() : L.tInitial });
+          this.setState({ initial: s.zoom, toast: withSave19() });
         },
-        saveLocal: () => this.setState({ local: s.zoom, toast: L.tInitial }),
+        saveLocal: () => toast(notYet19()),
         clearInitial: () => {
           if (env.join) setInitial(null);
           this.setState({ initial: null });
