@@ -34,14 +34,15 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 9. [Live values](#live-values)
 10. [Orders](#orders)
 11. [Timers](#timers)
-12. [Ids](#ids)
-13. [Equipment](#equipment)
-14. [Coordinates](#coordinates)
-15. [Saving](#saving)
-16. [Undo and redo](#undo-and-redo)
-17. [The pieces together](#the-pieces-together)
-18. [Tests](#tests)
-19. [Open questions](#open-questions)
+12. [Automations](#automations)
+13. [Ids](#ids)
+14. [Equipment](#equipment)
+15. [Coordinates](#coordinates)
+16. [Saving](#saving)
+17. [Undo and redo](#undo-and-redo)
+18. [The pieces together](#the-pieces-together)
+19. [Tests](#tests)
+20. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -226,8 +227,9 @@ const model = createModel(world, { product, random });
 - **A switch** is the entity its item names, or the one of that reading of the panel's symbol (`srcEnt22`). An entity
   Home Assistant does not have, or an attribute, is `—` and cannot be switched.
 - **Timers** run on the server ([Timers](#timers)): a shortcut starts one in «Use», and the ones that run are listed over
-  the shortcuts. **Automations do not work yet** from a panel: they say so, and start nothing. A device with no panel of its
-  own (a TV, a robot) says that it does not open from here.
+  the shortcuts. **Automations** ([Automations](#automations)) are those that the home stars (`automationsInNow`), in its
+  order; one that Home Assistant does not have stays there as «No data». A device with no panel of its own (a TV, a robot)
+  says that it does not open from here.
 - **The space menus** («Space» of Alerts and On now) list the home's spaces, each with its icon
   (`Space.icon`), as Uso's space bar does.
 - **A shortcut's actions** are Home Assistant's scenes (`scene.*`) and automations
@@ -256,9 +258,11 @@ const model = createModel(world, { product, random });
   symbol's reading (stage 3; `AL_READS` still names the mockup's symbols) and the host reading the
   areas from `hass` (stage 4).
 - **Nothing is told as done that was not.** What is not wired yet says «Does not work yet», changes nothing on the
-  screen and counts no change: running or activating an automation, creating a home or the
+  screen and counts no change: creating, editing or deleting an automation, creating a home or the
   missing areas, drawing the areas, applying the review, the plan's copy and this device's own view. A new automation is a
   draft of this page, not active.
+- **«Automations»** lists the ones that Home Assistant has, and then this page's drafts. The star is the home's
+  (`automationsInNow`): a change to save.
 - **«Timers»** are the server's, whoever started them ([Timers](#timers)).
 - **What nobody has said is «No data»** and `—`: the state of the home (`HEALTH19`), the timers until the server lists them, the symbols outside the
   spaces, and a condition over an entity that nobody has. Day or night is Home Assistant's `sun.sun`, not this device's
@@ -774,7 +778,7 @@ a line below:
 - A finished order is told for 10 s (`KEEP_MS`). It is of this panel only: another one shows just the state.
 - **A fan's speed** is asked as one of so many levels, and the fan takes it up to its own next one: 83 % of a fan of three
   speeds is confirmed at 100 %, not at the 67 % it had.
-- **Not orders yet:** a panel's automations. Timers have their own way: see below.
+- Timers and automations have their own way: see below.
 
 ## Timers
 
@@ -806,6 +810,38 @@ laboratory sends them (`config: { saving: true, orders: true }`); without `order
   answer lost (`connection_lost`, or none in 30 s) «It may not have arrived»: the list tells, once it is back.
 - **While the server cannot be heard** (no connection, HomeManager unloaded) the list is «No data», and what was over is
   dropped: whether one ran meanwhile is not known.
+
+## Automations
+
+`src/hm-ui/model/automations.ts` (`createAutomations`, `Joined.automations`) lists Home Assistant's `automation.*`, runs
+them, stops them and pauses them, for a panel's block and shortcuts and for Ajustes. As the timers, without `orders` they
+are only read.
+
+- **Running is Home Assistant's own state** (`current`, `last_triggered`): the row says «Running» while it shows it,
+  whoever started it, and its button is then «Cancel».
+- **A run** (`automation.trigger`, which skips the conditions, as Home Assistant's own button) is answered only when it is
+  over, which may be hours: while it is seen to run nothing expires. The answer is the same when a step fails, so how it
+  ended is read from its trace (`trace/list`, and `trace/get` to find the one whose context came from this call):
+
+| The trace says | It says |
+|---|---|
+| `finished` | «It finished»: every step was gone through, not that each device obeyed |
+| `error`, or any `error` text | «A step failed» |
+| `cancelled` | «Cancelled» |
+| `aborted` | «It stopped before the end»: a condition or a stop of its own |
+| `failed_single`, `failed_max_runs` | «It did not run, it already was running» |
+| nothing: no `id`, no traces kept, or a user who is not an administrator | «Received, how it ended is not known» |
+
+- **Cancelling** is one command of HomeManager's ([automations.py](../custom_components/homemanager/automations.py),
+  `homemanager/automations/cancel`): Home Assistant only stops a run by turning the automation off, and a connection lost
+  before turning it on again would leave it paused. The server does both, answers `{ stopped, on }`, and says
+  `left_paused` if it could not turn it on.
+- **Pausing** (`turn_off` with `stop_actions: false`) stops nothing that runs. It is told as done when Home Assistant
+  reports it, else «Received, but nothing confirmed it» after 30 s.
+- **Nothing is sent again by itself**, and one like it is not sent while it is on its way.
+- **The history** is the traces that Home Assistant keeps (five by default), and **how it is written** its
+  `automation/config`; what cannot be read is «No data».
+- **Creating, editing and deleting** are not here yet: a new one is a draft of this page that says so.
 
 ## Ids
 
@@ -1102,7 +1138,9 @@ Ajustes tells nothing as done, running or in order without it.
 
 `tests/model/hm-ui-timers.test.mjs` checks the timers over a server that is a function, and
 `tests/hm-ui/timers.browser.spec.mjs` from Paneles and Ajustes over the stand-in server, by the page's own clock: started,
-refused, lost, cancelled, sent, failed and reloaded.
+refused, lost, cancelled, sent, failed and reloaded. `tests/model/hm-ui-automations.test.mjs` and
+`tests/hm-ui/automations.browser.spec.mjs` do the same with the automations; what they take as Home Assistant's answers is
+asked of a real core in `tests/integration/test_automations.py`.
 
 `tests/model/hm-ui-records.test.mjs` checks the records over a server that is a function: the means, the gaps, what fails,
 the lost connection. `tests/hm-ui/charts.browser.spec.mjs` checks the charts that Uso and Paneles draw of them, over the

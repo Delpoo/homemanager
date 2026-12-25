@@ -8,7 +8,8 @@ user's HA session. Three parts call services themselves: the RF remote manager
 (rf.py) sends stored codes through ESPHome transmitters, timers (timers.py)
 run one action at a set moment with the context of the person who started it,
 and a button of a Home Assistant control (controls.py) runs its action with the
-context of the person who pressed it.
+context of the person who pressed it. An automation's run is stopped the same way
+(automations.py).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .const import CONF_GLOBAL_FRONTEND, CONF_VIEWER_USER_IDS, DOMAIN, LINKED_PL
 from .absolute_remotes import DATA_ABSOLUTE, AbsoluteRemotes
 from .alerts import DATA_ALERTS, Alerts, async_register as async_register_alerts, async_remove_services as async_remove_alert_services, async_setup_services as async_setup_alert_services
 from .app_websocket import async_register as async_register_app
+from .automations import async_register as async_register_automations
 from .controls import DATA_CONTROLS, HmControls
 from .controls_websocket import async_register as async_register_controls
 from .ir_libraries import DATA_IR_LIBRARIES, IrLibraries
@@ -99,6 +101,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_register_diagnostics(hass)
     async_register_resources(hass)
     async_register_timers(hass)
+    async_register_automations(hass)
     async_register_controls(hass)
     async_register_app(hass)
     async_register_state(hass)

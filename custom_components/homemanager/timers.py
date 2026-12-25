@@ -118,7 +118,7 @@ def _public(item: dict[str, Any]) -> dict[str, Any]:
     return {key: item[key] for key in (BUTTON_KEYS if "control" in item else SERVICE_KEYS)}
 
 
-def _code(error: Exception) -> str:
+def error_code(error: Exception) -> str:
     """The code of what a due timer ran into, as the websocket API gives it for the same action asked by hand."""
     if isinstance(error, ModelError):
         return error.code
@@ -302,7 +302,7 @@ class Timers:
             )
         except Exception as error:  # noqa: BLE001 - a timer must never stop the others
             _LOGGER.warning("HomeManager timer could not run %s.%s on %s: %s", domain, item["service"], item["entity_id"], error)
-            return "failed", _code(error)
+            return "failed", error_code(error)
         return "sent", ""
 
     async def _async_press(self, item: dict[str, Any]) -> tuple[str, str]:
@@ -323,20 +323,23 @@ class Timers:
             await controls.async_press(item["control"], item["button"], Context(user_id=item["user_id"]))
         except Exception as error:  # noqa: BLE001 - a timer must never stop the others
             _LOGGER.warning("HomeManager timer could not press %s: %s", _label(item), error)
-            return "failed", _code(error)
+            return "failed", error_code(error)
         return "sent", ""
 
 
-def _timers(hass: HomeAssistant, connection: websocket_api.ActiveConnection) -> Timers:
-    """Same rule as the homes API (websocket.py): admins and selected viewers."""
+def reader(hass: HomeAssistant, connection: websocket_api.ActiveConnection) -> None:
+    """Same rule as the homes API (websocket.py): admins and selected viewers, while HomeManager is loaded."""
     user = connection.user
     viewers = getattr(hass.data.get(DOMAIN), "viewer_user_ids", set())
     if not (user and user.is_active and (user.is_admin or user.id in viewers)):
         raise ModelError("unauthorized", "HomeManager access requires an administrator or an explicitly selected viewer")
-    manager = hass.data.get(DATA_TIMERS)
-    if manager is None:
+    if hass.data.get(DATA_TIMERS) is None:
         raise ModelError("not_loaded", "the HomeManager integration is not loaded")
-    return manager
+
+
+def _timers(hass: HomeAssistant, connection: websocket_api.ActiveConnection) -> Timers:
+    reader(hass, connection)
+    return hass.data[DATA_TIMERS]
 
 
 @callback

@@ -249,7 +249,7 @@ const allOff22 = (ids, from, toast) => {
   toast(allSays22(from));
 };
 
-const ACT_ENT22 = { scene: 'turn_on', automation: 'trigger' };
+const ACT_ENT22 = { scene: 'turn_on' };
 
 const actTo22 = (a, sym) => (a.do === 'key' ? a.symbol || sym : a.entity || '');
 
@@ -516,7 +516,7 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
     return html`<div className="bk">${head}<div className="scuts">${(b.items || []).map((it, i) => {
       const a = acts[i];
       const at = b.id + ':' + i;
-      return html`<button key=${i} type="button" className="scut" onClick=${() => (a.do === 'open' ? onOpen(a.symbol) : a.do ? send(actTo22(a, sym), actWish22(a), tname(it.name), at) : toast(T(...NO_ACT22[2])))}><${Ic} n=${it.icon || 'star'} s=${18} /><span>${tname(it.name)}</span>${markOf22(actTo22(a, sym), at)}</button>`;
+      return html`<button key=${i} type="button" className="scut" onClick=${() => (a.do === 'open' ? onOpen(a.symbol) : a.do === 'automation' ? use && autoAsk19('run', a.entity, toast, at, tname(it.name)) : a.do ? send(actTo22(a, sym), actWish22(a), tname(it.name), at) : toast(T(...NO_ACT22[2])))}><${Ic} n=${it.icon || 'star'} s=${18} /><span>${tname(it.name)}</span>${a.do === 'automation' ? html`<${AutoMark} entity=${a.entity} from=${at} />` : markOf22(actTo22(a, sym), at)}</button>`;
     })}</div></div>`;
   }
   if (b.type === 'switches') {
@@ -534,7 +534,7 @@ function Block19({ b, sym, use, send, toast, onOpen, canOpen }) {
   }
   if (b.type === 'log')
     return html`<div className="bk">${head}${b.dev ? html`<span className="sub">${T(...dev20(b.dev)[2])}</span>` : null}<div className="dex-log">${W('Block19.log', []).map(([tm, x], i) => html`<div key=${i} className="dex-row"><span className="dex-t">${tm}</span><span>${T(...x)}</span></div>`)}</div></div>`;
-  if (b.type === 'autos') return html`<${AutosBlock20} b=${b} toast=${toast} />`;
+  if (b.type === 'autos') return html`<${AutosBlock20} b=${b} use=${use} toast=${toast} />`;
   if (b.type === 'timers') return html`<${TimersBlock20} b=${b} sym=${sym} use=${use} toast=${toast} />`;
   if (b.type === 'controls') {
     const D = dev20(cs);
@@ -634,6 +634,7 @@ function Paneles() {
   const [toastMsg, setToast] = useState('');
   useOrders19('paneles', o => setToast(o.from.startsWith(ALL22) ? allSays22(o.from) : orderSaid(o)));
   const send = (id, wish, what, from) => uSend(id, wish, setToast, what, from);
+  useAutos19('paneles', a => setToast(autoSaid(a)));
   const [psel, setPsel] = useState(() => PANS23.psel || {});
   useEffect(() => {
     if (!toastMsg) return;
@@ -1115,27 +1116,35 @@ function TimersEd22({ b, upd }) {
     <${Row} icon="plus" label=${T('Botón «Otro»', '«Other» button')}><span></span><${Tog} on=${b.other !== false} onChange=${v => upd({ other: v })} label=${T('Botón «Otro»', '«Other» button')} /><//>`;
 }
 
-function AutosBlock20({ b, toast }) {
+function AutosBlock20({ b, use, toast }) {
   const A = useAuto20();
-  const wait = () => toast(noAutos19());
   const list = A.list.filter(u => u.star);
-  return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div><div className="card">${
-    list.length
-      ? list.map(u => {
-          return html`<div key=${u.id} className="li aurow">
-      <button type="button" className="aurun" disabled=${!u.acts.length} onClick=${wait} title=${T('Correr ahora', 'Run now')} aria-label=${T('Correr', 'Run') + ' ' + nmOf(u)}><${Ic} n="play" s=${15} w=${2} /></button>
+  const HA = starred19().map(autoOf19);
+  return html`<div className="bk"><div className="bk-h"><span className="mini">${tname(b.title)}</span></div><div className="card">${HA.map(
+    a => html`<div key=${a.entity} className="li aurow">
+      <${AutoRun19} a=${a} from=${b.id} toast=${toast} use=${use} />
+      <span className="col" style=${{ minWidth: 0 }}><b className="ell">${a.name}</b><span className="sub ell">${autoSub19(a)}</span></span>
+      <span className="row" style=${{ gap: 6 }}>${use && html`<${AutoMark} entity=${a.entity} from=${b.id} />`}<${AutoTog19} a=${a} from=${b.id} toast=${toast} use=${use} /></span>
+    </div>`,
+  )}${list.map(
+    u => html`<div key=${u.id} className="li aurow">
+      <button type="button" className="aurun" disabled=${!u.acts.length} onClick=${() => toast(noAutos19())} title=${T('Correr ahora', 'Run now')} aria-label=${T('Correr', 'Run') + ' ' + nmOf(u)}><${Ic} n="play" s=${15} w=${2} /></button>
       <span className="col" style=${{ minWidth: 0 }}><b className="ell">${nmOf(u)}</b><span className="sub ell">${u.when.map(trigText20).join(' · ') || T('Sólo con este botón', 'Only with this button')}</span></span>
-      <${Tog} on=${u.on} onChange=${wait} label=${u.on ? T('Activa · tocá para pausarla', 'Active · tap to pause it') : T('En pausa · tocá para activarla', 'Paused · tap to resume it')} />
-    </div>`;
-        })
-      : html`<div className="li"><i className="led off"></i><span className="sub">${T('Ninguna en Ahora', 'None in Now')}</span><span></span></div>`
-  }</div></div>`;
+      <${Tog} on=${u.on} onChange=${() => toast(noAutos19())} label=${u.on ? T('Activa · tocá para pausarla', 'Active · tap to pause it') : T('En pausa · tocá para activarla', 'Paused · tap to resume it')} />
+    </div>`,
+  )}${!HA.length && !list.length && html`<div className="li"><i className="led off"></i><span className="sub">${T('Ninguna en Ahora', 'None in Now')}</span><span></span></div>`}</div></div>`;
 }
 
 function AutosEd22({ b, upd }) {
   const A = useAuto20();
-  return html`<div className="sec"><span>${T('En Ahora', 'In Now')} · ${A.list.filter(u => u.star).length}/${A.list.length}</span></div>
-    <div className="card">${A.list.map(
+  const HA = automations19() ? automations19().list() : [];
+  const stars = starred19();
+  const lost = stars.filter(e => !HA.some(a => a.entity === e)).map(autoOf19);
+  return html`<div className="sec"><span>${T('En Ahora', 'In Now')} · ${stars.length + A.list.filter(u => u.star).length}/${HA.length + lost.length + A.list.length}</span></div>
+    <div className="card">${[...HA, ...lost].map(
+      a =>
+        html`<div key=${a.entity} className="li aued22"><span className="tile"><${Ic} n="routine" s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${a.name}</b><span className="sub ell">${autoSub19(a)}${a.on === false ? ' · ' + T('en pausa', 'paused') : ''}</span></span><${Tog} on=${stars.includes(a.entity)} onChange=${v => star19(a.entity, v)} label=${T('En Ahora', 'In Now') + ' · ' + a.name} /></div>`,
+    )}${A.list.map(
       u =>
         html`<div key=${u.id} className="li aued22"><span className="tile"><${Ic} n=${whenIc23(u)} s=${15} /></span><span className="col" style=${{ minWidth: 0 }}><b className="ell">${nmOf(u)}</b><span className="sub ell">${u.acts.length} ${u.acts.length === 1 ? T('acción', 'action') : T('acciones', 'actions')}${u.on ? '' : ' · ' + T('en pausa', 'paused')}</span></span><${Tog} on=${u.star} onChange=${v =>
           autoSet(S => {
