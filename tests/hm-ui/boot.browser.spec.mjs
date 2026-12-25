@@ -692,15 +692,33 @@ test('what changes nothing counts no change: a piece of the editor, a new button
       },
       [sel, name],
     );
+  // the page goes back later than the panel asks it to: the next Back waits until both are on the same step
+  const at = (piece, step) =>
+    expect
+      .poll(() =>
+        page.evaluate(() => ({
+          piece: !!window.hm.root().querySelector('.el-head'),
+          step: window.hm.api().navDepth(),
+          entry: history.state?.hmDepth ?? 0,
+        })),
+      )
+      .toEqual({ piece, step, entry: step });
   await page.evaluate(() => window.hm.api().go('disenador'));
+  await at(false, 1);
   // a piece, closed with its ‹ and with Back; a new button, closed with its ‹
   await press('.ib.sm', 'Edit the button');
+  await at(true, 2);
   await press('.el-head .ib');
+  await at(false, 1);
   await press('.ib.sm', 'Edit the button');
+  await at(true, 2);
   await page.goBack();
   await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.el-head'))).toBe(false);
+  await at(false, 1);
   await press('button', 'New button');
+  await at(true, 2);
   await press('.el-head .ib');
+  await at(false, 1);
   expect(await changes()).toBe(false);
   // leaving asks nothing
   await page.goBack();
