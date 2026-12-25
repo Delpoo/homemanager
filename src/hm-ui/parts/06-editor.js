@@ -128,6 +128,12 @@ function WeightPick({ value, onChange }) {
   )}</div>`;
 }
 
+function stepsSettled19(patch) {
+  window.hmLeave = null;
+  const s = STORE.s;
+  if (patch || (s && s.dsnap)) storeSet({ dsnap: null, dleave: null, ...patch });
+}
+
 function Disenador() {
   const S = useStore();
   if (!S.s) S.s = makeInit(S.kind);

@@ -256,6 +256,10 @@ function homeModel() {
     HM_MODEL = HM_JOINED ? HM_JOINED.model : env.createModel(env.world, options);
     loadRemotes(HM_MODEL);
     if (HM_JOINED) HM_MODEL.subscribe('replaced:home', homeReplaced);
+    if (HM_JOINED && HM_JOINED.designs) {
+      HM_MODEL.subscribe('designs', designsReplaced);
+      HM_JOINED.designs.subscribe(paintSoon19);
+    }
   }
   return HM_MODEL;
 }
@@ -272,6 +276,19 @@ const homeSession = () => {
   }
   return session;
 };
+
+const designs19 = () => (env.join && homeModel() && HM_JOINED.designs) || null;
+
+const unsavedDesigns19 = () => (designs19() ? designs19().unsaved() : []);
+
+const designName19 = id => L19('Control · ', 'Remote · ') + homeModel().nameOf(id);
+
+function designSession19() {
+  const s = STORE.s;
+  return designs19() && s && homeModel().symbol(s.id) ? designs19().of(homeModel().designKey(s.id)) : null;
+}
+
+const sessions19 = () => [...unsavedDesigns19().map(id => designs19().of(id)), homeSession()].filter(Boolean);
 
 const homePut = patch => homeModel().replaceHome({ ...homeModel().home(), ...patch }, true);
 
@@ -306,6 +323,22 @@ function homeReplaced() {
   for (const k of ['panels', 'uses', 'put']) delete PANS23[k];
   if (homeModel().symbol(STORE.sel)) storeSymbol(STORE.sel);
   else storeKind(STORE.kind);
+  draw();
+}
+
+function designsReplaced(changed) {
+  const keys = [...changed].filter(k => k.startsWith('replaced:') && k !== 'replaced:home').map(k => k.slice(9));
+  if (!keys.length) return;
+  const m = homeModel();
+  for (const id of Object.keys(USO_S)) delete USO_S[id];
+  for (const id of Object.keys(RDES23)) if (RDES23[id].id) delete RDES23[id];
+  for (const x of m.symbols())
+    if (keys.includes(m.designKey(x.id)))
+      m.setFicha(x.id, { dundo: [], dredo: [], dsel: '', dnew: '', dstep: '', dsnap: null, dleave: null, dask: null });
+  if (m.symbol(STORE.sel) && keys.includes(m.designKey(STORE.sel))) {
+    storeSymbol(STORE.sel);
+    stepsSettled19();
+  }
   draw();
 }
 
@@ -2833,21 +2866,23 @@ function saveCtx19(c = ctxNow(), then) {
 }
 
 async function saveHome19(c, then, anyway) {
-  const session = homeSession();
-  if (!session) ptoast(notStored19() + ctxWhat(c));
-  if (!session || session.state().saving) return;
+  if (!homeSession()) ptoast(notStored19() + ctxWhat(c));
+  if (!homeSession() || sessions19().some(s => s.state().saving)) return;
   const at = screen;
   panelsToHome22();
   const what = ctxWhat(c);
-  const saved = await (anyway ? session.keepMine() : session.save());
+  let failed = null;
+  for (const s of sessions19()) if (!failed && !(await (s === anyway ? s.keepMine() : s.save()))) failed = s;
   if (!document.querySelector('.top')) return;
   paintEdit19();
-  if (!saved) {
-    cannotSave19(c, then);
+  if (failed) {
+    cannotSave19(c, then, failed);
     return;
   }
   ptoast(L19('Guardado ✓ · ', 'Saved ✓ · ') + what);
-  if (then && screen === at && !session.dirty()) then();
+  if (homeDirty19()) return;
+  if (designSession19()) stepsSettled19({ dsel: '', dnew: '', dstep: '' });
+  if (then && screen === at) then();
 }
 
 const placeOf19 = path => {
@@ -2868,19 +2903,27 @@ const refused19 = code =>
     storage_quota: L19('No queda lugar para guardar', 'There is no room left to save'),
   })[code] || L19('Home Assistant no lo guardó', 'Home Assistant did not save it');
 
-function cannotSave19(c, then) {
-  const session = homeSession();
+function cannotSave19(c, then, session) {
   const problem = session.state().problem;
   if (!problem) return;
   const keep = [L19('Seguir editando', 'Keep editing'), '', null];
-  const anyway = [L19('Guardar igual', 'Save anyway'), 'pri', () => saveHome19(c, then, true)];
+  const anyway = [L19('Guardar igual', 'Save anyway'), 'pri', () => saveHome19(c, then, session)];
+  const remote = !!session.controlId;
   const [icon, title, buttons] = {
     conflict: () => [
       'warn',
-      L19('Otro equipo guardó antes', 'Another device saved first'),
+      remote
+        ? L19('Otro equipo guardó antes este control', 'Another device saved this remote first')
+        : L19('Otro equipo guardó antes', 'Another device saved first'),
       [[L19('Ver lo nuevo', 'See the new one'), 'danger', () => session.takeTheirs()], anyway],
     ],
-    deleted: () => ['trash', L19('Otro equipo borró este hogar', 'Another device deleted this home'), [keep, anyway]],
+    deleted: () => [
+      'trash',
+      remote
+        ? L19('Otro equipo borró este control', 'Another device deleted this remote')
+        : L19('Otro equipo borró este hogar', 'Another device deleted this home'),
+      [keep, anyway],
+    ],
     reload: () => ['reset', L19('Recargá la página', 'Reload the page'), [keep]],
     invalid: () => [
       'warn',
@@ -2904,10 +2947,8 @@ function leaveNow19(leave) {
 }
 
 function discardCtx19(c = ctxNow()) {
-  if (homeCtx19(c)) {
-    const session = homeSession();
-    if (session) session.discard();
-  } else clearDirty19(c);
+  if (homeCtx19(c)) sessions19().forEach(s => s.discard());
+  else clearDirty19(c);
 }
 
 function askLeave19(c, then) {
@@ -2982,8 +3023,7 @@ function paintEdit19() {
     sv.classList.toggle('dirty', isDirty(c));
     sv.textContent = c ? ctxSave(c) : '';
     if (env.join) {
-      const session = homeCtx19(c) ? homeSession() : null;
-      const saving = !!session && session.state().saving;
+      const saving = homeCtx19(c) && sessions19().some(s => s.state().saving);
       for (const b of [sv, discard]) if (b) b.disabled = saving;
       sv.classList.toggle('saving', saving);
       sv.title = saving ? L19('Guardando…', 'Saving…') : '';

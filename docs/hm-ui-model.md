@@ -782,7 +782,10 @@ initial view, background and areas (`homePut`). «Guardar» calls `save()`, «De
 marks and lists come from `dirty()` and `changes()`. Paneles writes its blocks as they change (`panelsToHome22`, by `homeWithPanels22`), and drops its copy
 when another version of the home is put in place. One save stores the whole home. While it is on its way both buttons
 are off. When a save does not finish, `cannotSave19` says why in one line: a conflict offers «Ver lo nuevo»
-and «Guardar igual», a deleted home «Guardar igual», and closing the question changes nothing. On opening, `hmRecover20` offers the draft an earlier visit left. The Editor's own save stays the mockup's and says that the server does not have the control yet.
+and «Guardar igual», a deleted home «Guardar igual», and closing the question changes nothing. On opening, `hmRecover20` offers the drafts an earlier visit left.
+The Editor is one more place of the same saving when the designs have where to be saved ([Saving a control's
+design](#saving-a-controls-design)); else its save stays the mockup's and says that the server does not have the control
+yet.
 
 **What is not saved** comes from comparing the model with the saved home (`dirty()`, `changes()`), never from counting
 clicks: a change that is undone by hand is no change. Both sides are compared as the server stores them (defaults filled
@@ -822,9 +825,14 @@ the browser undoes an IndexedDB write that a closing page left halfway, so that 
 `createDesigns({ model, store })` (`design-session.ts`) saves each control's design by itself, with the rules above and
 the control's `updated_at` as its revision. It is created with the model, before anything is edited.
 
-**Not wired, and with no server behind it:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one,
-until the server can hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved
-today.
+**No server behind it yet:** `store` is a `DesignStore` (`read`, `save`), and only the tests have one, until the server can
+hold a design ([What the server cannot hold](#what-the-server-cannot-hold)). No design is saved today.
+
+**In the screens**, with a store: what is not saved of the home and of the designs is one list, «Guardar» saves each
+design by itself and then the home, and «Descartar» leaves all that the list names. A save that does not finish stops
+there and says of which it was. Another version of a design is shown at once and clears the Editor's own undo. A symbol
+with two controls opens the design of the one that was chosen. A control that no symbol uses has no saving: the Editor
+says that it is not stored.
 
 - `of(controlId)`: the saving of one design, with the home's names (`dirty`, `changes`, `save`, `takeTheirs`,
   `keepMine`, `discard`, `state`), or null when there is no such control. Always by the whole id: `ir:lamp` and `rf:lamp`
@@ -838,7 +846,9 @@ today.
   signals do not come back); `discard()` lets it go. With none, it just leaves.
 - **A list that did not bring the design:** the first save looks at the server before it stores anything, so it never goes
   over a design nobody saw.
-- **No drafts yet:** a design that is not saved is lost when the page is left.
+- **Drafts:** one per control (`drafts`, a `DesignDrafts`; `browserDesignDrafts` in the panel), with the home's rules.
+  `recoverable()` lists the ones an earlier visit left, each for its session's `recover()` or `forget()`. A draft of a
+  control that is not there any more is not offered.
 
 ## Undo and redo
 
@@ -868,7 +878,7 @@ No screen uses it yet: the parts still have their own undo (`undo`, `dundo`, `dr
 
 ## The pieces together
 
-`joinHome({ connection, adapter, appVersion, model, drafts, designStore })` (`src/hm-ui/host/join.ts`) puts one open home
+`joinHome({ connection, adapter, appVersion, model, drafts, designStore, designDrafts })` (`src/hm-ui/host/join.ts`) puts one open home
 together: it creates the model from what the adapter has read, the saving of the home and of the designs, and the undo.
 The rules stay in each piece; this one only says who tells whom.
 
@@ -897,7 +907,7 @@ What is wired today:
 | The model (`createModel`) | yes, over the world the panel is given: an empty home |
 | The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state reaches the model, but the plan shows it only when it is drawn again from the start |
 | Saving the home, its drafts | the same |
-| Saving a design | no, and the server has no command that can hold one |
+| Saving a design, its drafts | only the tests give the panel a `designStore`: the server has no command that can hold one |
 | Undo and redo | no: the screens keep their own |
 | `joinHome` | by `panel-class.ts`, the same |
 

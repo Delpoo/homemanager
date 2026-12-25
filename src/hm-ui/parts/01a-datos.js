@@ -2638,7 +2638,7 @@ const ctxSave = c =>
       : L19('Guardar el plano', 'Save the plan');
 
 const ctxWhat = c =>
-  homeCtx19(c) && isDirty(c) && homeCtxHas19(c === 'panel' ? 'plan' : 'panel')
+  homeCtx19(c) && isDirty(c) && ['plan', 'panel', 'control'].some(x => x !== c && homeCtxHas19(x))
     ? L19('el hogar', 'the home')
     : c === 'control'
       ? L19('el control «', 'the remote «') + (STORE.s ? STORE.s.name : '') + '»'
@@ -2646,16 +2646,17 @@ const ctxWhat = c =>
         ? L19('los paneles', 'the panels')
         : L19('el plano', 'the plan');
 
-const homeCtx19 = c => !!env.join && (c === 'plan' || c === 'panel');
+const homeCtx19 = c => !!env.join && (c === 'plan' || c === 'panel' || (c === 'control' && !!designSession19()));
 
-const homeCtxHas19 = c =>
-  homeSession()
-    .changes()
-    .some(x => (x.part === 'panel') === (c === 'panel'));
+const homeCtxHas19 = c => {
+  if (c === 'control') return !!unsavedDesigns19().length;
+  const s = homeSession();
+  return !!s && s.changes().some(x => (x.part === 'panel') === (c === 'panel'));
+};
 
 const homeDirty19 = () => {
   const s = homeSession();
-  return !!s && s.dirty();
+  return (!!s && s.dirty()) || !!unsavedDesigns19().length;
 };
 
 const isDirty = c => (homeCtx19(c) ? homeDirty19() : !!(c && DIRTY[c].size));
@@ -2676,7 +2677,12 @@ const changeName19 = ({ part, id, name }) => {
 const dirtyList19 = (c = ctxNow()) =>
   homeCtx19(c)
     ? homeDirty19()
-      ? [...new Set(homeSession().changes().map(changeName19))]
+      ? [
+          ...new Set([
+            ...(homeSession() ? homeSession().changes().map(changeName19) : []),
+            ...unsavedDesigns19().map(designName19),
+          ]),
+        ]
       : []
     : [...(DIRTY[c] || [])];
 

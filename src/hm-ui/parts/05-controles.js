@@ -1031,7 +1031,18 @@ const remoteState23 = (rid, rkind) => {
   return { ...own, controls, ctlVal, canvas, tmpl };
 };
 
+function showDesign19(rid) {
+  const owner = homeModel()
+    .symbols()
+    .find(x => homeModel().controlsOf(x.id).includes(rid));
+  if (!owner) return false;
+  homeModel().setFicha(owner.id, { ctl: rid });
+  showState(makeInit(owner.type, owner.id));
+  return true;
+}
+
 function openRemote23(rid, rkind) {
+  if (designs19() && showDesign19(rid)) return;
   if (STORE.s && STORE.s.remote && STORE.s.remote !== rid) RDES23[STORE.s.remote] = STORE.s;
   const d = designOf23(rid, rkind);
   if (STORE.s !== d) showState(d ? { ...d } : remoteState23(rid, rkind));

@@ -5,6 +5,8 @@ import { joinHome } from '/.work/hm-ui/model/test-entry.js';
 import { normalizeHome, validateHome, withDefaults } from '/.work/hm-ui/model/schema.js';
 
 const HOME = 'homemanager/app/home/';
+/** The designs of the controls: HomeManager's server has no command that holds one, so these are the tests' own. */
+const DESIGN = 'test/control/design/';
 const copy = v => JSON.parse(JSON.stringify(v));
 /** The document as the server stores it. */
 const stored = document => normalizeHome(withDefaults(copy(document)));
@@ -18,7 +20,7 @@ const rowOf = b => ({
   part_entity: b.partEntity,
   has_signal: b.hasSignal,
 });
-const controlsOf = ha =>
+const controlsOf = (ha, designs) =>
   Object.entries(ha.controls ?? {}).map(([id, c]) => ({
     id,
     how: 'learn',
@@ -27,7 +29,7 @@ const controlsOf = ha =>
     name: c.name ?? '',
     buttons: c.buttons.map(rowOf),
     layout: (c.pieces ?? []).map(piece => ({ id: piece, type: 'button' })),
-    updated_at: '2026-01-01T10:00:00.000001+00:00',
+    ...designs[id],
   }));
 
 export class StandInServer {
@@ -37,6 +39,9 @@ export class StandInServer {
     this.images = world.images;
     this.homes = { [world.home.id]: { document: stored(world.home), revision: 1 } };
     this.homeId = world.home.id;
+    this.clock = 0;
+    this.designs = {};
+    for (const id of Object.keys(this.ha.controls ?? {})) this.designs[id] = { design: null, updated_at: this.stamp() };
     this.connections = [];
     /** What the next saves do: a code (refused), 'lost' (stored, its answer lost), 'cut' (the line falls first). */
     this.next = [];
@@ -64,6 +69,21 @@ export class StandInServer {
     this.tell({ home_id, revision: this.last, deleted: false });
     return this.summary(home_id);
   }
+  stamp() {
+    return `2026-01-01T10:00:00.${String(++this.clock).padStart(6, '0')}+00:00`;
+  }
+  /** Over the design whose `updated_at` is given, with the rules of control_revision.py. */
+  saveDesign({ control_id, design, expected_updated_at }) {
+    const now = this.designs[control_id]?.updated_at;
+    if (expected_updated_at !== now) throw refusal('revision_conflict', `updated_at:${now ?? 'null'}`);
+    this.designs[control_id] = { design: copy(design), updated_at: this.stamp() };
+    for (const c of this.connections) c.emit('homemanager/remotes/controls/subscribe', {});
+    return { updated_at: this.designs[control_id].updated_at };
+  }
+  /** Another device's save of a control's design. */
+  editDesign(control_id, design) {
+    this.saveDesign({ control_id, design, expected_updated_at: this.designs[control_id].updated_at });
+  }
   /** Another device's save. */
   edit(change) {
     const document = copy(this.home.document);
@@ -76,11 +96,11 @@ export class StandInServer {
     this.tell({ home_id: this.homeId, revision: null, deleted: true });
   }
   connect() {
-    const write = m => {
+    const write = store => m => {
       const fate = this.next.shift();
       if (fate === 'cut') return connection.drop();
       if (fate && fate !== 'lost') throw refusal(fate);
-      const answer = this.save(m);
+      const answer = store(m);
       if (fate === 'lost') connection.drop();
       return answer;
     };
@@ -93,13 +113,18 @@ export class StandInServer {
         if (!this.homes[home_id]) throw refusal('home_not_found');
         return { ...this.summary(home_id), document: this.homes[home_id].document };
       },
-      [`${HOME}save`]: write,
+      [`${HOME}save`]: write(m => this.save(m)),
+      [`${DESIGN}save`]: write(m => this.saveDesign(m)),
+      [`${DESIGN}get`]: ({ control_id }) => {
+        if (!this.designs[control_id]) throw refusal('control_not_found');
+        return this.designs[control_id];
+      },
       [`${HOME}subscribe`]: null,
       'homemanager/image/get': ({ sha256 }) => {
         const [, format, content] = /^data:image\/([a-z]+)[^,]*,(.*)$/.exec(this.images[sha256]);
         return { format, content, sha256 };
       },
-      'homemanager/remotes/controls': () => ({ controls: controlsOf(this.ha) }),
+      'homemanager/remotes/controls': () => ({ controls: controlsOf(this.ha, this.designs) }),
       'homemanager/remotes/controls/subscribe': null,
       'homemanager/rf/devices': { devices: [], default_receiver: null, package: '', builder_url: null },
       'homemanager/remotes/ir/devices': { receivers: [], emitters: [] },
@@ -115,6 +140,19 @@ export class StandInServer {
     return connection;
   }
 }
+
+/** Where a panel saves its controls' designs (`DesignStore`), on that server. */
+export const designStore = connection => ({
+  read: async control_id => {
+    const { design, updated_at } = await connection.sendMessagePromise({ type: `${DESIGN}get`, control_id });
+    return { design, updatedAt: updated_at };
+  },
+  save: async (control_id, design, expected) => {
+    const expected_updated_at = expected?.updatedAt;
+    const message = { type: `${DESIGN}save`, control_id, design, expected_updated_at };
+    return { updatedAt: (await connection.sendMessagePromise(message)).updated_at };
+  },
+});
 
 /** A device over the server: what the panel is given to open its home, once everything was read. */
 export async function openDevice(server, { drafts, appVersion = server.version } = {}) {
