@@ -135,7 +135,8 @@ whole id and hands it to the `transport` (`PressTransport`). An id without its k
 
 The only transport is `dryRun()`: it keeps each message in `messages` and answers `{ result: 'dry-run' }`. The
 connection's type (`ReadMessage`, `FollowMessage`) has no command that sends, and a test checks that the sources name
-none.
+none. What Uso sends does not go through here: `createOrders` builds its messages with `pressMessage` and hands them to
+the connection itself, only when the panel has `orders` ([hm-ui-model.md](hm-ui-model.md), «Orders»).
 
 ## The fake connection
 

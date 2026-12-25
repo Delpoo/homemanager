@@ -54,6 +54,16 @@ export class StandInServer {
     for (const id of Object.keys(this.ha.controls ?? {})) this.designs[id] = { design: null, updated_at: this.stamp() };
     this.connections = [];
     this.loaded = true;
+    /** Every order that reached the server: `[what it moves, its button or action, its data]`. */
+    this.orders = [];
+    /** What the next orders do: a code (refused), 'lost' (done, its answer lost), 'cut' (the line falls first). */
+    this.fates = [];
+    /** Whether the invented devices do what they are told, and after how long; a remote's, only what is in `hears`. */
+    this.obeys = true;
+    this.delay = 0;
+    /** What a button does to an entity: `{ 'ir:air power': ['climate.air', { state: 'off' }] }`. */
+    this.hears = {};
+    this.watchers = [];
     /** What the next saves do: a code (refused), 'lost' (stored, its answer lost), 'cut' (the line falls first). */
     this.next = [];
   }
@@ -149,6 +159,62 @@ export class StandInServer {
     const symbols = { [symbol]: { ...this.states[symbol] } };
     for (const c of this.connections) c.emit(STATES, { home_id: this.homeId, deleted: false, symbols });
   }
+  /** Home Assistant's states change: every panel is given them. */
+  report(entity, { state, attributes }) {
+    const was = this.ha.states[entity];
+    const next = { state: state ?? was.state, attributes: { ...was.attributes, ...attributes } };
+    this.ha = { ...this.ha, states: { ...this.ha.states, [entity]: next } };
+    this.watchers.forEach(fn => fn(this.ha.states));
+  }
+  /** What a device does when it obeys. */
+  obey(entity, change) {
+    if (!this.obeys) return;
+    if (this.delay) setTimeout(() => this.report(entity, change), this.delay);
+    else this.report(entity, change);
+  }
+  /** As remotes/press: the button's signal goes, and the symbols that only send are assumed so (state_source.py). */
+  press({ control_id, button_id }) {
+    const control = this.ha.controls[control_id];
+    if (!control) throw refusal('control_not_found');
+    const button = control.buttons.find(b => b.id === button_id);
+    if (!button) throw refusal('button_not_found');
+    if (!button.hasSignal) throw refusal('no_signal');
+    this.orders.push([control_id, button_id]);
+    const done = this.hears[`${control_id} ${button_id}`];
+    if (done) this.obey(...done);
+    for (const s of this.home.document.symbols) {
+      if (s.stateSource.readingType !== 'sendOnly' || !s.controls.includes(control_id)) continue;
+      const was = this.states[s.id]?.state;
+      const now = { 'power.on': 'on', 'power.off': 'off', power: was === 'on' ? 'off' : 'on' }[button.fn];
+      if (now) this.assume(s.id, now, new Date().toISOString());
+    }
+    return { result: 'sent', via: control_id.split(':')[0], emitter: 'Test bench' };
+  }
+  /** Home Assistant's actions, for the few the tests ask of the invented devices. */
+  act({ domain, service, service_data: data, target: { entity_id } }) {
+    const s = this.ha.states[entity_id];
+    if (!s) throw refusal('not_found');
+    this.orders.push([entity_id, service, ...(Object.keys(data).length ? [data] : [])]);
+    const change = {
+      turn_on: () => ({
+        state: domain === 'climate' ? 'cool' : 'on',
+        attributes: data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } : {},
+      }),
+      turn_off: () => ({ state: 'off', attributes: domain === 'light' ? { brightness: null } : {} }),
+      set_hvac_mode: () => ({ state: data.hvac_mode }),
+      set_temperature: () => ({ attributes: { temperature: data.temperature } }),
+      set_cover_position: () => ({
+        state: data.position ? 'open' : 'closed',
+        attributes: { current_position: data.position },
+      }),
+      open_cover: () => ({ state: 'opening' }),
+      set_percentage: () => ({ state: 'on', attributes: { percentage: data.percentage } }),
+      start: () => ({ state: 'cleaning' }),
+      return_to_base: () => ({ state: 'returning' }),
+    }[service]?.();
+    if (change) this.obey(entity_id, change);
+    return { context: { id: String(this.orders.length) } };
+  }
   /** Another device's save. */
   edit(change) {
     const document = copy(this.home.document);
@@ -161,14 +227,16 @@ export class StandInServer {
     this.tell({ home_id: this.homeId, revision: null, deleted: true });
   }
   connect() {
-    const write = store => m => {
-      const fate = this.next.shift();
-      if (fate === 'cut') return connection.drop();
-      if (fate && fate !== 'lost') throw refusal(fate);
-      const answer = store(m);
-      if (fate === 'lost') connection.drop();
-      return answer;
-    };
+    const write =
+      (store, fates = () => this.next) =>
+      m => {
+        const fate = fates().shift();
+        if (fate === 'cut') return connection.drop();
+        if (fate && fate !== 'lost') throw refusal(fate);
+        const answer = store(m);
+        if (fate === 'lost') connection.drop();
+        return answer;
+      };
     const whileLoaded = answers =>
       Object.fromEntries(
         Object.entries(answers).map(([type, answer]) => [
@@ -203,6 +271,14 @@ export class StandInServer {
         return this.alertsNow();
       },
       'homemanager/alerts/silence': write(m => this.silence(m)),
+      'homemanager/remotes/press': write(
+        m => this.press(m),
+        () => this.fates,
+      ),
+      call_service: write(
+        m => this.act(m),
+        () => this.fates,
+      ),
       [STATES]: () => {
         if (!this.states) throw refusal('not_loaded');
         return { home_id: this.homeId, deleted: false, symbols: copy(this.states) };

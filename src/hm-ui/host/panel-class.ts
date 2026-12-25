@@ -23,9 +23,10 @@ export interface PanelHass {
 export interface PanelInfo {
   /**
    * `saving`: open the server's home and save it. HomeManager does not ask for it yet, so in Home Assistant the panel
-   * reads and writes nothing; the tests do, over a stand-in server.
+   * reads and writes nothing; the tests do, over a stand-in server. `orders`: also send what is asked of the devices of
+   * that home. It is apart, so that saving a home some day does not come with moving what is in it.
    */
-  config?: { saving?: boolean } | null;
+  config?: { saving?: boolean; orders?: boolean } | null;
 }
 
 /** Whether the panel shows the button that opens HA's sidebar: when HA's own pages show theirs (its ha-menu-button). */
@@ -110,9 +111,9 @@ export class HomeManagerPanel extends HTMLElement {
     const userId = user?.id ?? '';
     const drafts = browserDrafts(userId);
     const designDrafts = browserDesignDrafts(userId);
-    this.show(
-      model => (this.joined = joinHome({ connection, adapter, appVersion: VERSION, model, drafts, designDrafts })),
-    );
+    const orders = this.panel?.config?.orders === true;
+    const options = { connection, adapter, appVersion: VERSION, drafts, designDrafts, orders };
+    this.show(model => (this.joined = joinHome({ ...options, model })));
   }
 
   private show(join?: MountOptions['join']): void {

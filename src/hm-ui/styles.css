@@ -5885,6 +5885,53 @@ button {
 :is(.f2, .u2, .v15) .cel .fb-wait::after {
   animation-delay: 0.5s;
 }
+.u2 .omark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #5f6e66;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  animation: fbin 0.22s ease-out;
+}
+.u2 .om-go {
+  background: #2d6cdf;
+}
+.u2 .om-ok {
+  background: #3f8f5f;
+}
+.u2 .om-late {
+  background: #b86e00;
+}
+.u2 .om-bad {
+  background: #c0392b;
+}
+.u2 .cel > .omark {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 6;
+}
+.u2 .usym > .omark {
+  position: absolute;
+  top: 32px;
+  right: calc(50% - 32px);
+  z-index: 2;
+}
+.u2 .devhead .sym-icon-btn {
+  position: relative;
+}
+.u2 .devhead .omark {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+}
+.u2 .nrow .omark {
+  margin-right: 6px;
+}
 :is(.f2, .u2, .v15) .cel .fb-ok {
   background: #3f8f5f;
   animation: fbpop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -9214,6 +9261,13 @@ div.ap-row {
   .f2,
   .u2 {
     flex-direction: column;
+  }
+  .u2:not(.pan19) .toast {
+    position: fixed;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    width: max-content;
+    max-width: calc(100% - 32px);
+    z-index: 30;
   }
   .f2 > .stage,
   .u2 > .stage {

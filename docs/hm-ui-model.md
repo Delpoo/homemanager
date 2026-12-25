@@ -32,14 +32,15 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 7. [Designs by control](#designs-by-control)
 8. [Panels](#panels)
 9. [Live values](#live-values)
-10. [Ids](#ids)
-11. [Equipment](#equipment)
-12. [Coordinates](#coordinates)
-13. [Saving](#saving)
-14. [Undo and redo](#undo-and-redo)
-15. [The pieces together](#the-pieces-together)
-16. [Tests](#tests)
-17. [Open questions](#open-questions)
+10. [Orders](#orders)
+11. [Ids](#ids)
+12. [Equipment](#equipment)
+13. [Coordinates](#coordinates)
+14. [Saving](#saving)
+15. [Undo and redo](#undo-and-redo)
+16. [The pieces together](#the-pieces-together)
+17. [Tests](#tests)
+18. [Open questions](#open-questions)
 
 ## Creating the model
 
@@ -662,8 +663,8 @@ else of a device (`liveOf(id)`), so its plan, its device screens, the Control ta
   Only a light known to be on glows, only an open door has its halo and only a cleaning robot turns.
 - **Pieces and controls** (`ctlLive`): each function has its value (`LIVE_FN`), and `Ctl` with `live` draws a null one
   as `—`, with no fill, no thumb and nothing chosen.
-- **A tap on a device sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
-  is drawn. The same goes for a slider, which goes back to its value.
+- **A tap on a device changes nothing shown**: only what Home Assistant reports does. Without the panel's `orders`
+  ([Orders](#orders)) it sends nothing either: Uso says «Nothing is sent yet», and a slider goes back to its value.
 - **The active alerts** (`alerts()`) are the server's list (`homemanager/alerts/subscribe`): Now, the count on top and its
   list, the count of each space, a door's screen and Paneles' own Now show them (`alertList`). Null, nobody can
   say (HomeManager is loading, reloading or refuses, or the connection is lost), is `—` in Now and in the count on top;
@@ -685,6 +686,50 @@ TV, cover or robot that only Home Assistant drives has it too, as the mockup's l
 
 `live(id, init)` and `setLive(id, patch | fn)` keep what was tried on a symbol in Paneles' preview, one bag per symbol
 id. It is never saved, never sent and never reaches Uso.
+
+## Orders
+
+What a person asks of a device from Uso, and what became of it (`orders.ts`, `createOrders`; `Joined.orders`). It is a
+yes of its own: the panel sends only with `config: { saving: true, orders: true }`, which only the tests ask for, over
+invented devices. The integration registers `config={}`, so in Home Assistant it sends nothing.
+
+`send(symbol, wish)` turns a wish («`temp`, one up», «`power`, on») into messages by the rule of
+[app-schema.md](app-schema.md) «Keys» (`planOrder`): the button of the symbol's controls that serves it
+(`homemanager/remotes/press`), else an action of its entity (`call_service`). It gives null, or why nothing was sent:
+
+| Refusal | Uso says | When |
+|---|---|---|
+| `no_way` | «There is no button or action for that» | no button with a signal, and the entity does not list it |
+| `unknown_value` | «What it is at now is not known» | so many steps from a level nobody knows |
+| `busy` | «Another order is being sent» | another function of the same symbol is on its way |
+| `offline` | «No connection, not sent» | the connection is lost; it is not kept for when it is back |
+
+What was sent has one phase at a time, on a mark over the symbol, in its header and on the piece that was tapped, and in
+a line below:
+
+| `phase` | Uso says | What is known |
+|---|---|---|
+| `sending` | «Sending…» | nothing yet |
+| `received`, `waiting` | «Received, not confirmed yet» | the server took it. For a remote: the signal went out, not that the device heard it |
+| `received` | «Received, it cannot be confirmed» | the same, and nobody will report it: a `sendOnly` symbol, an entity with `assumed_state`, a key with no state of its own |
+| `received`, `already` | «Received, it already was» | it was reported so before it was sent, so a report proves nothing |
+| `confirmed` | «Confirmed by Home Assistant», «Confirmed by its power use» (`by: 'power'`) | the state that Uso shows is the one asked for |
+| `expired` | «Received, but nothing confirmed it» | 30 s without that report (`CONFIRM_MS`); 90 s for what a cover travels |
+| `failed` | by its `code`: «It could not be done», «The emitter does not answer», «Not allowed»… | the server refused it |
+| `failed`, answer lost | «It may not have arrived» | `connection_lost`, `no_answer` (30 s, `ANSWER_MS`), `invalid_answer`: it may have been done |
+
+- **A confirmation is only a report.** Each plan has the check (`met`) that `liveValues` must pass, over the symbol's own
+  reading; the answer to the message is never one. A state that comes before the answer counts once the answer came. A
+  report after it expired is shown as any other state and changes nothing of the order.
+- **Nothing is sent again by itself**: not after an error, not when it expires, not when the connection is back. Only
+  another tap sends. The one thing that may press twice is the server's own «Did it respond?» of a control with
+  `on_fail: retry`, which its owner chose ([responses.py](../custom_components/homemanager/responses.py)).
+- **While one is on its way** the same one is not sent twice. Steps of the same function add up and go one by one, at
+  most 40 (`MAX_PRESSES`); a held finger leaves one waiting at most, so nothing runs on once it is lifted; another level
+  replaces the one that waits. When one fails, those after it do not go.
+- A slider and the dial send once, on release, and go back to what is reported.
+- A finished order is told for 10 s (`KEEP_MS`). It is of this panel only: another one shows just the state.
+- **Not orders yet:** Paneles' «Use» is still the mockup's preview: its «Sent» and «Turned off» send nothing.
 
 ## Ids
 
@@ -904,7 +949,7 @@ The rules stay in each piece; this one only says who tells whom.
 ```ts
 const adapter = createAdapter(hass.connection, { states: hass.states, admin: hass.user.is_admin });
 await adapter.ready;
-const { model, history, session, designs, close } = joinHome({ connection: hass.connection, adapter, appVersion });
+const { model, history, session, designs, silence, orders, close } = joinHome({ connection: hass.connection, adapter, appVersion });
 await session()?.save(); // the owner pressed «Guardar»
 close(); // then adapter.close()
 ```
@@ -916,6 +961,7 @@ close(); // then adapter.close()
   adapter gets it, it opens. Nothing should be edited until then.
 - **The connection comes back:** both savings look at what the server has, so a save whose answer was lost is known to be
   stored. Nothing is sent again by itself: the owner saves again.
+- **`orders`** is null unless `joinHome` was given `orders: true` ([Orders](#orders)).
 - **Closing** stops every piece but the adapter; what was not saved stays as a draft.
 - **One home:** to open another, close this one first.
 
@@ -927,6 +973,7 @@ What is wired today:
 | The adapter, `replaceWorld` | with `config: { saving: true }`, which only the tests ask for. A new state of an entity some symbol uses, a new list of alerts or a new assumed state draws the screen in view again, at most four times a second; it is no change to save |
 | Saving the home, its drafts | the same |
 | Saving a design, its drafts | the same |
+| Sending orders | with `config: { saving: true, orders: true }`, which only the tests ask for |
 | Undo and redo | no: the screens keep their own |
 | `joinHome` | by `panel-class.ts`, the same |
 
@@ -968,8 +1015,12 @@ product, a seeded random and an invented equipment list:
 `tests/model/hm-ui-live.test.mjs` checks the live values of every type over the demo home, each state source, what is
 assumed, and that every one of them is null when its entities are gone, unavailable or unknown.
 `tests/hm-ui/uso-live.browser.spec.mjs` opens the panel on the stand-in server: the tag of each of the thirty symbols, the
-changes with no reload, the device screens, the Control tab, the alerts, the devices that only send, and a tap that sends
-and changes nothing.
+changes with no reload, the device screens, the Control tab, the alerts, the devices that only send, and a tap that,
+without `orders`, sends and changes nothing.
+
+`tests/model/hm-ui-orders.test.mjs` checks the orders over the demo home and a server that is a function: what each wish
+sends, each phase, each failure, and that nothing goes twice. `tests/hm-ui/uso-orders.browser.spec.mjs` does it on the
+panel, over the stand-in server and its invented devices, which obey, obey late or do not.
 
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its

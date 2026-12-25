@@ -1075,7 +1075,7 @@ const functionId = (fn: string) => (fn.includes('.') ? fn.slice(0, fn.indexOf('.
  * a single part of that kind; a fan part never for a light symbol. So two lamps on one remote each press
  * their own part, and a light symbol for a ceiling fan's light never presses the fan.
  */
-function usableButtons(
+export function usableButtons(
   symbol: Pick<HomeSymbol, 'type' | 'entities'>,
   buttons: readonly ControlButton[],
 ): { id: string; fn: string }[] {
