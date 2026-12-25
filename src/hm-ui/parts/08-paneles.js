@@ -185,9 +185,24 @@ const PAN_LIVE = {
 
 const NOW_ST20 = { st: {}, subs: new Set() };
 
+function useLives(ids) {
+  const [, force] = useState(0);
+  const key = ids.join(' ');
+  useEffect(() => {
+    const f = () => force(x => x + 1);
+    const offs = ids.map(id => homeModel().subscribe('live:' + id, f));
+    return () => offs.forEach(off => off());
+  }, [key]);
+}
+
+const setTry20 = id => p => homeModel().setLive(id, p);
+
 const stOf = sid => {
   if (!sid) return { ...PAN_ST0, ...NOW_ST20.st };
-  const L = liveOf(sid);
+  const L = {
+    ...Object.fromEntries(Object.entries(liveOf(sid)).filter(([k, v]) => v != null && k !== 'speed')),
+    ...homeModel().live(sid),
+  };
   const out = { ...PAN_ST0, ...L };
   for (const [p, l] of Object.entries(PAN_LIVE[typeOf(sid)] || {})) if (l in L) out[p] = L[l];
   return out;
@@ -201,7 +216,7 @@ const setStOf = sid => p => {
     return;
   }
   const map = PAN_LIVE[typeOf(sid)] || {};
-  setLiveOf(sid)(Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k] || k, v])));
+  setTry20(sid)(Object.fromEntries(Object.entries(patch).map(([k, v]) => [map[k] || k, v])));
 };
 
 const symName = id => (homeModel().symbol(id) || {}).name || id;
@@ -218,6 +233,10 @@ const haOn20 = s => {
 };
 
 const onText20 = s => {
+  if (!Object.keys(homeModel().live(s.id)).length) {
+    const mode = s.type === 'ac' && optsOf(FN.acMode).find(o => o[0] === liveOf(s.id).mode);
+    return (mode ? T(...mode[2]) + ' ' : '') + liveText(s.id);
+  }
   const L = stOf(s.id);
   if (s.type === 'ac')
     return (
@@ -248,7 +267,7 @@ const onText20 = s => {
 const onNow20 = () =>
   homeModel()
     .home()
-    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && liveOf(s.id).on !== false)
+    .symbols.filter(s => ON_TYPES20.includes(s.type) && haOn20(s) && homeModel().live(s.id).on !== false)
     .map(s => [s.id, s.icon || (KINDS[s.type] || {}).icon || 'power', [s.name, s.name], onText20(s), s.space]);
 
 const actOther20 = v => {
@@ -383,6 +402,7 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
                     heat: ['Calentando', 'Heating'],
                     dry: ['Secando', 'Drying'],
                     fan: ['Ventilando', 'Fan'],
+                    auto: ['Automático', 'Auto'],
                   }[st.acMode],
                 )
               : ''
@@ -424,7 +444,7 @@ function Block19({ b, sym, toast, onOpen, canOpen }) {
   if (b.type === 'on') {
     const can = o => !!(canOpen && canOpen(o[0]));
     const list = onNow20().filter(o => !b.room || o[4] === b.room);
-    const offAll = os => os.forEach(o => setLiveOf(o[0])({ on: false }));
+    const offAll = os => os.forEach(o => setTry20(o[0])({ on: false }));
     const off = o => {
       offAll([o]);
       toast(T('Apagado', 'Turned off') + ' · ' + T(...o[2]));

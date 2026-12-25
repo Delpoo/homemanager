@@ -58,7 +58,8 @@ test('without a home it counts no alert and shows no power (both were written in
   await expect.poll(() => page.evaluate(() => !!window.hm.root().querySelector('.nbig'))).toBe(true);
   const big = await page.evaluate(() => window.hm.root().querySelector('.nbig').textContent);
   expect(big).not.toMatch(/1[.,]14/);
-  expect(big).toMatch(/^0\s*W/);
+  // no meter says it: a dash, not a zero that nobody measured
+  expect(big).toBe('—');
 });
 
 test('the template’s names and numbers follow the language: the AC’s presets, the grid’s steps', async ({ page }) => {

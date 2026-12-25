@@ -2072,6 +2072,16 @@ button {
 .u2 .bigrange.ct {
   accent-color: #d98b1f;
 }
+.u2 .bigrange.nd::-webkit-slider-thumb {
+  visibility: hidden;
+}
+.u2 .bigrange.nd::-moz-range-thumb {
+  visibility: hidden;
+}
+.u2 .window.nd .sky,
+.windoww24.nd {
+  opacity: 0.45;
+}
 .u2 .window {
   position: relative;
   height: 160px;

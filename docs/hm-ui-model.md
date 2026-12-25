@@ -31,7 +31,7 @@ its line (`m:LINE`, see [app-schema.md](app-schema.md)). Every example here is i
 6. [The split of KINDS](#the-split-of-kinds)
 7. [Designs by control](#designs-by-control)
 8. [Panels](#panels)
-9. [Live state](#live-state)
+9. [Live values](#live-values)
 10. [Ids](#ids)
 11. [Equipment](#equipment)
 12. [Coordinates](#coordinates)
@@ -203,10 +203,11 @@ const model = createModel(world, { product, random });
 - **A type's panel shows «Este aparato»**: the first symbol that opens it (`symbolsWithPanel`), or
   the one opened from «On now». Its header names that symbol; its scene and its Control block read
   that symbol's state.
-- **One state per symbol**, the live bag Uso uses (`liveOf`, `setLiveOf`): Paneles' names
-  (`acOn`, `fanOn`, `pOn`…) are mapped to the bag's (`on`, `mode`, `set`…), so turning a
-  device off in Paneles turns it off in Uso, and two fans never share one. A value the bag does not
-  have yet starts as the mockup's (until stage 4). Now's own scene and switches keep a bag of Now's.
+- **One state per symbol**: what Home Assistant says ([Live values](#live-values)) and over it what was tried in the
+  preview (`live(id)`, `setLive`), so two fans never share one and Uso never shows what was only tried. Paneles' names
+  (`acOn`, `fanOn`, `pOn`…) are mapped to the values' (`on`, `mode`, `set`…). A value nobody reports is still the
+  mockup's in this preview (`PAN_ST0`, until stage 4), and so is a fan's speed; «On now» says only what is reported or
+  tried. Now's own scene and switches keep a bag of Now's.
 - **«Symbols with this panel»** comes from the model; «Give it its own panel» takes a symbol off the
   list and «Use on another symbol» offers the symbols of the type that open another panel. Both
   change the working copy only, like the blocks (saving them is stage 3: `giveOwnPanel`, `useOn`).
@@ -260,7 +261,8 @@ const model = createModel(world, { product, random });
 | `READ = KINDS[kind].read` | `readTable(id)` | By the document's reading ids, with each value from `ha.states`. |
 | `USO_S` | `ficha(id)` | What Uso showed of «the» device of a type. |
 | `CTL_KIND` | `symbol(id).type` | |
-| Uso's `useState` per type, Paneles' `st` | `live(id)`, `setLive(id, patch)` | [Live state](#live-state). |
+| Uso's `useState` per type | `liveValues(id)` | [Live values](#live-values). |
+| Paneles' `st` | `liveValues(id)`, `live(id)`, `setLive(id, patch)` | [Live values](#live-values). |
 | `RDES23`, `designOf23`, `openRemote23` | `designKey(symbolId)`, `design(key)`, `setDesign(key, patch)` | [Designs by control](#designs-by-control). |
 | `dupRemote20` | `copyDesign(from, to)` | |
 | `PANS23`, `template19`, `SYMS22`, the list of uses | `panel(ref)`, `panelOf(symbolId)`, `setPanelBlocks`, `symbolsWithPanel`, `symbolsFreeFor`, `giveOwnPanel`, `useOn`, `resetPanel` | [Panels](#panels). |
@@ -327,9 +329,9 @@ a new home (the old one is never edited) and tell the subscribers.
 - `designKey(symbolId)`, `design(key)`, `setDesign(key, patch | fn)`, `copyDesign(from, to)`
   ([Designs by control](#designs-by-control)).
 
-**Live state**
+**Live values**
 
-- `live(id, init?)`, `setLive(id, patch | fn)` ([Live state](#live-state)).
+- `liveValues(id)`; `live(id, init?)`, `setLive(id, patch | fn)` ([Live values](#live-values)).
 
 **Panels**
 
@@ -374,7 +376,7 @@ A screen listens only to what it shows. `KEYS` names what can change:
 | `KEYS.panels` (`panels`) | Any panel's blocks, the own panels, or the panel a symbol opens. |
 | `KEYS.symbol(id)` (`symbol:<id>`) | The symbol's document, its alert rules, its Ficha's interface state, the design its Ficha shows, or the palette (every symbol); what Home Assistant has of an entity it shows, a control it uses or its place. |
 | `KEYS.control(id)` (`control:<id>`) | A control's design, or its name, buttons, pieces or revision (also told to every symbol that uses it). |
-| `KEYS.live(id)` (`live:<id>`) | A symbol's live state. |
+| `KEYS.live(id)` (`live:<id>`) | What was tried on a symbol in Paneles' preview. |
 | `KEYS.entity(id)` (`entity:<id>`) | An entity's state, its attributes or its row in the registry. |
 | `KEYS.designs` | Any design. |
 | `KEYS.states`, `registry`, `controls`, `areas`, `equipment`, `images` | Any of that part of the world. |
@@ -391,7 +393,7 @@ equipment, areas and images. It takes the adapter's `world()` whole ([hm-ui-adap
 part by part with what was there and tells only the subscribers of what differs. A part that is missing stays as it was.
 
 - **The world's `home` is ignored.** The saving decides when another version of the home is shown (`replaceHome`), so an
-  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and the live state stay too.
+  unsaved edit is never lost here. The selected symbol, the Fichas' interface state and what was tried in Paneles stay too.
 - **Designs:** one that nobody edited here follows its control; an edited one stays. Edited means different to save:
   opening a piece in the Editor is not an edit (`sameDesign`, `design.ts`).
 - **A state written again** with a new time and nothing else is no change.
@@ -493,7 +495,7 @@ every field of the mockup's `makeInit` and every field of a symbol.
 | `readingRefs` | interface | every reading the Ficha knows, ticked or not |
 | `ctlVal` | interface | the value each piece shows now (the product's `valsFor`) |
 | `palette` | interface | the palette tab |
-| `devOn` | interface | the device's live state (from Home Assistant in stage 4) |
+| `devOn` | interface | on or off in the Ficha's own preview |
 
 The rest of the state is interface only and starts as the mockup's `makeInit` starts it (`'…'`
 being an empty text, `false` or `null`): `use`, `symSel`, `toast`, `help`, `flash`, `open`,
@@ -633,23 +635,39 @@ Pure functions in `panels.ts`; `panel(ref).screen` carries the ones the part use
 What the user has not finished goes to the document as it is (a value with no source, a shortcut with
 no action), and `validateHome` refuses it and says where: nothing is dropped unseen.
 
-## Live state
+## Live values
 
-Uso kept a `useState` per type (the air's mode, the TV's volume…) and Paneles one `st` for the
-panel being shown. They become one bag per symbol id: `live(id, init)` returns it (making it from
-`init` the first time) and `setLive(id, patch | fn)` changes it. Two symbols of the same type
-never share it. It is never saved; in stage 4 it comes from Home Assistant.
+`liveValues(id)` (`live.ts`) is what Home Assistant's states say about a symbol now, one flat object for every type:
+`on`, `state`, `mode`, `set`, `temp`, `humidity`, `bri`, `ct`, `pos`, `vol`, `source`, `battery`, `speed`, `pm`, `power`,
+`moisture`… Nothing in it is a default: a value nobody reports is null, and Uso shows `—` for it. Uso reads nothing
+else (`liveOf(id)`), so its plan, its device screens, the Control tab and Now follow each new state as it arrives.
 
-What does come from Home Assistant today is each symbol's readings (`readTable`): the Ficha and its plan, the Editor, the
-Control tab and the panels show a new state as it arrives. A number whose sensor is unavailable has no value (`—`) and
-sets off no alert. Uso's tags, rings and pieces read the live bag, so they do not follow Home Assistant until stage 4.
+- **On or off** follows the symbol's `stateSource`: `reported` reads the entity or its attribute with the server's own
+  words (`state_source.py`; a test compares the two lists); `measured` is on while the power sensor is above the
+  threshold, at once (the server waits 10 s); `sendOnly` is not known, since what the server assumes from what it sent
+  (`homemanager/state/subscribe`) is not read yet. A door's or a cover's `on` is «open».
+- **The other values** come from the symbol's reading of that kind first (`temperature`, `humidity`, `battery`, `power`,
+  `pm25`, `moisture`, `current_position`), else from the attribute of its entity (`climate`, `light`, `cover`,
+  `media_player`, `vacuum`, `fan`). An unavailable entity says nothing, whatever attributes it kept. A closed cover is
+  0 % open; one that is open and gives no position has none.
+- **On the plan** (`liveText`): an air's target, a light's brightness, a cover's position, a TV's source, a robot's
+  battery, a fan's speed, a purifier's particles, a meter's or a fridge's power, a sensor's temperature, a plant's
+  moisture; when that is missing, on or off (open or closed, the robot's state), and `—` when not even that is known.
+  Only a light known to be on glows, only an open door has its halo and only a cleaning robot turns.
+- **Pieces and controls** (`ctlLive`): each function has its value (`LIVE_FN`), and `Ctl` with `live` draws a null one
+  as `—`, with no fill, no thumb and nothing chosen.
+- **A tap sends nothing yet**, so it changes nothing shown: Uso says «Nothing is sent yet», and no answer of the device
+  is drawn. The same goes for a slider, which goes back to its value.
+- **Not read yet**, and shown as `—` or with no line: the history (every chart, the day's use, a door's openings, the
+  last clean), the alerts in Now (`homemanager/alerts/subscribe`) and the rooms a robot can clean.
+- The types with no screen of their own (fan, purifier, plant, custom) list their entities and readings in Diagnostics,
+  as every other type does.
 
-Uso keeps it this way (`liveOf(id)`, `setLiveOf(id)`, `useLives(ids)` in `03-uso.js`): each symbol's tag,
-ring, animation, screen and plan piece read their own bag, by the symbol's type, and the Control tab shows for a
-symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light, TV, cover or robot
-that only Home Assistant drives has it too, as the mockup's lamp. The Now panel's blocks get `st.of(id)` for a
-symbol's bag; the mockup's figures that stay until stage 4 (`NowBody.use`, `NowBody.on`) read `st.ac`, `st.light`,
-`st.cur`, `st.tv` and `st.robot`, the bags of the first symbol of each of those types.
+The Control tab shows for a symbol of a type with a remote in Uso that has a control or an entity (`ctlOf`): a light,
+TV, cover or robot that only Home Assistant drives has it too, as the mockup's lamp.
+
+`live(id, init)` and `setLive(id, patch | fn)` keep what was tried on a symbol in Paneles' preview, one bag per symbol
+id. It is never saved, never sent and never reaches Uso.
 
 ## Ids
 
@@ -930,6 +948,11 @@ product, a seeded random and an invented equipment list:
 - the background in use and its image for each theme, from the world's images;
 - `FICHA_FIELDS` covers every field of the mockup's `makeInit` and of a symbol.
 
+`tests/model/hm-ui-live.test.mjs` checks the live values of every type over the demo home, each state source, and that
+every one of them is null when its entities are gone, unavailable or unknown. `tests/hm-ui/uso-live.browser.spec.mjs`
+opens the panel on the stand-in server: the tag of each of the thirty symbols, the changes with no reload, the device
+screens, the Control tab and a tap that sends and changes nothing.
+
 `tests/hm-ui/plan.browser.spec.mjs` opens Uso on the demo home at 400, 900, 1024 and 1280 px: each symbol's
 middle falls on its share of the background's picture (±0.5 %), zoomed out and zoomed in; each theme shows its
 own picture; and focusing every symbol leaves the stage unscrolled.
@@ -946,8 +969,8 @@ own picture; and focusing every symbol leaves the stage unscrolled.
    `LEARNED22` stay world tables until stages 3 to 5: a world that fills them names each control by its whole id.
 3. **«Volver a como venía» on an own panel** gives it the type's template. The mockup had no own
    panels to go back with; the other choice would be a copy of the type's panel as it is now.
-4. **Starting live values:** Uso's and Paneles' invented starting values stay with the parts until
-   Home Assistant gives them (stage 4).
+4. **Starting live values:** Paneles' preview keeps the mockup's values for what Home Assistant does not say (`PAN_ST0`)
+   until stage 4. Uso has none.
 5. **Template panels** exist for Now and six types; the other types have `[]` until stage 4 (see [Panels](#panels)).
 6. **Names in one language:** a link's `name` is `[name, name]`, from the world (a control's
    `name`, an entity's `friendly_name`), where `makeInit` had one per language.
