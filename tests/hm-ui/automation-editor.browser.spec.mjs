@@ -72,6 +72,13 @@ async function ajustes(page, root, lang = 'en', k = 0) {
   if (await nav.count()) await nav.click();
   return root.locator('.aj19');
 }
+/** Not one step with the edit before it. The clock stops while it is moved: moved while it runs, it can go back. */
+async function apart(page) {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 5000);
+  await page.clock.runFor(500);
+  await page.clock.resume();
+}
 /** What a person does here. */
 const tools = (page, root, at) => ({
   row: name => at.locator('.alrow', { hasText: name }),
@@ -80,9 +87,8 @@ const tools = (page, root, at) => ({
     await at.getByRole('button', { name: label, exact: true }).last().click();
     await at.getByRole('option', { name: option }).first().click();
   },
-  /** Not one step with the edit before it. */
   rename: async name => {
-    await page.clock.runFor(500);
+    await apart(page);
     await at.locator('.au-ed input.tx').first().fill(name);
   },
   save: async () => {
@@ -351,7 +357,7 @@ test('what is done here is undone and done again, before and after saving it', a
   await expect(redo).toBeDisabled();
   await toggle('Morning blinds');
   await rename('Blinds');
-  await page.clock.runFor(500);
+  await apart(page);
   await pick('Add an action', 'Wait');
   await expect(at.locator('.au-card').last().locator('.au-row')).toHaveCount(2);
   await undo.click();
